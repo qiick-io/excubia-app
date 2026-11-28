@@ -149,6 +149,23 @@ curl --http2 -sS -i -X TRACE -H 'X-Trace-Check: excubia-edge-test' "https://$exc
 curl -sS -i "https://$excubia_host/health/live"
 ```
 
+#### Restrict application egress
+
+Use the [restricted-egress Compose overlay](../docker-compose.egress.yml) for a deployment with local SQLite, log mail and a private web origin. It attaches `app`, `queue` and `scheduler` only to an internal IPv4 bridge with an isolated gateway, clears the origin port publication, and uses Docker DNS for private service names with no external resolver. The private network's membership is the reference egress allowlist. [Docker internal networks](https://docs.docker.com/reference/compose-file/networks/#internal), [Docker bridge gateway modes](https://docs.docker.com/engine/network/port-publishing/#gateway-modes).
+
+Set `APP_URL` to the public HTTPS URL. Use the overlay alongside `docker-compose.yml` with Docker Engine and Compose that support the isolated gateway mode and `!reset` syntax.
+
+```sh
+docker compose -p excubia -f docker-compose.yml -f docker-compose.egress.yml up -d
+docker network connect excubia_private excubia-edge
+```
+
+Here `excubia-edge` is the operator's existing public Caddy container. Set its upstream to `app:8080` and set Excubia's `TRUSTED_PROXIES` to the proxy address on the isolated network. Keep the proxy's public listener on its public network and attach only approved service containers to `excubia_private`.
+
+When enabling an integration, record each approved source, destination, port and purpose. Use a private service endpoint or a dedicated egress gateway that permits only the approved destinations and DNS resolution from this network. Apply the same default-deny policy in the host firewall or platform network policy when running outside Docker. Cloud AI, external mail and storage, remote OIDC and webhooks, password breach lookup and external self-checks need explicit egress when enabled. An optional TCP ClamAV daemon also needs an approved private route.
+
+In a staging stack, use `docker compose config` with both files to confirm that the three services use only `private` and the origin has no published port. From each service, an HTTP probe to `app:8080/health/live` must return `200`, and a probe to a known working fixture outside `excubia_private` must fail by IP. Probe every additional approved destination after changing the allowlist, and test an unapproved destination through any added egress gateway.
+
 ### Image without compose
 
 ```bash
@@ -245,6 +262,7 @@ The app runs scheduled tasks:
 - `excubia:system-report` checks this install and stores the report on the system project (daily);
 - `excubia:system-telemetry` stores this install's own runtime and exceptions on the system project (every minute);
 - `excubia:prune-reports` keeps the newest reports of each project (30 by default, in **Settings → Project**);
+- `excubia:resume-erasures` finishes user erasures that stopped after the person was locked out (hourly; `--dry-run` lists them; see [docs/privacy.md](./privacy.md#erasure));
 - `excubia:evaluate-schedules` flags late, missed and failed scheduled tasks of the projects (every minute);
 - `excubia:downsample-runtime` folds the runtime minutes older than 48 hours into hourly rows (`EXCUBIA_RUNTIME_MINUTE_HOURS`, hourly; after an upgrade its first run folds the whole backlog);
 - `excubia:prune-telemetry` keeps 14 days of runtime aggregates, their hourly rollups and scheduled-task runs, and exception groups seen in the last 90 days (`EXCUBIA_RUNTIME_RETENTION_DAYS`, `EXCUBIA_EXCEPTIONS_RETENTION_DAYS`), the alert history for the longer of the two, and the pushed batch ids for 14 days;
@@ -464,13 +482,13 @@ Read the [changelog](../CHANGELOG.md) first: every version has **Upgrade notes**
 
 ### Database migrations
 
-**Before `1.0.0`** (the betas) a release may edit a table's `create_` migration instead of adding a new one (qiick decision of 2026-11-20). Its release notes say so, and such a release cannot upgrade the database of the one before: `excubia:upgrade` and the Docker start stop at the first changed table ("table already exists"). For that release, back up, note the settings you will re-enter, and start on a new empty database (SQLite: move the old file away; MySQL or PostgreSQL: a new database). `migrate:fresh` refuses to run with `APP_ENV=production`.
+**Before `1.0.0`** (the betas) a release may edit a table's `create_` migration instead of adding a new one (qiick decision of 2026-11-20). Its release notes say so, and such a release cannot upgrade the database of the one before: `excubia:upgrade` and the Docker start stop at the first changed table ("table already exists"). Adopting `qiick/laravel-settings` is the same class of change (**requires a fresh database**): there is no converter from the previous `settings` shape, and `excubia:upgrade` refuses with a clear error when it finds the old table with rows. For that release, back up, note the settings you will re-enter (SSO, Slack, Telegram, alert webhook), and start on a new empty database (SQLite: move the old file away; MySQL or PostgreSQL: a new database). `migrate:fresh` refuses to run with `APP_ENV=production`.
 
 From **`1.0.0`** on, migrations are **forward-only**: a released migration is never edited, renamed or deleted, and every schema change ships as a new migration. Every release then upgrades the database of the one before in place, with your data:
 
 1. **Back up first** ([Backups](#backups)): the database and the `APP_KEY`. A migration cannot be rolled back on a production database without that backup.
 2. Run the migrations: `php artisan excubia:upgrade --force` runs `php artisan migrate --force` for you (`--force` because `APP_ENV` is `production`). Docker runs them when the `app` container starts. Never `migrate:fresh` or `migrate:refresh` on an install you keep: they drop every table.
-3. Check that nothing is left: `php artisan migrate:status` lists no `Pending` migration. `excubia:upgrade` then runs the qiick packages' deploy checks (`access:check`, `api-keys:check`, `outbound:check`, `http-basics:check`) and stops with a non-zero exit when one fails; a deploy pipeline that does not call `excubia:upgrade` runs them itself after `migrate`.
+3. Check that nothing is left: `php artisan migrate:status` lists no `Pending` migration. `excubia:upgrade` then runs the qiick packages' deploy checks (`access:check`, `api-keys:check`, `outbound:check`, `http-basics:check`, `audit:check`, `settings:check`) and stops with a non-zero exit when one fails; a deploy pipeline that does not call `excubia:upgrade` runs them itself after `migrate`.
 
 Upgrading one release at a time, in order, is the safest path. CI fails a pull request that changes a released migration (the `migrations-frozen` check), and the `Install and upgrade` job upgrades the previous release's database to the new code.
 

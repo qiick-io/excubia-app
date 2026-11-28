@@ -372,9 +372,7 @@
             "runtimeRetentionDays": "Laufzeitdaten (Tage)",
             "runtimeRetentionDaysHint": "Ältere Aggregate von Anfragen, Abfragen, Jobs und HTTP werden gelöscht.",
             "exceptionsRetentionDays": "Exceptions (Tage)",
-            "exceptionsRetentionDaysHint": "Exception-Gruppen, die so viele Tage nicht gesehen wurden, werden gelöscht.",
-            "activityRetentionDays": "Aktivitätsprotokoll (Tage)",
-            "activityRetentionDaysHint": "Ältere Einträge im Aktivitätsprotokoll werden gelöscht."
+            "exceptionsRetentionDaysHint": "Exception-Gruppen, die so viele Tage nicht gesehen wurden, werden gelöscht."
         },
         "appearance": {
             "head": "Darstellungseinstellungen",
@@ -729,6 +727,7 @@
             "rotated": "API-Schlüssel rotiert",
             "revoked": "API-Schlüssel widerrufen",
             "api_key_first_used": "API-Schlüssel erstmals verwendet",
+            "erasure_completed": "Benutzer gelöscht",
             "collection_permissions_synced": "Collection-Berechtigungen synchronisiert",
             "file_permissions_synced": "Datei-Berechtigungen synchronisiert",
             "status_changed": "Status geändert",

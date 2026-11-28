@@ -372,9 +372,7 @@
             "runtimeRetentionDays": "Runtime data (days)",
             "runtimeRetentionDaysHint": "Request, query, job and HTTP aggregates older than this are deleted.",
             "exceptionsRetentionDays": "Exceptions (days)",
-            "exceptionsRetentionDaysHint": "Exception groups not seen for this many days are deleted.",
-            "activityRetentionDays": "Activity log (days)",
-            "activityRetentionDaysHint": "Activity log entries older than this are deleted."
+            "exceptionsRetentionDaysHint": "Exception groups not seen for this many days are deleted."
         },
         "appearance": {
             "head": "Appearance settings",
@@ -729,6 +727,7 @@
             "rotated": "API key rotated",
             "revoked": "API key revoked",
             "api_key_first_used": "API key first used",
+            "erasure_completed": "User erased",
             "collection_permissions_synced": "Collection permissions synced",
             "file_permissions_synced": "File permissions synced",
             "status_changed": "Status changed",
