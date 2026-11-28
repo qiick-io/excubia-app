@@ -5,6 +5,7 @@
     "ignore": [
         "resources/js/components/ui/**",
         "resources/js/components/admin/data-table.tsx",
+        "resources/js/components/admin/data-table-toolbar.tsx",
         "resources/js/components/admin/data-table-faceted-filter.tsx",
         "resources/js/components/charts/segmented-bar.tsx",
         "resources/js/components/charts/time-series-chart.tsx",
