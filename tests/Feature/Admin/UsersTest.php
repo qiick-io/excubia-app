@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Models\User;
+use App\Notifications\ResetPasswordNotification;
 use Database\Seeders\PermissionSeeder;
-use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
@@ -61,6 +63,39 @@ it('lists users for an admin', function () {
             ->where('roles', fn ($roles) => collect($roles)->pluck('name')->all() === [RoleEnum::Admin->value, RoleEnum::Reader->value]));
 });
 
+it('rejects context words when an admin creates or updates an account password', function () {
+    $admin = managedUser(RoleEnum::Admin);
+    $reader = managedUser();
+
+    $this->actingAs($admin)->postJson(route('users.store'), userPayload(['password' => '!Admin123']))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.password.0', __('validation.password.context_specific'));
+
+    $this->putJson(route('users.update', $reader), userPayload(['email' => $reader->email, 'password' => 'Admin@2026']))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.password.0', __('validation.password.context_specific'));
+
+    expect(User::query()->count())->toBe(2)
+        ->and(Hash::check('password', $reader->refresh()->password))->toBeTrue();
+});
+
+it('reads the role catalogue once while rendering the user row policies', function () {
+    $admin = managedUser(RoleEnum::Admin);
+    User::factory()->count(12)->create()->each(fn (User $user) => $user->assignRole(RoleEnum::Reader->value));
+
+    $catalogueReads = 0;
+    DB::listen(function ($query) use (&$catalogueReads): void {
+        if (preg_match('/^select \* from ["`]roles["`] order by /i', $query->sql) === 1) {
+            $catalogueReads++;
+        }
+    });
+
+    $this->actingAs($admin)->get(route('users.index'))
+        ->assertInertia(fn (Assert $page) => $page->has('users.data', 13)->where('users.data.0.can_update', true));
+
+    expect($catalogueReads)->toBe(1);
+});
+
 it('persists and rejects timezone on the admin user form', function () {
     $admin = managedUser(RoleEnum::Admin);
 
@@ -90,14 +125,15 @@ it('persists and rejects timezone on the admin user form', function () {
 
 it('searches, sorts and paginates users', function () {
     $admin = managedUser(RoleEnum::Admin, ['first_name' => 'Zed', 'last_name' => 'Admin']);
-    managedUser(attributes: ['first_name' => 'Ada', 'last_name' => 'Lovelace', 'email' => 'ada@example.com']);
+    // Distinctive local-part: a short needle like `ada@` also matches Faker emails such as `jada@…`.
+    managedUser(attributes: ['first_name' => 'Ada', 'last_name' => 'Lovelace', 'email' => 'ada.lovelace.search-probe@example.test']);
     managedUser(attributes: ['first_name' => 'Alan', 'last_name' => 'Turing']);
 
-    $this->actingAs($admin)->get(route('users.index', ['search' => 'ada@', 'sort' => 'name', 'direction' => 'asc']))
+    $this->actingAs($admin)->get(route('users.index', ['search' => 'ada.lovelace.search-probe@', 'sort' => 'name', 'direction' => 'asc']))
         ->assertInertia(fn (Assert $page) => $page
             ->has('users.data', 1)
             ->where('users.data.0.name', 'Ada Lovelace')
-            ->where('filters', ['search' => 'ada@', 'sort' => 'name', 'direction' => 'asc']));
+            ->where('filters', ['search' => 'ada.lovelace.search-probe@', 'sort' => 'name', 'direction' => 'asc']));
 
     foreach (range(1, 8) as $index) {
         managedUser(attributes: ['first_name' => 'Zz', 'last_name' => "User {$index}"]);
@@ -296,7 +332,7 @@ it('sends a password-reset email through Fortify', function () {
         ->post(route('users.password-reset', $user))
         ->assertRedirect();
 
-    Notification::assertSentTo($user, ResetPassword::class);
+    Notification::assertSentTo($user, ResetPasswordNotification::class);
 });
 
 it('splits user permissions per operation, as in externa-core', function () {

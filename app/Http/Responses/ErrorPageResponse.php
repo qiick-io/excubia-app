@@ -8,6 +8,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Qiick\HttpBasics\Contracts\SupportedLocales;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -38,11 +39,20 @@ final class ErrorPageResponse
             return $response;
         }
 
-        if (! in_array($status, [419, ...self::STATUSES], true) || ($status === 500 && app()->hasDebugModeEnabled())) {
+        if (! in_array($status, [419, 429, ...self::STATUSES], true) || ($status === 500 && app()->hasDebugModeEnabled())) {
             return $response;
         }
 
         try {
+            if ($status === 429 && $request->routeIs('password.email') && $request->hasSession()) {
+                // A throttled form (forgot password, #472) stays on its page with a toast.
+                return self::backWithToast($request, __('Too many attempts. Please wait a minute and try again.'));
+            }
+
+            if ($status === 429) {
+                return $response;
+            }
+
             if ($status === 419 || ($status >= 500 && ! $request->isMethod('GET') && $request->hasSession())) {
                 return self::backWithToast($request, $status === 419
                     ? __('Your session expired. Please try again.')
@@ -57,17 +67,32 @@ final class ErrorPageResponse
 
     private static function errorPage(Response $response, Request $request, int $status): Response
     {
+        $props = ['status' => $status];
         // Route model binding fails before HandleInertiaRequests runs, so share its props here: the
         // app shell needs `auth`. A 5xx may come from the database those props read, so it renders
         // the guest layout, as does a request without a session (maintenance mode, an unmatched URL).
         if ($status < 500 && $request->hasSession()) {
             Inertia::share(app(HandleInertiaRequests::class)->share($request));
+        } elseif (! $request->hasSession()) {
+            // An unmatched URL bypasses web middleware. The locale cookie needs no session or database.
+            $cookieLocale = $request->cookie('locale');
+            $locale = is_string($cookieLocale) && in_array($cookieLocale, app(SupportedLocales::class)->all(), true)
+                ? $cookieLocale
+                : app()->getLocale();
+            app()->setLocale($locale);
+            $props['locale'] = $locale;
         }
 
-        $page = Inertia::render('errors/error-page', ['status' => $status])
+        $page = Inertia::render('errors/error-page', $props)
             ->toResponse($request)
             ->setStatusCode($status);
         $page->headers->set('Vary', 'X-Inertia');
+
+        // A full page render leaves the type to the server; with `nosniff` on every response
+        // (qiick/laravel-http-basics) a browser would then show the HTML as text.
+        if (! $page->headers->has('Content-Type')) {
+            $page->headers->set('Content-Type', 'text/html; charset=UTF-8');
+        }
 
         // Maintenance mode's Retry-After and Refresh headers keep working.
         foreach (['Retry-After', 'Refresh'] as $header) {

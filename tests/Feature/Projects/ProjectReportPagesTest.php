@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 use App\Enums\RoleEnum;
 use App\Enums\SeverityEnum;
+use App\Http\Controllers\ProjectReportController;
 use App\Models\HealthReport;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -84,9 +87,9 @@ it('shows the dashboard without projects to users without can-show-projects', fu
             ->has('projects', 0));
 });
 
-it('shows the latest report, its upgrade plan and the previous reports on the project page', function () {
+it('shows the latest report and its upgrade plan on the overview', function () {
     $project = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
-    $older = pushedReport($project, '2026-11-04 08:00:00', SeverityEnum::Low, ['low_count' => 1]);
+    pushedReport($project, '2026-11-04 08:00:00', SeverityEnum::Low, ['low_count' => 1]);
     $latest = pushedReport($project, '2026-11-05 08:00:00', SeverityEnum::High, ['high_count' => 1]);
 
     $this->actingAs(reportReader())->get(route('projects.show', 'shop'))
@@ -99,10 +102,50 @@ it('shows the latest report, its upgrade plan and the previous reports on the pr
             ->where('report.checks.0.findings.0.fixHint', 'composer update guzzlehttp/guzzle')
             ->where('report.checks.0.findings.0.evidenceUrl', 'https://example.test/a')
             ->where('report.upgradePlan.0.message', 'composer update guzzlehttp/guzzle')
-            ->has('reports', 2)
-            ->where('reports.0.id', $latest->id)
-            ->where('reports.1.id', $older->id)
-            ->where('reports.1.worst_severity', 'low'));
+            ->missing('reports')
+            ->missing('historyChart'));
+});
+
+it('paginates history with a stable order and a chart independent of the table page', function () {
+    $project = Project::factory()->create();
+    $deploy = pushedReport($project, '2026-11-03 08:00:00');
+    $deploy->update(['release' => 'v1.0.0', 'deployed_at' => '2026-11-03 08:00:00']);
+    $reports = collect(range(1, 110))->map(
+        fn (int $count): HealthReport => pushedReport($project, '2026-11-05 08:00:00', SeverityEnum::Low, ['low_count' => $count]),
+    );
+    $this->actingAs(reportReader());
+
+    $this->get(route('projects.view', [$project->slug, 'history', 'page' => 2, 'per_page' => 50]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('reports.current_page', 2)
+            ->where('reports.total', 111)
+            ->has('reports.data', 50)
+            ->where('reports.data.0.id', $reports[59]->id)
+            ->missing('reports.data.0.top_finding')
+            ->has('historyChart', 100)
+            ->where('historyChart.0.counts.low', 110)
+            ->where('historyChart.99.counts.low', 11)
+            ->missing('overviewDeploys'));
+
+    $this->get(route('projects.view', [$project->slug, 'history', 'per_page' => 200]))
+        ->assertInertia(fn (Assert $page) => $page->has('reports.data', 20));
+
+    $this->get(route('projects.view', [$project->slug, 'ai', 'page' => 'unused', 'direction' => 'unused']))
+        ->assertOk();
+
+    foreach (ProjectReportController::VIEWS as $view) {
+        if ($view === 'history') {
+            continue;
+        }
+
+        $this->get(route('projects.view', [$project->slug, $view]))
+            ->assertInertia(fn (Assert $page) => $page->missing('reports')->missing('historyChart')->missing('overviewDeploys'));
+    }
+
+    $this->get(route('projects.show', $project->slug))
+        ->assertInertia(fn (Assert $page) => $page->where('overviewDeploys.count', 1)->where('overviewDeploys.latest.release', 'v1.0.0'))
+        ->assertInertia(fn (Assert $page) => $page->reloadOnly('liveHealth', fn (Assert $reload) => $reload
+            ->has('liveHealth')->missing('overviewDeploys')->missing('reports')->missing('historyChart')));
 });
 
 it('shows an empty project page before the first report', function () {
@@ -112,7 +155,10 @@ it('shows an empty project page before the first report', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->where('report', null)
             ->where('project.latest_report', null)
-            ->has('reports', 0));
+            ->missing('reports'));
+
+    $this->get(route('projects.view', ['new', 'history']))
+        ->assertInertia(fn (Assert $page) => $page->where('reports.total', 0)->has('historyChart', 0));
 });
 
 it('keeps the project page behind can-show-projects', function () {
@@ -211,6 +257,35 @@ it('starts the dashboard trend at the first report inside the period', function 
             ->where('trend.1.high', 2)
             ->where('trend.2.date', '2026-11-05')
             ->where('trend.2.critical', 1));
+});
+
+it('keeps dashboard queries flat for 200 visible projects', function () {
+    $project = Project::factory()->create();
+    // The newest row wins when multiple reports have the cutoff timestamp.
+    pushedReport($project, '2026-10-22 12:00:00', SeverityEnum::High, ['high_count' => 9]);
+    pushedReport($project, '2026-10-22 12:00:00', SeverityEnum::Low, ['low_count' => 3]);
+    pushedReport($project, '2026-10-22 12:00:01', SeverityEnum::Critical, ['critical_count' => 1]);
+    $this->actingAs(reportReader());
+
+    $queriesForDashboard = function (): int {
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+
+        try {
+            $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+                ->where('overview.kpis.findings.previous', 3)
+                ->where('overview.kpis.atRisk.previous', 0));
+
+            return count(DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+        }
+    };
+
+    $singleProjectQueries = $queriesForDashboard();
+    Project::factory()->count(199)->create();
+
+    expect($queriesForDashboard())->toBeLessThanOrEqual($singleProjectQueries + 2);
 });
 
 it('builds the issue-first overview for all projects or one, with the previous period', function () {
@@ -355,4 +430,20 @@ it('gives every project tab its own URL and redirects the old ?view= links', fun
 
     $this->actingAs($reader)->get('/projects/shop/nope')->assertNotFound();
     $this->actingAs($reader)->get('/projects/shop?view=findings')->assertRedirect(route('projects.view', ['project' => 'shop', 'view' => 'findings']));
+});
+
+it('names the MCP upgrade plan tool on the plan tab only while an AI client can call it', function () {
+    $project = Project::factory()->create(['slug' => 'shop']);
+    pushedReport($project, '2026-11-05 08:00:00');
+    $this->actingAs(reportReader());
+    $isAvailable = fn (): bool => $this->get(route('projects.view', ['shop', 'plan']))->inertiaProps('isUpgradePlanMcpToolAvailable');
+
+    // MCP is off by default (#469 review: the hint promised a tool that answered 404).
+    expect($isAvailable())->toBeFalse();
+
+    config(['excubia.mcp_enabled' => true]);
+    expect($isAvailable())->toBeTrue();
+
+    app(SettingsRepositoryService::class)->save(['ai_disabled_tools' => ['get-upgrade-plan']]);
+    expect($isAvailable())->toBeFalse();
 });

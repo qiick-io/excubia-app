@@ -8,6 +8,10 @@
 
 # Excubia App
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/qiick-io/excubia-app/badge)](https://scorecard.dev/viewer/?uri=github.com/qiick-io/excubia-app)
+
+PHPStan at `max` runs as an advisory check for PHP alongside the existing PHP quality gate. CodeQL covers GitHub Actions and JavaScript/TypeScript.
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 **Excubia App** is the open-source (MIT), self-hosted Laravel dashboard of [Excubia](https://github.com/qiick-io/excubia-core), part of the [qiick](https://qiick.io) suite. It keeps the health of all your Laravel projects in one place: PHP / Laravel / Node end of life, known vulnerabilities, abandoned, outdated and stale packages, licenses, next-major blockers and the suggested upgrade order, plus opt-in runtime monitoring, exceptions, scheduled tasks and alerts.
@@ -52,6 +56,8 @@ docker compose up -d --build
 Open <http://localhost:8080/setup>: create the admin, the first project, and copy the install snippet into that project. The compose file runs the web server, the queue worker and the scheduler, with SQLite in a volume. For production, put a TLS proxy in front and set `APP_URL` and `TRUSTED_PROXIES`.
 
 Laravel Forge, Ploi or a plain server, HTTPS, backups and upgrades: **[docs/self-hosting.md](./docs/self-hosting.md)**. Which excubia-core version each feature needs: **[docs/compatibility.md](./docs/compatibility.md)**.
+
+See the [ASVS 5.0 Level 2 security assessment](docs/asvs.md) and [WCAG 2.2 AA verification](docs/accessibility.md).
 
 ## Add a project
 

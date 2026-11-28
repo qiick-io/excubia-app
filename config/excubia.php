@@ -2,7 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Services\Upgrade\ConfigFingerprintService;
+
 return [
+
+    // The release this configuration was loaded (and so cached) from: excubia:upgrade compares
+    // it with the files on disk to find a cache left by a previous release.
+    'config_fingerprint' => ConfigFingerprintService::current(),
 
     /*
     |--------------------------------------------------------------------------
@@ -16,6 +22,14 @@ return [
     */
 
     'maintenance_secret' => env('EXCUBIA_MAINTENANCE_SECRET'),
+
+    // Comma-separated identifiers already known to users, such as the organisation and public project slugs.
+    'password_denylist' => (string) env('EXCUBIA_PASSWORD_DENYLIST', ''),
+
+    // Optional upload scanning. With clamd enabled, uploads require a clean verdict.
+    'upload_scanner' => env('EXCUBIA_UPLOAD_SCANNER', 'off'),
+
+    'clamav_endpoint' => env('EXCUBIA_CLAMAV_ENDPOINT', 'unix:///run/clamav/clamd.ctl'),
 
     /*
     |--------------------------------------------------------------------------
@@ -96,13 +110,10 @@ return [
     'self_monitoring_types' => env('EXCUBIA_SELF_MONITORING_TYPES'),
 
     // Reverse proxies whose X-Forwarded-* headers are trusted (#116), comma-separated IPs or
-    // CIDR ranges, or `*` for any. Empty trusts none. Set it when a TLS proxy sits in front of
-    // the app (Docker), so URLs and push snippets use https and the client IP is the real one.
+    // CIDR ranges, or `*` for any. Empty trusts none, except on Laravel Cloud, where the framework
+    // trusts the load balancer itself. Set it when a TLS proxy sits in front of the app (Docker),
+    // so URLs, push snippets and HSTS see https and the client IP is the real one.
     'trusted_proxies' => env('TRUSTED_PROXIES'),
-
-    // Strict-Transport-Security max-age in seconds on https requests (#153). 0 (the default)
-    // sends none: HSTS is usually set by the TLS proxy. 31536000 is one year.
-    'hsts_max_age' => (int) env('EXCUBIA_HSTS_MAX_AGE', 0),
 
     /*
     |--------------------------------------------------------------------------

@@ -57,8 +57,10 @@ use Qiick\Access\Contracts\ActorContext;
 use Qiick\Access\Contracts\ActorKind;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\Laravel\AccessContext;
+use Qiick\Access\Principals\DeactivationReason;
 use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\Outbound\Contracts\HostResolver;
+use Qiick\Outbound\Http\OutboundHttpStackData;
 use Qiick\Outbound\Models\WebhookDeliveryAttempt;
 use Qiick\Outbound\Ssrf\RemoteUrlGuard;
 use Qiick\Outbound\Ssrf\UnsafeUrl;
@@ -112,6 +114,7 @@ return [
 
     'assertInitialAdminSeeder' => static function () use ($seedPermissions): void {
         $seedPermissions();
+        Http::fake(['https://api.pwnedpasswords.com/range/*' => Http::response('')]);
 
         $originalEnvironment = app()['env'];
         $settings = app(SettingsRepositoryService::class);
@@ -131,16 +134,17 @@ return [
             Artisan::call('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true]);
             expect(User::query()->exists())->toBeFalse();
 
-            // Another weak password is refused by the policy itself, not by a string comparison.
-            config(['super_admin.password' => 'abc12']);
+            // The Weak policy refuses a password just below its eight-character minimum.
+            config(['super_admin.password' => 's3cret7']);
             Artisan::call('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true]);
             expect(User::query()->exists())->toBeFalse();
 
-            // A six-character password does satisfy the weak policy, so the seeder creates it.
-            config(['super_admin.password' => 's3cret']);
+            // An eight-character password that differs from the known default is accepted.
+            $weakPassword = 's3cret42';
+            config(['super_admin.password' => $weakPassword]);
             Artisan::call('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true]);
             $weakAdmin = User::query()->where('email', config('super_admin.email'))->sole();
-            expect(Hash::check('s3cret', $weakAdmin->password))->toBeTrue();
+            expect(Hash::check($weakPassword, $weakAdmin->password))->toBeTrue();
             // A user with a principal is hard-deleted only through the access erasure.
             app(PrincipalDirectory::class)->eraseUser($weakAdmin, fn (User $user) => $user->forceDelete());
 
@@ -167,6 +171,10 @@ return [
         }
     },
 
+    // C17 through the resumable erasure (ErasureOrchestratorService). Documented exception to the
+    // fleet erasure standard's step 5 (docs/privacy.md): the user stays as an anonymised,
+    // soft-deleted tombstone and the principal is marked erased, instead of AccessEraser +
+    // forceDelete, because audit rows and RESTRICT API key foreign keys point at them.
     'assertErasure' => static function (): void {
         $email = 'erase-me-conformance@example.test';
         $username = 'erase-me-conformance';
@@ -217,7 +225,9 @@ return [
             ->and($erased->is_active)->toBeFalse()
             ->and($apiKey->fresh())->not->toBeNull()
             ->and($apiKey->fresh()->isRevoked())->toBeTrue()
-            ->and($principal->fresh()->user_id)->toBeNull()
+            // The erased tombstone keeps its user link (qiick/laravel-access markErased()).
+            ->and($principal->fresh()->user_id)->toBe($owner->id)
+            ->and($principal->fresh()->deactivation_reason)->toBe(DeactivationReason::Erased)
             ->and($principal->fresh()->deactivated_at)->not->toBeNull();
 
         $needles = [$email, $username, $firstName, $lastName, $ip];
@@ -386,17 +396,14 @@ return [
 
         $request = null;
         $body = null;
-        $guard = new RemoteUrlGuard(
-            new class implements HostResolver
+        $resolver = new class implements HostResolver
+        {
+            public function resolve(string $host): array
             {
-                public function resolve(string $host): array
-                {
-                    return ['93.184.216.34'];
-                }
-            },
-            httpsOnly: true,
-        );
-        bindPinnedAlertClient($guard, static function (ClientRequest $clientRequest) use (&$request, &$body) {
+                return ['93.184.216.34'];
+            }
+        };
+        bindPinnedAlertClient($resolver, static function (ClientRequest $clientRequest) use (&$request, &$body) {
             $request = $clientRequest;
             $body = json_decode($clientRequest->body(), true, 512, JSON_THROW_ON_ERROR);
 
@@ -423,7 +430,7 @@ return [
             }
         };
 
-        $guard = new RemoteUrlGuard(
+        $guard = OutboundHttpStackData::make(
             new class implements HostResolver
             {
                 public function resolve(string $host): array
@@ -432,7 +439,7 @@ return [
                 }
             },
             httpsOnly: true,
-        );
+        )->guard;
 
         expect($guardReason($guard, 'https://169.254.169.254/latest/meta-data/'))->toBe('Host is not allowed.')
             ->and($guardReason($guard, 'https://2852039166/latest/meta-data/'))->toBe('Host is not allowed.');
@@ -455,10 +462,8 @@ return [
                 return ['93.184.216.34'];
             }
         };
-        $pinnedGuard = new RemoteUrlGuard($resolver, httpsOnly: true);
-
         $sentOptions = null;
-        bindPinnedAlertClient($pinnedGuard, static function (ClientRequest $_request, array $options) use (&$sentOptions) {
+        bindPinnedAlertClient($resolver, static function (ClientRequest $_request, array $options) use (&$sentOptions) {
             $sentOptions = $options;
 
             return Http::response('', 204);
@@ -471,19 +476,16 @@ return [
             ->and($sentOptions['curl'] ?? null)->toBe([CURLOPT_CONNECT_TO => ['::93.184.216.34:443']]);
 
         foreach (['10.0.0.8' => 'Host resolves to a disallowed address.', '169.254.169.254' => 'Host resolves to a disallowed address.'] as $address => $reason) {
-            $blockedGuard = new RemoteUrlGuard(
-                new class($address) implements HostResolver
-                {
-                    public function __construct(private readonly string $address) {}
+            $blockedResolver = new class($address) implements HostResolver
+            {
+                public function __construct(private readonly string $address) {}
 
-                    public function resolve(string $host): array
-                    {
-                        return [$this->address];
-                    }
-                },
-                httpsOnly: true,
-            );
-            bindPinnedAlertClient($blockedGuard, static fn () => Http::response('', 204));
+                public function resolve(string $host): array
+                {
+                    return [$this->address];
+                }
+            };
+            bindPinnedAlertClient($blockedResolver, static fn () => Http::response('', 204));
             $sendAlertWebhook();
 
             $attempt = WebhookDeliveryAttempt::query()->latest('id')->firstOrFail();
@@ -704,7 +706,7 @@ return [
         User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
         $member = User::factory()->create();
         $group = UserGroup::query()->create(['name' => 'conformance-activity']);
-        app(SaveUserGroupAction::class)->execute($group, 'conformance-activity', null, [RoleEnum::Reader->value], [$member->id]);
+        app(SaveUserGroupAction::class)->execute(null, $group, 'conformance-activity', null, [RoleEnum::Reader->value], [$member->id]);
         app(SyncUserRolesAction::class)->execute($member, [RoleEnum::Reader->value]);
 
         $properties = Activity::query()

@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Enums\SeverityEnum;
-use App\Models\Project;
 use App\Traits\BuildsPerIndexRulesTrait;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
@@ -16,18 +14,13 @@ use Illuminate\Validation\Rule;
  * the report inside it (`docs/report-schema.json`, schema version 1). Unknown keys are allowed,
  * so additive core changes keep working. The token was checked by AuthenticateProjectTokenMiddleware.
  */
-class StorePushedReportRequest extends FormRequest
+class StorePushedReportRequest extends IngestRequest
 {
     use BuildsPerIndexRulesTrait;
 
     public const PROTOCOL_VERSIONS = [1];
 
     private const STATUSES = ['pass', 'warn', 'fail', 'skipped'];
-
-    public function authorize(): bool
-    {
-        return $this->project() instanceof Project;
-    }
 
     /**
      * The check rules are built per index of the pushed checks (BuildsPerIndexRulesTrait, #238).
@@ -49,7 +42,7 @@ class StorePushedReportRequest extends FormRequest
             'report.deployedAt' => ['sometimes', 'nullable', 'date'],
             'report.checks' => ['present', 'list'],
             'report.upgradePlan' => ['present', 'list'],
-            'report.upgradePlan.*.stepNumber' => ['required', 'integer', 'min:1'],
+            'report.upgradePlan.*.stepNumber' => ['required', 'integer', 'min:1', 'max:1000'],
             'report.upgradePlan.*.message' => ['required', 'string'],
             // Schedule inventory (#110), optional: older cores and the standalone CLI omit it.
             'report.schedule' => ['sometimes', 'list', 'max:500'],
@@ -63,7 +56,7 @@ class StorePushedReportRequest extends FormRequest
             'report.schedule.*.runsInMaintenanceMode' => ['required', 'boolean'],
             'report.schedule.*.environments' => ['present', 'list'],
             'report.schedule.*.environments.*' => ['string', 'max:64'],
-            'report.schedule.*.lateAfterMinutes' => ['sometimes', 'integer', 'min:1'],
+            'report.schedule.*.lateAfterMinutes' => ['sometimes', 'integer', 'min:1', 'max:525600'],
             // Last, where the validator appends the keys of a wildcard, so errors keep their order.
             ...$this->perIndexRules([
                 'report.checks.*' => ['array'],
@@ -93,12 +86,5 @@ class StorePushedReportRequest extends FormRequest
             'protocolVersion.in' => 'Unsupported protocolVersion. This Excubia app accepts: '.implode(', ', self::PROTOCOL_VERSIONS).'. Update qiick/excubia-core or the app.',
             'report.schemaVersion.in' => 'Unsupported report schemaVersion. This Excubia app accepts: 1.',
         ];
-    }
-
-    public function project(): ?Project
-    {
-        $project = $this->attributes->get('project');
-
-        return $project instanceof Project ? $project : null;
     }
 }

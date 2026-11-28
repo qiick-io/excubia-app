@@ -78,6 +78,17 @@ it('skips the seeded super admin in production when the password is weak', funct
     expect(User::query()->exists())->toBeFalse();
 });
 
+it('skips the seeded super admin in production when the password is based on an Excubia identifier', function () {
+    configureInitialSuperAdminServer();
+    config(['super_admin.password' => 'ExCuBiA-System2026']);
+
+    $this->artisan('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true])
+        ->expectsOutputToContain(__('validation.password.context_specific'))
+        ->assertSuccessful();
+
+    expect(User::query()->exists())->toBeFalse();
+});
+
 it('skips the seeded super admin in production when the password is empty', function (?string $password) {
     configureInitialSuperAdminServer();
     config(['super_admin.password' => $password]);
@@ -140,6 +151,14 @@ it('creates the seeded super admin locally with the example password', function 
 
     expect(Hash::check('password', $user->password))->toBeTrue()
         ->and($user->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue();
+});
+
+it('enforces the minimum length even for the local seeded admin', function () {
+    config(['super_admin.password' => 'juniper']);
+
+    $this->seed(CreateSuperAdminSeeder::class);
+
+    expect(User::query()->exists())->toBeFalse();
 });
 
 it('leaves an existing user untouched when re-seeding locally', function () {

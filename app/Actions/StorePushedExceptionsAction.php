@@ -10,6 +10,7 @@ use App\Models\ExceptionOccurrence;
 use App\Models\Project;
 use App\Traits\StoresPushedBatchOnceTrait;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Date;
 
 /**
  * Stores an exceptions batch pushed by a project (#49), grouped by fingerprint and environment
@@ -83,6 +84,7 @@ class StorePushedExceptionsAction
                 'last_release' => $release,
                 'status' => ExceptionStatusEnum::Open,
             ]);
+            $created->openChanges()->create(['project_id' => $project->id, 'occurred_at' => Date::now(), 'delta' => 1]);
             $this->addOccurrences($created, $lastSeen, (int) $group['count']);
 
             return;
@@ -95,7 +97,7 @@ class StorePushedExceptionsAction
             && $release !== $existing->last_release;
 
         $existing->forceFill([
-            'count' => $existing->count + (int) $group['count'],
+            'count' => ExceptionGroup::saturatedCount($existing->count, (int) $group['count']),
             'first_seen_at' => $firstSeen->lt($existing->first_seen_at) ? $firstSeen : $existing->first_seen_at,
             'last_seen_at' => $isNewer ? $lastSeen : $existing->last_seen_at,
             'context_kind' => $isNewer ? $kind : $existing->context_kind,
@@ -108,6 +110,11 @@ class StorePushedExceptionsAction
                 'regressed_release' => $isRegression ? $release : null,
             ] : []),
         ])->save();
+
+        if ($existing->wasChanged('status')) {
+            $existing->openChanges()->create(['project_id' => $project->id, 'occurred_at' => Date::now(), 'delta' => 1]);
+        }
+
         $this->addOccurrences($existing, $lastSeen, (int) $group['count']);
     }
 
@@ -126,6 +133,6 @@ class StorePushedExceptionsAction
             return;
         }
 
-        $occurrence->forceFill(['count' => $occurrence->count + $count])->save();
+        $occurrence->forceFill(['count' => ExceptionGroup::saturatedCount($occurrence->count, $count)])->save();
     }
 }

@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
 use App\Actions\RecordAlertDeliveryAction;
+use App\Contracts\FileScannerContract;
 use App\Jobs\DeliverAlertJob;
 use App\Models\Activity as ActivityModel;
 use App\Models\ApiKey;
@@ -14,19 +17,26 @@ use App\Policies\PermissionPolicy;
 use App\Policies\RolePolicy;
 use App\Policies\SystemHealthPolicy;
 use App\Services\AccessResponderService;
+use App\Services\ActiveUsersService;
 use App\Services\ApiKeyAuthorizerService;
+use App\Services\ApiKeyErasureRepositoryService;
 use App\Services\ApiKeyExpiryRecipientService;
 use App\Services\ApiKeyRepositoryService;
+use App\Services\ClamAvFileScannerService;
 use App\Services\EnvironmentMaintenanceModeService;
+use App\Services\ErasureOrchestratorService;
 use App\Services\JobMonitorQueryService;
+use App\Services\LocalePreferencesService;
 use App\Services\OidcBreakGlassPolicyService;
 use App\Services\OidcSecondFactorChallengeService;
 use App\Services\OidcSettingsRepositoryService;
 use App\Services\OidcUserProvisioningService;
+use App\Services\PwnedPasswordVerifierService;
 use App\Services\SelfMonitoringService;
 use App\Services\SettingsRepositoryService;
 use App\Services\SystemHealthService;
 use App\Services\TwoFactorRequirementService;
+use App\Settings\ExcubiaSettingsSchema;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
@@ -34,6 +44,7 @@ use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\FileBasedMaintenanceMode;
 use Illuminate\Foundation\MaintenanceModeManager;
@@ -48,11 +59,13 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Qiick\Access\Contracts\ActiveUsers;
 use Qiick\Access\Contracts\AuthorizationResponder;
 use Qiick\Access\Contracts\RoleCatalog;
 use Qiick\Access\Contracts\TwoFactorPolicy;
 use Qiick\Access\Contracts\TwoFactorResponder;
 use Qiick\ApiKeys\ApiKeyAuthenticator;
+use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
 use Qiick\ApiKeys\Contracts\ApiKeyRepository;
 use Qiick\ApiKeys\Contracts\AttemptLimiter;
 use Qiick\ApiKeys\Contracts\Clock;
@@ -65,6 +78,8 @@ use Qiick\ApiKeys\TokenCodec;
 use Qiick\ApiKeys\UsageRecorder;
 use Qiick\Excubia\Contracts\HttpClientContract;
 use Qiick\Excubia\Services\SymfonyHttpClientService;
+use Qiick\HttpBasics\Contracts\DefaultLocaleResolver;
+use Qiick\HttpBasics\Contracts\SupportedLocales;
 use Qiick\Oidc\Contracts\BreakGlassPolicyContract;
 use Qiick\Oidc\Contracts\ProviderConfigurationRepositoryContract;
 use Qiick\Oidc\Contracts\SecondFactorChallengeContract;
@@ -74,8 +89,8 @@ use Qiick\Oidc\Services\UserLinkingService;
 use Qiick\Outbound\Events\WebhookDeliveredEvent;
 use Qiick\Outbound\Events\WebhookDeliveryFailedEvent;
 use Qiick\Outbound\Models\WebhookDelivery;
+use Qiick\Settings\SettingsSchema;
 use RuntimeException;
-use Spatie\Activitylog\Facades\Activity;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -86,7 +101,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->singleton(SettingsRepositoryService::class);
+        // Scoped, not a singleton: it reads through qiick/laravel-settings, whose memo lives for
+        // one request or job, so a queue worker never keeps a stale value.
+        $this->app->scoped(SettingsRepositoryService::class);
+        $this->app->tag([ExcubiaSettingsSchema::class], SettingsSchema::class);
+        $this->app->extend(
+            UncompromisedVerifier::class,
+            fn (): PwnedPasswordVerifierService => $this->app->make(PwnedPasswordVerifierService::class),
+        );
         // The `excubia` maintenance driver (config/app.php): the file one, plus EXCUBIA_MAINTENANCE_SECRET.
         $this->app->afterResolving(MaintenanceModeManager::class, fn (MaintenanceModeManager $manager) => $manager->extend(
             'excubia',
@@ -97,6 +119,40 @@ class AppServiceProvider extends ServiceProvider
         $this->registerOidcBindings();
         $this->registerApiKeyBindings();
         $this->registerAccessBindings();
+        $this->registerHttpBasicsBindings();
+        $this->registerFileScannerBinding();
+    }
+
+    /** Keeps the scanner unbound until an operator explicitly enables it. */
+    private function registerFileScannerBinding(): void
+    {
+        // An older release's configuration cache must still boot so upgrade can refresh it.
+        $driver = config()->string('excubia.upload_scanner', 'off');
+
+        if ($driver === 'off') {
+            return;
+        }
+
+        if ($driver !== 'clamav') {
+            throw new RuntimeException('excubia.upload_scanner must be off or clamav.');
+        }
+
+        $endpoint = config()->string('excubia.clamav_endpoint');
+
+        if (! str_starts_with($endpoint, 'unix:///') && ! str_starts_with($endpoint, 'tcp://')) {
+            throw new RuntimeException('excubia.clamav_endpoint must be a Unix or TCP socket URL.');
+        }
+
+        $this->app->singleton(FileScannerContract::class, fn (): FileScannerContract => new ClamAvFileScannerService($endpoint));
+    }
+
+    /**
+     * Plugs Excubia's locales into qiick/laravel-http-basics' locale negotiation.
+     */
+    protected function registerHttpBasicsBindings(): void
+    {
+        $this->app->bind(SupportedLocales::class, LocalePreferencesService::class);
+        $this->app->bind(DefaultLocaleResolver::class, LocalePreferencesService::class);
     }
 
     /**
@@ -106,6 +162,7 @@ class AppServiceProvider extends ServiceProvider
     protected function registerAccessBindings(): void
     {
         $this->app->bind(RoleCatalog::class, AccessResponderService::class);
+        $this->app->bind(ActiveUsers::class, ActiveUsersService::class);
         $this->app->bind(AuthorizationResponder::class, AccessResponderService::class);
         $this->app->bind(TwoFactorPolicy::class, TwoFactorRequirementService::class);
         $this->app->bind(TwoFactorResponder::class, TwoFactorRequirementService::class);
@@ -123,6 +180,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(KeyAuthorizer::class, ApiKeyAuthorizerService::class);
         $this->app->bind(ScopeVocabulary::class, ApiKeyAuthorizerService::class);
         $this->app->bind(ExpiryRecipientResolver::class, ApiKeyExpiryRecipientService::class);
+        // Used only by the user erasure (ErasureOrchestratorService), never by authentication.
+        $this->app->bind(ApiKeyErasureRepositoryContract::class, ApiKeyErasureRepositoryService::class);
 
         $this->app->bind(ApiKeyAuthenticator::class, fn (Application $app): ApiKeyAuthenticator => new ApiKeyAuthenticator(
             codec: $app->make(TokenCodec::class),
@@ -182,7 +241,6 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureAuthorization();
-        $this->configureActivityLogging();
         $this->registerAuthActivityListeners();
         $this->registerAlertWebhookListeners();
         $this->configureApiKeyGuard();
@@ -254,19 +312,6 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Every activity also records the request IP and user agent.
-     */
-    protected function configureActivityLogging(): void
-    {
-        Activity::beforeLogging(function (ActivityModel $activity): void {
-            $activity->properties = ($activity->properties ?? collect())->merge([
-                'ip' => request()->ip(),
-                'user_agent' => request()->userAgent(),
-            ]);
-        });
-    }
-
-    /**
      * Writes the alert webhook's outcome on the alert's history row (#114): qiick/laravel-outbound
      * announces a delivery the receiver accepted, or one that ran out of attempts (or was refused
      * for good). The delivery's `event_id` is the alert's id.
@@ -303,7 +348,8 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Event::listen(Logout::class, function (Logout $event): void {
-            if (! $event->user instanceof User) {
+            // A self-deleted account logs out after its erasure: no new row with its IP.
+            if (! $event->user instanceof User || app(ErasureOrchestratorService::class)->isBeingErased($event->user)) {
                 return;
             }
 

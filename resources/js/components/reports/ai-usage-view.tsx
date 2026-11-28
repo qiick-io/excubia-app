@@ -1,7 +1,10 @@
+import { useNumberFormat } from '@/hooks/use-number-format';
 import { Link, useForm } from '@inertiajs/react';
 import { ShieldCheck, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CardTableScroll } from '@/components/layout/card-table-scroll';
+import { InfoHint } from '@/components/info-hint';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { StackedBarChart } from '@/components/reports/severity-chart';
 import {
@@ -75,6 +78,7 @@ export function AiUsageView({
     canManage: boolean;
 }) {
     const { t } = useTranslation();
+    const formatNumber = useNumberFormat();
 
     const rangeTexts = useRangeTexts(ai?.range ?? DEFAULT_TIME_RANGE);
     const zoom = useZoomToRange(slug, 'ai', MODELS_ID);
@@ -95,18 +99,17 @@ export function AiUsageView({
     }
 
     const approx = ai.isSampled ? '~' : '';
-    const count = (value: number): string =>
-        `${approx}${value.toLocaleString()}`;
+    const count = (value: number): string => `${approx}${formatNumber(value)}`;
     const money = (value: number | null): string =>
         value === null
             ? '—'
-            : value.toLocaleString(undefined, {
+            : formatNumber(value, {
                   style: 'currency',
                   currency: 'USD',
                   maximumFractionDigits: value !== 0 && value < 1 ? 4 : 2,
               });
     const ms = (value: number | null): string =>
-        value === null ? '—' : `${Math.round(value).toLocaleString()} ms`;
+        value === null ? '—' : `${formatNumber(Math.round(value))} ms`;
     const { totals } = ai;
     const { bucketText } = rangeTexts;
     const range = { bucket: rangeTexts.bucket, during: rangeTexts.during };
@@ -256,10 +259,16 @@ export function AiUsageView({
             <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
                 <Card className="xl:col-span-4">
                     <CardHeader className="pb-3">
-                        <CardTitle>{t('ai.tokens')}</CardTitle>
-                        <CardDescription>
-                            {t('ai.tokensDescription')}
-                        </CardDescription>
+                        <CardTitle className="flex items-center gap-1">
+                            {t('ai.tokens')}
+                            <InfoHint
+                                label={t('common.aboutTopic', {
+                                    topic: t('ai.tokens'),
+                                })}
+                            >
+                                {t('ai.tokensDescription')}
+                            </InfoHint>
+                        </CardTitle>
                     </CardHeader>
                     <CardContent>
                         <Table>
@@ -406,8 +415,14 @@ function BudgetCard({
     return (
         <Card className={className}>
             <CardHeader className="pb-3">
-                <CardTitle>{t('ai.month')}</CardTitle>
-                <CardDescription>{t('ai.monthDescription')}</CardDescription>
+                <CardTitle className="flex items-center gap-1">
+                    {t('ai.month')}
+                    <InfoHint
+                        label={t('common.aboutTopic', { topic: t('ai.month') })}
+                    >
+                        {t('ai.monthDescription')}
+                    </InfoHint>
+                </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
                 <div className="flex items-baseline justify-between gap-2">
@@ -546,7 +561,7 @@ function BreakdownCard<Row>({
                         {t('runtime.noData')}
                     </p>
                 ) : (
-                    <div className="max-h-80 overflow-auto">
+                    <CardTableScroll className="max-h-80">
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -583,7 +598,7 @@ function BreakdownCard<Row>({
                                 ))}
                             </TableBody>
                         </Table>
-                    </div>
+                    </CardTableScroll>
                 )}
                 {footer}
             </CardContent>

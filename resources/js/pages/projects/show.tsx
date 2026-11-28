@@ -7,7 +7,10 @@ import { PageLayout } from '@/components/layout/page-layout';
 import { AiUsageView } from '@/components/reports/ai-usage-view';
 import { AlertsView } from '@/components/reports/alerts-view';
 import type { AssigneeOption } from '@/components/reports/assignee-select';
-import { ExceptionsView } from '@/components/reports/exceptions-view';
+import {
+    ExceptionsView,
+    type ExceptionInbox,
+} from '@/components/reports/exceptions-view';
 import type { FindingFix } from '@/components/reports/fix-actions';
 import { LicensesView } from '@/components/reports/licenses-view';
 import { RuntimeView } from '@/components/reports/runtime-view';
@@ -27,7 +30,6 @@ import type {
     ExceptionGroupRow,
     ExceptionsOverview,
     HealthReportBody,
-    HealthReportSummary,
     IssueRow,
     LifecycleRow,
     LiveHealthCheck,
@@ -46,10 +48,17 @@ import type {
 } from '@/components/projects/project-tabs';
 import { ProjectTabs } from '@/components/projects/project-tabs';
 import { SystemProjectBadge } from '@/components/projects/system-project-badge';
+import type { DashboardHistory, RuntimeOverview } from '@/types/dashboard';
 import { OverviewView } from '@/components/projects/overview/overview-view';
+import type { OverviewDeploys } from '@/components/projects/overview/overview-view';
 import { FindingsView } from '@/components/projects/findings-view';
 import { PlanView } from '@/components/projects/plan-view';
 import { HistoryView } from '@/components/projects/history-view';
+import type {
+    HistoryChartPoint,
+    HistoryReport,
+} from '@/components/projects/history-view';
+import type { Paginated } from '@/types/admin';
 
 /**
  * Project page: an overview of the latest report (runtimes and their support, findings per
@@ -62,16 +71,22 @@ export default function ProjectShow({
     view,
     report,
     reports,
+    historyChart = [],
+    overviewDeploys = { count: 0, latest: null },
     findingFixes = {},
     issues = [],
     findings = [],
     canDismissFindings = false,
     health = null,
     liveHealth = [],
+    kpiHistory = {},
     range = DEFAULT_TIME_RANGE,
     runtime = null,
+    overviewRuntime = null,
     ai = null,
     exceptions = [],
+    exceptionInbox,
+    linkedException = null,
     exceptionsOverview = null,
     hasExceptions = false,
     schedule = [],
@@ -82,6 +97,7 @@ export default function ProjectShow({
     canManageExceptions = false,
     assignees = [],
     canRefreshReport = false,
+    isUpgradePlanMcpToolAvailable = false,
     viewCounts,
 }: {
     /** Open items behind the Exceptions and Findings tabs (#275), for the tab markers. */
@@ -94,9 +110,12 @@ export default function ProjectShow({
     alerts?: ProjectAlerts | null;
     canManageAlerts?: boolean;
     runtime?: RuntimeSummary | null;
+    overviewRuntime?: RuntimeOverview | null;
     /** AI usage and estimated cost (#129), on the AI tab only. */
     ai?: AiUsageSummary | null;
     exceptions?: ExceptionGroupRow[];
+    exceptionInbox?: ExceptionInbox;
+    linkedException?: ExceptionGroupRow | null;
     /** Exceptions of the overview's Application section (#250). */
     exceptionsOverview?: ExceptionsOverview | null;
     hasExceptions?: boolean;
@@ -107,6 +126,8 @@ export default function ProjectShow({
     deploys?: RuntimeDeploy[];
     canManageExceptions?: boolean;
     canRefreshReport?: boolean;
+    /** MCP serves `get-upgrade-plan` (#469), on the Plan tab only. */
+    isUpgradePlanMcpToolAvailable?: boolean;
     /** Ready command and prompt per finding, keyed by `checkId|subject|advisoryId` (#78). */
     findingFixes?: Record<string, FindingFix>;
     /** The findings that warn or fail, problems first, with their check group (#109). */
@@ -118,11 +139,14 @@ export default function ProjectShow({
     health?: ReportHealth | null;
     /** Minute-level health per check and server (#115), on the overview only. */
     liveHealth?: LiveHealthCheck[];
+    kpiHistory?: DashboardHistory;
     project: ProjectRow;
     /** The tab, from the URL (`/projects/{slug}` or `/projects/{slug}/{view}`). */
     view: ProjectView;
     report: HealthReportBody | null;
-    reports: HealthReportSummary[];
+    reports?: Paginated<HistoryReport>;
+    historyChart?: HistoryChartPoint[];
+    overviewDeploys?: OverviewDeploys;
 }) {
     const { t } = useTranslation();
 
@@ -197,12 +221,14 @@ export default function ProjectShow({
                     alerts={alerts}
                     canManage={canManageAlerts}
                 />
-            ) : view === 'exceptions' ? (
+            ) : view === 'exceptions' && exceptionInbox !== undefined ? (
                 <ExceptionsView
                     projectId={project.id}
                     slug={project.slug}
-                    groups={exceptions}
+                    inbox={exceptionInbox}
+                    linkedException={linkedException}
                     hasExceptions={hasExceptions}
+                    kpiHistory={kpiHistory.exceptions}
                     range={range}
                     deploys={deploys}
                     canManage={canManageExceptions}
@@ -223,9 +249,18 @@ export default function ProjectShow({
                     }
                 >
                     {view === 'history' ? (
-                        <HistoryView reports={reports} />
+                        reports && (
+                            <HistoryView
+                                reports={reports}
+                                chart={historyChart}
+                            />
+                        )
                     ) : view === 'runtime' ? (
-                        <RuntimeView runtime={runtime} slug={project.slug} />
+                        <RuntimeView
+                            runtime={runtime}
+                            slug={project.slug}
+                            kpiHistory={kpiHistory}
+                        />
                     ) : view === 'ai' ? (
                         <AiUsageView
                             projectId={project.id}
@@ -244,22 +279,25 @@ export default function ProjectShow({
                             }
                         />
                     ) : view === 'plan' ? (
-                        <PlanView report={report} />
+                        <PlanView
+                            projectName={project.name}
+                            latest={latest}
+                            report={report}
+                            isMcpToolAvailable={isUpgradePlanMcpToolAvailable}
+                        />
                     ) : view === 'licenses' ? (
                         <LicensesView licenses={health?.licenses ?? null} />
                     ) : (
                         <OverviewView
                             project={project}
                             latest={latest}
-                            previous={reports[1] ?? null}
-                            deploys={reports.filter(
-                                (summary) => summary.deployed_at !== null,
-                            )}
+                            kpiHistory={kpiHistory}
+                            deploys={overviewDeploys}
                             issues={issues}
                             health={health}
                             liveHealth={liveHealth}
                             fixes={findingFixes}
-                            runtime={runtime}
+                            runtime={overviewRuntime}
                             exceptions={exceptions}
                             exceptionsOverview={exceptionsOverview}
                             onRefresh={refreshReport}

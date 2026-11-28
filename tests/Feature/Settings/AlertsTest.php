@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\DeleteUserAction;
 use App\Actions\StorePushedReportAction;
 use App\Enums\RoleEnum;
 use App\Jobs\DeliverAlertJob;
@@ -16,6 +17,7 @@ use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -26,6 +28,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Qiick\Outbound\Contracts\HostResolver;
 use Qiick\Outbound\Delivery\DeliveryStatus;
 use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
+use Qiick\Outbound\Http\PinnedHttpClient;
 use Qiick\Outbound\Models\WebhookDelivery;
 use Qiick\Outbound\Models\WebhookDeliveryAttempt;
 use Qiick\Outbound\Models\WebhookEndpoint;
@@ -124,12 +127,11 @@ function integrationChannels(array $overrides = []): array
 }
 
 it('saves only validated values from the integrations settings and drops the rule rows saved before #166', function () {
-    // What settings() saved before #166: its rule keys with the rule arrays as values.
-    app(SettingsRepositoryService::class)->setMany([
-        'channels.slack.minimum_severity' => ['required', 'in:"info","low"'],
-        'event_severities' => ['nullable', 'array'],
-        'event_severities.*' => [[]],
-    ]);
+    // What settings() saved before #166: its rule keys with the rule arrays as values. The
+    // package refuses undeclared keys, so the old rows are written as they were stored then.
+    foreach (['channels.slack.minimum_severity' => ['required', 'in:"info","low"'], 'event_severities' => ['nullable', 'array'], 'event_severities.*' => [[]]] as $key => $value) {
+        Setting::query()->create(['scope' => 'instance', 'scope_id' => '', 'group' => 'app', 'key' => $key, 'value' => $value]);
+    }
 
     $this->actingAs(alertsManager())->put(route('project.integrations.update'), [
         'webhook_url' => 'https://hooks.example.com/excubia',
@@ -215,6 +217,26 @@ it('saves the integrations settings, keeps secrets write-only and validates them
 
     $this->actingAs(User::factory()->create()->assignRole(RoleEnum::Reader->value))
         ->get(route('project.integrations.edit'))->assertForbidden();
+});
+
+it('does not flash integration secrets into the session on validation failure', function () {
+    $manager = alertsManager();
+    $slackSecret = 'https://hooks.slack.com/services/T/B/FLASH-ME-'.Str::random(8);
+    $telegramSecret = '999001:FLASH-'.Str::random(12);
+    $webhookSecret = 'https://hooks.example.com/flash-'.Str::random(8);
+
+    $this->actingAs($manager)->put(route('project.integrations.update'), [
+        'webhook_url' => $webhookSecret,
+        'notifier_slack_webhook_url' => $slackSecret,
+        'notifier_telegram_bot_token' => $telegramSecret,
+        ...integrationChannels(['slack' => ['minimum_severity' => 'loud']]),
+    ])->assertSessionHasErrors();
+
+    $sessionPayload = json_encode(session()->all()) ?: '';
+
+    expect($sessionPayload)->not->toContain($slackSecret)
+        ->and($sessionPayload)->not->toContain($telegramSecret)
+        ->and($sessionPayload)->not->toContain($webhookSecret);
 });
 
 it('generates the webhook signing secret, shows it once and rotates it with a grace period', function () {
@@ -367,7 +389,7 @@ it('signs webhook deliveries and records the outcome', function () {
     configureAlertChannels(['webhook_url' => 'https://93.184.216.34/excubia']);
     $secret = app(WebhookSecretResolver::class)->signingSetFor(WebhookEndpoint::query()->sole())->secrets();
     $captured = null;
-    bindPinnedAlertClient(app(RemoteUrlGuard::class), function (Request $request) use (&$captured) {
+    bindPinnedAlertClient(app(HostResolver::class), function (Request $request) use (&$captured) {
         $captured = $request;
 
         return Http::response('', 204);
@@ -399,7 +421,7 @@ it('signs webhook deliveries and records the outcome', function () {
 
 it('refuses deliveries to private addresses', function (string $url) {
     configureAlertChannels(['webhook_url' => $url]);
-    bindPinnedAlertClient(app(RemoteUrlGuard::class), static fn () => Http::response('', 204));
+    bindPinnedAlertClient(app(HostResolver::class), static fn () => Http::response('', 204));
 
     app(AlertWebhookService::class)->send(['id' => (string) Str::uuid(), 'event' => 'ping']);
     runAlertWebhooks();
@@ -422,7 +444,7 @@ it('refuses deliveries to private addresses', function (string $url) {
 
 it('never quotes the delivery URL in a transport error, so channel secrets stay out of the records (#51)', function () {
     configureAlertChannels(['webhook_url' => 'https://93.184.216.34/hook?key=url-secret-value']);
-    bindPinnedAlertClient(app(RemoteUrlGuard::class), static fn () => throw new ConnectionException('cURL error 28: timed out for https://93.184.216.34/hook?key=url-secret-value'));
+    bindPinnedAlertClient(app(HostResolver::class), static fn () => throw new ConnectionException('cURL error 28: timed out for https://93.184.216.34/hook?key=url-secret-value'));
 
     app(AlertWebhookService::class)->send(['id' => (string) Str::uuid(), 'event' => 'ping']);
     runAlertWebhooks();
@@ -485,4 +507,56 @@ it('shows a webhook the package disabled and turns it back on', function () {
 
     expect($endpoint->fresh()->is_active)->toBeTrue()
         ->and(app(AlertWebhookService::class)->isReady())->toBeTrue();
+});
+
+it('escapes Slack mrkdwn control sequences in the alert text', function () {
+    // #477: pushed report text could add `<!channel>` mentions and disguised links.
+    configureAlertChannels();
+    $captured = null;
+    bindPinnedAlertClient(app(HostResolver::class), function (Request $request) use (&$captured) {
+        $captured = $request;
+
+        return Http::response('ok', 200);
+    });
+
+    (new DeliverAlertJob(DeliverAlertJob::SLACK, ['id' => (string) Str::uuid(), 'event' => 'finding.new', 'severity' => 'high', 'project' => null], 'Known vulnerability <!channel> <https://phishing.example|Open in Excubia> & more'))
+        ->handle(app(SettingsRepositoryService::class), app(PinnedHttpClient::class));
+
+    expect(json_decode((string) $captured?->body(), true)['text'] ?? null)
+        ->toBe('Known vulnerability &lt;!channel&gt; &lt;https://phishing.example|Open in Excubia&gt; &amp; more');
+});
+
+it('names the assignee as the subject of a webhook delivery, and erasing them cancels it and drops its body', function () {
+    configureAlertChannels(['webhook_url' => 'https://93.184.216.34/excubia']);
+    User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $assignee = User::factory()->create();
+
+    app(AlertWebhookService::class)->send(['id' => (string) Str::uuid(), 'event' => 'finding.new', 'data' => ['assignee' => $assignee->name]], $assignee->public_id);
+    $delivery = WebhookDelivery::query()->sole();
+
+    expect($delivery->subject_public_id)->toBe($assignee->public_id)
+        ->and($delivery->status)->toBe(DeliveryStatus::Pending);
+
+    app(DeleteUserAction::class)->execute($assignee);
+    $delivery->refresh();
+
+    expect($delivery->status)->toBe(DeliveryStatus::Cancelled)
+        ->and($delivery->subject_public_id)->toBeNull()
+        ->and($delivery->getRawOriginal('payload'))->toBeNull();
+});
+
+it('leaves the name and id of an assignee who was erased in between out of a new delivery', function () {
+    configureAlertChannels(['webhook_url' => 'https://93.184.216.34/excubia']);
+    User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $assignee = User::factory()->create();
+    $name = $assignee->name;
+    // The report read the assignee before the erasure; it stores its alert after.
+    app(DeleteUserAction::class)->execute($assignee);
+
+    app(AlertWebhookService::class)->send(['id' => (string) Str::uuid(), 'event' => 'finding.new', 'data' => (object) ['assignee' => $name, 'subject' => 'vendor/package']], $assignee->public_id);
+    $delivery = WebhookDelivery::query()->sole();
+
+    expect($delivery->subject_public_id)->toBeNull()
+        ->and(Crypt::decryptString((string) $delivery->getRawOriginal('payload')))->not->toContain($name)
+        ->and(Crypt::decryptString((string) $delivery->getRawOriginal('payload')))->toContain('vendor/package');
 });

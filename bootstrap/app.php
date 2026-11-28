@@ -1,11 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
+use App\Http\Middleware\EnforceAbsoluteSessionLifetimeMiddleware;
 use App\Http\Middleware\EnsureUserIsActiveMiddleware;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\PreventSensitiveResponseCachingMiddleware;
 use App\Http\Middleware\RecordIngestRejectionMiddleware;
-use App\Http\Middleware\SecurityHeadersMiddleware;
-use App\Http\Middleware\SetLocaleMiddleware;
 use App\Http\Responses\ErrorPageResponse;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -13,7 +15,13 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Validation\ValidationException;
+use Qiick\Access\ExclusiveSuperAdminException;
 use Qiick\Access\Http\EnsureTwoFactorIsEnabled;
+use Qiick\HttpBasics\Locale\SetLocaleMiddleware;
+use Qiick\HttpBasics\RequestId\AssignRequestIdMiddleware;
+use Qiick\HttpBasics\Security\SetSecurityHeadersMiddleware;
 use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -30,6 +38,9 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Apply the cache policy even to errors rendered outside the web group.
+        $middleware->prepend(PreventSensitiveResponseCachingMiddleware::class);
+
         // Pushed reports are stored as sent, so their strings are neither trimmed nor nulled.
         $middleware->trimStrings(except: [fn (Request $request) => $request->is('api/*')]);
         $middleware->convertEmptyStringsToNull(except: [fn (Request $request) => $request->is('api/*')]);
@@ -38,13 +49,20 @@ return Application::configure(basePath: dirname(__DIR__))
         // recorder, so its 429s were never counted (#244). Rate-limited pushes still cost one
         // counter upsert per endpoint, status, reason and hour, never a row per request.
         $middleware->prependToPriorityList(ThrottleRequests::class, RecordIngestRejectionMiddleware::class);
+        $middleware->appendToPriorityList(StartSession::class, EnforceAbsoluteSessionLifetimeMiddleware::class);
 
         // Health probes answer in maintenance too, so a platform (Laravel Cloud, Docker) does not
         // mark a deploy failed or restart a container that is down on purpose.
         $middleware->preventRequestsDuringMaintenance(except: ['health/live', 'health/ready']);
 
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'locale', 'accessibility_high_contrast', 'accessibility_reduce_motion', 'table_density_compact']);
-        $middleware->web(prepend: [SecurityHeadersMiddleware::class], append: [
+        // qiick/laravel-http-basics: the request id outermost, so every response carries
+        // X-Request-Id (401, 404, maintenance); the security headers on every response, the full
+        // set on web pages and the baseline on the API and MCP.
+        $middleware->prepend([AssignRequestIdMiddleware::class, SetSecurityHeadersMiddleware::class]);
+        $middleware->api(append: [SetLocaleMiddleware::class]);
+        $middleware->web(append: [
+            EnforceAbsoluteSessionLifetimeMiddleware::class,
             EnsureUserIsActiveMiddleware::class,
             SetLocaleMiddleware::class,
             EnsureTwoFactorIsEnabled::class,
@@ -55,10 +73,25 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Never flashed back as old input on a validation error (the session is not encrypted).
-        $exceptions->dontFlash(['current_password', 'password', 'password_confirmation', 'setup_token']);
+        $exceptions->dontFlash([
+            'current_password',
+            'password',
+            'password_confirmation',
+            'setup_token',
+            // Settings secrets (OIDC, Slack, Telegram) and the alert webhook URL.
+            'oidc_client_secret',
+            'notifier_slack_webhook_url',
+            'notifier_telegram_bot_token',
+            'webhook_url',
+        ]);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->is('mcp') || $request->expectsJson(),
         );
+        // Role writes route through ExclusiveSuperAdmin::write(); a refusal (a race past the form
+        // checks, or a promotion by an actor who may not manage super-admins) is a form error.
+        $exceptions->map(ExclusiveSuperAdminException::class, fn (): ValidationException => ValidationException::withMessages([
+            'roles' => __('This role change is refused: super-admin stands alone, and only a super-admin may make someone one.'),
+        ]));
         // The qiick 403 / 404 / 500 / 503 pages for browser requests (#423).
         $exceptions->respond(fn (Response $response, Throwable $exception, Request $request): Response => ErrorPageResponse::from($response, $request));
     })->create();

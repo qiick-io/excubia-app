@@ -12,11 +12,11 @@ import {
     Card,
     CardAction,
     CardContent,
-    CardDescription,
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
+import { useNumberFormat } from '@/hooks/use-number-format';
 import {
     Table,
     TableBody,
@@ -109,6 +109,7 @@ export function InfrastructureCard({
     className?: string;
 }) {
     const { t } = useTranslation();
+    const formatNumber = useNumberFormat();
     const infrastructure = health.infrastructure;
     const database = infrastructure.database;
     const diskStatus = statusOf(health, 'laravel-disk-space');
@@ -116,8 +117,8 @@ export function InfrastructureCard({
     const redisLabels = infrastructure.redis.map((redis) =>
         t('health.infrastructure.redisValue', {
             connection: redis.connection,
-            used: redis.usedMb.toLocaleString(),
-            max: redis.maxMb === null ? '∞' : redis.maxMb.toLocaleString(),
+            used: formatNumber(redis.usedMb),
+            max: redis.maxMb === null ? '∞' : formatNumber(redis.maxMb),
         }),
     );
     const backupLabels = infrastructure.backups.map((backup) =>
@@ -150,7 +151,9 @@ export function InfrastructureCard({
                         />
                         <span className="tabular-nums">
                             {t('details.percent', {
-                                value: infrastructure.diskUsedPercent,
+                                value: formatNumber(
+                                    infrastructure.diskUsedPercent,
+                                ),
                             })}
                         </span>
                     </div>
@@ -167,7 +170,7 @@ export function InfrastructureCard({
                             <span className="tabular-nums">
                                 {t('health.infrastructure.databaseValue', {
                                     size: t('details.megabytes', {
-                                        value: database.sizeMb.toLocaleString(),
+                                        value: formatNumber(database.sizeMb),
                                     }),
                                     connection: database.connection,
                                 })}
@@ -183,7 +186,7 @@ export function InfrastructureCard({
                             label: table.table,
                             value: table.sizeMb,
                             valueLabel: t('details.megabytes', {
-                                value: table.sizeMb.toLocaleString(),
+                                value: formatNumber(table.sizeMb),
                             }),
                         }))}
                     />
@@ -256,9 +259,6 @@ export function InfrastructureCard({
         <Card className={className}>
             <CardHeader className="pb-3">
                 <CardTitle>{t('health.infrastructure.title')}</CardTitle>
-                <CardDescription>
-                    {t('health.infrastructure.description')}
-                </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
                 {ranMetrics.length > 0 ? (
@@ -348,9 +348,6 @@ export function DependenciesCard({
         <Card className={className}>
             <CardHeader className="pb-3">
                 <CardTitle>{t('health.dependencies.title')}</CardTitle>
-                <CardDescription>
-                    {t('health.dependencies.description')}
-                </CardDescription>
                 {licenses ? (
                     <CardAction>
                         <Button variant="outline" size="sm" asChild>

@@ -1,5 +1,6 @@
 import type { FindingFix } from '@/components/reports/fix-actions';
 import type { FlaggedLicense, RuntimeName, Severity } from '@/types';
+import type { RuntimeSummary } from '@/types/projects';
 
 /**
  * Props of the dashboard page (`pages/dashboard.tsx`) and its cards in `components/dashboard/`:
@@ -7,6 +8,21 @@ import type { FlaggedLicense, RuntimeName, Severity } from '@/types';
  */
 export type TrendPoint = { date: string } & Record<Severity, number>;
 type ProjectRef = { slug: string; name: string };
+
+/** Daily values oldest first. Null means the source has no observation for that date. */
+export type KpiHistory = {
+    values: (number | null)[];
+    previous?: number | null;
+};
+
+/** Scope-specific history sent to the dashboard and project tabs. */
+export type DashboardHistory = {
+    findings?: KpiHistory;
+    checks?: KpiHistory;
+    exceptions?: KpiHistory & { current: number };
+    requests?: KpiHistory;
+    latency?: KpiHistory;
+};
 
 export type TopIssue = {
     key: string;
@@ -76,7 +92,7 @@ export type Overview = {
     runtime: {
         requests: number;
         errors: number;
-        previousRequests: number;
+        previousRequests: number | null;
     } | null;
     exceptions: {
         open: number;
@@ -100,3 +116,8 @@ export type AssignedRow = {
     exceptions: number;
     findings: number;
 };
+/** Runtime data read by the project's Overview cards. */
+export type RuntimeOverview = Pick<
+    RuntimeSummary,
+    'range' | 'hours' | 'isSampled' | 'jobTimeline'
+> & { requests: Omit<RuntimeSummary['requests'], 'timeline'> };

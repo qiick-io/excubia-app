@@ -1,6 +1,8 @@
+import { useNumberFormat } from '@/hooks/use-number-format';
 import { Gauge, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CardTableScroll } from '@/components/layout/card-table-scroll';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import {
     StackedBarChart,
@@ -17,7 +19,8 @@ import {
     ChartRowsLink,
     deployMarkers,
 } from '@/components/reports/time-range-picker';
-import { StatCard } from '@/components/stat-card';
+import { RuntimeKpis } from '@/components/reports/runtime-kpis';
+import type { DashboardHistory } from '@/types/dashboard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -86,11 +89,14 @@ type Formatters = {
 export function RuntimeView({
     runtime,
     slug,
+    kpiHistory,
 }: {
     runtime: RuntimeSummary | null;
     slug: string;
+    kpiHistory: DashboardHistory;
 }) {
     const { t } = useTranslation();
+    const formatNumber = useNumberFormat();
 
     const rangeTexts = useRangeTexts(runtime?.range ?? DEFAULT_TIME_RANGE);
     const zoom = useZoomToRange(slug, 'runtime', ROUTES_ID);
@@ -110,19 +116,17 @@ export function RuntimeView({
 
     const approx = runtime.isSampled ? '~' : '';
     const format: Formatters = {
-        count: (value) => `${approx}${value.toLocaleString()}`,
+        count: (value) => `${approx}${formatNumber(value)}`,
         ms: (value) =>
-            value === null ? '—' : `${Math.round(value).toLocaleString()} ms`,
+            value === null ? '—' : `${formatNumber(Math.round(value))} ms`,
         number: (value, digits = 1) =>
             value === null
                 ? '—'
-                : value.toLocaleString(undefined, {
+                : formatNumber(value, {
                       maximumFractionDigits: digits,
                   }),
     };
     const { requests } = runtime;
-    const errorRate =
-        requests.count > 0 ? (requests.errors / requests.count) * 100 : 0;
     const { bucketText } = rangeTexts;
     const range = { bucket: rangeTexts.bucket, during: rangeTexts.during };
     const statusTotals = requests.timeline.reduce(
@@ -152,45 +156,14 @@ export function RuntimeView({
                 </Alert>
             ) : null}
 
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-12">
-                <StatCard
-                    className="xl:col-span-3"
-                    label={t('runtime.requests')}
-                    value={format.count(requests.count)}
-                    headline={rangeTexts.headline}
-                    context={[
-                        `${t('runtime.statusOk')} ${format.count(statusTotals.ok)} · ${t('runtime.statusClientErrors')} ${format.count(statusTotals.clientErrors)} · ${t('runtime.statusServerErrors')} ${format.count(statusTotals.serverErrors)}`,
-                        runtime.isSampled ? t('runtime.sampled') : null,
-                    ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                />
-                <StatCard
-                    className="xl:col-span-3"
-                    label={t('runtime.errors')}
-                    value={format.count(requests.errors)}
-                    headline={t('runtime.errorRate', {
-                        rate: errorRate.toFixed(errorRate < 1 ? 2 : 1),
-                    })}
-                />
-                <StatCard
-                    className="xl:col-span-3"
-                    label={t('runtime.averageResponse')}
-                    value={format.ms(requests.averageMs)}
-                    headline={t('runtime.allRoutes')}
-                    context={
-                        requests.p50 === null
-                            ? undefined
-                            : `p50 ${format.ms(requests.p50)} · p95 ${format.ms(requests.p95)} · p99 ${format.ms(requests.p99)}`
-                    }
-                />
-                <StatCard
-                    className="xl:col-span-3"
-                    label={t('runtime.slowestResponse')}
-                    value={format.ms(requests.maxMs)}
-                    headline={t('runtime.allRoutes')}
-                />
-            </section>
+            <RuntimeKpis
+                runtime={runtime}
+                history={kpiHistory}
+                rangeLabel={rangeTexts.headline}
+                formatCount={format.count}
+                formatNumber={formatNumber}
+                formatMs={format.ms}
+            />
 
             <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                 <Card>
@@ -1252,7 +1225,7 @@ function RuntimeCard<Row extends Record<string, unknown>>({
                 ) : (
                     <>
                         {summary}
-                        <div className="max-h-80 overflow-auto">
+                        <CardTableScroll className="max-h-80">
                             <Table>
                                 <TableHeader>
                                     <TableRow>
@@ -1292,7 +1265,7 @@ function RuntimeCard<Row extends Record<string, unknown>>({
                                     ))}
                                 </TableBody>
                             </Table>
-                        </div>
+                        </CardTableScroll>
                     </>
                 )}
             </CardContent>
@@ -1377,7 +1350,7 @@ function LogLevelsCard({
                                 })}
                             />
                         </div>
-                        <div className="max-h-80 overflow-auto">
+                        <CardTableScroll className="max-h-80">
                             <Table>
                                 <TableHeader>
                                     <TableRow>
@@ -1412,7 +1385,7 @@ function LogLevelsCard({
                                     ))}
                                 </TableBody>
                             </Table>
-                        </div>
+                        </CardTableScroll>
                     </>
                 )}
             </CardContent>
@@ -1448,9 +1421,6 @@ function ServersCard({
         <Card>
             <CardHeader className="pb-3">
                 <CardTitle>{t('runtime.servers')}</CardTitle>
-                <CardDescription>
-                    {t('runtime.serversDescription')}
-                </CardDescription>
             </CardHeader>
             <CardContent>
                 {servers.length === 0 ? (

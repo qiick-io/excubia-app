@@ -17,9 +17,9 @@ The threat model, data flows, retention and who can see what are in [`docs/SECUR
 
 Please do not open a public issue. Use GitHub's private vulnerability reporting ("Report a vulnerability" on the Security tab of `qiick-io/excubia-app`). We aim to acknowledge reports within 72 hours.
 
-Excubia App has no telemetry. Only package names and versions leave the server, through `qiick/excubia-core`. Reports showing otherwise are treated as critical.
+Excubia App has no telemetry. Unsolicited telemetry is treated as critical. The [security model](docs/SECURITY-MODEL.md) describes outbound requests, including dependency checks and the [password breach lookup](docs/privacy.md#local-passwords).
 
-The optional AI assistant is the one exception, and it is off by default (`EXCUBIA_AI_ENABLED=false`). When you turn it on, its read-only tools send data to the AI provider in `config/ai.php` (Ollama on the same network by default):
+The optional AI assistant is off by default (`EXCUBIA_AI_ENABLED=false`). When you turn it on, its read-only tools send data to the AI provider in `config/ai.php` (Ollama on the same network by default):
 
 - project names and slugs;
 - report summaries;
@@ -28,3 +28,20 @@ The optional AI assistant is the one exception, and it is off by default (`EXCUB
 - the questions users type.
 
 Push tokens, user data and file paths are never sent. A cloud provider is an explicit choice of the operator.
+
+## Dependency remediation
+
+The maintainer triages advisories from Dependabot, dependency audits and upstream notices within five business days. Remediation targets start when an advisory is found to affect a supported version. Start with the upstream severity and raise the priority when the affected code is reachable in a supported deployment, exposes sensitive data or is being exploited.
+
+| Risk                           | Remediation target                                              |
+| ------------------------------ | --------------------------------------------------------------- |
+| Critical or actively exploited | Mitigate within 72 hours and remediate within 14 calendar days. |
+| High                           | Remediate within 30 calendar days.                              |
+| Moderate                       | Remediate within 60 calendar days.                              |
+| Low                            | Remediate within 120 calendar days or in the next release.      |
+
+Remediate by upgrading, replacing or removing the affected component. If a fix cannot ship within the target, record the mitigation, owner, reason and next review date in the advisory or its tracking issue.
+
+Review the weekly Dependabot updates for Composer, npm, Docker and GitHub Actions. Apply compatible patch and minor updates within 120 calendar days and review available major upgrades and upstream support deadlines at least quarterly.
+
+At release verification, run `composer audit --locked` and `npm audit --omit=dev` against the release candidate and review the open Dependabot alerts. Confirm that each applicable advisory has a fix or a tracked mitigation with an owner and review date.

@@ -1,3 +1,4 @@
+import { useNumberFormat } from "@/hooks/use-number-format";
 import type { ColumnDef } from "@tanstack/react-table";
 import { router } from "@inertiajs/react";
 import {
@@ -10,39 +11,34 @@ import {
     UserCheck,
 } from "lucide-react";
 import type { RowSelectionState } from "@tanstack/react-table";
-import { useMemo, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
     DataTable,
     DataTableRowActions,
     dataTableSelectColumn,
+    type DataTableSort,
 } from "@/components/admin/data-table";
 import { DataTableToolbar } from "@/components/admin/data-table-toolbar";
 import { PageEmptyState } from "@/components/admin/page-empty-state";
 import { EmptyStatus } from "@/components/empty-status";
 import { InboxSavedViews } from "@/components/inbox-list";
+import { OpenExceptionsKpi } from "@/components/dashboard/kpi-history";
+import type { DashboardHistory } from "@/types/dashboard";
 import type { InboxSavedView } from "@/components/inbox-list";
 import { PageLayout } from "@/components/layout/page-layout";
 import { useDrawerDeepLink } from "@/hooks/use-drawer-deep-link";
+import { useDebouncedServerSearch } from "@/hooks/use-debounced-server-search";
 import { useListShortcuts } from "@/hooks/use-list-shortcuts";
-import {
-    getQueryParam,
-    locationPageUrl,
-    patchLocationQuery,
-} from "@/lib/admin-query-params";
-import { isFirstSeenWithinLastDay, savedViewHref } from "@/lib/inbox-views";
+import { locationPageUrl } from "@/lib/admin-query-params";
+import { savedViewHref } from "@/lib/inbox-views";
 import {
     AssignedToMeToggle,
     AssigneeFacetFilter,
     AssigneeRowActions,
     AssigneeSelect,
     assigneeColumn,
-    isAssignedToMeLinked,
-    matchesAssigneeFilter,
     saveAssignee,
-    sortByAssignee,
-    useAssigneeFilter,
-    useAssigneeSort,
     useCurrentUserId,
     type AssigneeOption,
 } from "@/components/reports/assignee-select";
@@ -71,6 +67,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import projectsRoutes from "@/routes/projects";
 import type { ExceptionGroupRow, RuntimeDeploy, TimeRange } from "@/types";
+import type { Paginated } from "@/types/admin";
 import { useDateFormat } from "@/lib/date-format";
 import { DrawerCloseButton } from "@/components/drawer-close-button";
 
@@ -79,21 +76,18 @@ const EXCEPTIONS_GUIDE_URL =
 
 type StatusFilter = ExceptionGroupRow["status"] | "all";
 
-const STATUS_FILTERS: readonly StatusFilter[] = [
-    "open",
-    "resolved",
-    "ignored",
-    "all",
-];
-
-/** The status filter from `?status=`, open by default. */
-function statusFromUrl(): StatusFilter {
-    const value = getQueryParam(locationPageUrl(), "status");
-
-    return STATUS_FILTERS.includes(value as StatusFilter)
-        ? (value as StatusFilter)
-        : "open";
-}
+export type ExceptionInbox = {
+    groups: Paginated<ExceptionGroupRow>;
+    filters: {
+        status: StatusFilter;
+        search: string;
+        isMine: boolean;
+        assignees: string[];
+        isNewOnly: boolean;
+        direction: DataTableSort["direction"] | null;
+    };
+    counts: { all: number; open: number; mine: number; new: number };
+};
 
 const STATUS_VARIANTS = {
     open: "destructive",
@@ -107,14 +101,16 @@ const STATUS_VARIANTS = {
  * assignee / assigned-to-me / time range (#113) behind the collapsible Filters control when the
  * row does not fit. The table pins the exception column (and select) left and actions right. A
  * detail drawer shows the assignee (#254), occurrences over the range, the stack and the actions
- * (resolve, ignore, reopen, copy a fix prompt). "Assigned to me" narrows the list; the assignee
- * column sorts and facets, and each row can be assigned from its actions (#332).
+ * (resolve, ignore, reopen, copy a fix prompt). Filters are server-driven (#564 family); each row
+ * can be assigned from its actions (#332).
  */
 export function ExceptionsView({
     projectId,
     slug,
-    groups,
+    inbox,
+    linkedException,
     hasExceptions,
+    kpiHistory,
     range,
     deploys,
     canManage,
@@ -122,9 +118,11 @@ export function ExceptionsView({
 }: {
     projectId: number;
     slug: string;
-    groups: ExceptionGroupRow[];
+    inbox: ExceptionInbox;
+    linkedException: ExceptionGroupRow | null;
     /** Whether the project has groups at all, also outside the range. */
     hasExceptions: boolean;
+    kpiHistory?: DashboardHistory["exceptions"];
     range: TimeRange;
     deploys: RuntimeDeploy[];
     canManage: boolean;
@@ -132,20 +130,23 @@ export function ExceptionsView({
     assignees?: AssigneeOption[];
 }) {
     const { t } = useTranslation();
+    const formatNumber = useNumberFormat();
     const dates = useDateFormat();
     const rangeTexts = useRangeTexts(range);
     const zoom = useZoomToRange(slug, "exceptions");
-    const [search, setSearch] = useState("");
-    const [status, setStatusFilter] = useState<StatusFilter>(statusFromUrl);
+    const { filters, counts } = inbox;
+    const groups = inbox.groups.data;
+    const { status, isMine, isNewOnly, assignees: assigneeFilter } = filters;
+    const [search, setSearch] = useState(filters.search);
     const currentUserId = useCurrentUserId();
-    const [isMine, setIsMineFilter] = useState(isAssignedToMeLinked);
-    const [assigneeFilter, setAssigneeFilter] = useAssigneeFilter();
-    const [sort, setSort] = useAssigneeSort();
-    const [isNewOnly, setIsNewOnly] = useState(
-        () => getQueryParam(locationPageUrl(), "new") === "24h",
-    );
+    const sort: DataTableSort | undefined =
+        filters.direction === null
+            ? undefined
+            : { id: "assignee", direction: filters.direction };
     const [selectedId, setSelectedId] = useState<number | null>(null);
-    const selected = groups.find((group) => group.id === selectedId) ?? null;
+    const selected =
+        groups.find((group) => group.id === selectedId) ??
+        (linkedException?.id === selectedId ? linkedException : null);
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
     const selectedIds = Object.keys(rowSelection)
         .filter((id) => rowSelection[id])
@@ -156,49 +157,58 @@ export function ExceptionsView({
         onEdit: (id) => setSelectedId(Number(id)),
     });
 
-    // The filters live in the URL, so a saved view is a link and a view can be shared.
-    const setStatus = (value: StatusFilter): void => {
-        setStatusFilter(value);
-        patchLocationQuery({ status: value === "open" ? null : value });
-    };
-    const setIsMine = (value: boolean): void => {
-        setIsMineFilter(value);
-        patchLocationQuery({ assigned: value ? "me" : null });
-    };
-    const clearNewOnly = (): void => {
-        setIsNewOnly(false);
-        patchLocationQuery({ new: null });
-    };
+    const pendingFilterVisit = useRef<URL | null>(null);
+    const visitFilters = useCallback(
+        (overrides: Record<string, string | null>) => {
+            // The address changes after Inertia responds. Carry in-flight filters into the
+            // next visit so the search debounce cannot bring cleared filters back.
+            const url = new URL(
+                pendingFilterVisit.current?.href ?? locationPageUrl(),
+                window.location.origin,
+            );
+            url.searchParams.delete("page");
 
-    const filtered = useMemo(() => {
-        const needle = search.trim().toLowerCase();
-        const matching = groups.filter(
-            (group) =>
-                (status === "all" || group.status === status) &&
-                (!isMine || group.assignee?.id === currentUserId) &&
-                matchesAssigneeFilter(group.assignee, assigneeFilter) &&
-                (!isNewOnly || isFirstSeenWithinLastDay(group.first_seen_at)) &&
-                (needle === "" ||
-                    `${group.class} ${group.message} ${group.context.name}`
-                        .toLowerCase()
-                        .includes(needle)),
-        );
+            for (const [key, value] of Object.entries(overrides)) {
+                if (value === null || value === "") {
+                    url.searchParams.delete(key);
+                } else {
+                    url.searchParams.set(key, value);
+                }
+            }
 
-        return sortByAssignee(matching, sort, (group) => group.assignee);
-    }, [
-        groups,
-        search,
-        status,
-        isMine,
-        assigneeFilter,
-        isNewOnly,
-        currentUserId,
-        sort,
-    ]);
+            if (url.href === pendingFilterVisit.current?.href) {
+                return;
+            }
+
+            pendingFilterVisit.current = url;
+            router.get(
+                url.pathname + url.search,
+                {},
+                {
+                    only: ["exceptionInbox", "linkedException"],
+                    preserveScroll: true,
+                    preserveState: true,
+                    replace: true,
+                    onSuccess: () => setRowSelection({}),
+                    onFinish: () => {
+                        if (pendingFilterVisit.current === url) {
+                            pendingFilterVisit.current = null;
+                        }
+                    },
+                },
+            );
+        },
+        [],
+    );
+    const visitSearch = useCallback(
+        (value: string) => visitFilters({ search: value }),
+        [visitFilters],
+    );
+    useDebouncedServerSearch(search.trim(), filters.search, visitSearch);
 
     // Keyboard triage (#277): j / k, Enter, x, e resolve, a assign to me.
     const listShortcuts = useListShortcuts({
-        rows: filtered,
+        rows: groups,
         getRowId: (group) => String(group.id),
         isEnabled: selected === null,
         onOpen: (group) => {
@@ -248,7 +258,7 @@ export function ExceptionsView({
         <TimeRangePicker slug={slug} view="exceptions" range={range} />
     );
 
-    if (groups.length === 0) {
+    if (counts.all === 0 && selected === null) {
         return (
             <PageLayout filtersRight={hasExceptions ? picker : undefined}>
                 {hasExceptions ? (
@@ -279,29 +289,24 @@ export function ExceptionsView({
         isNewOnly ||
         assigneeFilter.length > 0;
 
-    const openGroups = groups.filter((group) => group.status === "open");
     const savedViews: InboxSavedView[] = [
         {
             id: "unresolved",
             label: t("exceptions.views.unresolved"),
             href: savedViewHref({}),
-            count: openGroups.length,
+            count: counts.open,
         },
         {
             id: "mine",
             label: t("exceptions.views.mine"),
             href: savedViewHref({ assigned: "me" }),
-            count: openGroups.filter(
-                (group) => group.assignee?.id === currentUserId,
-            ).length,
+            count: counts.mine,
         },
         {
             id: "new",
             label: t("exceptions.views.new"),
             href: savedViewHref({ new: "24h" }),
-            count: openGroups.filter((group) =>
-                isFirstSeenWithinLastDay(group.first_seen_at),
-            ).length,
+            count: counts.new,
         },
     ];
     const activeSavedViewId =
@@ -393,9 +398,7 @@ export function ExceptionsView({
         {
             id: "exception",
             header: t("exceptions.exception"),
-            meta: {
-                cellClassName: "max-w-[32rem]",
-            },
+            meta: { cellClassName: "max-w-[32rem]" },
             cell: ({ row }) => {
                 const group = row.original;
 
@@ -453,7 +456,7 @@ export function ExceptionsView({
             cell: ({ row }) => {
                 const group = row.original;
 
-                return <>{(group.range_count ?? 0).toLocaleString()}</>;
+                return <>{formatNumber(group.range_count ?? 0)}</>;
             },
         },
         {
@@ -466,7 +469,7 @@ export function ExceptionsView({
             cell: ({ row }) => {
                 const group = row.original;
 
-                return <>{group.count.toLocaleString()}</>;
+                return <>{formatNumber(group.count)}</>;
             },
         },
         assigneeColumn<ExceptionGroupRow>(
@@ -548,6 +551,7 @@ export function ExceptionsView({
     return (
         <Drawer
             direction="right"
+            autoFocus
             open={selected !== null}
             onOpenChange={(open) => {
                 if (!open) {
@@ -578,7 +582,10 @@ export function ExceptionsView({
                                 value={status}
                                 onValueChange={(value) => {
                                     if (value) {
-                                        setStatus(value as StatusFilter);
+                                        visitFilters({
+                                            status:
+                                                value === "open" ? null : value,
+                                        });
                                     }
                                 }}
                                 aria-label={t("exceptions.statusFilter")}
@@ -605,7 +612,11 @@ export function ExceptionsView({
                             <>
                                 <AssignedToMeToggle
                                     isPressed={isMine}
-                                    onPressedChange={setIsMine}
+                                    onPressedChange={(value) =>
+                                        visitFilters({
+                                            assigned: value ? "me" : null,
+                                        })
+                                    }
                                 />
                                 <AssigneeFacetFilter
                                     options={assignees}
@@ -613,7 +624,11 @@ export function ExceptionsView({
                                         (group) => group.assignee,
                                     )}
                                     selectedValues={assigneeFilter}
-                                    onSelectedValuesChange={setAssigneeFilter}
+                                    onSelectedValuesChange={(values) =>
+                                        visitFilters({
+                                            assignee: values.join(","),
+                                        })
+                                    }
                                 />
                                 {picker}
                             </>
@@ -627,7 +642,16 @@ export function ExceptionsView({
                     />
                 }
             >
-                {filtered.length === 0 ? (
+                {kpiHistory && (
+                    <OpenExceptionsKpi
+                        history={kpiHistory}
+                        className="mb-4 max-w-sm"
+                        secondary={t(
+                            "dashboard.telemetry.openExceptionsContext",
+                        )}
+                    />
+                )}
+                {inbox.groups.total === 0 ? (
                     <PageEmptyState
                         icon={SearchX}
                         title={
@@ -642,10 +666,13 @@ export function ExceptionsView({
                                     type="button"
                                     onClick={() => {
                                         setSearch("");
-                                        setIsMine(false);
-                                        setAssigneeFilter([]);
-                                        clearNewOnly();
-                                        setStatus("all");
+                                        visitFilters({
+                                            search: null,
+                                            assigned: null,
+                                            assignee: null,
+                                            new: null,
+                                            status: "all",
+                                        });
                                     }}
                                 >
                                     {t("common.clearFilters")}
@@ -656,10 +683,16 @@ export function ExceptionsView({
                 ) : (
                     <DataTable
                         columns={exceptionColumns}
-                        data={filtered}
+                        data={groups}
+                        pagination={inbox.groups}
                         getRowId={(group) => String(group.id)}
                         sort={sort}
-                        onSortChange={setSort}
+                        onSortChange={(nextSort) =>
+                            visitFilters({
+                                sort: nextSort.id,
+                                direction: nextSort.direction,
+                            })
+                        }
                         rowSelection={canManage ? rowSelection : undefined}
                         onRowSelectionChange={setRowSelection}
                         columnPinning={{
@@ -729,6 +762,16 @@ function ExceptionDrawer({
     const rangeTexts = useRangeTexts(range);
     const phrases = { bucket: rangeTexts.bucket, during: rangeTexts.during };
     const copyWithToast = useCopyWithToast();
+    const titleRef = useRef<HTMLHeadingElement>(null);
+
+    const focusOnOpen = (event: Event): void => {
+        // The title is present regardless of the user's permissions or viewport.
+        titleRef.current?.focus({ preventScroll: true });
+
+        if (document.activeElement === titleRef.current) {
+            event.preventDefault();
+        }
+    };
 
     const setStatus = (status: ExceptionGroupRow["status"]): void => {
         router.patch(
@@ -742,9 +785,16 @@ function ExceptionDrawer({
     };
 
     return (
-        <DrawerContent className="data-[vaul-drawer-direction=right]:max-w-2xl">
+        <DrawerContent
+            className="data-[vaul-drawer-direction=right]:max-w-2xl"
+            onOpenAutoFocus={focusOnOpen}
+        >
             <DrawerHeader className="pr-14">
-                <DrawerTitle className="font-mono text-sm break-all">
+                <DrawerTitle
+                    ref={titleRef}
+                    tabIndex={-1}
+                    className="font-mono text-sm break-all"
+                >
                     {group.class}
                 </DrawerTitle>
                 <DrawerDescription>

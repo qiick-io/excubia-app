@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Services\SystemHealthService;
+use App\Services\Upgrade\ConfigFingerprintService;
 use App\Services\Upgrade\UpgradeGitService;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Process\ProcessResult;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Schema;
 use Symfony\Component\Console\Attribute\AsCommand;
 
 /**
  * Safe automated subset of an Excubia upgrade (migrate, permission and system project sync,
- * cache clear, queue restart), as externa-core's `externa:upgrade`.
+ * the qiick packages' checks, cache clear, queue restart), as externa-core's `externa:upgrade`.
  *
  * Optionally opt-in to git sync from the official upstream remote before those steps.
  * Does not run composer/npm — operators still install deps after code lands. See /docs/upgrade.
@@ -23,6 +27,13 @@ class UpgradeCommand extends Command
     public const UPSTREAM_REMOTE = 'upstream';
 
     public const UPSTREAM_URL = 'https://github.com/qiick-io/excubia-app.git';
+
+    /**
+     * The qiick packages' deploy checks (fleet convention F2), run after the migrations: each
+     * validates its config and schema and exits non-zero on a broken deploy. The Docker
+     * entrypoint runs the same list.
+     */
+    public const PACKAGE_CHECKS = ['access:check', 'api-keys:check', 'outbound:check', 'http-basics:check', 'audit:check', 'settings:check'];
 
     protected $signature = 'excubia:upgrade
         {--force : Allow production APP_ENV and/or a dirty git working tree}
@@ -72,6 +83,14 @@ class UpgradeCommand extends Command
             return self::FAILURE;
         }
 
+        // Before anything reads the database or the packages' settings, and after the code is
+        // final (a --sync-upstream merge changes the configuration files).
+        if ($this->isConfigurationCachedByPreviousRelease()) {
+            return $this->rerunWithoutStaleConfiguration();
+        }
+
+        $wasConfigurationCached = $this->laravel->configurationIsCached();
+
         $this->warn('excubia:upgrade does not run composer or npm.');
         $this->line('After code is on the target release:');
         $this->line('  composer install --no-dev --optimize-autoloader');
@@ -79,6 +98,15 @@ class UpgradeCommand extends Command
         $this->newLine();
 
         if (! $this->option('no-migrate')) {
+            if ($this->hasLegacySettingsData()) {
+                $this->error('This release adopts qiick/laravel-settings and reshapes the settings table (pre-1.0).');
+                $this->error('A database that still has the old settings rows cannot be upgraded in place.');
+                $this->line('Back up, note the settings you will re-enter, and start on a fresh empty database.');
+                $this->line('See CHANGELOG.md and docs/self-hosting.md (Upgrades, before 1.0.0).');
+
+                return self::FAILURE;
+            }
+
             $this->info('Running migrate --force…');
             $code = $this->call('migrate', ['--force' => true]);
             if ($code !== self::SUCCESS) {
@@ -98,8 +126,26 @@ class UpgradeCommand extends Command
             }
         }
 
+        foreach (self::PACKAGE_CHECKS as $packageCheck) {
+            $this->info("Running {$packageCheck}…");
+            $code = $this->call($packageCheck);
+            if ($code !== self::SUCCESS) {
+                return $code;
+            }
+        }
+
+        $this->warnAboutUntrustedHttpsProxy();
+
         $this->info('Clearing caches…');
         $this->call('optimize:clear');
+
+        // A deploy that served cached config, routes and views (Laravel Cloud's build step, a
+        // Forge script) keeps doing so, now built from this release.
+        if ($wasConfigurationCached) {
+            $this->info('Caching the configuration, routes, events and views again…');
+            $this->call('optimize');
+        }
+
         // Workers keep the old code in memory until they restart.
         $this->call('queue:restart');
 
@@ -108,6 +154,63 @@ class UpgradeCommand extends Command
         $this->line('Full checklist: docs/self-hosting.md#upgrades');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Whether the configuration this process booted with was cached by a previous release: its
+     * fingerprint differs from this release's files. A cache this release's build step wrote
+     * (Laravel Cloud, Docker) matches and is kept.
+     */
+    private function isConfigurationCachedByPreviousRelease(): bool
+    {
+        return $this->laravel->configurationIsCached()
+            && config('excubia.config_fingerprint') !== ConfigFingerprintService::current();
+    }
+
+    /**
+     * Clears the stale cache and runs the rest of the upgrade in a new process, which boots from
+     * this release's files with every package's defaults (an in-process reload would miss
+     * them), then caches again. Never fails the deploy for the cache itself.
+     */
+    private function rerunWithoutStaleConfiguration(): int
+    {
+        $this->warn('The configuration was cached by a previous release: clearing it and running the upgrade on this release\'s configuration.');
+        $this->callSilently('config:clear');
+
+        $command = [PHP_BINARY, 'artisan', 'excubia:upgrade', '--no-interaction'];
+
+        foreach (['force', 'no-migrate', 'no-permissions'] as $option) {
+            if ($this->option($option)) {
+                $command[] = '--'.$option;
+            }
+        }
+
+        $result = Process::path(base_path())->forever()->run($command, fn (string $type, string $output) => $this->output->write($output));
+
+        if (! $result->successful()) {
+            return self::FAILURE;
+        }
+
+        $this->info('Caching the configuration, routes, events and views again…');
+        $this->call('optimize');
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * qiick/laravel-http-basics sends HSTS only on requests the app sees as https. Behind a TLS
+     * proxy that is only true when the proxy is trusted, so an https APP_URL without
+     * TRUSTED_PROXIES (outside Laravel Cloud, whose load balancer the framework trusts) would
+     * silently drop the header. A warning, not a failure: a proxy may send HSTS itself.
+     */
+    private function warnAboutUntrustedHttpsProxy(): void
+    {
+        $isHttpsSite = str_starts_with((string) config('app.url'), 'https://');
+        $hasTrustedProxy = trim((string) config('excubia.trusted_proxies')) !== '' || laravel_cloud();
+
+        if ($isHttpsSite && ! $hasTrustedProxy && (int) config('http-basics.security.hsts.max_age') > 0) {
+            $this->warn('APP_URL is https but TRUSTED_PROXIES is empty: behind a TLS proxy requests look like http, so no Strict-Transport-Security is sent. Set TRUSTED_PROXIES to the proxy.');
+        }
     }
 
     /**
@@ -338,6 +441,19 @@ class UpgradeCommand extends Command
         }
 
         return $this->input->hasParameterOption('--sync-upstream', true);
+    }
+
+    /**
+     * Pre-adoption `settings` (no `encryption` column) with at least one row: migrate would
+     * collide, and there is no in-place converter before 1.0 — operators must start empty.
+     */
+    private function hasLegacySettingsData(): bool
+    {
+        if (! Schema::hasTable('settings') || Schema::hasColumn('settings', 'encryption')) {
+            return false;
+        }
+
+        return DB::table('settings')->exists();
     }
 
     private function isGitRepo(): bool

@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 use App\Actions\RevokeProjectTokenAction;
 use App\Actions\RotateProjectTokenAction;
+use App\Actions\UpdateExceptionStatusAction;
 use App\Enums\ExceptionStatusEnum;
+use App\Enums\RoleEnum;
 use App\Enums\RuntimeTypeEnum;
+use App\Http\Requests\StorePushedRuntimeRequest;
 use App\Models\ExceptionGroup;
+use App\Models\ExceptionOccurrence;
 use App\Models\Project;
 use App\Models\RuntimeAggregate;
+use App\Models\User;
 use App\Services\SettingsRepositoryService;
+use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -159,7 +165,8 @@ it('stores exception groups by fingerprint and environment, additive across batc
         ->and($production->context_kind)->toBe('job')
         ->and($production->message)->toBe('SQLSTATE[23505]: duplicate key value for [email]')
         ->and($production->frames[0]['file'])->toBe('app/Actions/CreateUserAction.php')
-        ->and($production->status)->toBe(ExceptionStatusEnum::Open);
+        ->and($production->status)->toBe(ExceptionStatusEnum::Open)
+        ->and($production->openChanges()->pluck('delta')->all())->toBe([1]);
 });
 
 it('reopens a resolved exception group and keeps an ignored one ignored', function () {
@@ -167,15 +174,21 @@ it('reopens a resolved exception group and keeps an ignored one ignored', functi
     $headers = ['Authorization' => "Bearer {$token}"];
     $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(), exceptionGroupPayload(['fingerprint' => str_repeat('b', 64)])]), $headers)->assertCreated();
 
-    ExceptionGroup::query()->where('fingerprint', str_repeat('a', 64))->update(['status' => 'resolved', 'resolved_at' => Date::now()]);
-    ExceptionGroup::query()->where('fingerprint', str_repeat('b', 64))->update(['status' => 'ignored']);
+    $updateStatus = app(UpdateExceptionStatusAction::class);
+    $updateStatus->execute($project->exceptionGroups()->where('fingerprint', str_repeat('a', 64))->sole(), ExceptionStatusEnum::Resolved);
+    $updateStatus->execute($project->exceptionGroups()->where('fingerprint', str_repeat('b', 64))->sole(), ExceptionStatusEnum::Ignored);
 
     $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(), exceptionGroupPayload(['fingerprint' => str_repeat('b', 64)])]), $headers)->assertCreated();
 
-    expect(ExceptionGroup::query()->where('fingerprint', str_repeat('a', 64))->sole())
+    $reopened = $project->exceptionGroups()->where('fingerprint', str_repeat('a', 64))->sole();
+    $ignored = $project->exceptionGroups()->where('fingerprint', str_repeat('b', 64))->sole();
+
+    expect($reopened)
         ->status->toBe(ExceptionStatusEnum::Open)
         ->resolved_at->toBeNull()
-        ->and(ExceptionGroup::query()->where('fingerprint', str_repeat('b', 64))->sole()->status)->toBe(ExceptionStatusEnum::Ignored);
+        ->and($reopened->openChanges()->orderBy('id')->pluck('delta')->all())->toBe([1, -1, 1])
+        ->and($ignored->status)->toBe(ExceptionStatusEnum::Ignored)
+        ->and($ignored->openChanges()->orderBy('id')->pluck('delta')->all())->toBe([1, -1]);
 });
 
 it('rejects invalid or oversized exception pushes', function () {
@@ -308,4 +321,32 @@ it('keeps the environment of a runtime batch on the project (core #203) and drop
 
     $push('staging')->assertCreated();
     expect($project->fresh()?->environment)->toBe('staging');
+});
+
+it('refuses unbounded counters and never overflows a stored count', function () {
+    [$project, $token] = telemetryProject();
+    $headers = ['Authorization' => "Bearer {$token}"];
+
+    // #473: a count near PHP_INT_MAX was accepted once and the next push overflowed (500).
+    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(['count' => PHP_INT_MAX])]), $headers)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['exceptions.groups.0.count']);
+    $this->postJson(route('api.runtime.store'), runtimeEnvelope([
+        ['type' => 'request', 'bucket' => '2026-11-05T11:58:00Z', 'sampleRate' => 1, 'route' => 'projects.show', 'method' => 'GET', 'statusClass' => '2xx', 'count' => PHP_INT_MAX, 'errorCount' => 0, 'totalMs' => 1, 'maxMs' => 1],
+    ]), $headers)->assertUnprocessable();
+
+    // Saturated rows (several minutes at the cap) still render the project's pages.
+    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload()]), $headers)->assertCreated();
+    $project->exceptionGroups()->update(['count' => PHP_INT_MAX - 5]);
+    ExceptionOccurrence::query()->update(['count' => ExceptionGroup::MAX_COUNT]);
+    ExceptionOccurrence::query()->first()?->replicate()->fill(['bucket' => '2026-11-05T11:00:00Z'])->save();
+    $this->seed(PermissionSeeder::class);
+    $viewer = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $this->actingAs($viewer)->get(route('projects.show', $project->slug))->assertOk();
+    $this->actingAs($viewer)->get(route('projects.view', [$project->slug, 'exceptions']))->assertOk();
+
+    // A count stored before the bound saturates on the next push instead of overflowing.
+    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(['count' => StorePushedRuntimeRequest::MAX_COUNTER])]), $headers)->assertCreated();
+
+    expect($project->exceptionGroups()->sole()->count)->toBe(ExceptionGroup::MAX_COUNT);
 });

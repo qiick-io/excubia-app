@@ -11,9 +11,10 @@ use App\Data\TimeRangeData;
 use App\Enums\ExceptionStatusEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\TimeRangeEnum;
+use App\Http\Requests\ExceptionInboxQueryRequest;
+use App\Http\Requests\ListQueryRequest;
 use App\Http\Requests\UpdateExceptionStatusRequest;
 use App\Http\Requests\UpdateFindingDismissalRequest;
-use App\Http\Resources\HealthReportResource;
 use App\Http\Resources\ProjectResource;
 use App\Jobs\RunSystemReportJob;
 use App\Models\ExceptionGroup;
@@ -22,11 +23,13 @@ use App\Models\HealthReport;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\AiUsageService;
+use App\Services\DashboardHistoryService;
 use App\Services\FindingLifecycleService;
 use App\Services\FixSuggestionService;
 use App\Services\HealthStatusService;
 use App\Services\ProjectAlertsService;
 use App\Services\ProjectAssigneeService;
+use App\Services\ProjectReportHistoryService;
 use App\Services\ProjectRuntimeService;
 use App\Services\ProjectTelemetryService;
 use App\Services\ProjectViewCountsService;
@@ -62,7 +65,7 @@ class ProjectReportController extends Controller
     /** The tabs with a time range picker (#113). */
     public const RANGE_VIEWS = ['runtime', 'ai', 'exceptions', 'schedule'];
 
-    public function show(Request $request, Project $project, ReportFindingsService $findings, FixSuggestionService $fixes, ProjectRuntimeService $runtime, ProjectTelemetryService $telemetry, TimeSeriesService $timeSeries, ReportHealthService $health, ?string $view = null): Response|RedirectResponse
+    public function show(Request $request, Project $project, ReportFindingsService $findings, FixSuggestionService $fixes, ProjectRuntimeService $runtime, ProjectTelemetryService $telemetry, TimeSeriesService $timeSeries, ReportHealthService $health, ProjectReportHistoryService $history, ?string $view = null): Response|RedirectResponse
     {
         Gate::authorize('view', $project);
 
@@ -70,6 +73,10 @@ class ProjectReportController extends Controller
         if ($view === null && in_array($request->query('view'), self::VIEWS, true)) {
             return to_route('projects.view', ['project' => $project->slug, 'view' => $request->query('view')]);
         }
+
+        $historyPerPage = $view === 'history' ? app(ListQueryRequest::class)->perPage() : ListQueryRequest::DEFAULT_PER_PAGE;
+        $exceptionUserId = (int) $request->user()?->getAuthIdentifier();
+        $exceptionFilters = $view === 'exceptions' ? app(ExceptionInboxQueryRequest::class)->filtersFor($exceptionUserId) : null;
 
         // Loaded by the first prop that needs it, so the poll does not read the report.
         $report = fn (): ?HealthReport => $project->loadMissing('latestReport')->latestReport;
@@ -121,6 +128,10 @@ class ProjectReportController extends Controller
             'viewCounts' => fn (): array => app(ProjectViewCountsService::class)->forProject($project),
             'canRefreshReport' => fn (): bool => (bool) $request->user()?->can('refreshReport', $project),
             'report' => fn (): ?array => $report()?->report,
+            // The plan tab names the MCP tool only when an AI client can call it (#469).
+            'isUpgradePlanMcpToolAvailable' => fn (): bool => $view === 'plan'
+                && (bool) config('excubia.mcp_enabled')
+                && in_array('get-upgrade-plan', app(SettingsRepositoryService::class)->aiEnabledTools(), true),
             'findingFixes' => $findingFixes,
             // The issues in page order with their check group, and the health summary (#108, #109).
             'issues' => fn (): array => ($latest = $report()) === null ? [] : $findings->prioritized($latest),
@@ -131,12 +142,27 @@ class ProjectReportController extends Controller
             // Minute-level status per check and server (#115), on the overview, which polls it.
             'liveHealth' => fn (): array => $view === null ? app(HealthStatusService::class)->forPage($project, $now) : [],
             'range' => $range->value(),
+            'kpiHistory' => fn (): array => match ($view) {
+                null => [
+                    ...app(DashboardHistoryService::class)->reports($project, $now),
+                    ...app(DashboardHistoryService::class)->requests([$project->id], $now, $range),
+                    'exceptions' => app(DashboardHistoryService::class)->exceptions([$project->id], $now),
+                ],
+                'runtime' => app(DashboardHistoryService::class)->requests([$project->id], $now, $range),
+                'exceptions' => ['exceptions' => app(DashboardHistoryService::class)->exceptions([$project->id], $now)],
+                default => [],
+            },
             // The window of the range for the picker and the chart texts (#247).
             'rangeWindow' => [...$range->toArray(), 'earliest' => $now->subDays(app(SettingsRepositoryService::class)->runtimeRetentionDays())->toIso8601ZuluString()],
-            'runtime' => fn (): ?array => $view === 'ai' ? null : $runtime->summary($project, $range),
+            'runtime' => fn (): ?array => $view === 'runtime' ? $runtime->summary($project, $range) : null,
+            'overviewRuntime' => fn (): ?array => $view === null ? $runtime->overview($project, $range) : null,
             // AI usage and estimated cost (#129), only on its tab.
             'ai' => fn (): ?array => $view === 'ai' ? app(AiUsageService::class)->summary($project, $range) : null,
-            'exceptions' => fn (): array => $telemetry->exceptions($project, $view === 'exceptions' ? $range : null),
+            'exceptions' => fn (): array => $view === null ? $telemetry->exceptions($project) : [],
+            ...($exceptionFilters !== null ? [
+                'exceptionInbox' => fn (): array => $telemetry->exceptionInbox($project, $range, $exceptionFilters, $exceptionUserId, $now),
+                'linkedException' => fn (): ?array => $telemetry->linkedException($project, $range, $request->integer('exception')),
+            ] : []),
             // Exceptions of the overview's Application section (#250).
             'exceptionsOverview' => fn (): ?array => $view === null ? $telemetry->exceptionsOverview($project, $range) : null,
             // Tells "none in this range" from "none yet" on the Exceptions tab.
@@ -152,9 +178,13 @@ class ProjectReportController extends Controller
             'canManageExceptions' => fn (): bool => (bool) $request->user()?->can(PermissionEnum::CanManageExceptions->value),
             // Who an exception group or a finding may be assigned to (#254), on those two tabs.
             'assignees' => fn (): array => in_array($view, ['exceptions', 'findings'], true) ? app(ProjectAssigneeService::class)->optionsFor($project) : [],
-            'reports' => fn (): array => HealthReportResource::collection(
-                $project->healthReports()->orderByDesc('received_at')->orderByDesc('id')->get(),
-            )->resolve(),
+            ...($view === 'history' ? [
+                'reports' => fn (): array => $history->paginate($project, $historyPerPage),
+                'historyChart' => fn (): array => $history->chart($project),
+            ] : []),
+            ...($view === null ? [
+                'overviewDeploys' => fn (): array => $history->deploySummary($project),
+            ] : []),
         ]);
     }
 

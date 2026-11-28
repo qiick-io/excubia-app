@@ -1,8 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Actions\ReconcileAlertWebhookHistoryAction;
 use App\Jobs\RecordQueueHeartbeatJob;
-use App\Services\SettingsRepositoryService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -11,19 +12,18 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Drops activity log entries past the Data retention setting (default `activitylog.clean_after_days`).
-// A closure, so the setting is read when the task runs, not on every artisan boot.
-Schedule::call(fn () => Artisan::call('activitylog:clean', [
-    '--days' => app(SettingsRepositoryService::class)->activityRetentionDays(),
-    '--force' => true,
-]))->name('activitylog:clean')->daily();
+// The activity log is purged by qiick/laravel-audit's own daily `audit:purge` (365 days, 730 for
+// the security logs: the maintainer's retention decision of 2026-11-23); nothing else deletes it.
 
 // Keeps the newest reports of each project (setting "Reports kept per project").
-Schedule::command('excubia:prune-reports')->daily();
+Schedule::command('excubia:prune-reports')->daily()->withoutOverlapping()->onOneServer();
+
+// User erasures (#381) interrupted or failed after their lock-out: resumed from their snapshot.
+Schedule::command('excubia:resume-erasures')->hourly()->withoutOverlapping()->onOneServer();
 
 // Runtime aggregates and exception groups past their retention (#48, #49), and in-app
 // notifications older than 30 days (#296).
-Schedule::command('excubia:prune-telemetry')->daily();
+Schedule::command('excubia:prune-telemetry')->daily()->withoutOverlapping()->onOneServer();
 
 // Runtime minutes past the per-minute window folded into hourly rows (#212).
 Schedule::command('excubia:downsample-runtime')->hourly()->withoutOverlapping();
@@ -53,10 +53,12 @@ Schedule::command('excubia:send-digests')->weeklyOn(1, '08:00');
 
 // Alert webhook (qiick/laravel-outbound): the first attempt is queued when the alert is stored;
 // this run sends retries once a minute (no sub-minute task, so a scale-to-zero host can sleep).
-Schedule::command('outbound:webhooks:work')->everyMinute()->withoutOverlapping()->onOneServer();
+Schedule::command('outbound:work-deliveries')->everyMinute()->withoutOverlapping()->onOneServer();
 // Clears delivery bodies after 30 days and settled delivery rows after 90 (package defaults);
 // then alerts whose delivery the prune gave up on, or already deleted, stop reading `queued`.
-Schedule::command('outbound:webhooks:prune')->daily()->onOneServer()
+// Excubia schedules it itself for that callback, so the package's own schedule is off
+// (config/outbound.php `webhooks.schedule`).
+Schedule::command('outbound:prune-deliveries')->daily()->onOneServer()
     ->after(fn () => app(ReconcileAlertWebhookHistoryAction::class)->execute());
 
 // SSO back-channel logouts (qiick/laravel-oidc): drop stored logout revocations once they expire

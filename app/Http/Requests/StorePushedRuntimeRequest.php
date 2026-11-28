@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Enums\RuntimeTypeEnum;
-use App\Models\Project;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
@@ -21,8 +19,17 @@ use Illuminate\Validation\Rule;
  * skips and counts the entry when the app cannot read it. The token was checked by
  * AuthenticateProjectTokenMiddleware.
  */
-class StorePushedRuntimeRequest extends FormRequest
+class StorePushedRuntimeRequest extends IngestRequest
 {
+    /** The largest counter one aggregate may report (#473): a billion per minute and type. */
+    public const int MAX_COUNTER = 1_000_000_000;
+
+    /**
+     * The largest duration one aggregate may report: a summed `totalMs` of a busy minute (a long
+     * queue backlog) can pass a billion milliseconds, so this is a thousand times that.
+     */
+    private const int MAX_MILLISECONDS = 1_000_000_000_000;
+
     /** Dimensions with a pattern (`docs/runtime-schema.json`); unknown check ids are accepted. */
     private const DIMENSION_PATTERNS = [
         'health' => ['checkId' => '/^[a-z0-9-]{1,64}$/'],
@@ -105,11 +112,6 @@ class StorePushedRuntimeRequest extends FormRequest
         'unknownCount' => ['required', 'integer', 'min:0'],
     ];
 
-    public function authorize(): bool
-    {
-        return $this->project() instanceof Project;
-    }
-
     /**
      * The envelope, then one rule set per aggregate of a known type.
      *
@@ -128,13 +130,15 @@ class StorePushedRuntimeRequest extends FormRequest
             'runtime.aggregates' => ['present', 'list'],
         ];
 
+        $aggregates = data_get($this->validationData(), 'runtime.aggregates');
+
         // Wildcards only when some entry needs them (see aggregateRules()).
-        if (! self::isListOf($this->input('runtime.aggregates'), fn (mixed $aggregate): bool => is_array($aggregate) && is_string($aggregate['type'] ?? null) && trim($aggregate['type']) !== '')) {
+        if (! self::isListOf($aggregates, fn (mixed $aggregate): bool => is_array($aggregate) && is_string($aggregate['type'] ?? null) && trim($aggregate['type']) !== '')) {
             $rules['runtime.aggregates.*'] = ['array'];
             $rules['runtime.aggregates.*.type'] = ['required', 'string'];
         }
 
-        foreach ((array) $this->input('runtime.aggregates', []) as $index => $aggregate) {
+        foreach ((array) $aggregates as $index => $aggregate) {
             $type = is_array($aggregate) && is_string($aggregate['type'] ?? null) ? RuntimeTypeEnum::tryFrom($aggregate['type']) : null;
 
             if ($type === null) {
@@ -157,13 +161,6 @@ class StorePushedRuntimeRequest extends FormRequest
         return [
             'protocolVersion.in' => 'Unsupported protocolVersion. This Excubia app accepts: '.implode(', ', StorePushedReportRequest::PROTOCOL_VERSIONS).'. Update qiick/excubia-core or the app.',
         ];
-    }
-
-    public function project(): ?Project
-    {
-        $project = $this->attributes->get('project');
-
-        return $project instanceof Project ? $project : null;
     }
 
     /**
@@ -200,11 +197,11 @@ class StorePushedRuntimeRequest extends FormRequest
         if ($type->isTimed()) {
             // A Scout search has no duration (#184); unknown operations must not reject the batch.
             $presence = $type->hasOptionalTiming() ? 'sometimes' : 'required';
-            $rules['totalMs'] = [$presence, 'numeric', 'min:0'];
-            $rules['maxMs'] = [$presence, 'numeric', 'min:0'];
+            $rules['totalMs'] = [$presence, 'numeric', 'min:0', 'max:'.self::MAX_MILLISECONDS];
+            $rules['maxMs'] = [$presence, 'numeric', 'min:0', 'max:'.self::MAX_MILLISECONDS];
             $rules['histogram'] = ['sometimes', 'list', 'size:'.RuntimeTypeEnum::HISTOGRAM_LENGTH];
 
-            if (! self::isListOf($aggregate['histogram'] ?? [], fn (mixed $value): bool => is_int($value) && $value >= 0)) {
+            if (! self::isListOf($aggregate['histogram'] ?? [], fn (mixed $value): bool => is_int($value) && $value >= 0 && $value <= self::MAX_COUNTER)) {
                 $rules['histogram.*'] = ['integer', 'min:0'];
             }
         }
@@ -217,7 +214,28 @@ class StorePushedRuntimeRequest extends FormRequest
             }
         }
 
-        return $rules;
+        // Every counter is bounded (#473): an unbounded integer is accepted once and overflows the
+        // stored sums on the next push.
+        return array_map(
+            fn (array $fieldRules): array => in_array('integer', $fieldRules, true) && ! self::hasMax($fieldRules)
+                ? [...$fieldRules, 'max:'.self::MAX_COUNTER]
+                : $fieldRules,
+            $rules,
+        );
+    }
+
+    /**
+     * @param  list<mixed>  $fieldRules
+     */
+    private static function hasMax(array $fieldRules): bool
+    {
+        foreach ($fieldRules as $rule) {
+            if (is_string($rule) && str_starts_with($rule, 'max:')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
