@@ -385,7 +385,7 @@ later backups under the same `APP_KEY`.
 | Group    | Packages                           | Reset                                       | Why together                                                                                                                                           |
 | -------- | ---------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **A**    | api-keys 0.3, access, outbound 0.2 | one new database after all three are merged | api-keys and access both reshape `api_keys` and `principals` (owner restrict, re-dated migration); outbound moves the webhook secret out of `settings` |
-| **B**    | audit, settings                    | one new database after both are merged      | both replace a product table; pre-1.0, no in-place settings converter — re-enter secrets after the reset                                                |
+| **B**    | audit, settings                    | one new database after both are merged      | both replace a product table; pre-1.0, no in-place settings converter — re-enter secrets after the reset                                               |
 | no reset | http-basics, oidc beta.7           | none                                        | http-basics adds one table; oidc beta.7 runs on the old index until the next reset                                                                     |
 
 Merge order of group A: #410 (access, which already contains #408, api-keys), then #412
