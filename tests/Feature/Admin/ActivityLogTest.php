@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\ActivityEventEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Models\Activity;
@@ -128,9 +129,12 @@ it('logs user creation, updates, role changes and deletion with the acting user'
 
     $this->actingAs($admin)->delete(route('users.destroy', $user))->assertRedirect(route('users.index'));
 
-    expect(latestActivity('deleted', $user->getMorphClass()))
-        ->causer_id->toBe((string) $admin->id)
-        ->subject_id->toBe((string) $user->id);
+    // Erasure soft-deletes quietly so SoftDeletes cannot leave a fresh `deleted` row
+    // with the request IP after the audit scrub (#381). Completion is the trail.
+    expect(Activity::query()->where('event', ActivityEventEnum::Deleted->value)->count())->toBe(0)
+        ->and(latestActivity(ActivityEventEnum::ErasureCompleted->value))
+        ->causer_id->toBeNull()
+        ->description->toBe('User erased');
 });
 
 it('logs group changes with their members and roles', function () {
