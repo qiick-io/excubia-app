@@ -7,7 +7,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Models\Project;
 use App\Models\User;
-use App\Services\Upgrade\ConfigFingerprintService;
+use App\Services\Upgrade\UpgradeCacheWorkflow;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Database\Schema\Blueprint;
@@ -19,6 +19,32 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Permission;
+
+/**
+ * F35 always clears configuration through a Process child (`config:clear`), even when no cache
+ * file was present. Plain upgrades also ask git whether the tree is dirty. Tests that replace
+ * Process::fake (git sync, cache-worker) must allow those steps themselves.
+ */
+beforeEach(function (): void {
+    Process::preventStrayProcesses();
+    Process::fake(function (PendingProcess $process) {
+        $joined = implode(' ', is_array($process->command) ? $process->command : [$process->command]);
+
+        if (str_contains($joined, 'artisan config:clear')) {
+            return Process::result("Configuration cache cleared successfully.\n");
+        }
+
+        if (str_contains($joined, 'rev-parse --is-inside-work-tree')) {
+            return Process::result("true\n");
+        }
+
+        if (str_contains($joined, 'status --porcelain')) {
+            return Process::result('');
+        }
+
+        throw new RuntimeException('Unexpected process (default upgrade fake): '.$joined);
+    });
+});
 
 it('registers excubia:upgrade', function () {
     expect(Artisan::all())->toHaveKey('excubia:upgrade');
@@ -84,75 +110,111 @@ it('warns when an https site trusts no proxy, so HSTS would never be sent', func
 });
 
 /**
- * As when the process booted from bootstrap/cache/config.php, with `optimize` stubbed so the test
- * never writes the real caches. Returns the recorded `optimize` runs.
+ * As when the process booted from bootstrap/cache/config.php. Child Artisan steps
+ * (config:clear and the fresh upgrade worker) are faked so the test never touches disk caches.
+ *
+ * @return ArrayObject<int, string>
  */
-function bootedFromCachedConfiguration(string $cachedFingerprint): ArrayObject
+function bootedFromCachedConfiguration(): ArrayObject
 {
     app()->instance('config_loaded_from_cache', true);
-    config(['excubia.config_fingerprint' => $cachedFingerprint]);
-    $optimizeRuns = new ArrayObject;
-    Artisan::command('optimize', fn () => $optimizeRuns->append('optimize'));
-
-    return $optimizeRuns;
-}
-
-it('keeps a configuration this release cached, and caches again at the end', function () {
-    $optimizeRuns = bootedFromCachedConfiguration(ConfigFingerprintService::current());
-
-    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
-        ->doesntExpectOutputToContain('cached by a previous release')
-        ->expectsOutputToContain('Running access:check')
-        ->assertSuccessful();
-
-    expect($optimizeRuns->getArrayCopy())->toBe(['optimize']);
-});
-
-it('clears a configuration a previous release cached and runs the upgrade again on this release\'s', function () {
-    $optimizeRuns = bootedFromCachedConfiguration('fingerprint-of-the-previous-release');
     $commands = new ArrayObject;
     Process::preventStrayProcesses();
     Process::fake(function (PendingProcess $process) use ($commands) {
         $commands->append(implode(' ', array_slice((array) $process->command, 1)));
 
-        return Process::result('Automated subset done.');
+        return Process::result('ok');
     });
 
+    return $commands;
+}
+
+it('clears a boot-time configuration cache and finishes the upgrade in a fresh process', function () {
+    $commands = bootedFromCachedConfiguration();
+
     $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-permissions' => true])
-        ->expectsOutputToContain('cached by a previous release')
+        ->expectsOutputToContain('cached at the start of this upgrade')
+        ->expectsOutputToContain('Running config:clear')
+        ->expectsOutputToContain('Running excubia:upgrade')
         ->assertSuccessful();
 
-    // A new process boots from the files with every package's defaults, then the caches return.
-    $artisanCommands = array_values(array_filter($commands->getArrayCopy(), fn (string $command): bool => str_starts_with($command, 'artisan ')));
+    $artisanCommands = array_values(array_filter(
+        $commands->getArrayCopy(),
+        fn (string $command): bool => str_starts_with($command, 'artisan '),
+    ));
 
-    expect($artisanCommands)->toBe(['artisan excubia:upgrade --no-interaction --force --no-permissions'])
-        ->and($optimizeRuns->getArrayCopy())->toBe(['optimize']);
+    // Process APP_ENV=testing is forwarded as --env=testing (F35: CLI/process target only).
+    expect($artisanCommands)->toBe([
+        'artisan config:clear --no-interaction --env=testing',
+        'artisan excubia:upgrade --no-interaction --env=testing --force --no-permissions',
+    ]);
 });
 
-it('reports a failed rerun as a failed upgrade, and caches nothing', function () {
-    $optimizeRuns = bootedFromCachedConfiguration('fingerprint-of-the-previous-release');
+it('reports a failed fresh-process rerun as a failed upgrade and never calls config:cache', function () {
+    app()->instance('config_loaded_from_cache', true);
+    $commands = new ArrayObject;
     Process::preventStrayProcesses();
-    Process::fake(fn () => Process::result('access:check failed', exitCode: 1));
+    Process::fake(function (PendingProcess $process) use ($commands) {
+        $commands->append(implode(' ', array_slice((array) $process->command, 1)));
+        $joined = implode(' ', (array) $process->command);
+
+        if (str_contains($joined, 'excubia:upgrade')) {
+            return Process::result('access:check failed', exitCode: 1);
+        }
+
+        return Process::result('ok');
+    });
 
     $this->artisan(UpgradeCommand::class, ['--force' => true])->assertFailed();
 
-    expect($optimizeRuns->getArrayCopy())->toBe([]);
+    expect(implode("\n", $commands->getArrayCopy()))->not->toContain('config:cache')
+        ->and(implode("\n", $commands->getArrayCopy()))->not->toContain('optimize');
 });
 
-it('neither clears nor caches a configuration that was never cached', function () {
+it('never rebuilds config:cache during a normal upgrade', function () {
     $optimizeRuns = new ArrayObject;
     Artisan::command('optimize', fn () => $optimizeRuns->append('optimize'));
+    Artisan::command('config:cache', fn () => $optimizeRuns->append('config:cache'));
 
     $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
-        ->doesntExpectOutputToContain('cached by a previous release')
+        ->doesntExpectOutputToContain('cached at the start of this upgrade')
+        ->expectsOutputToContain('Running access:check')
         ->assertSuccessful();
 
     expect($optimizeRuns->getArrayCopy())->toBe([]);
 });
 
-it('fingerprints the configuration sources by content', function () {
-    expect(ConfigFingerprintService::current())->toBe(ConfigFingerprintService::current())
-        ->and(config('excubia.config_fingerprint'))->toBe(ConfigFingerprintService::current());
+it('wires handle() as clear-first then steps then queue:restart without a cache rebuild', function () {
+    $path = (new ReflectionClass(UpgradeCommand::class))->getFileName();
+    expect($path)->not->toBeFalse();
+    $source = (string) file_get_contents((string) $path);
+    $marker = 'public function handle(): int';
+    $start = strpos($source, $marker);
+    expect($start)->not->toBeFalse();
+    $brace = strpos($source, '{', $start);
+    expect($brace)->not->toBeFalse();
+    $depth = 0;
+    $end = null;
+
+    for ($offset = $brace; $offset < strlen($source); $offset++) {
+        $character = $source[$offset];
+
+        if ($character === '{') {
+            $depth++;
+        } elseif ($character === '}') {
+            $depth--;
+
+            if ($depth === 0) {
+                $end = $offset;
+                break;
+            }
+        }
+    }
+
+    expect($end)->not->toBeNull();
+    $handleBody = substr($source, $brace + 1, $end - $brace - 1);
+
+    expect(UpgradeCacheWorkflow::validateHandleWiring($handleBody))->toBe([]);
 });
 
 it('stops when a qiick package check fails', function () {
@@ -473,6 +535,13 @@ function fakeGit(array $map): ArrayObject
 
     Process::preventStrayProcesses();
     Process::fake(function (PendingProcess $process) use ($map, $calls) {
+        $joined = implode(' ', is_array($process->command) ? $process->command : [$process->command]);
+
+        // After --sync-upstream the upgrade continues and F35 runs config:clear in a child.
+        if (str_contains($joined, 'artisan config:clear')) {
+            return Process::result("Configuration cache cleared successfully.\n");
+        }
+
         $key = implode(' ', gitArgs($process));
         $calls[] = $key;
 
@@ -496,10 +565,16 @@ function gitArgs(PendingProcess $process): array
     if (is_string($command)) {
         $parts = preg_split('/\s+/', trim($command)) ?: [];
 
+        if (($parts[0] ?? null) !== 'git') {
+            return [];
+        }
+
         return array_values(array_slice($parts, 1));
     }
 
-    expect($command[0] ?? null)->toBe('git');
+    if (($command[0] ?? null) !== 'git') {
+        return [];
+    }
 
     return array_values(array_slice($command, 1));
 }

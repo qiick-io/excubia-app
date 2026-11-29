@@ -682,6 +682,26 @@ return [
         $probe->pass();
     },
 
+    // C77: the same super-admin is allowed by a product policy as a web actor and denied as an API actor.
+    'policySuperAdminDecisions' => static function () use ($seedPermissions): array {
+        $seedPermissions();
+
+        $owner = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+        // Same ability C71 probes: Gate::before grants it to a web super-admin and withholds it
+        // from a scoped API actor even when the owner holds super-admin.
+        $isWebAllowed = Gate::forUser($owner)->allows(PermissionEnum::CanShowSystem->value);
+
+        AccessContext::enter(new ActorContext(ActorKind::ApiKey, $owner, (string) Str::uuid()));
+
+        try {
+            $isApiAllowed = Gate::forUser($owner)->allows(PermissionEnum::CanShowSystem->value);
+        } finally {
+            AccessContext::clear();
+        }
+
+        return ['web' => $isWebAllowed, 'api' => $isApiAllowed];
+    },
+
     // C73: an expired membership grants nothing, super-admin through the group included.
     'assertExpiredMembershipGrantsNothing' => static function (ConformanceBehaviourProbe $probe) use ($seedPermissions): void {
         $seedPermissions();

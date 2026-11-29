@@ -225,7 +225,9 @@ The installer creates no user: run `php artisan excubia:setup-link` and open the
     git pull origin $FORGE_SITE_BRANCH
     composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
     npm ci && npm run build
-    php artisan excubia:upgrade --force   # migrate, permissions, system project, package checks, caches, queue restart
+    php artisan excubia:upgrade --force   # clear config cache, migrate, permissions, package checks, queue restart
+    # Rebuild caches here (not inside upgrade). Export APP_ENV in the process environment first
+    # (platform env vars), then verify with `php artisan about` / `php artisan env`.
     php artisan optimize
     ```
 
@@ -476,13 +478,13 @@ Read the [changelog](../CHANGELOG.md) first: every version has **Upgrade notes**
 
 ### How updates reach you
 
-| Fact                          | Meaning                                                                                                                                                                                                                                  |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `composer create-project`     | **Install once.** It copies the app into a new directory. It is not how later releases reach you.                                                                                                                                        |
-| Your git remote               | Once you push that tree to **your** repository, it tracks your commits. It does not follow `qiick-io/excubia-app` by itself.                                                                                                             |
-| Recommended update channel    | **Git:** check out or merge a release tag `vX.Y.Z` (Path A).                                                                                                                                                                             |
-| `php artisan excubia:upgrade` | Runs after the code is on the new release: `migrate --force`, the permission and system project sync, `optimize:clear`, `queue:restart`. It runs no `composer` or `npm`. Opt-in: `--sync-upstream=vX.Y.Z` merges the official tag first. |
-| Docker                        | Pull a newer GHCR image tag and keep the volume (Path C). The container migrates on start.                                                                                                                                               |
+| Fact                          | Meaning                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `composer create-project`     | **Install once.** It copies the app into a new directory. It is not how later releases reach you.                                                                                                                                                                                                                                                                                                              |
+| Your git remote               | Once you push that tree to **your** repository, it tracks your commits. It does not follow `qiick-io/excubia-app` by itself.                                                                                                                                                                                                                                                                                   |
+| Recommended update channel    | **Git:** check out or merge a release tag `vX.Y.Z` (Path A).                                                                                                                                                                                                                                                                                                                                                   |
+| `php artisan excubia:upgrade` | Runs after the code is on the new release: clears any on-disk config cache first, then `migrate --force`, the permission and system project sync, the package `:check` commands, `optimize:clear`, `queue:restart`. It never rebuilds `config:cache` (the deploy pipeline's `optimize` / `config:cache` does). It runs no `composer` or `npm`. Opt-in: `--sync-upstream=vX.Y.Z` merges the official tag first. |
+| Docker                        | Pull a newer GHCR image tag and keep the volume (Path C). The container migrates on start.                                                                                                                                                                                                                                                                                                                     |
 
 ### Database migrations
 
@@ -507,6 +509,7 @@ git checkout v1.0.1   # the release you want
 composer install --no-dev --optimize-autoloader
 npm ci && npm run build
 php artisan excubia:upgrade --force
+# Deploy pipeline only: rebuild caches with the same process APP_ENV as runtime (see docs/runbooks/deploy.md).
 php artisan optimize
 php artisan up
 ```

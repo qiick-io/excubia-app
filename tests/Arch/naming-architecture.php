@@ -35,6 +35,11 @@ return [
             'App\Http\Middleware\HandleAppearance',
             'App\Http\Middleware\HandleInertiaRequests',
         ],
+        'Services' => [
+            // Copied from qiick-io/app-ui standards/php/upgrade/ (F35); names are the fleet contract.
+            'App\Services\Upgrade\ConfigurationCache',
+            'App\Services\Upgrade\UpgradeCacheWorkflow',
+        ],
         'traits' => [
             // Starter-kit validation-rule traits, never renamed.
             'App\Concerns',
