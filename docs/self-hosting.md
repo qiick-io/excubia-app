@@ -73,6 +73,10 @@ Give the PHP process access to the Unix socket. For a daemon on the same trusted
 
 The app sends image bytes to `clamd` after MIME and size validation. Uploads require a clean reply before any project or branding changes are saved. A detection blocks the upload and logs `upload.malware_detected`. A timeout, connection failure or invalid reply also blocks the upload and logs `Upload malware scanner unavailable.` A `StreamMaxLength` below 1 MiB can produce the same unavailable error for otherwise valid uploads. Both warnings omit file names and contents. Verify the deployment with a clean image upload, then make the scanner unavailable in staging and check that the upload fails and the warning appears. Restart the scanner to restore uploads.
 
+### Protected security audit logs
+
+Configure an independent log shipper and remote collector using the [security audit runbook](runbooks/security-audit.md). It describes the opt-in JSON stream, verified TLS, append-only transport credentials and deployment checks.
+
 ### HTTPS
 
 See [HTTP framing at the proxy boundary](http-framing.md) for verification of each protocol hop when choosing or upgrading the edge proxy.

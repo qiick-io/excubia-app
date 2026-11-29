@@ -30,6 +30,8 @@ When browser session management is available, the session list shows the IP addr
 alert webhook) receive alert text, which names an assignee. An AI provider receives questions and
 report data only when the operator turns the assistant on; tools never return user data. The Strong password policy sends a 5-character SHA-1 prefix to Have I Been Pwned (see Local passwords).
 
+For optional [remote security logging](runbooks/security-audit.md), the operator's collector receives selected event metadata and correlation IDs. The export is off by default. The operator controls access and retention in the remote system.
+
 ## Local passwords
 
 Excubia stores the bcrypt hash of a local password in `users.password` to verify sign-ins. A password change replaces that hash. Account erasure replaces it with a hash of a random value and deactivates the account.
