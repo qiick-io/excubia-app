@@ -2,7 +2,7 @@
 
 Enable `EXCUBIA_SECURITY_AUDIT_EXPORT=true` on the web, queue and scheduler processes and refresh the application's cached configuration. With the supplied Compose file, put the setting in the Compose project's `.env` and recreate those services. Excubia writes committed events from the `auth`, `security`, `access` and `api-keys` audit logs as JSON lines on stderr. The message marker is `excubia.security_audit`.
 
-The context contains the event, category, UTC occurrence time, audit `public_id`, request ID, causer and subject types and public IDs, and the source IP when the row records it. Missing references and IPs appear as null. The `record_sha256` field fingerprints the original stored row. To recompute it, fetch the row's raw original attributes, sort column names with PHP's `ksort($attributes, SORT_STRING)`, JSON-encode them using `JSON_THROW_ON_ERROR`, and hash that JSON with SHA-256. Record authorised audit redactions separately during an investigation. [OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html).
+The context contains the event, category, UTC occurrence time, audit `public_id`, request ID, causer and subject types and public IDs, and the source IP when the row records it. Missing references and IPs appear as null. The `record_sha256` field fingerprints the original stored row. To recompute it, fetch the row's raw original attributes through the same database driver, sort column names with PHP's `ksort($attributes, SORT_STRING)`, JSON-encode them using `JSON_THROW_ON_ERROR`, and hash that JSON with SHA-256. Drivers can represent the same stored values differently. Record authorised audit redactions separately during an investigation. [OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html).
 
 ## Configure the collector
 
@@ -10,7 +10,7 @@ Run the log shipper with a runtime identity separate from Excubia. Give its dest
 
 Send to the collector over HTTPS with certificate and hostname verification enabled. Use a disk buffer with retry and monitor its age and capacity. Apply the [privacy retention limit](../privacy.md) to the collector, buffer, and container log storage. Alert on bursts of `failed` events, security control failures, and interrupted delivery, and route those alerts to the incident responder.
 
-For Docker, this Vector 0.62 example filters the application stream before shipping it. Replace the example URL with the collector's HTTPS JSON ingestion endpoint. Mount the write-only token at `/run/secrets/security_collector_token` and the collector's CA PEM at `/run/secrets/security_collector_ca.pem`, with access restricted to Vector. Adjust `include_containers` to match the deployed services. Store Vector's `data_dir` on a restricted persistent volume. [Vector Docker source](https://vector.dev/docs/reference/configuration/sources/docker_logs/), [Vector HTTP sink](https://vector.dev/docs/reference/configuration/sinks/http/), [Vector secrets](https://vector.dev/docs/reference/configuration/secrets/).
+For Docker, this Vector 0.62 example filters the application stream before shipping it. Replace the example URL with the collector's HTTPS JSON ingestion endpoint. Mount the write-only token at `/run/secrets/security_collector_token` and the collector's CA PEM at `/run/secrets/security_collector_ca.pem`, with access restricted to Vector. Set `com.docker.compose.project` in `include_labels` to the deployment's Compose project name. The example uses `excubia`, as with `docker compose -p excubia`. By default, Compose uses the directory containing the Compose file. Store Vector's `data_dir` on a restricted persistent volume. [Compose project names](https://docs.docker.com/compose/how-tos/project-name/), [Vector Docker source](https://vector.dev/docs/reference/configuration/sources/docker_logs/), [Vector HTTP sink](https://vector.dev/docs/reference/configuration/sinks/http/), [Vector secrets](https://vector.dev/docs/reference/configuration/secrets/).
 
 The `docker_logs` source needs access to the Docker API socket. Access to a rootful daemon's socket is root-equivalent, including when it is mounted read-only. Run the shipper in the trusted host boundary or use a managed log drain. [Docker daemon protection](https://docs.docker.com/engine/security/protect-access/).
 
@@ -24,7 +24,7 @@ remove_trailing_whitespace = true
 
 [sources.excubia]
 type = "docker_logs"
-include_containers = ["excubia-app", "excubia-queue", "excubia-scheduler"]
+include_labels = ["com.docker.compose.project=excubia"]
 
 [transforms.security_audit]
 type = "remap"

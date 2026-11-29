@@ -83,6 +83,12 @@ See [HTTP framing at the proxy boundary](http-framing.md) for verification of ea
 
 Put a TLS reverse proxy (Caddy, Traefik, nginx) in front of port 8080, set `APP_URL` to the public `https://` URL and `TRUSTED_PROXIES` to the address of the proxy (`*` when only the proxy can reach the container). Without `TRUSTED_PROXIES`, the app ignores the forwarded headers: it would build `http://` links and see the proxy's IP for every visitor, which also breaks the login rate limit. The app sends `X-Frame-Options`, `nosniff`, `Referrer-Policy` and `Permissions-Policy` itself; in production with an `https://` `APP_URL` the app also sends `Strict-Transport-Security` (one year) by default on requests it sees as https, which behind a proxy needs `TRUSTED_PROXIES` (Laravel Cloud's load balancer is trusted automatically); set `HTTP_BASICS_HSTS_MAX_AGE=0` if your proxy sends its own, or another number of seconds (it was `EXCUBIA_HSTS_MAX_AGE` before 1.0). `excubia:upgrade` warns when `APP_URL` is https and no proxy is trusted.
 
+#### Content Security Policy at the edge
+
+The application's strict profile sends a nonce-based policy on web pages. The reference Caddy edge sends a restrictive policy on the redirects and errors it generates. Preserve the application's CSP headers on proxied responses. Apply `Content-Security-Policy: default-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'` to any static documents or error pages rendered by another server, with explicit trusted sources where those pages need resources. Verify the policy on a browser page, a standalone uploaded SVG and an edge error against the public host.
+
+Before upgrading an installation with `HTTP_BASICS_CSP` or `HTTP_BASICS_CSP_REPORT_ONLY` set, remove the overrides to adopt the strict profile. Set `HTTP_BASICS_CSP_PROFILE=vite` if the installation still needs its custom policy while migrating.
+
 #### Reject cleartext machine requests at the edge
 
 The [reference Caddy edge configuration](../docker/Caddyfile.edge) redirects cleartext `GET` and `HEAD` requests for browser pages to HTTPS. Cleartext requests to `/api`, `/mcp`, health endpoints and the OIDC back-channel logout endpoint receive a `400` at the edge. HTTPS requests continue to the application's private origin address.

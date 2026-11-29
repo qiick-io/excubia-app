@@ -45,6 +45,22 @@ it('sends the headers on redirects too', function () {
     $this->get(route('dashboard'))->assertRedirect()->assertHeader('X-Frame-Options', 'DENY');
 });
 
+it('uses a fresh nonce in the document and enforces the global CSP directives', function () {
+    $first = $this->get(route('login'))->assertOk();
+    $second = $this->get(route('login'))->assertOk();
+    $header = 'Content-Security-Policy';
+
+    foreach ([$first, $second] as $response) {
+        $policy = $response->headers->get($header) ?? '';
+        expect($policy)->toContain("object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "'strict-dynamic'");
+        expect(preg_match("/'nonce-([^']+)'/", $policy, $matches))->toBe(1);
+        $response->assertSee('<script nonce="'.$matches[1].'">', escape: false);
+    }
+
+    expect($first->headers->get($header))->not->toBe($second->headers->get($header));
+    $this->get('/missing-page')->assertNotFound()->assertHeaderContains($header, "base-uri 'none'");
+});
+
 it('prevents browser caching of session pages, Inertia payloads and error responses', function () {
     $this->get(route('login'))->assertOk()->assertHeaderContains('Cache-Control', 'no-store');
 
@@ -107,10 +123,9 @@ it('gives every response a request id, an error and a machine door too', functio
     $this->postJson('/api/reports')->assertUnauthorized()->assertHeader('X-Request-Id');
 });
 
-it('keeps browser-only headers off the API, and gives the health check the web set', function () {
+it('keeps X-Frame-Options off JSON responses and gives the HTML health check the web set', function () {
     // /up is an HTML page, not a machine door: since qiick/laravel-http-basics it gets the web set.
     $this->get('/up')->assertOk()->assertHeader('X-Frame-Options', 'DENY')->assertHeader('X-Content-Type-Options', 'nosniff');
-    // The API keeps only the baseline headers: no framing rule for JSON.
     $this->postJson('/api/reports')->assertUnauthorized()
         ->assertHeaderMissing('X-Frame-Options')
         ->assertHeader('X-Content-Type-Options', 'nosniff')

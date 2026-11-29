@@ -25,7 +25,7 @@
         "qiick/laravel-access": "^0.1.0-beta.3",
         "qiick/laravel-api-keys": "^0.3.0-beta.4",
         "qiick/laravel-audit": "dev-chore/release-v0.1.0-beta.2#cd9ffe21d63d59258f8796b20e9a974f2dc650d4 as 0.1.0-beta.2",
-        "qiick/laravel-http-basics": "^1.0.0-beta.1",
+        "qiick/laravel-http-basics": "dev-develop#f60e19b078d46c59bfd2ac25fa8e6866886096ff as 1.0.0-beta.2",
         "qiick/laravel-oidc": "^1.0@beta",
         "qiick/laravel-outbound": "^0.2.0-beta.4",
         "qiick/laravel-settings": "dev-chore/release-v0.1.0-beta.2#5c63f6a4312423a2b6eec5273f34b82338cf4ddf as 0.1.0-beta.2",
