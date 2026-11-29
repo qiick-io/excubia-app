@@ -49,6 +49,7 @@
     "The logo is not a valid SVG image.": "Il logo non è un'immagine SVG valida.",
     "API key revoked.": "Chiave API revocata.",
     "Other browser sessions signed out.": "Le altre sessioni del browser sono state chiuse.",
+    "Browser sessions signed out.": "Le sessioni del browser sono state chiuse.",
     "The mcp:write scope needs mcp:read.": "Lo scope mcp:write richiede mcp:read.",
     "Nothing in this chat waits for an approval.": "In questa chat nulla attende un'approvazione.",
     "Only an active API key can be rotated.": "Solo una chiave API attiva può essere ruotata.",
