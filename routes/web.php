@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\AssistantController;
 use App\Http\Controllers\Auth\SetupController;
@@ -20,6 +22,7 @@ use App\Http\Controllers\ProjectLogoController;
 use App\Http\Controllers\ProjectPinController;
 use App\Http\Controllers\ProjectReportController;
 use App\Http\Controllers\ProjectTokenController;
+use App\Http\Controllers\RevokeUserBrowserSessionsController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\RoleFormController;
 use App\Http\Controllers\SystemHealthController;
@@ -117,6 +120,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('users/{user}/password-reset', UserPasswordResetController::class)
         ->middleware('throttle:6,1')
         ->name('users.password-reset');
+    Route::post('users/{user}/revoke-browser-sessions', RevokeUserBrowserSessionsController::class)
+        ->middleware('throttle:6,1,browser-session-administration')->name('users.revoke-browser-sessions');
+    Route::post('users/revoke-all-browser-sessions', RevokeUserBrowserSessionsController::class)
+        ->middleware('throttle:6,1,browser-session-administration')->name('users.revoke-all-browser-sessions');
 
     // Access settings, as in externa-core: roles, permissions and jobs live under /settings.
     Route::prefix('settings')->group(function () {
