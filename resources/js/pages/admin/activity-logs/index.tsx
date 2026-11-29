@@ -7,22 +7,22 @@ import {
     dataTableExpandColumn,
 } from '@/components/admin/data-table';
 import { TruncatedText } from '@/components/admin/truncated-text';
-import { UserMultiSelect } from '@/components/admin/user-multi-select';
-import {
-    FilterSearch,
-    filterSelectClassName,
-} from '@/components/layout/page-header';
+import { FilterBar } from '@/components/admin/filter-bar';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
-import { NativeSelect } from '@/components/ui/native-select';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
 import AppLayout from '@/layouts/app-layout';
 import { listPerPageQuery } from '@/lib/list-per-page';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
 import type { RecordId } from '@/lib/record-id';
-import { cn } from '@/lib/utils';
+import type {
+    FilterDefinition,
+    FilterOption,
+    FilterValues,
+} from '@/lib/filter-bar';
 import activityLogsRoutes from '@/routes/activity-logs';
+import usersRoutes from '@/routes/users';
 import type {
     AdminActivityLogRow,
     AdminUserRef,
@@ -30,7 +30,49 @@ import type {
     Paginated,
 } from '@/types';
 import { useDateFormat } from '@/lib/date-format';
-import { DatePicker } from '@/components/admin/date-picker';
+
+/**
+ * The users matching a search, from the users index the user pickers read (first page only:
+ * the field is a filter, and typing narrows it).
+ */
+async function loadUserOptions(search: string): Promise<FilterOption[]> {
+    const query = new URLSearchParams({ per_page: '20' });
+
+    if (search !== '') {
+        query.set('search', search);
+    }
+
+    const response = await fetch(`${usersRoutes.index.url()}?${query}`, {
+        headers: {
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+        },
+        credentials: 'same-origin',
+    });
+
+    if (!response.ok) {
+        return [];
+    }
+
+    const page = (await response.json()) as {
+        data: Array<{
+            id: RecordId;
+            name?: string;
+            first_name?: string;
+            last_name?: string | null;
+            email?: string;
+        }>;
+    };
+
+    return page.data.map((user) => ({
+        value: String(user.id),
+        label:
+            [user.first_name, user.last_name].filter(Boolean).join(' ') ||
+            user.name ||
+            user.email ||
+            String(user.id),
+    }));
+}
 
 type Filters = {
     search?: string;
@@ -187,13 +229,65 @@ export default function AdminActivityLogsIndex({
         return JSON.stringify(hasChanges ? row.changes : meta, null, 2);
     };
 
-    const initialSelectedUsers = useMemo(() => {
-        if (userIds.length === 0) {
-            return [];
-        }
+    // Every filter is a field of the filter bar (app-ui hard rule 9). The user field searches
+    // the users index as you type; the users the page already knows name the picked ones.
+    const activityFilters: FilterDefinition[] = [
+        {
+            key: 'user',
+            label: t('activityLog.columns.user'),
+            type: 'user',
+            options: users.map((user) => ({
+                value: String(user.id),
+                label: user.name || user.email,
+            })),
+            loadOptions: loadUserOptions,
+        },
+        {
+            key: 'event',
+            label: t('activityLog.columns.action'),
+            type: 'select',
+            options: events.map((eventName) => ({
+                value: eventName,
+                label: eventLabel(eventName),
+            })),
+        },
+        {
+            key: 'log',
+            label: t('activityLog.logName'),
+            type: 'select',
+            options: logNames.map((name) => ({
+                value: name,
+                label: logNameLabel(name),
+            })),
+        },
+        {
+            key: 'date',
+            label: t('activityLog.columns.date'),
+            type: 'dateRange',
+        },
+    ];
+    const applyActivityFilters = (next: FilterValues): void => {
+        const nextUserIds = Array.isArray(next.user) ? next.user : [];
+        const nextEvent = typeof next.event === 'string' ? next.event : '';
+        const nextLogName = typeof next.log === 'string' ? next.log : '';
+        const nextDate =
+            typeof next.date === 'object' && !Array.isArray(next.date)
+                ? next.date
+                : { from: '', to: '' };
 
-        return users.filter((user) => userIds.includes(user.id));
-    }, [users, userIds]);
+        setUserIds(nextUserIds);
+        setEvent(nextEvent);
+        setLogName(nextLogName);
+        setDateFrom(nextDate.from);
+        setDateTo(nextDate.to);
+        visit({
+            user_ids: nextUserIds,
+            event: nextEvent,
+            log_name: nextLogName,
+            date_from: nextDate.from,
+            date_to: nextDate.to,
+        });
+    };
 
     const columns: ColumnDef<AdminActivityLogRow>[] = [
         dataTableExpandColumn<AdminActivityLogRow>({
@@ -268,97 +362,19 @@ export default function AdminActivityLogsIndex({
 
             <PageLayout
                 filters={
-                    <>
-                        <FilterSearch
-                            value={search}
-                            onChange={setSearch}
-                            placeholder={t('activityLog.searchPlaceholder')}
-                            className="max-w-[12rem] min-w-[8rem] flex-none"
-                        />
-                        <UserMultiSelect
-                            value={userIds}
-                            onChange={(next) => {
-                                setUserIds(next);
-                                visit({ user_ids: next });
-                            }}
-                            placeholder={t('activityLog.allUsers')}
-                            initialUsers={initialSelectedUsers}
-                            className={cn(
-                                filterSelectClassName,
-                                'h-auto min-h-9 max-w-[12rem] min-w-[8rem] shrink-0',
-                            )}
-                        />
-                        <NativeSelect
-                            value={event}
-                            onChange={(changeEvent) => {
-                                setEvent(changeEvent.target.value);
-                                visit({
-                                    event:
-                                        changeEvent.target.value || undefined,
-                                });
-                            }}
-                            className="max-w-[10rem] min-w-[7rem] shrink-0"
-                            aria-label={t('activityLog.filterByAction')}
-                            title={
-                                event
-                                    ? eventLabel(event)
-                                    : t('activityLog.allActions')
-                            }
-                        >
-                            <option value="">
-                                {t('activityLog.allActions')}
-                            </option>
-                            {events.map((eventName) => (
-                                <option key={eventName} value={eventName}>
-                                    {eventLabel(eventName)}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                        <NativeSelect
-                            value={logName}
-                            onChange={(changeEvent) => {
-                                setLogName(changeEvent.target.value);
-                                visit({
-                                    log_name:
-                                        changeEvent.target.value || undefined,
-                                });
-                            }}
-                            className="max-w-[10rem] min-w-[7rem] shrink-0"
-                            aria-label={t('activityLog.filterByLog')}
-                            title={
-                                logName
-                                    ? logNameLabel(logName)
-                                    : t('activityLog.allLogs')
-                            }
-                        >
-                            <option value="">{t('activityLog.allLogs')}</option>
-                            {logNames.map((name) => (
-                                <option key={name} value={name}>
-                                    {logNameLabel(name)}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                        <DatePicker
-                            label={t('activityLog.dateFrom')}
-                            isLabelHidden
-                            value={dateFrom || null}
-                            max={dateTo || undefined}
-                            onChange={(value) => {
-                                setDateFrom(value ?? '');
-                                visit({ date_from: value ?? '' });
-                            }}
-                        />
-                        <DatePicker
-                            label={t('activityLog.dateTo')}
-                            isLabelHidden
-                            value={dateTo || null}
-                            min={dateFrom || undefined}
-                            onChange={(value) => {
-                                setDateTo(value ?? '');
-                                visit({ date_to: value ?? '' });
-                            }}
-                        />
-                    </>
+                    <FilterBar
+                        search={search}
+                        onSearchChange={setSearch}
+                        searchPlaceholder={t('activityLog.searchPlaceholder')}
+                        filters={activityFilters}
+                        values={{
+                            user: userIds.map(String),
+                            event: event || undefined,
+                            log: logName || undefined,
+                            date: { from: dateFrom, to: dateTo },
+                        }}
+                        onValuesChange={applyActivityFilters}
+                    />
                 }
             >
                 <DataTable

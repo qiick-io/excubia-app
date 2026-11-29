@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
-import { DataTableToolbar } from '@/components/admin/data-table-toolbar';
+import { FilterBar } from '@/components/admin/filter-bar';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { TruncatedText } from '@/components/admin/truncated-text';
@@ -404,72 +404,72 @@ export default function AdminUsersIndex({
                 <PageLayout
                     filters={
                         hideListChrome ? undefined : (
-                            <DataTableToolbar
+                            <FilterBar
                                 search={search}
                                 onSearchChange={setSearch}
                                 searchPlaceholder={t('users.searchPlaceholder')}
-                            />
-                        )
-                    }
-                    filtersRight={
-                        hideListChrome ? null : (
-                            <div className="flex items-center gap-1.5">
-                                <Select
-                                    value={sort}
-                                    onValueChange={(value) => {
-                                        if (
-                                            value === 'name' ||
-                                            value === 'email' ||
-                                            value === 'created_at' ||
-                                            value === 'updated_at'
-                                        ) {
-                                            setSort(value);
-                                            visit({ sort: value });
-                                        }
-                                    }}
-                                >
-                                    <SelectTrigger
-                                        aria-label={t('users.sortBy')}
-                                        className="w-[7.5rem]"
-                                    >
-                                        <SelectValue placeholder="Sort" />
-                                    </SelectTrigger>
-                                    <SelectContent align="end">
-                                        {userSortFields.map((field) => (
-                                            <SelectItem
-                                                key={field.value}
-                                                value={field.value}
+                                viewMenu={
+                                    <div className="flex items-center gap-1.5">
+                                        <Select
+                                            value={sort}
+                                            onValueChange={(value) => {
+                                                if (
+                                                    value === 'name' ||
+                                                    value === 'email' ||
+                                                    value === 'created_at' ||
+                                                    value === 'updated_at'
+                                                ) {
+                                                    setSort(value);
+                                                    visit({ sort: value });
+                                                }
+                                            }}
+                                        >
+                                            <SelectTrigger
+                                                aria-label={t('users.sortBy')}
+                                                className="w-[7.5rem]"
                                             >
-                                                {field.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="icon"
-                                    aria-label={
-                                        direction === 'asc'
-                                            ? t('common.sortAscending')
-                                            : t('common.sortDescending')
-                                    }
-                                    onClick={() => {
-                                        const nextDirection =
-                                            direction === 'asc'
-                                                ? 'desc'
-                                                : 'asc';
-                                        setDirection(nextDirection);
-                                        visit({ direction: nextDirection });
-                                    }}
-                                >
-                                    {direction === 'asc' ? (
-                                        <ArrowUpAZ className="size-4" />
-                                    ) : (
-                                        <ArrowDownAZ className="size-4" />
-                                    )}
-                                </Button>
-                            </div>
+                                                <SelectValue placeholder="Sort" />
+                                            </SelectTrigger>
+                                            <SelectContent align="end">
+                                                {userSortFields.map((field) => (
+                                                    <SelectItem
+                                                        key={field.value}
+                                                        value={field.value}
+                                                    >
+                                                        {field.label}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="icon"
+                                            aria-label={
+                                                direction === 'asc'
+                                                    ? t('common.sortAscending')
+                                                    : t('common.sortDescending')
+                                            }
+                                            onClick={() => {
+                                                const nextDirection =
+                                                    direction === 'asc'
+                                                        ? 'desc'
+                                                        : 'asc';
+                                                setDirection(nextDirection);
+                                                visit({
+                                                    direction: nextDirection,
+                                                });
+                                            }}
+                                        >
+                                            {direction === 'asc' ? (
+                                                <ArrowUpAZ className="size-4" />
+                                            ) : (
+                                                <ArrowDownAZ className="size-4" />
+                                            )}
+                                        </Button>
+                                    </div>
+                                }
+                            />
                         )
                     }
                 >

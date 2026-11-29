@@ -23,7 +23,7 @@ it('assigns the selected findings to me and finds them under Assigned to me', fu
 
     $path = route('projects.view', [$project->slug, 'findings'], false);
     $page = ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
-        ->assertPresent('nav[aria-label="Saved views"] a[aria-current="page"]:has-text("Open")')
+        ->assertPresent('button[aria-label^="Open "][aria-label$=", Saved views"]')
         ->click('tbody tr:first-child [role="checkbox"]')
         ->click('[data-test="bulk-assign-me"]')
         ->wait(1)
@@ -31,7 +31,8 @@ it('assigns the selected findings to me and finds them under Assigned to me', fu
 
     expect($project->findings()->where('assigned_user_id', $admin->id)->count())->toBe(1);
 
-    $page->click('nav[aria-label="Saved views"] a:has-text("Assigned to me")')
+    $page->click('button[aria-label$=", Saved views"]')
+        ->click('[role="menuitem"]:has-text("Assigned to me")')
         ->wait(1)
         ->assertQueryStringHas('assigned', 'me')
         ->assertNoJavaScriptErrors();

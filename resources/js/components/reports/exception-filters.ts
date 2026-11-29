@@ -1,5 +1,5 @@
-import { UserX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { assigneeFilterDefinition } from '@/components/reports/assignee-select';
 import type { AssigneeOption } from '@/components/reports/assignee-select';
 import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
 import type { ExceptionGroupRow } from '@/types';
@@ -41,14 +41,6 @@ export function useExceptionFilters({
     environments: string[];
 }): { definitions: FilterDefinition[]; values: FilterValues } {
     const { t } = useTranslation();
-    const users = new Map(assignees.map((user) => [user.id, user.name]));
-
-    for (const assignee of rowAssignees) {
-        if (assignee !== null && !users.has(assignee.id)) {
-            users.set(assignee.id, assignee.name);
-        }
-    }
-
     const definitions: FilterDefinition[] = [
         {
             key: 'status',
@@ -60,18 +52,11 @@ export function useExceptionFilters({
                 label: t(`exceptions.status.${status}`),
             })),
         },
-        {
-            key: 'assignee',
-            label: t('assignee.column'),
-            type: 'user',
-            options: [
-                { value: 'none', label: t('assignee.none'), icon: UserX },
-                ...[...users].map(([id, name]) => ({
-                    value: String(id),
-                    label: name,
-                })),
-            ],
-        },
+        assigneeFilterDefinition(
+            { column: t('assignee.column'), none: t('assignee.none') },
+            assignees,
+            rowAssignees,
+        ),
         {
             key: 'environment',
             label: t('exceptions.environment'),

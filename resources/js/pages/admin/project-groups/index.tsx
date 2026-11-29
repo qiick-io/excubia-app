@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
-import { DataTableToolbar } from '@/components/admin/data-table-toolbar';
+import { FilterBar } from '@/components/admin/filter-bar';
 import { ProjectGroupFormDrawer } from '@/components/admin/project-group-form-drawer';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { NameSlugCell } from '@/components/admin/name-slug-cell';
@@ -275,69 +275,73 @@ export default function AdminProjectGroupsIndex({
             >
                 <PageLayout
                     filters={
-                        <DataTableToolbar
+                        <FilterBar
                             search={search}
                             onSearchChange={setSearch}
                             searchPlaceholder={t(
                                 'projectGroups.searchPlaceholder',
                             )}
-                        />
-                    }
-                    filtersRight={
-                        <div className="flex items-center gap-1.5">
-                            <Select
-                                value={sort}
-                                onValueChange={(value) => {
-                                    if (
-                                        value === 'name' ||
-                                        value === 'created_at' ||
-                                        value === 'updated_at'
-                                    ) {
-                                        setSort(value);
-                                        visit({ sort: value });
-                                    }
-                                }}
-                            >
-                                <SelectTrigger
-                                    aria-label={t('projectGroups.sortBy')}
-                                    className="w-[7.5rem]"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent align="end">
-                                    {groupSortFields.map((field) => (
-                                        <SelectItem
-                                            key={field.value}
-                                            value={field.value}
+                            viewMenu={
+                                <div className="flex items-center gap-1.5">
+                                    <Select
+                                        value={sort}
+                                        onValueChange={(value) => {
+                                            if (
+                                                value === 'name' ||
+                                                value === 'created_at' ||
+                                                value === 'updated_at'
+                                            ) {
+                                                setSort(value);
+                                                visit({ sort: value });
+                                            }
+                                        }}
+                                    >
+                                        <SelectTrigger
+                                            aria-label={t(
+                                                'projectGroups.sortBy',
+                                            )}
+                                            className="w-[7.5rem]"
                                         >
-                                            {field.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="icon"
-                                aria-label={
-                                    direction === 'asc'
-                                        ? t('common.sortAscending')
-                                        : t('common.sortDescending')
-                                }
-                                onClick={() => {
-                                    const nextDirection =
-                                        direction === 'asc' ? 'desc' : 'asc';
-                                    setDirection(nextDirection);
-                                    visit({ direction: nextDirection });
-                                }}
-                            >
-                                {direction === 'asc' ? (
-                                    <ArrowUpAZ className="size-4" />
-                                ) : (
-                                    <ArrowDownAZ className="size-4" />
-                                )}
-                            </Button>
-                        </div>
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent align="end">
+                                            {groupSortFields.map((field) => (
+                                                <SelectItem
+                                                    key={field.value}
+                                                    value={field.value}
+                                                >
+                                                    {field.label}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="icon"
+                                        aria-label={
+                                            direction === 'asc'
+                                                ? t('common.sortAscending')
+                                                : t('common.sortDescending')
+                                        }
+                                        onClick={() => {
+                                            const nextDirection =
+                                                direction === 'asc'
+                                                    ? 'desc'
+                                                    : 'asc';
+                                            setDirection(nextDirection);
+                                            visit({ direction: nextDirection });
+                                        }}
+                                    >
+                                        {direction === 'asc' ? (
+                                            <ArrowUpAZ className="size-4" />
+                                        ) : (
+                                            <ArrowDownAZ className="size-4" />
+                                        )}
+                                    </Button>
+                                </div>
+                            }
+                        />
                     }
                 >
                     <DataTable

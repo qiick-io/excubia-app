@@ -21,8 +21,10 @@ it('picks a custom range with times and clears it', function () {
     $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
 
+    // The one time range dropdown (app-ui filter bar): presets, then the custom range field.
     $page = visit(route('projects.view', [$project, 'runtime'], false))
-        ->click('button[aria-label^="Custom range"]')
+        ->click('button[aria-label$=", Time range"]')
+        ->click('button[aria-label$=", Custom range"]')
         // Today twice: a one-day range, from 00:00 to now (the end is clamped).
         ->click('.rdp-today button')
         ->click('.rdp-today button')
@@ -33,8 +35,9 @@ it('picks a custom range with times and clears it', function () {
         ->assertSee('Requests over time')
         ->assertNoJavaScriptErrors();
 
-    $page->click('button[aria-label*="Custom range"]')
-        ->click('Clear')
+    $page->click('button[aria-label$=", Time range"]')
+        ->click('button[aria-label$=", Custom range"]')
+        ->click('Clear filters')
         ->assertQueryStringMissing('from')
         ->assertSee('Last 24 hours')
         ->assertNoJavaScriptErrors();
