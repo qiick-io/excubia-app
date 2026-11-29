@@ -16,7 +16,9 @@ import {
 } from '@/components/admin/data-table';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { EmptyStatus } from '@/components/empty-status';
-import { DataTableToolbar } from '@/components/admin/data-table-toolbar';
+import { FilterBar } from '@/components/admin/filter-bar';
+import type { FilterBarView } from '@/components/admin/filter-bar';
+import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
 import { PageLayout } from '@/components/layout/page-layout';
 import {
     CHECK_CATEGORIES,
@@ -24,8 +26,7 @@ import {
     FindingDrawer,
 } from '@/components/reports/check-details';
 import {
-    AssignedToMeToggle,
-    AssigneeFacetFilter,
+    assigneeFilterDefinition,
     AssigneeRowActions,
     assigneeColumn,
     isAssignedToMeLinked,
@@ -48,16 +49,6 @@ import { SEVERITIES, SeverityBadge } from '@/components/reports/severity-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Drawer } from '@/components/ui/drawer';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { InboxSavedViews } from '@/components/inbox-list';
-import type { InboxSavedView } from '@/components/inbox-list';
 import { useDrawerDeepLink } from '@/hooks/use-drawer-deep-link';
 import { useListShortcuts } from '@/hooks/use-list-shortcuts';
 import {
@@ -194,7 +185,7 @@ export function FindingsView({
         checkId !== 'all';
 
     const openRows = rows.filter((row) => row.lifecycle.status === 'open');
-    const savedViews: InboxSavedView[] = [
+    const savedViews: FilterBarView[] = [
         {
             id: 'open',
             label: t('findings.views.open'),
@@ -234,6 +225,80 @@ export function FindingsView({
             : !isMine && !isNewOnly
               ? 'open'
               : undefined;
+    // Every filter is a field of the filter bar (app-ui hard rule 9); the list filters in the
+    // browser, and status, assignee, assigned to me and new stay in the URL (#276).
+    const findingFilters: FilterDefinition[] = [
+        {
+            key: 'status',
+            label: t('findings.statusFilter'),
+            type: 'select',
+            defaultValue: 'open',
+            options: FINDING_STATUS_FILTERS.map((item) => ({
+                value: item,
+                label: t(`findings.status.${item}`),
+            })),
+        },
+        assigneeFilterDefinition(
+            { column: t('assignee.column'), none: t('assignee.none') },
+            assignees,
+            rows.map((row) => row.lifecycle.assignee),
+        ),
+        { key: 'mine', label: t('assignee.mine'), type: 'boolean' },
+        { key: 'new', label: t('findings.views.new'), type: 'boolean' },
+        {
+            key: 'severity',
+            label: t('report.severityLabel'),
+            type: 'select',
+            options: SEVERITIES.map((item) => ({
+                value: item,
+                label: t(`report.severity.${item}`),
+            })),
+        },
+        {
+            key: 'category',
+            label: t('checks.categoryLabel'),
+            type: 'select',
+            options: categories.map((item) => ({
+                value: item,
+                label: t(`checks.category.${item}`),
+            })),
+        },
+        {
+            key: 'check',
+            label: t('report.check'),
+            type: 'select',
+            options: checks.map((check) => ({
+                value: check.id,
+                label: check.name,
+            })),
+        },
+    ];
+    const findingFilterValues: FilterValues = {
+        status,
+        assignee: assigneeFilter,
+        mine: isMine,
+        new: isNewOnly,
+        severity: severity === 'all' ? undefined : severity,
+        category: category === 'all' ? undefined : category,
+        check: checkId === 'all' ? undefined : checkId,
+    };
+    const applyFindingFilters = (next: FilterValues): void => {
+        const nextAssignees = Array.isArray(next.assignee) ? next.assignee : [];
+        const isNextNewOnly = next.new === true;
+
+        setStatus((next.status as FindingStatusFilter | undefined) ?? 'open');
+        setIsMine(next.mine === true);
+        setIsNewOnly(isNextNewOnly);
+        patchLocationQuery({ new: isNextNewOnly ? '24h' : null });
+        setSeverity((next.severity as Severity | undefined) ?? 'all');
+        setCategory((next.category as CheckCategory | undefined) ?? 'all');
+        setCheckId(typeof next.check === 'string' ? next.check : 'all');
+
+        if (nextAssignees.join(',') !== assigneeFilter.join(',')) {
+            setAssigneeFilter(nextAssignees);
+        }
+    };
+
     // Keyboard triage (#277): j / k, Enter, x, a assign to me.
     const listShortcuts = useListShortcuts({
         rows: filtered,
@@ -488,14 +553,13 @@ export function FindingsView({
             }}
         >
             <PageLayout
-                subheader={
-                    <InboxSavedViews
+                filters={
+                    <FilterBar
                         views={savedViews}
                         activeViewId={activeSavedViewId}
-                    />
-                }
-                filters={
-                    <DataTableToolbar
+                        filters={findingFilters}
+                        values={findingFilterValues}
+                        onValuesChange={applyFindingFilters}
                         search={search}
                         onSearchChange={setSearch}
                         searchPlaceholder={t('report.searchFindings')}
@@ -533,132 +597,6 @@ export function FindingsView({
                                     })}
                                 </Button>
                             </>
-                        }
-                        trailing={
-                            <ToggleGroup
-                                type="single"
-                                variant="outline"
-                                value={status}
-                                onValueChange={(value) => {
-                                    if (value) {
-                                        setStatus(value as FindingStatusFilter);
-                                    }
-                                }}
-                                aria-label={t('findings.statusFilter')}
-                            >
-                                {(
-                                    [
-                                        'open',
-                                        'dismissed',
-                                        'resolved',
-                                        'all',
-                                    ] as const
-                                ).map((item) => (
-                                    <ToggleGroupItem
-                                        key={item}
-                                        value={item}
-                                        className="px-2.5"
-                                    >
-                                        {t(`findings.status.${item}`)}
-                                    </ToggleGroupItem>
-                                ))}
-                            </ToggleGroup>
-                        }
-                        collapsibleFilters={
-                            <>
-                                <AssignedToMeToggle
-                                    isPressed={isMine}
-                                    onPressedChange={setIsMine}
-                                />
-                                <Select
-                                    value={severity}
-                                    onValueChange={(value) =>
-                                        setSeverity(value as Severity | 'all')
-                                    }
-                                >
-                                    <SelectTrigger
-                                        aria-label={t('report.severityLabel')}
-                                        className="w-[8.5rem]"
-                                    >
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent align="end">
-                                        <SelectItem value="all">
-                                            {t('report.allSeverities')}
-                                        </SelectItem>
-                                        {SEVERITIES.map((item) => (
-                                            <SelectItem key={item} value={item}>
-                                                {t(`report.severity.${item}`)}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <AssigneeFacetFilter
-                                    options={assignees}
-                                    rowAssignees={rows.map(
-                                        (row) => row.lifecycle.assignee,
-                                    )}
-                                    selectedValues={assigneeFilter}
-                                    onSelectedValuesChange={setAssigneeFilter}
-                                />
-                                <Select
-                                    value={category}
-                                    onValueChange={(value) =>
-                                        setCategory(
-                                            value as CheckCategory | 'all',
-                                        )
-                                    }
-                                >
-                                    <SelectTrigger
-                                        aria-label={t('checks.categoryLabel')}
-                                        className="w-[10rem]"
-                                    >
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent align="end">
-                                        <SelectItem value="all">
-                                            {t('checks.allCategories')}
-                                        </SelectItem>
-                                        {categories.map((item) => (
-                                            <SelectItem key={item} value={item}>
-                                                {t(`checks.category.${item}`)}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <Select
-                                    value={checkId}
-                                    onValueChange={setCheckId}
-                                >
-                                    <SelectTrigger
-                                        aria-label={t('report.check')}
-                                        className="w-[12rem]"
-                                    >
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent align="end">
-                                        <SelectItem value="all">
-                                            {t('report.allChecks')}
-                                        </SelectItem>
-                                        {checks.map((check) => (
-                                            <SelectItem
-                                                key={check.id}
-                                                value={check.id}
-                                            >
-                                                {check.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </>
-                        }
-                        collapsibleFilterCount={
-                            Number(isMine) +
-                            Number(isNewOnly) +
-                            Number(assigneeFilter.length > 0) +
-                            Number(severity !== 'all') +
-                            Number(category !== 'all') +
-                            Number(checkId !== 'all')
                         }
                     />
                 }

@@ -84,7 +84,8 @@ it('assigns a finding to someone from the row menu and filters the list by assig
 
     expect($project->findings()->whereHas('assignee', fn ($query) => $query->where('first_name', 'Grace'))->count())->toBe(1);
 
-    $page->click('[data-slot="popover-trigger"]:has-text("Assignee")')
+    $page->click('button:has-text("Filters")')
+        ->click('[role="option"]:has-text("Assignee")')
         ->click('[role="option"]:has-text("Grace Hopper")')
         ->wait(0.5)
         ->assertQueryStringHas('assignee')

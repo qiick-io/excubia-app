@@ -42,13 +42,23 @@ it('adds a one-off maintenance window typed in the date picker', function () {
 it('filters the activity log by date and clears the filter again', function () {
     $this->actingAs(User::factory()->create(['locale' => 'en'])->assignRole(RoleEnum::SuperAdmin->value));
 
+    // The date is a range field of the filter bar: today twice picks a one-day range.
+    $today = now()->toDateString();
     $page = visit(route('activity-logs.index', absolute: false))
-        ->fill('From date', '01/02/2026')
+        ->click('button:has-text("Filters")')
+        ->click('[role="option"]:has-text("Date")')
+        ->click('button[aria-label$=", Date"]')
+        // The open range shows two months; the next month's leading days include today again.
+        ->click('.rdp-today:not(.rdp-outside) button')
+        ->click('.rdp-today:not(.rdp-outside) button')
         ->wait(1)
-        ->assertQueryStringHas('date_from', '2026-01-02');
+        ->assertQueryStringHas('date_from', $today)
+        ->assertQueryStringHas('date_to', $today);
 
-    // #428 review: clearing the picker drops the bound from the URL instead of keeping it.
-    $page->fill('From date', '')->click('Subject')->wait(1)
+    // #428 review: removing the filter drops both bounds from the URL instead of keeping them.
+    $page->click('button[aria-label^="Remove filter Date:"]')
+        ->wait(1)
         ->assertQueryStringMissing('date_from')
+        ->assertQueryStringMissing('date_to')
         ->assertNoJavaScriptErrors();
 });
