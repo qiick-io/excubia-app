@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Actions\RegisterBrowserSessionAction;
+use App\Enums\ActivityEventEnum;
+use App\Enums\RoleEnum;
+use App\Models\BrowserSession;
+use App\Models\User;
+use Database\Seeders\PermissionSeeder;
+use Illuminate\Support\Facades\Date;
+use Qiick\Audit\Models\Activity;
+
+beforeEach(function () {
+    $this->seed(PermissionSeeder::class);
+});
+
+it('lets an administrator sign out a manageable account and records the scope', function () {
+    $administrator = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $target = User::factory()->create();
+    $unrelated = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $register = app(RegisterBrowserSessionAction::class);
+    $targetSession = $register->execute($target->id, Date::now(), null, null, true);
+    $unrelatedSession = $register->execute($unrelated->id, Date::now(), null, null, false);
+
+    $this->actingAs($target)->post(route('users.revoke-browser-sessions', $target))->assertForbidden();
+    $this->actingAs($administrator)->post(route('users.revoke-browser-sessions', $unrelated))->assertForbidden();
+    $this->post(route('users.revoke-all-browser-sessions'))->assertForbidden();
+    $this->post(route('users.revoke-browser-sessions', $target))->assertRedirect();
+
+    expect(BrowserSession::query()->usable()->pluck('public_id')->all())->toBe([$unrelatedSession->public_id]);
+    $this->assertDatabaseMissing('browser_sessions', ['public_id' => $targetSession->public_id, 'revoked_at' => null]);
+    $auditEntry = Activity::query()->where('log_name', 'auth')->where('event', ActivityEventEnum::BrowserSessionsRevoked->value)->sole();
+    expect((int) $auditEntry->causer_id)->toBe($administrator->id)
+        ->and((int) $auditEntry->subject_id)->toBe($target->id)
+        ->and($auditEntry->properties->get('revoked_count'))->toBe(1);
+});
+
+it('lets a super-admin end every browser session including their own', function () {
+    $administrator = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $target = User::factory()->create();
+    $register = app(RegisterBrowserSessionAction::class);
+    $register->execute($administrator->id, Date::now(), null, null, false);
+    $register->execute($target->id, Date::now(), null, null, true);
+
+    $this->actingAs($administrator)->post(route('users.revoke-all-browser-sessions'))->assertRedirect();
+
+    expect(BrowserSession::query()->usable()->count())->toBe(0);
+    $auditEntry = Activity::query()->where('event', ActivityEventEnum::BrowserSessionsRevoked->value)->sole();
+    expect($auditEntry->properties->get('scope'))->toBe('all')
+        ->and($auditEntry->properties->get('revoked_count'))->toBe(2);
+});

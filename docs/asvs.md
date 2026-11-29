@@ -6,7 +6,7 @@ The scope covers the browser UI, push API, personal keys, MCP, optional OIDC and
 
 | Met | Partial | Not applicable | Gap |
 | --- | ------- | -------------- | --- |
-| 63  | 137     | 49             | 4   |
+| 64  | 137     | 49             | 3   |
 
 **Met** has evidence for the complete requirement. **Partial** identifies an implemented control and the remaining scope. **Not applicable** records why the feature or architecture is outside scope. Each **Gap** links to a remediation issue. Report sensitive security findings through [the security policy](../SECURITY.md).
 
@@ -170,7 +170,7 @@ For inherited evidence, the owner column names the Composer package and the evid
 | v5.0.0-7.4.2 | Partial | `app/Http/Middleware/EnsureUserIsActiveMiddleware.php` invalidates an inactive actor's session on use. Verify invalidation across all active sessions.                                                                   |                      |
 | v5.0.0-7.4.3 | Met     | [Factor-change policy](SECURITY-MODEL.md#signing-out-other-browsers-after-a-factor-change) and `tests/Feature/Auth/BrowserSessionTerminationTest.php` verify the offer and revocation.                                   |                      |
 | v5.0.0-7.4.4 | Partial | The authenticated shell provides logout. Review its visibility across responsive and alternate authenticated layouts under `resources/js/layouts/`.                                                                      |                      |
-| v5.0.0-7.4.5 | Gap     | `tests/Feature/Admin/UsersTest.php` covers user administration. Add and verify an administrator session termination control. [#525](https://github.com/qiick-io/excubia-app/issues/525)                                  |                      |
+| v5.0.0-7.4.5 | Met     | [Administrative termination](SECURITY-MODEL.md#administrative-browser-session-termination) and `tests/Feature/Admin/BrowserSessionAdministrationTest.php` verify per-user and install-wide session revocation.           |                      |
 | v5.0.0-7.5.1 | Partial | `routes/settings.php` protects security settings with password confirmation. Review all recovery-attribute mutations and all enabled factors.                                                                            |                      |
 | v5.0.0-7.5.2 | Gap     | `config/session.php` supplies the server session store. Add and verify a user-facing session list and revocation flow. [#526](https://github.com/qiick-io/excubia-app/issues/526)                                        |                      |
 | v5.0.0-7.6.1 | Partial | `tests/Feature/Auth/OidcAuthenticationTest.php` confirms back-channel session termination. Verify coordinated expiry, reauthentication and optional logout modes. See [locked package test][oidc-backchannellogouttest]. | `qiick/laravel-oidc` |
