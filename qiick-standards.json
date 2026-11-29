@@ -3,9 +3,7 @@
     "ref": "bb41916b62ac332147a2f8c24f8a788e1f2af396",
     "uiPreset": "Genziana",
     "php": true,
-    "frontendRoots": [
-        "resources/js"
-    ],
+    "frontendRoots": ["resources/js"],
     "oxlint": true,
     "app": true,
     "conformance": {
