@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Http\Controllers\Settings\AiPricesSettingsController;
 use App\Http\Controllers\Settings\AiSettingsController;
 use App\Http\Controllers\Settings\AlertSubscriptionController;
@@ -13,10 +15,15 @@ use App\Http\Controllers\Settings\ProjectIntegrationsSettingsController;
 use App\Http\Controllers\Settings\ProjectLocalizationSettingsController;
 use App\Http\Controllers\Settings\ProjectSecuritySettingsController;
 use App\Http\Controllers\Settings\ProjectSettingsController;
+use App\Http\Controllers\Settings\RevokeOtherBrowserSessionsController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Models\Setting;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
+
+// Accessible from the password reset confirmation before the user signs in again.
+Route::post('settings/security/revoke-other-browser-sessions', RevokeOtherBrowserSessionsController::class)
+    ->middleware('throttle:6,1')->name('security.revoke-other-browser-sessions');
 
 Route::middleware(['auth'])->group(function () {
     Route::redirect('settings', '/settings/profile');

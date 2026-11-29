@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
 use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Responses\PasswordResetFailedResponse;
 use App\Http\Responses\PasswordResetLinkResponse;
 use App\Models\User;
+use App\Services\BrowserSessionTerminationOfferService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -104,6 +107,7 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
+            'sessionTerminationOfferKey' => app(BrowserSessionTerminationOfferService::class)->visibleOfferKey($request),
             ...$this->ssoLoginProps($request),
             'status' => $request->session()->get('status'),
             // A fresh install has no user yet: the login page links to the first-run wizard (#116).

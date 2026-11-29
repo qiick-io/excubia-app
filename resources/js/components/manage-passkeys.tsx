@@ -47,7 +47,7 @@ export default function ManagePasskeys({
     } = usePasskeyRegister({
         onSuccess: () => {
             setPasskeyName('');
-            router.reload({ only: ['passkeys'] });
+            router.reload({ only: ['passkeys', 'sessionTerminationOfferKey'] });
         },
     });
 

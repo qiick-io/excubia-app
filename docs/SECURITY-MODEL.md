@@ -114,6 +114,12 @@ Verify the policy by signing in to the same account from two separate browser pr
 
 `EnforceAbsoluteSessionLifetimeMiddleware` invalidates the session at the cap, including during continued activity. A user who selects Remember me can resume after the inactivity timeout until the original deadline. For SSO sign-ins, Excubia requests `max_age` equal to the absolute lifetime in seconds. The OIDC package validates the signed `auth_time` with 60 seconds of clock leeway, so a recent IdP session can support silent sign-in. The package requires `auth_time` when the authorization request asked for a maximum age. Browser sessions and remember cookies issued before this control require a fresh sign-in on their next use.
 
+#### Signing out other browsers after a factor change
+
+Excubia offers to end other browser sign-ins after a password change or recovery, a confirmed change to two-factor authentication, a recovery-code regeneration, or adding or removing a passkey. The offer is available for five minutes in the browser that completed the change. In password recovery it appears on the sign-in page, and the reset also rotates Laravel's remember token. SSO credentials are managed by the identity provider.
+
+The registry checks local sign-ins even when Laravel regenerates the session ID or restores a remembered browser. The registry UUID in the session and the encrypted remember cookie must refer to an active record for the account. Sign-ins issued before registry enforcement require a fresh sign-in on their next use. This action affects Excubia browser sign-ins. Personal API keys and sessions at the identity provider have their own lifecycle.
+
 ### 6. Alerts, digest and outbound requests
 
 - **Settings** (Settings → Integrations, `can-manage-project-settings`): the webhook signing secret, the Slack incoming-webhook URL and the Telegram bot token are encrypted with `APP_KEY`. The settings page shows an issued signing secret once so the operator can configure the receiver. Later visits show presence flags for these credentials. The activity log records the update without secret values. The alert webhook destination URL and Telegram chat id are shown.

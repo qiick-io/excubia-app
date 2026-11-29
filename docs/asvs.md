@@ -6,7 +6,7 @@ The scope covers the browser UI, push API, personal keys, MCP, optional OIDC and
 
 | Met | Partial | Not applicable | Gap |
 | --- | ------- | -------------- | --- |
-| 61  | 137     | 49             | 6   |
+| 62  | 137     | 49             | 5   |
 
 **Met** has evidence for the complete requirement. **Partial** identifies an implemented control and the remaining scope. **Not applicable** records why the feature or architecture is outside scope. Each **Gap** links to a remediation issue. Report sensitive security findings through [the security policy](../SECURITY.md).
 
@@ -168,7 +168,7 @@ For inherited evidence, the owner column names the Composer package and the evid
 | v5.0.0-7.3.2 | Met     | [Session policy](SECURITY-MODEL.md#absolute-browser-session-lifetime), `tests/Feature/Auth/AbsoluteSessionLifetimeTest.php` and `tests/Feature/Auth/OidcAuthenticationTest.php` cover the cap and SSO freshness.         |                      |
 | v5.0.0-7.4.1 | Partial | `tests/Feature/Auth/AuthenticationTest.php` covers logout. Verify prior session identifiers are unusable after logout and idle expiry.                                                                                   |                      |
 | v5.0.0-7.4.2 | Partial | `app/Http/Middleware/EnsureUserIsActiveMiddleware.php` invalidates an inactive actor's session on use. Verify invalidation across all active sessions.                                                                   |                      |
-| v5.0.0-7.4.3 | Gap     | `tests/Feature/Settings/SecurityTest.php` covers factor and password changes. Define and verify the user's option to retire other sessions. [#524](https://github.com/qiick-io/excubia-app/issues/524)                   |                      |
+| v5.0.0-7.4.3 | Met     | [Factor-change policy](SECURITY-MODEL.md#signing-out-other-browsers-after-a-factor-change) and `tests/Feature/Auth/BrowserSessionTerminationTest.php` verify the offer and revocation.                                   |                      |
 | v5.0.0-7.4.4 | Partial | The authenticated shell provides logout. Review its visibility across responsive and alternate authenticated layouts under `resources/js/layouts/`.                                                                      |                      |
 | v5.0.0-7.4.5 | Gap     | `tests/Feature/Admin/UsersTest.php` covers user administration. Add and verify an administrator session termination control. [#525](https://github.com/qiick-io/excubia-app/issues/525)                                  |                      |
 | v5.0.0-7.5.1 | Partial | `routes/settings.php` protects security settings with password confirmation. Review all recovery-attribute mutations and all enabled factors.                                                                            |                      |
