@@ -175,6 +175,62 @@ it('moves focus with j and k, so Enter opens the row they point at', function ()
     expect($page->script("() => document.activeElement?.matches('tbody tr[data-active=\"true\"]')"))->toBeTrue();
 });
 
+it('keeps the filter bar on one row with the search first at narrow widths', function (int $width, string $scheme) {
+    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $project = seededA11yProject();
+
+    $path = route('projects.view', [$project->slug, 'exceptions'], false);
+    $page = ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
+        ->resize($width, 800)
+        ->wait(0.5);
+
+    $row = <<<'JS'
+        () => {
+            const bar = document.querySelector('[data-slot="filter-bar"]');
+            const controls = [...bar.firstElementChild.children];
+            const targets = [...bar.querySelectorAll('button, a, input')].filter((element) => element.offsetParent !== null);
+
+            return {
+                overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                isSearchFirst: controls[0].querySelector('input[type="search"]') !== null,
+                searchWidth: controls[0].getBoundingClientRect().width,
+                rowHeight: bar.firstElementChild.getBoundingClientRect().height,
+                smallTargets: targets.filter((element) => {
+                    const box = element.getBoundingClientRect();
+
+                    return box.width < 24 || box.height < 24;
+                }).length,
+            };
+        }
+        JS;
+    $layout = $page->script($row);
+
+    // One row (32px controls), no page overflow, a usable search and 24px targets (WCAG 2.5.8).
+    expect($layout['overflow'])->toBe(0)
+        ->and($layout['isSearchFirst'])->toBeTrue()
+        ->and($layout['searchWidth'])->toBeGreaterThan(150)
+        ->and($layout['rowHeight'])->toBeLessThan(40)
+        ->and($layout['smallTargets'])->toBe(0);
+
+    // The keyboard goes from the search to the next control of the bar.
+    $page->click('input[aria-label="Search exceptions…"]')
+        ->keys('input[aria-label="Search exceptions…"]', 'Tab')
+        ->assertScript('() => document.activeElement?.closest(\'[data-slot="filter-bar"]\') !== null', true);
+
+    // The views moved into Filters on a narrow bar, or sit in the row on a wider one.
+    if ($page->script('() => document.querySelector(\'button[aria-label$=", Saved views"]\') === null')) {
+        $page->click('button:has-text("Filters")')
+            ->click('[role="option"]:has-text("Saved views")')
+            ->click('a:has-text("Assigned to me")');
+    } else {
+        $page->click('button[aria-label$=", Saved views"]')
+            ->click('[role="menuitem"]:has-text("Assigned to me")');
+    }
+
+    $page->assertQueryStringHas('assigned', 'me')
+        ->assertNoJavaScriptErrors();
+})->with([320, 768])->with(['light', 'dark']);
+
 it('closes the exception and finding drawers with a visible button on a phone', function () {
     $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
