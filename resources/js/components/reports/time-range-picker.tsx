@@ -3,6 +3,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DateRangePicker } from '@/components/admin/date-range-picker';
 import type { DateRangeValue } from '@/components/admin/date-range-picker';
+import type { FilterBarTimeRange } from '@/components/admin/filter-bar';
 import { shortRelease } from '@/components/reports/release-label';
 import type { ChartMarker } from '@/components/reports/severity-chart';
 import { Button } from '@/components/ui/button';
@@ -65,6 +66,49 @@ function visitRange(
             },
         },
     );
+}
+
+/**
+ * The same range as the filter bar's one time range dropdown (app-ui `docs/list-page.md`, "Filter
+ * bar"): the `TimeRangeEnum` presets and a custom from–to range with times, bounded by the
+ * runtime retention and now, visited exactly like {@link TimeRangePicker}.
+ */
+export function useFilterBarTimeRange(
+    slug: string,
+    view: RangeView,
+    range: TimeRange,
+): FilterBarTimeRange {
+    const { t } = useTranslation();
+    const { rangeWindow } = usePage<{ rangeWindow: TimeRangeWindow }>().props;
+    const isCustom = range === 'custom';
+
+    return {
+        presets: TIME_RANGES.map((item) => ({
+            value: item,
+            label: t(`timeRange.last.${item}`),
+        })),
+        value: range,
+        customRange: isCustom
+            ? {
+                  from: toLocalWire(rangeWindow.from),
+                  to: toLocalWire(rangeWindow.to),
+              }
+            : { from: '', to: '' },
+        onPresetChange: (preset) =>
+            visitRange(slug, view, {
+                range: preset === DEFAULT_TIME_RANGE ? undefined : preset,
+            }),
+        onCustomRangeChange: (value) =>
+            value.from === '' || value.to === ''
+                ? visitRange(slug, view, {})
+                : visitRange(slug, view, {
+                      from: new Date(value.from).toISOString(),
+                      to: new Date(value.to).toISOString(),
+                  }),
+        withTime: true,
+        min: new Date(rangeWindow.earliest),
+        max: new Date(),
+    };
 }
 
 /**

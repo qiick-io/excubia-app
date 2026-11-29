@@ -149,7 +149,6 @@ class ProjectReportController extends Controller
                     'exceptions' => app(DashboardHistoryService::class)->exceptions([$project->id], $now),
                 ],
                 'runtime' => app(DashboardHistoryService::class)->requests([$project->id], $now, $range),
-                'exceptions' => ['exceptions' => app(DashboardHistoryService::class)->exceptions([$project->id], $now)],
                 default => [],
             },
             // The window of the range for the picker and the chart texts (#247).

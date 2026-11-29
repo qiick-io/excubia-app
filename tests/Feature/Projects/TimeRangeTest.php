@@ -305,6 +305,43 @@ it('filters before paginating the exception inbox and loads a linked group outsi
         ->assertInertia(fn (Assert $page) => $page->where('linkedException', null));
 });
 
+it('filters the exception inbox by environment and where it was thrown, and lists the environments', function () {
+    $project = $this->project;
+    $createGroup = fn (string $name, string $environment, string $kind): ExceptionGroup => $project->exceptionGroups()->create([
+        'fingerprint' => hash('sha256', $name),
+        'environment' => $environment,
+        'class' => 'RuntimeException',
+        'message' => $name,
+        'frames' => [],
+        'previous' => [],
+        'context_kind' => $kind,
+        'context_name' => 'checkout',
+        'count' => 1,
+        'status' => 'open',
+        'first_seen_at' => '2026-11-05 12:00:00',
+        'last_seen_at' => '2026-11-05 12:00:00',
+    ]);
+    $productionRequest = $createGroup('Production request', 'production', 'request');
+    $createGroup('Production job', 'production', 'job');
+    $stagingJob = $createGroup('Staging job', 'staging', 'job');
+
+    $this->get(route('projects.view', ['shop', 'exceptions', 'environment' => 'production', 'where' => 'request,bogus']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('exceptionInbox.groups.total', 1)
+            ->where('exceptionInbox.groups.data.0.id', $productionRequest->id)
+            ->where('exceptionInbox.filters.environments', ['production'])
+            ->where('exceptionInbox.filters.where', ['request'])
+            ->where('exceptionInbox.environments', ['production', 'staging'])
+            // The counts of the saved views ignore the filters.
+            ->where('exceptionInbox.counts.open', 3)
+            ->missing('kpiHistory.exceptions'));
+
+    $this->get(route('projects.view', ['shop', 'exceptions', 'environment' => 'staging,', 'where' => 'job']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('exceptionInbox.groups.total', 1)
+            ->where('exceptionInbox.groups.data.0.id', $stagingJob->id));
+});
+
 it('reads a custom range from the URL with its window and bucket (#247)', function () {
     // Now is 2026-11-05 12:30 UTC; per-minute rows are kept 48 hours.
     rangeRequest($this->project, '2026-11-05 09:15:00', 4);
