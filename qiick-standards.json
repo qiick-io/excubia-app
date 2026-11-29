@@ -118,16 +118,6 @@
                 "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
                 "review_by": "2027-05-01"
             },
-            "F18": {
-                "reason": "docs/beta-readiness.md is not filled yet; install/upgrade commands and SQLite defaults already match. Checklist adoption is a separate product PR.",
-                "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
-                "review_by": "2027-05-01"
-            },
-            "F22": {
-                "reason": "docs/runbooks/backup.md not written yet; deploy and incident runbooks land with the F35 upgrade adoption.",
-                "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
-                "review_by": "2027-05-01"
-            },
             "F23": {
                 "reason": "No workflow yet calls qiick-io/app-ui/.github/workflows/signed-tag.yml on tag push; wiring the reusable signed-tag check is a separate F15/F23 adoption from the F35 upgrade pin bump.",
                 "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
