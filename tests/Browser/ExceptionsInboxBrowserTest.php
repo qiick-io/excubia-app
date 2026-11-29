@@ -54,7 +54,9 @@ it('keeps the latest inbox filters when a visit outlasts the search debounce', f
             ->assertQueryStringHas('status', 'all')
             ->assertQueryStringMissing('search');
     } else {
-        $page->click('button:has-text("Resolved")')
+        $page->click('button:has-text("Filters")')
+            ->click('[role="option"]:has-text("Status")')
+            ->click('[role="option"]:has-text("Resolved")')
             ->fill('input[aria-label="Search exceptions…"]', 'SettledOrder')
             ->wait(1.5)
             ->assertVisible('tbody tr:has-text("SettledOrder")')
@@ -98,13 +100,43 @@ it('changes the inbox status on the server and opens a linked group outside it',
     $path = route('projects.view', [$project->slug, 'exceptions'], false);
     ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
         ->assertDontSee('SettledOrder')
-        ->click('button:has-text("Resolved")')
+        ->click('button:has-text("Filters")')
+        ->click('[role="option"]:has-text("Status")')
+        ->click('[role="option"]:has-text("Resolved")')
         ->assertSee('SettledOrder')
+        ->assertPresent('[aria-label="Remove filter Status: Resolved"]')
         ->assertNoJavaScriptErrors();
 
     $linkedPath = route('projects.view', [$project->slug, 'exceptions', 'status' => 'resolved', 'exception' => $linkedGroup->id], false);
     ($scheme === 'dark' ? visit($linkedPath)->inDarkMode() : visit($linkedPath)->inLightMode())
         ->assertSee('Stack')
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
+
+it('filters by environment from the filter bar and clears the chips', function (string $scheme) {
+    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $project = seededA11yProject();
+    $production = $project->exceptionGroups()->firstOrFail();
+    $staging = $production->replicate();
+    $staging->forceFill(['fingerprint' => hash('sha256', 'staging-fixture'), 'environment' => 'staging', 'class' => 'StagingOnlyError'])->save();
+
+    $path = route('projects.view', [$project->slug, 'exceptions'], false);
+    $page = ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
+        ->assertSee('StagingOnlyError')
+        ->assertNotPresent('[role="group"][aria-label="Active filters"]')
+        ->click('button:has-text("Filters")')
+        ->click('[role="option"]:has-text("Environment")')
+        ->click('[role="option"]:has-text("staging")')
+        ->keys('[role="dialog"]', 'Escape')
+        ->assertQueryStringHas('environment', 'staging')
+        ->assertPresent('[aria-label="Remove filter Environment: staging"]')
+        ->assertDontSee($production->class)
+        ->assertSee('StagingOnlyError');
+
+    $page->click('[aria-label="Remove filter Environment: staging"]')
+        ->assertQueryStringMissing('environment')
+        ->assertNotPresent('[role="group"][aria-label="Active filters"]')
+        ->assertSee($production->class)
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
 

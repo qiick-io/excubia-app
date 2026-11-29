@@ -2623,5 +2623,28 @@
         "filters": "Filtri",
         "activeFilters_one": "{{count}} filtro attivo",
         "activeFilters_other": "{{count}} filtri attivi"
+    },
+    "filterBar": {
+        "activeCount_one": "{{count}} filtro attivo",
+        "activeCount_other": "{{count}} filtri attivi",
+        "activeFilters": "Filtri attivi",
+        "apply": "Applica",
+        "atLeast": "da {{value}}",
+        "atMost": "fino a {{value}}",
+        "back": "Torna ai campi",
+        "between": "{{from}} – {{to}}",
+        "clearAll": "Cancella tutto",
+        "customRange": "Intervallo personalizzato",
+        "done": "Fatto",
+        "filterBy": "Filtra per…",
+        "filters": "Filtri",
+        "from": "Da",
+        "pickDates": "Scegli le date",
+        "remove": "Rimuovi filtro {{filter}}",
+        "searchField": "Cerca {{field}}…",
+        "selected": "Selezionato",
+        "sheetDescription": "Scegli un campo, poi i suoi valori. Le modifiche si applicano subito.",
+        "timeRange": "Periodo",
+        "to": "A"
     }
 }
