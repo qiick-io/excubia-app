@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Illuminate\Support\Str;
 
+$isSecureByDefault = str_starts_with((string) env('APP_URL', ''), 'https://');
+
 return [
 
     /*
@@ -176,7 +178,8 @@ return [
 
     // Excubia (#51): Secure by default when APP_URL is https, so a TLS install does not send the
     // session cookie over plain HTTP; SESSION_SECURE_COOKIE still wins.
-    'secure' => env('SESSION_SECURE_COOKIE', str_starts_with((string) env('APP_URL', ''), 'https://')),
+    'secure' => filter_var(env('SESSION_SECURE_COOKIE', $isSecureByDefault), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+        ?? $isSecureByDefault,
 
     /*
     |--------------------------------------------------------------------------

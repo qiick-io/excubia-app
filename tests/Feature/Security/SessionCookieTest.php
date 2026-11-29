@@ -33,12 +33,16 @@ function sessionCookieConfig(array $env): array
 }
 
 it('marks the session cookie Secure when APP_URL is https', function (?string $appUrl, ?string $override, bool $isSecure) {
-    expect((bool) sessionCookieConfig(['APP_URL' => $appUrl, 'SESSION_SECURE_COOKIE' => $override])['secure'])->toBe($isSecure);
+    expect(sessionCookieConfig(['APP_URL' => $appUrl, 'SESSION_SECURE_COOKIE' => $override])['secure'])->toBe($isSecure);
 })->with([
     'https install' => ['https://excubia.example.com', null, true],
     'plain http (first run on localhost)' => ['http://localhost:8080', null, false],
     'explicit off' => ['https://excubia.example.com', 'false', false],
     'explicit on' => ['http://localhost:8080', 'true', true],
+    'numeric on' => ['http://localhost:8080', '1', true],
+    'affirmative on' => ['http://localhost:8080', 'yes', true],
+    'numeric off' => ['https://excubia.example.com', '0', false],
+    'unrecognized value uses secure default' => ['https://excubia.example.com', 'typo', true],
 ]);
 
 it('round-trips host-bound session, keep-signed-in and CSRF cookies only by their secure names', function () {
