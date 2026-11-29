@@ -1,9 +1,10 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { Head, router } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import {
     ArrowDownAZ,
     ArrowUpAZ,
     KeyRound,
+    LogOut,
     SearchX,
     Trash2,
     UserPlus,
@@ -73,7 +74,7 @@ type Filters = {
 
 /**
  * Admin users list with search, sort, pagination and a create/edit drawer.
- * Row actions send Fortify's reset email and delete users the policy allows.
+ * Row actions manage credentials, sessions and deletion within the actor's permissions.
  */
 export default function AdminUsersIndex({
     users: usersProp,
@@ -95,7 +96,8 @@ export default function AdminUsersIndex({
         { value: 'created_at', label: t('users.columns.created') },
         { value: 'updated_at', label: t('users.columns.updated') },
     ];
-    const { can } = useCan();
+    const { can, auth } = useCan();
+    const canCreateUsers = can(PermissionEnum.CanCreateUsers);
     const [search, setSearch] = useState(filters.search ?? '');
     const [sort, setSort] = useState<UserSortField>(
         filters.sort ?? 'created_at',
@@ -108,6 +110,11 @@ export default function AdminUsersIndex({
     const [pendingDeleteUser, setPendingDeleteUser] =
         useState<AdminUserRow | null>(null);
     const [deleting, setDeleting] = useState(false);
+    const [sessionTerminationTarget, setSessionTerminationTarget] = useState<
+        AdminUserRow | 'all' | null
+    >(null);
+    const sessionTermination = useForm({});
+    const isTerminatingAllSessions = sessionTerminationTarget === 'all';
 
     const deepLink = useDrawerDeepLink({
         onEdit: (id) => {
@@ -330,6 +337,18 @@ export default function AdminUsersIndex({
                             <KeyRound className="size-3.5" />
                         </HeaderIconButton>
                     ) : null}
+                    {row.original.can_update ? (
+                        <HeaderIconButton
+                            type="button"
+                            size="icon-sm"
+                            label={t('users.actions.revokeBrowserSessions')}
+                            onClick={() =>
+                                setSessionTerminationTarget(row.original)
+                            }
+                        >
+                            <LogOut className="size-3.5" />
+                        </HeaderIconButton>
+                    ) : null}
                     {row.original.can_delete ? (
                         <HeaderIconButton
                             type="button"
@@ -350,11 +369,28 @@ export default function AdminUsersIndex({
         <AppLayout
             breadcrumbs={breadcrumbs}
             headerActions={
-                can(PermissionEnum.CanCreateUsers) ? (
-                    <Button type="button" onClick={openCreate}>
-                        <UserPlus className="mr-1 size-4" />
-                        {t('users.newUser')}
-                    </Button>
+                auth.isSuperAdmin || canCreateUsers ? (
+                    <>
+                        {auth.isSuperAdmin && (
+                            <HeaderIconButton
+                                type="button"
+                                label={t(
+                                    'users.actions.revokeAllBrowserSessions',
+                                )}
+                                onClick={() =>
+                                    setSessionTerminationTarget('all')
+                                }
+                            >
+                                <LogOut />
+                            </HeaderIconButton>
+                        )}
+                        {canCreateUsers && (
+                            <Button type="button" onClick={openCreate}>
+                                <UserPlus className="mr-1 size-4" />
+                                {t('users.newUser')}
+                            </Button>
+                        )}
+                    </>
                 ) : undefined
             }
         >
@@ -542,6 +578,44 @@ export default function AdminUsersIndex({
                             },
                         },
                     );
+                }}
+            />
+            <ConfirmDestructiveDialog
+                open={sessionTerminationTarget !== null}
+                onOpenChange={(isOpen) => {
+                    if (!isOpen) {
+                        setSessionTerminationTarget(null);
+                    }
+                }}
+                title={
+                    isTerminatingAllSessions
+                        ? t('users.confirm.revokeAllBrowserSessionsTitle')
+                        : t('users.confirm.revokeBrowserSessionsTitle', {
+                              name: sessionTerminationTarget?.name ?? '',
+                          })
+                }
+                description={
+                    isTerminatingAllSessions
+                        ? t('users.confirm.revokeAllBrowserSessionsDescription')
+                        : t('users.confirm.revokeBrowserSessionsDescription')
+                }
+                confirmLabel={t('users.actions.revokeBrowserSessions')}
+                confirming={sessionTermination.processing}
+                onConfirm={() => {
+                    if (sessionTerminationTarget === null) {
+                        return;
+                    }
+
+                    const action =
+                        sessionTerminationTarget === 'all'
+                            ? usersRoutes.revokeAllBrowserSessions()
+                            : usersRoutes.revokeBrowserSessions(
+                                  sessionTerminationTarget.id,
+                              );
+                    sessionTermination.submit(action, {
+                        preserveScroll: true,
+                        onSuccess: () => setSessionTerminationTarget(null),
+                    });
                 }}
             />
         </AppLayout>
