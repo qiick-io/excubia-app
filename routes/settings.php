@@ -8,6 +8,8 @@ use App\Http\Controllers\Settings\AlertSubscriptionController;
 use App\Http\Controllers\Settings\ApiKeyController;
 use App\Http\Controllers\Settings\AppearanceSettingsController;
 use App\Http\Controllers\Settings\AppearanceSidebarSettingsController;
+use App\Http\Controllers\Settings\BrowserSessionController;
+use App\Http\Controllers\Settings\ConfirmBrowserSessionSsoController;
 use App\Http\Controllers\Settings\DismissBrowserSessionTerminationOfferController;
 use App\Http\Controllers\Settings\LocaleController;
 use App\Http\Controllers\Settings\PerformanceSettingsController;
@@ -19,6 +21,7 @@ use App\Http\Controllers\Settings\ProjectSettingsController;
 use App\Http\Controllers\Settings\RevokeOtherBrowserSessionsController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Models\Setting;
+use App\Services\BrowserSessionVerificationService;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
@@ -46,6 +49,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('settings/password', [SecurityController::class, 'update'])
         ->middleware('throttle:6,1')
         ->name('user-password.update');
+
+    Route::prefix('settings/browser-sessions')->name('browser-sessions.')->group(function () {
+        Route::get('/', [BrowserSessionController::class, 'index'])->name('index');
+        Route::get('confirm', fn () => redirect()->route('browser-sessions.index'))
+            ->middleware(RequirePassword::using('password.confirm', BrowserSessionVerificationService::CONFIRMATION_SECONDS))
+            ->name('confirm');
+        Route::get('confirm-sso', ConfirmBrowserSessionSsoController::class)->middleware('throttle:6,1,browser-session-confirmation')->name('confirm-sso');
+        Route::delete('{publicId?}', [BrowserSessionController::class, 'destroy'])->whereUuid('publicId')
+            ->middleware('throttle:6,1,browser-session-revocation')->name('destroy');
+    });
 
     // Alert channels and default severities (#22), behind `can-manage-alerts` (SettingPolicy).
     Route::middleware('can:manageAlerts,'.Setting::class)->group(function () {
