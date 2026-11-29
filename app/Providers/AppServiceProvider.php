@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Actions\RecordAlertDeliveryAction;
 use App\Contracts\FileScannerContract;
+use App\Enums\ActivityEventEnum;
 use App\Jobs\DeliverAlertJob;
 use App\Models\Activity as ActivityModel;
 use App\Models\ApiKey;
@@ -335,6 +336,14 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerAuthActivityListeners(): void
     {
+        ActivityModel::creating(function (ActivityModel $activity): void {
+            if ($activity->event === ActivityEventEnum::BrowserSessionsRevoked->value) {
+                // The actor and count are sufficient. The audit package's usual client
+                // attribution would otherwise store the requesting browser's IP and user agent.
+                $activity->properties = $activity->properties?->except(['ip', 'user_agent']);
+            }
+        });
+
         Event::listen(Login::class, function (Login $event): void {
             if (! $event->user instanceof User) {
                 return;

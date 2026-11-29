@@ -1,26 +1,32 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
 use App\Models\User;
+use App\Services\BrowserSessionTerminationOfferService;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
+use Laravel\Fortify\Events\PasswordUpdatedViaController;
 use Laravel\Fortify\Features;
 
+/** Shows local authentication factors and handles password changes from security settings. */
 class SecurityController extends Controller
 {
     /**
      * Show the user's security settings page.
      */
-    public function edit(TwoFactorAuthenticationRequest $request, #[CurrentUser] User $user): Response
+    public function edit(TwoFactorAuthenticationRequest $request, #[CurrentUser] User $user, BrowserSessionTerminationOfferService $terminationOffer): Response
     {
         $props = [
+            'sessionTerminationOfferKey' => $terminationOffer->visibleOfferKey($request),
             'canManageTwoFactor' => Features::canManageTwoFactorAuthentication(),
             'canManagePasskeys' => Features::canManagePasskeys(),
             'passkeys' => Features::canManagePasskeys()
@@ -60,6 +66,7 @@ class SecurityController extends Controller
         $user->update([
             'password' => $request->password,
         ]);
+        event(new PasswordUpdatedViaController($user));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
 

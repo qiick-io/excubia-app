@@ -2,6 +2,7 @@ import { Form, Head } from '@inertiajs/react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
+import BrowserSessionTerminationOffer from '@/components/browser-session-termination-offer';
 import Heading from '@/components/heading';
 import type { Props as ManagePasskeysProps } from '@/components/manage-passkeys';
 import ManagePasskeys from '@/components/manage-passkeys';
@@ -25,13 +26,18 @@ import { edit as editProfile } from '@/routes/profile';
 // oxfmt-ignore
 type Props = {
     passwordRules: string;
+    sessionTerminationOfferKey: number | null;
 } & ManagePasskeysProps &
     ManageTwoFactorProps;
 
 /**
  * Password, two-factor, and passkey security settings.
  */
-export default function Security({ passwordRules, ...props }: Props) {
+export default function Security({
+    passwordRules,
+    sessionTerminationOfferKey,
+    ...props
+}: Props) {
     const { t } = useTranslation();
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
@@ -47,6 +53,11 @@ export default function Security({ passwordRules, ...props }: Props) {
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={t('settings.security.head')} />
+            {sessionTerminationOfferKey !== null && (
+                <BrowserSessionTerminationOffer
+                    key={sessionTerminationOfferKey}
+                />
+            )}
 
             <SettingsLayout>
                 <div className="space-y-12">

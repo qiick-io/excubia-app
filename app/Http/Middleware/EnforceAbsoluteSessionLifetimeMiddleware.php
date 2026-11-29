@@ -4,94 +4,144 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Actions\RegisterBrowserSessionAction;
+use App\Actions\RevokeBrowserSessionsAction;
+use App\Models\BrowserSession;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Limits web sessions from the original authentication, including sessions
- * restored from Laravel's encrypted remember cookie.
+ * Enforces expiry and revocation against the original browser sign-in, across
+ * Laravel session ID regeneration, storage drivers and remember-me restores.
  */
 class EnforceAbsoluteSessionLifetimeMiddleware
 {
-    private const string AUTHENTICATED_AT = 'browser_authenticated_at';
+    public function __construct(
+        private readonly RegisterBrowserSessionAction $register,
+        private readonly RevokeBrowserSessionsAction $revoke,
+    ) {}
 
     /**
      * Runs after session and cookie setup and before the web guard authenticates.
      *
      * @param  Closure(Request): Response  $next
      *
-     * @throws AuthenticationException when the current session has reached its absolute limit
+     * @throws AuthenticationException when the presented session is expired, revoked or unregistered
      */
     public function handle(Request $request, Closure $next): Response
     {
         /** @var SessionGuard $guard */
         $guard = Auth::guard('web');
         $session = $request->session();
-        $now = Date::now()->getTimestamp();
-        $lifetime = Config::integer('session.absolute_lifetime') * 60;
-        $hasAuthenticatedSession = $session->has($guard->getName());
+        $userId = $session->get($guard->getName());
+        $publicId = $session->get(BrowserSession::SESSION_KEY);
+        $browserSession = $this->resolveBrowserSession($publicId, $userId);
 
-        $recalledAt = $this->validatedRememberedAt($request, $guard, $now, $lifetime);
-
-        if ($hasAuthenticatedSession && $this->hasExpired($session->get(self::AUTHENTICATED_AT), $now, $lifetime)) {
+        if ($userId !== null && $browserSession === null) {
+            $this->forgetRememberCookie($request, $guard);
             $guard->logoutCurrentDevice();
+            Cookie::queue(Cookie::forget($guard->getRecallerName()));
             $session->invalidate();
             $session->regenerateToken();
 
             throw new AuthenticationException(guards: ['web']);
         }
 
+        $rememberedSession = $this->resolveRememberCookie($request, $guard, $browserSession);
+
+        if ($browserSession === null && $rememberedSession !== null && $guard->user() !== null && $guard->viaRemember()) {
+            $browserSession = $rememberedSession;
+            $session->put(BrowserSession::SESSION_KEY, $browserSession->public_id);
+        }
+
+        if ($browserSession !== null) {
+            $now = Date::now()->startOfSecond();
+
+            // Parallel responses can finish out of order. Never move activity backwards or
+            // make a concurrent revocation ineffective by saving an older row snapshot.
+            BrowserSession::query()->usable()->whereKey($browserSession->getKey())
+                ->where('last_activity_at', '<', $now)->update(['last_activity_at' => $now]);
+        }
+
         $response = $next($request);
+        $signedInUserId = $session->get($guard->getName());
 
-        if (! $hasAuthenticatedSession && $session->has($guard->getName())) {
-            $authenticatedAt = $guard->viaRemember() ? $recalledAt : $now;
-            $session->put(self::AUTHENTICATED_AT, $authenticatedAt);
+        if (is_string($signedInUserId) && ctype_digit($signedInUserId)) {
+            $signedInUserId = (int) $signedInUserId;
+        }
 
-            $rememberCookie = Cookie::queued($guard->getRecallerName());
+        if ($browserSession !== null && (string) $signedInUserId !== (string) $browserSession->user_id) {
+            $this->revoke->execute($browserSession->user_id, onlyPublicId: $browserSession->public_id);
+            $browserSession = null;
+        }
 
-            if ($authenticatedAt !== null && $rememberCookie !== null && $rememberCookie->getExpiresTime() > $now) {
-                // Laravel reads the ID, token and password hash from the first three segments.
-                // Add the original sign-in time before EncryptCookies authenticates the value.
-                Cookie::queue($rememberCookie->withValue($rememberCookie->getValue().'|'.$authenticatedAt)
-                    ->withExpires(min($rememberCookie->getExpiresTime(), $authenticatedAt + $lifetime)));
-            }
+        if ($browserSession === null && is_int($signedInUserId)) {
+            $this->registerSignIn($request, $guard, $signedInUserId);
         }
 
         return $response;
     }
 
-    /** Drop expired or legacy remember cookies before the guard can restore a session. */
-    private function validatedRememberedAt(Request $request, SessionGuard $guard, int $now, int $lifetime): ?int
+    private function registerSignIn(Request $request, SessionGuard $guard, int $userId): void
     {
-        $name = $guard->getRecallerName();
-        $cookie = $request->cookie($name);
+        $now = Date::now()->startOfSecond();
+        $cookie = Cookie::queued($guard->getRecallerName());
+        $isRemembered = $cookie !== null && $cookie->getExpiresTime() > $now->getTimestamp();
+        $browserSession = $this->register->execute($userId, $now, $request->ip(), $request->userAgent(), $isRemembered);
+        $request->session()->put(BrowserSession::SESSION_KEY, $browserSession->public_id);
+
+        if ($isRemembered) {
+            // Laravel reads the first three segments. EncryptCookies authenticates the
+            // registry UUID along with the rest of the credential before it leaves the app.
+            Cookie::queue($cookie->withValue($cookie->getValue().'|'.$browserSession->public_id)
+                ->withExpires(min($cookie->getExpiresTime(), $browserSession->expires_at->getTimestamp())));
+        }
+    }
+
+    private function resolveBrowserSession(mixed $publicId, mixed $userId): ?BrowserSession
+    {
+        if (! is_string($publicId) || ! Str::isUuid($publicId) || (! is_string($userId) && ! is_int($userId))) {
+            return null;
+        }
+
+        return BrowserSession::query()->usable()->where('user_id', $userId)->where('public_id', $publicId)->first();
+    }
+
+    /** Drop expired, revoked and legacy cookies before the guard can restore a session. */
+    private function resolveRememberCookie(Request $request, SessionGuard $guard, ?BrowserSession $browserSession): ?BrowserSession
+    {
+        $cookie = $request->cookie($guard->getRecallerName());
 
         if ($cookie === null) {
             return null;
         }
 
-        $segments = is_string($cookie) ? explode('|', $cookie) : [];
-        $authenticatedAt = filter_var($segments[3] ?? null, FILTER_VALIDATE_INT);
+        $segments = is_string($cookie) ? explode('|', $cookie, 5) : [];
+        $rememberedSession = count($segments) === 4 && ctype_digit($segments[0])
+            ? ($browserSession ?? $this->resolveBrowserSession($segments[3], $segments[0]))
+            : null;
 
-        if (count($segments) !== 4 || $authenticatedAt === false || $this->hasExpired($authenticatedAt, $now, $lifetime)) {
-            $request->cookies->remove($name);
-            Cookie::queue(Cookie::forget($name));
+        if ($rememberedSession === null || ! $rememberedSession->is_remembered
+            || $rememberedSession->public_id !== $segments[3] || (string) $rememberedSession->user_id !== $segments[0]) {
+            $this->forgetRememberCookie($request, $guard);
 
             return null;
         }
 
-        return $authenticatedAt;
+        return $rememberedSession;
     }
 
-    private function hasExpired(mixed $authenticatedAt, int $now, int $lifetime): bool
+    private function forgetRememberCookie(Request $request, SessionGuard $guard): void
     {
-        return ! is_int($authenticatedAt) || $authenticatedAt <= 0 || $authenticatedAt > $now || $now - $authenticatedAt >= $lifetime;
+        $name = $guard->getRecallerName();
+        $request->cookies->remove($name);
+        Cookie::queue(Cookie::forget($name));
     }
 }
