@@ -18,8 +18,6 @@
         "resources/js/components/projects/findings-view.tsx": 1,
         "resources/js/components/reports/exceptions-view.tsx": 1,
         "resources/js/components/reports/runtime-view.tsx": 1,
-        "resources/js/pages/admin/groups/index.tsx": 1,
-        "resources/js/pages/admin/project-groups/index.tsx": 1,
         "resources/js/pages/admin/system/index.tsx": 1,
         "resources/js/pages/admin/users/index.tsx": 1,
         "resources/js/pages/dashboard.tsx": 1,
