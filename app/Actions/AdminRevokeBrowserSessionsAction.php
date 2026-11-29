@@ -16,7 +16,9 @@ class AdminRevokeBrowserSessionsAction
     public function execute(User $administrator, ?User $target): void
     {
         DB::transaction(function () use ($administrator, $target): void {
-            $revoked = $this->revoke->execute($target?->id);
+            $revoked = $target === null
+                ? $this->revoke->executeForAllUsers()
+                : $this->revoke->execute($target->id);
             $activity = activity('auth')->event(ActivityEventEnum::BrowserSessionsRevoked->value)->causedBy($administrator)
                 ->withProperties(['scope' => $target === null ? 'all' : 'user', 'revoked_count' => $revoked]);
 

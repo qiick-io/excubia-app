@@ -158,6 +158,7 @@ function hiddenTargetUrl(array $entry, Project $routeProject): string
         'conversation' => $test->conversation->id,
         'apiKey' => $test->adminApiKey->id,
         'uuid' => (string) Str::uuid(),
+        'publicId' => (string) Str::uuid(),
         'asset' => 'logo',
         'channel' => 'webhook',
     ];

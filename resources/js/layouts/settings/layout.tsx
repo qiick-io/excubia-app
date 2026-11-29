@@ -14,6 +14,7 @@ import {
 import { PermissionEnum } from '@/enums/permission-enum';
 import apiKeysRoutes from '@/routes/api-keys';
 import aiSettings from '@/routes/ai-settings';
+import browserSessions from '@/routes/browser-sessions';
 import integrationsRoutes from '@/routes/project/integrations';
 import { useCan } from '@/hooks/use-can';
 import { useCurrentUrl } from '@/hooks/use-current-url';
@@ -61,6 +62,11 @@ export default function SettingsLayout({
         {
             title: t('settings.layout.security'),
             href: editSecurity(),
+            icon: null,
+        },
+        {
+            title: t('settings.browserSessions.title'),
+            href: browserSessions.index(),
             icon: null,
         },
         // Personal API keys (#315): every user manages their own.
