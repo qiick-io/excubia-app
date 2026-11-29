@@ -31,6 +31,19 @@ it('sorts the users list from the column header', function () {
         ->assertNoJavaScriptErrors();
 });
 
+it('sorts users, groups and project groups by creation date from the Created header', function (string $route) {
+    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+
+    // Tables sort from their headers (app-ui#325): the date sort lives in the Created column.
+    visit(route($route, absolute: false))
+        ->click('thead button:has-text("Created")')
+        ->click('Sort ascending')
+        ->assertQueryStringHas('sort', 'created_at')
+        ->assertQueryStringHas('direction', 'asc')
+        ->assertAttribute('thead th[aria-sort="ascending"]', 'aria-sort', 'ascending')
+        ->assertNoJavaScriptErrors();
+})->with(['users.index', 'groups.index', 'project-groups.index']);
+
 it('keeps super-admin exclusive in the user form role picker', function (string $scheme) {
     $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
 

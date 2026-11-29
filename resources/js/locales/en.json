@@ -845,7 +845,8 @@
             "name": "Name",
             "roles": "Roles",
             "members": "Members",
-            "actions": "Actions"
+            "actions": "Actions",
+            "created": "Created"
         },
         "empty": "No groups yet.",
         "projectScope": {
@@ -879,7 +880,8 @@
         "columns": {
             "name": "Name",
             "projects": "Projects",
-            "actions": "Actions"
+            "actions": "Actions",
+            "created": "Created"
         },
         "empty": "No project groups yet.",
         "confirm": {

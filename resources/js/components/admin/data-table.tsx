@@ -257,6 +257,19 @@ export function DataTable<TData>({
                                 <TableHead
                                     key={header.id}
                                     colSpan={header.colSpan}
+                                    // Sorting lives in the headers (docs/list-page.md): a sortable
+                                    // column tells assistive technology its state.
+                                    aria-sort={
+                                        header.column.getCanSort()
+                                            ? header.column.getIsSorted() ===
+                                              'asc'
+                                                ? 'ascending'
+                                                : header.column.getIsSorted() ===
+                                                    'desc'
+                                                  ? 'descending'
+                                                  : 'none'
+                                            : undefined
+                                    }
                                     className={
                                         header.column.columnDef.meta
                                             ?.headerClassName
