@@ -15,11 +15,8 @@ return [
 
         'csp' => [
 
-            /*
-             * Off until the inline appearance script and the Vite dev server get nonces: the
-             * branding route sends its own CSP, which the package keeps.
-             */
-            'mode' => env('HTTP_BASICS_CSP_MODE', 'off'),
+            'mode' => env('HTTP_BASICS_CSP_MODE', 'enforce'),
+            'nonce' => (bool) env('HTTP_BASICS_CSP_NONCE', true),
 
         ],
 
