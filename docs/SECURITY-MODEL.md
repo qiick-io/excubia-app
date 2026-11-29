@@ -122,6 +122,10 @@ Keeping the other sessions clears the offer. Revoking them records the account a
 
 The registry checks local sign-ins even when Laravel regenerates the session ID or restores a remembered browser. The registry UUID in the session and the encrypted remember cookie must refer to an active record for the account. Sign-ins issued before registry enforcement require a fresh sign-in on their next use. This action affects Excubia browser sign-ins. Personal API keys and sessions at the identity provider have their own lifecycle.
 
+#### Administrative browser session termination
+
+From Users, an administrator can sign out every browser for an account they may edit. A super-admin can also end all registered browser sessions, including their own. Confirming either action records the actor, scope and number of signed-out browsers in the `auth` activity log. Users can sign in again while their accounts remain active.
+
 ### 6. Alerts, digest and outbound requests
 
 - **Settings** (Settings → Integrations, `can-manage-project-settings`): the webhook signing secret, the Slack incoming-webhook URL and the Telegram bot token are encrypted with `APP_KEY`. The settings page shows an issued signing secret once so the operator can configure the receiver. Later visits show presence flags for these credentials. The activity log records the update without secret values. The alert webhook destination URL and Telegram chat id are shown.

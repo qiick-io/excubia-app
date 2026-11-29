@@ -766,6 +766,10 @@
     "users": {
         "confirm": {
             "deleteTitle": "Delete user “{{name}}”?",
+            "revokeBrowserSessionsTitle": "Sign out browsers for “{{name}}”?",
+            "revokeBrowserSessionsDescription": "This user will need to sign back in on every browser.",
+            "revokeAllBrowserSessionsTitle": "Sign out all users?",
+            "revokeAllBrowserSessionsDescription": "Everyone will need to sign back in, including you.",
             "deleteDescription": "The account is removed. Deactivate it instead to keep it."
         },
         "title": "Users",
@@ -784,7 +788,9 @@
         },
         "ssoBadge": "SSO",
         "actions": {
-            "sendResetEmail": "Send reset email"
+            "sendResetEmail": "Send reset email",
+            "revokeBrowserSessions": "Sign out browsers",
+            "revokeAllBrowserSessions": "Sign out all users"
         },
         "status": {
             "active": "Active",
