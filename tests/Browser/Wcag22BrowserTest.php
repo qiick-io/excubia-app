@@ -48,6 +48,66 @@ it('keeps the focused Groups controls visible above the desktop Save bar', funct
             JS, true);
 })->with(['light', 'dark']);
 
+it('keeps the Groups grip and switch above the Save bar while tabbing in both directions on mobile', function (string $mode) {
+    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $page = visitA11y(route('appearance.sidebar.edit', absolute: false), $mode)
+        ->resize(375, 812)
+        ->click('[data-id=dashboard] .drag-handle');
+
+    foreach (['Tab' => ['grip', 'switch'], 'Shift+Tab' => ['switch', 'grip']] as $key => $expectedOrder) {
+        $visitedControls = [];
+
+        for ($step = 0; $step < 40 && count($visitedControls) < 2; $step++) {
+            $page->keys('css=body', $key);
+            $result = $page->script(<<<'JS'
+                () => {
+                    const control = document.activeElement;
+                    const isGrip = control.matches('[data-id=groups] .drag-handle');
+                    if (!isGrip && !control.matches('#module-groups')) return null;
+
+                    const bounds = control.getBoundingClientRect();
+                    const save = document.querySelector('[data-test=appearance-sidebar-settings-save]');
+                    const bar = save.parentElement.parentElement.getBoundingClientRect();
+                    const hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
+                    const style = getComputedStyle(control);
+                    const canvas = document.createElement('canvas');
+                    const context = canvas.getContext('2d');
+                    const luminance = (color) => {
+                        context.clearRect(0, 0, 1, 1);
+                        context.fillStyle = color;
+                        context.fillRect(0, 0, 1, 1);
+                        const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+                        const linear = (channel) => {
+                            const value = channel / 255;
+                            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+                        };
+
+                        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+                    };
+                    const indicator = luminance(style.outlineColor);
+                    const surface = luminance(getComputedStyle(document.body).backgroundColor);
+
+                    return {
+                        control: isGrip ? 'grip' : 'switch',
+                        hasClearFocus: control.contains(hit) && bounds.bottom + 4 <= bar.top,
+                        withVisibleOutline: style.outlineStyle === 'solid' && parseFloat(style.outlineWidth) >= 2,
+                        contrast: (Math.max(indicator, surface) + 0.05) / (Math.min(indicator, surface) + 0.05),
+                    };
+                }
+                JS);
+
+            if ($result !== null) {
+                $visitedControls[] = $result['control'];
+                expect($result['hasClearFocus'])->toBeTrue("{$result['control']} must clear the Save bar when pressing {$key}.");
+                expect($result['withVisibleOutline'])->toBeTrue()->and($result['contrast'])->toBeGreaterThanOrEqual(3);
+            }
+        }
+
+        expect($visitedControls)->toBe($expectedOrder);
+        $page->keys('css=body', 'Tab');
+    }
+})->with(['light', 'dark']);
+
 it('supports password paste and password-manager autocomplete at sign-in', function () {
     visit('/login')
         ->type('email', 'browser-test@example.test')
