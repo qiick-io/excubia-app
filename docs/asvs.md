@@ -6,7 +6,7 @@ The scope covers the browser UI, push API, personal keys, MCP, optional OIDC and
 
 | Met | Partial | Not applicable | Gap |
 | --- | ------- | -------------- | --- |
-| 65  | 138     | 49             | 1   |
+| 66  | 138     | 49             | 0   |
 
 **Met** has evidence for the complete requirement. **Partial** identifies an implemented control and the remaining scope. **Not applicable** records why the feature or architecture is outside scope. Each **Gap** links to a remediation issue. Report sensitive security findings through [the security policy](../SECURITY.md).
 
@@ -68,7 +68,7 @@ For inherited evidence, the owner column names the Composer package and the evid
 | v5.0.0-3.2.2 | Partial        | Assistant results are rendered as text (`docs/SECURITY-MODEL.md`). Review other user-supplied render sinks for the same invariant.                                                                                                                                                            |                             |
 | v5.0.0-3.3.1 | Partial        | `tests/Feature/Security/SessionCookieTest.php` verifies Secure on HTTPS. Audit the naming prefix and all other application cookies.                                                                                                                                                           |                             |
 | v5.0.0-3.3.2 | Partial        | `tests/Feature/Security/SessionCookieTest.php` checks the session default. Review other cookies and OIDC redirects.                                                                                                                                                                           |                             |
-| v5.0.0-3.3.3 | Gap            | `config/session.php` sets the session cookie name. Define and verify host-bound cookie naming across the product. [#514](https://github.com/qiick-io/excubia-app/issues/514)                                                                                                                  |                             |
+| v5.0.0-3.3.3 | Met            | `UseHostBoundCookiesMiddleware` and the browser cookie helper use `__Host-` names on HTTPS. `tests/Feature/Security/SessionCookieTest.php` verifies cookie attributes and the round trip.                                                                                                     |                             |
 | v5.0.0-3.3.4 | Partial        | `tests/Feature/Security/SessionCookieTest.php` covers HttpOnly on the session cookie. Review other cookies and all token delivery paths.                                                                                                                                                      |                             |
 | v5.0.0-3.4.1 | Partial        | `tests/Feature/Security/SecurityHeadersTest.php` verifies the one-year HTTPS header on web routes. Cover all responses and subdomain scope at the deployment edge.                                                                                                                            |                             |
 | v5.0.0-3.4.2 | Partial        | `docs/API.md` describes bearer authorization. Validate effective CORS settings for authenticated endpoints and the deployed proxy.                                                                                                                                                            |                             |

@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
 import AuthLayout from '@/layouts/auth-layout';
+import { configurePasskeysCsrf } from '@/lib/browser-cookies';
 import { confirm, confirmOptions } from '@/routes/passkey';
 import { store } from '@/routes/password/confirm';
 
@@ -135,7 +136,10 @@ export default function ConfirmPassword({
                         disabled={verifyingPasskey}
                         data-test="passkey-confirm-button"
                         aria-busy={verifyingPasskey}
-                        onClick={() => void verify()}
+                        onClick={() => {
+                            configurePasskeysCsrf();
+                            void verify();
+                        }}
                     >
                         {verifyingPasskey ? <Spinner /> : <KeyRound />}
                         {t('auth.confirmPassword.passkey')}

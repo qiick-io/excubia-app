@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { setBrowserPreferenceCookie } from '@/lib/browser-cookies';
 
 type AccessibilityPreferences = {
     readonly highContrastEnabled: boolean;
@@ -39,15 +40,6 @@ const DEFAULT_PREFERENCES: AccessibilityPreferences = {
 };
 
 let currentPreferences: AccessibilityPreferences = DEFAULT_PREFERENCES;
-
-const setCookie = (name: string, value: string, days = 365): void => {
-    if (typeof document === 'undefined') {
-        return;
-    }
-
-    const maxAge = days * 24 * 60 * 60;
-    document.cookie = `${name}=${value};path=/;max-age=${maxAge};SameSite=Lax`;
-};
 
 const readFlag = (storageKey: string): boolean => {
     if (typeof window === 'undefined') {
@@ -96,7 +88,7 @@ const persistFlag = (
 
     // Only the flags Blade stamps before paint need a cookie.
     if (cookieName !== null) {
-        setCookie(cookieName, enabled ? '1' : '0');
+        setBrowserPreferenceCookie(cookieName, enabled ? '1' : '0');
     }
 };
 

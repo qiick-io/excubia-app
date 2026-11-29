@@ -8,6 +8,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\PreventSensitiveResponseCachingMiddleware;
 use App\Http\Middleware\RecordIngestRejectionMiddleware;
+use App\Http\Middleware\UseHostBoundCookiesMiddleware;
 use App\Http\Responses\ErrorPageResponse;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -59,7 +60,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // qiick/laravel-http-basics: the request id outermost, so every response carries
         // X-Request-Id (401, 404, maintenance); the security headers on every response, the full
         // set on web pages and the baseline on the API and MCP.
-        $middleware->prepend([AssignRequestIdMiddleware::class, SetSecurityHeadersMiddleware::class]);
+        $middleware->prepend([AssignRequestIdMiddleware::class, SetSecurityHeadersMiddleware::class, UseHostBoundCookiesMiddleware::class]);
         $middleware->api(append: [SetLocaleMiddleware::class]);
         $middleware->web(append: [
             EnforceAbsoluteSessionLifetimeMiddleware::class,
