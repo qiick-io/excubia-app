@@ -23,7 +23,7 @@ return [
 
     'default' => env('LOG_CHANNEL', 'stack'),
 
-    'security_audit_export' => env('EXCUBIA_SECURITY_AUDIT_EXPORT', false),
+    'security_audit_export' => filter_var(env('EXCUBIA_SECURITY_AUDIT_EXPORT', false), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) === true,
 
     /*
     |--------------------------------------------------------------------------
