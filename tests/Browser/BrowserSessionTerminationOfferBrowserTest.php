@@ -35,5 +35,7 @@ it('focuses the safe choice and lets the user keep other browser sessions', func
     $page->press('Keep sessions')
         ->assertMissing('[role="alertdialog"]')
         ->assertPathIs($security)
+        ->navigate($security)
+        ->assertMissing('[role="alertdialog"]')
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);

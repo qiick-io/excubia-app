@@ -1,19 +1,27 @@
 import { useForm } from '@inertiajs/react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
-import { revokeOtherBrowserSessions } from '@/routes/security';
+import {
+    dismissBrowserSessionTerminationOffer,
+    revokeOtherBrowserSessions,
+} from '@/routes/security';
 
 /** Offers to sign out other browsers after a successful factor change. */
 export default function BrowserSessionTerminationOffer() {
     const { t } = useTranslation();
-    const [isOpen, setIsOpen] = useState(true);
     const termination = useForm({});
 
     return (
         <ConfirmDestructiveDialog
-            open={isOpen}
-            onOpenChange={setIsOpen}
+            open
+            onOpenChange={(isOpen) => {
+                if (!isOpen && !termination.processing) {
+                    termination.submit(
+                        dismissBrowserSessionTerminationOffer(),
+                        { preserveScroll: true },
+                    );
+                }
+            }}
             title={t('settings.security.terminateOtherSessionsTitle')}
             description={t(
                 'settings.security.terminateOtherSessionsDescription',

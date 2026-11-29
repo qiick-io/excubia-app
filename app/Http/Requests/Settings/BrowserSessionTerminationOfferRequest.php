@@ -8,7 +8,7 @@ use App\Services\BrowserSessionTerminationOfferService;
 use Illuminate\Foundation\Http\FormRequest;
 
 /** The server-side factor change grant selects the account even during password recovery. */
-class RevokeOtherBrowserSessionsRequest extends FormRequest
+class BrowserSessionTerminationOfferRequest extends FormRequest
 {
     public function authorize(BrowserSessionTerminationOfferService $terminationOffer): bool
     {

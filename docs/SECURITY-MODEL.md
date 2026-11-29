@@ -118,6 +118,8 @@ Verify the policy by signing in to the same account from two separate browser pr
 
 Excubia offers to end other browser sign-ins after a password change or recovery, a confirmed change to two-factor authentication, a recovery-code regeneration, or adding or removing a passkey. The offer is available for five minutes in the browser that completed the change. In password recovery it appears on the sign-in page, and the reset also rotates Laravel's remember token. SSO credentials are managed by the identity provider.
 
+Keeping the other sessions clears the offer. Revoking them records the account and the number of ended sessions in the `auth` activity log.
+
 The registry checks local sign-ins even when Laravel regenerates the session ID or restores a remembered browser. The registry UUID in the session and the encrypted remember cookie must refer to an active record for the account. Sign-ins issued before registry enforcement require a fresh sign-in on their next use. This action affects Excubia browser sign-ins. Personal API keys and sessions at the identity provider have their own lifecycle.
 
 ### 6. Alerts, digest and outbound requests

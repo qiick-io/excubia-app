@@ -73,6 +73,10 @@ class EnforceAbsoluteSessionLifetimeMiddleware
         $response = $next($request);
         $signedInUserId = $session->get($guard->getName());
 
+        if (is_string($signedInUserId) && ctype_digit($signedInUserId)) {
+            $signedInUserId = (int) $signedInUserId;
+        }
+
         if ($browserSession !== null && (string) $signedInUserId !== (string) $browserSession->user_id) {
             $this->revoke->execute($browserSession->user_id, onlyPublicId: $browserSession->public_id);
             $browserSession = null;

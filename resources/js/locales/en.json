@@ -734,6 +734,7 @@
             "rotated": "API key rotated",
             "revoked": "API key revoked",
             "api_key_first_used": "API key first used",
+            "browser_sessions_revoked": "Browser sessions signed out",
             "erasure_completed": "User erased",
             "collection_permissions_synced": "Collection permissions synced",
             "file_permissions_synced": "File permissions synced",

@@ -16,6 +16,7 @@ enum ActivityEventEnum: string
     case Deleted = 'deleted';
     case Login = 'login';
     case Logout = 'logout';
+    case BrowserSessionsRevoked = 'browser_sessions_revoked';
     case Failed = 'failed';
     case SettingsUpdated = 'settings_updated';
     case PermissionsSynced = 'permissions_synced';

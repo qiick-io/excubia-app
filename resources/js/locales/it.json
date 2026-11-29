@@ -734,6 +734,7 @@
             "rotated": "Chiave API ruotata",
             "revoked": "Chiave API revocata",
             "api_key_first_used": "Chiave API usata la prima volta",
+            "browser_sessions_revoked": "Sessioni del browser chiuse",
             "erasure_completed": "Utente cancellato",
             "collection_permissions_synced": "Permessi collection sincronizzati",
             "file_permissions_synced": "Permessi file sincronizzati",

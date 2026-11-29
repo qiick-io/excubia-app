@@ -8,6 +8,7 @@ use App\Http\Controllers\Settings\AlertSubscriptionController;
 use App\Http\Controllers\Settings\ApiKeyController;
 use App\Http\Controllers\Settings\AppearanceSettingsController;
 use App\Http\Controllers\Settings\AppearanceSidebarSettingsController;
+use App\Http\Controllers\Settings\DismissBrowserSessionTerminationOfferController;
 use App\Http\Controllers\Settings\LocaleController;
 use App\Http\Controllers\Settings\PerformanceSettingsController;
 use App\Http\Controllers\Settings\ProfileController;
@@ -23,7 +24,9 @@ use Illuminate\Support\Facades\Route;
 
 // Accessible from the password reset confirmation before the user signs in again.
 Route::post('settings/security/revoke-other-browser-sessions', RevokeOtherBrowserSessionsController::class)
-    ->middleware('throttle:6,1')->name('security.revoke-other-browser-sessions');
+    ->middleware('throttle:6,1,browser-session-termination-offer')->name('security.revoke-other-browser-sessions');
+Route::delete('settings/security/browser-session-termination-offer', DismissBrowserSessionTerminationOfferController::class)
+    ->middleware('throttle:6,1,browser-session-termination-offer')->name('security.dismiss-browser-session-termination-offer');
 
 Route::middleware(['auth'])->group(function () {
     Route::redirect('settings', '/settings/profile');
