@@ -42,7 +42,8 @@ it('assigns an exception group from its drawer and filters the list to mine', fu
     expect($page->script("() => [...document.querySelectorAll('tbody [data-test=\"assignee-cell\"] > span:last-child')].map((cell) => cell.innerText.trim())"))
         ->toContain('Ada Lovelace');
 
-    $page->click('nav[aria-label="Saved views"] a:has-text("Assigned to me")')
+    $page->click('button[aria-label$=", Saved views"]')
+        ->click('[role="menuitem"]:has-text("Assigned to me")')
         ->assertSee($group->class)
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);

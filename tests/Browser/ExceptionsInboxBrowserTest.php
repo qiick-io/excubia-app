@@ -74,7 +74,7 @@ it('opens a group from its link and resolves the selection in bulk', function (s
 
     $path = route('projects.view', [$project->slug, 'exceptions', 'exception' => $group->id], false);
     $page = ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
-        ->assertPresent('nav[aria-label="Saved views"] a[aria-current="page"]:has-text("Unresolved")')
+        ->assertPresent('button[aria-label^="Unresolved "][aria-label$=", Saved views"]')
         ->assertSee('Stack')
         ->assertNoJavaScriptErrors();
 
@@ -130,6 +130,8 @@ it('filters by environment from the filter bar and clears the chips', function (
         ->keys('[role="dialog"]', 'Escape')
         ->assertQueryStringHas('environment', 'staging')
         ->assertPresent('[aria-label="Remove filter Environment: staging"]')
+        // Filters edited by hand match no saved view.
+        ->assertPresent('button[aria-label="Custom, Saved views"]')
         ->assertDontSee($production->class)
         ->assertSee('StagingOnlyError');
 

@@ -1,15 +1,26 @@
 import { Check, Clock, ListFilter, Search, X } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+    useSyncExternalStore,
+} from 'react';
+import type { RefObject } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
     FieldStep,
     FilterValueEditor,
+    SavedViewsMenu,
     TimeRangeMenu,
     TimeRangePanel,
     timeRangeLabel,
 } from '@/components/admin/filter-bar-fields';
-import type { FilterBarTimeRange } from '@/components/admin/filter-bar-fields';
+import type {
+    FilterBarTimeRange,
+    FilterBarView,
+} from '@/components/admin/filter-bar-fields';
 import { RemovableBadge } from '@/components/removable-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -56,11 +67,14 @@ import { cn } from '@/lib/utils';
 export type {
     FilterBarTimePreset,
     FilterBarTimeRange,
+    FilterBarView,
 } from '@/components/admin/filter-bar-fields';
 
 export type FilterBarProps = {
-    /** Row 1: the product's saved views, as tabs with counts (`InboxSavedViews`). */
-    views?: ReactNode;
+    /** The product's saved views: a dropdown first in the row, with counts. */
+    views?: FilterBarView[];
+    /** The view whose filters match the URL; none reads "Custom". */
+    activeViewId?: string;
     search: string;
     onSearchChange: (value: string) => void;
     searchPlaceholder: string;
@@ -70,7 +84,7 @@ export type FilterBarProps = {
     /** Called with every filter's next value; turn it into a visit with `filterValuesToParams`. */
     onValuesChange?: (values: FilterValues) => void;
     timeRange?: FilterBarTimeRange;
-    /** The column / view menu, last in the row (an icon `DropdownMenu`). */
+    /** The column / view menu, last in the row (a `DropdownMenu` with a text label). */
     viewMenu?: ReactNode;
     selectedCount?: number;
     onClearSelection?: () => void;
@@ -99,14 +113,52 @@ function useIsNarrowScreen(): boolean {
     );
 }
 
+/** Below this bar width the time range moves into the Filters menu (a card, a split view). */
+const COMPACT_WIDTH = 640;
+
 /**
- * The compact filter bar of a list page (docs/list-page.md, "Filter bar"): optional saved
- * views on row 1; then one row with the search (it grows), a Filters button, one time range
- * dropdown and an optional view menu; the active filters as removable chips on a line of
- * their own, only while there are any, with "Clear all". The Filters button opens a
- * searchable menu: pick a field, then its values. Below 640px it opens a bottom sheet with
- * every field and the time range, and the chips scroll sideways. Never a wrapping row of
- * buttons, whatever the language or the number of filters.
+ * Whether the bar itself is narrower than {@link COMPACT_WIDTH}, measured before paint and on
+ * every resize: the viewport says nothing about a bar inside a narrow card.
+ */
+function useIsCompact(element: RefObject<HTMLElement | null>): boolean {
+    const [isCompact, setIsCompact] = useState(false);
+
+    useLayoutEffect(() => {
+        const bar = element.current;
+
+        if (!bar) {
+            return;
+        }
+
+        const measure = (): void =>
+            setIsCompact(
+                bar.clientWidth > 0 && bar.clientWidth < COMPACT_WIDTH,
+            );
+        measure();
+
+        if (typeof ResizeObserver === 'undefined') {
+            return;
+        }
+
+        const observer = new ResizeObserver(measure);
+        observer.observe(bar);
+
+        return () => observer.disconnect();
+    }, [element]);
+
+    return isCompact;
+}
+
+/**
+ * The compact filter bar of a list page (docs/list-page.md, "Filter bar"): ONE row of
+ * controls in a fixed order the product cannot change: the saved views dropdown ("Unresolved
+ * 9", "Custom" once the filters are edited), the search (the only growing element), a Filters
+ * button, one time range dropdown and an optional view menu;
+ * the active filters as removable chips on a line of their own, only while there are any,
+ * with "Clear all". The Filters button opens a searchable menu: pick a field, then its
+ * values. Below 640px the row is views, search and Filters, which opens a bottom sheet with
+ * every field and the time range; the chips scroll sideways. Never a wrapping row of buttons,
+ * whatever the language or the number of filters.
  *
  * Controlled and server-driven: the product declares the filters, owns their values (parse
  * them with `parseFilterValues`) and turns changes into a visit (`useFilterBarVisit`). While
@@ -116,6 +168,7 @@ function useIsNarrowScreen(): boolean {
  */
 export function FilterBar({
     views,
+    activeViewId,
     search,
     onSearchChange,
     searchPlaceholder,
@@ -132,6 +185,8 @@ export function FilterBar({
 }: FilterBarProps) {
     const { t } = useTranslation();
     const isNarrow = useIsNarrowScreen();
+    const barRef = useRef<HTMLDivElement>(null);
+    const isCompact = useIsCompact(barRef);
     // A Map kept for the component's life; picking an option adds its label.
     const [labels] = useState<OptionLabels>(() => new Map());
     const active = activeFilters(filters, values);
@@ -155,15 +210,10 @@ export function FilterBar({
 
     return (
         <div
+            ref={barRef}
             data-slot="filter-bar"
             className={cn('flex min-w-0 flex-1 flex-col gap-2', className)}
         >
-            {views ? (
-                // Saved views keep their labels on one line and scroll sideways on phones.
-                <div className="-m-1 min-w-0 overflow-x-auto p-1 *:w-max">
-                    {views}
-                </div>
-            ) : null}
             <div className="flex min-w-0 flex-nowrap items-center gap-2">
                 {hasSelection ? (
                     <>
@@ -186,7 +236,13 @@ export function FilterBar({
                     </>
                 ) : (
                     <>
-                        <div className="relative min-w-0 flex-1">
+                        {views && views.length > 0 ? (
+                            <SavedViewsMenu
+                                views={views}
+                                activeViewId={activeViewId}
+                            />
+                        ) : null}
+                        <div className="relative min-w-20 flex-1">
                             <Search
                                 className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
                                 aria-hidden="true"
@@ -215,10 +271,16 @@ export function FilterBar({
                             ) : null
                         ) : (
                             <>
-                                {filters.length > 0 ? (
-                                    <FilterPopover {...menu} />
+                                {filters.length > 0 ||
+                                (timeRange && isCompact) ? (
+                                    <FilterPopover
+                                        {...menu}
+                                        timeRange={
+                                            isCompact ? timeRange : undefined
+                                        }
+                                    />
                                 ) : null}
-                                {timeRange ? (
+                                {timeRange && !isCompact ? (
                                     <TimeRangeMenu timeRange={timeRange} />
                                 ) : null}
                             </>
@@ -387,7 +449,10 @@ function FiltersButton({
 }
 
 /** Desktop: the field list and the value step in one popover under the Filters button. */
-function FilterPopover(props: FilterMenuProps) {
+function FilterPopover({
+    timeRange,
+    ...props
+}: FilterMenuProps & { timeRange?: FilterBarTimeRange }) {
     const [isOpen, setIsOpen] = useState(false);
     const [fieldKey, setFieldKey] = useState<string | null>(null);
 
@@ -411,6 +476,7 @@ function FilterPopover(props: FilterMenuProps) {
             <PopoverContent align="end" className="w-72 p-0">
                 <FilterMenuSteps
                     {...props}
+                    timeRange={timeRange}
                     fieldKey={fieldKey}
                     onFieldKeyChange={setFieldKey}
                     onDone={() => setIsOpen(false)}

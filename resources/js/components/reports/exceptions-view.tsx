@@ -23,8 +23,7 @@ import { FilterBar } from '@/components/admin/filter-bar';
 import { TimeRangeMenu } from '@/components/admin/filter-bar-fields';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { EmptyStatus } from '@/components/empty-status';
-import { InboxSavedViews } from '@/components/inbox-list';
-import type { InboxSavedView } from '@/components/inbox-list';
+import type { FilterBarView } from '@/components/admin/filter-bar';
 import { PageLayout } from '@/components/layout/page-layout';
 import { useDrawerDeepLink } from '@/hooks/use-drawer-deep-link';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
@@ -257,7 +256,7 @@ export function ExceptionsView({
         isNewOnly ||
         hasNarrowingFilters;
 
-    const savedViews: InboxSavedView[] = [
+    const savedViews: FilterBarView[] = [
         {
             id: 'unresolved',
             label: t('exceptions.views.unresolved'),
@@ -371,14 +370,15 @@ export function ExceptionsView({
                 const group = row.original;
 
                 return (
-                    <>
+                    // Capped so the whole table, the pinned actions included, fits at 1440px.
+                    <div className="max-w-64">
                         <div className="truncate font-mono text-xs font-medium">
                             {group.class}
                         </div>
                         <div className="truncate text-sm text-muted-foreground">
                             {group.message}
                         </div>
-                    </>
+                    </div>
                 );
             },
         },
@@ -391,7 +391,7 @@ export function ExceptionsView({
 
                 return (
                     <>
-                        <div className="truncate text-sm">
+                        <div className="max-w-40 truncate text-sm">
                             {group.context.name}
                         </div>
                         <div className="text-xs text-muted-foreground">
@@ -531,12 +531,8 @@ export function ExceptionsView({
             <PageLayout
                 filters={
                     <FilterBar
-                        views={
-                            <InboxSavedViews
-                                views={savedViews}
-                                activeViewId={activeSavedViewId}
-                            />
-                        }
+                        views={savedViews}
+                        activeViewId={activeSavedViewId}
                         search={search}
                         onSearchChange={setSearch}
                         searchPlaceholder={t('exceptions.search')}
