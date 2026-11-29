@@ -49,6 +49,11 @@ class UserPolicy
         return $this->permissions->hasPermission($actor, PermissionEnum::CanEditUsers->value) && $this->canTouch($actor, $target);
     }
 
+    public function canRevokeAllBrowserSessions(User $actor): bool
+    {
+        return $this->permissions->isActorSuperAdmin($actor);
+    }
+
     public function delete(User $actor, User $target): bool
     {
         return $this->permissions->hasPermission($actor, PermissionEnum::CanDeleteUsers->value)
