@@ -72,6 +72,28 @@ function linkIdentity(User $user, string $subject, string $issuer = FAKE_ISSUER)
     return UserIdentity::query()->create(['user_id' => $user->id, 'issuer' => $issuer, 'subject' => $subject]);
 }
 
+it('accepts only fresh SSO confirmation for the signed-in account', function (string $subject, int $secondsAgo, bool $isAccepted) {
+    $identityProvider = FakeIdentityProvider::fake();
+    enableOidc();
+    $user = User::factory()->create(['password' => null]);
+    linkIdentity($user, 'linked-account');
+    linkIdentity(User::factory()->create(), 'other-account');
+
+    $confirmationUrl = (string) $this->actingAs($user)->get(route('browser-sessions.confirm-sso'))->assertRedirect()->headers->get('Location');
+    parse_str((string) parse_url($confirmationUrl, PHP_URL_QUERY), $parameters);
+    expect($parameters)->toMatchArray(['max_age' => '0', 'prompt' => 'login']);
+
+    $this->get($identityProvider->authorize($confirmationUrl, ['sub' => $subject, 'auth_time' => Date::now()->subSeconds($secondsAgo)->unix()]))
+        ->assertRedirect(route('browser-sessions.index'));
+    $this->assertAuthenticatedAs($user);
+    $this->get(route('browser-sessions.index'))->assertInertia(fn (Assert $page) => $page
+        ->where('isRecentlyConfirmed', $isAccepted)->where('canConfirmWithSso', true)->where('canConfirmLocally', false));
+})->with([
+    'fresh and linked' => ['linked-account', 0, true],
+    'fresh but different account' => ['other-account', 0, false],
+    'linked but stale' => ['linked-account', 120, false],
+]);
+
 it('answers 404 on the redirect, callback and back-channel logout routes while SSO is off', function (Closure $arrange) {
     // The package's OIDC_* config points at a working IdP: only the settings may decide.
     $identityProvider = FakeIdentityProvider::fake();

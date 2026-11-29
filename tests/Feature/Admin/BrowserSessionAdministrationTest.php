@@ -33,7 +33,9 @@ it('lets an administrator sign out a manageable account and records the scope', 
     $auditEntry = Activity::query()->where('log_name', 'auth')->where('event', ActivityEventEnum::BrowserSessionsRevoked->value)->sole();
     expect((int) $auditEntry->causer_id)->toBe($administrator->id)
         ->and((int) $auditEntry->subject_id)->toBe($target->id)
-        ->and($auditEntry->properties->get('revoked_count'))->toBe(1);
+        ->and($auditEntry->properties->get('scope'))->toBe('user')
+        ->and($auditEntry->properties->get('revoked_count'))->toBe(1)
+        ->and($auditEntry->properties->hasAny(['ip', 'user_agent']))->toBeFalse();
 });
 
 it('lets a super-admin end every browser session including their own', function () {
