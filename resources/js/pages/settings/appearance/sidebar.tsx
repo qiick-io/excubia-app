@@ -50,6 +50,7 @@ function ModuleRowContent({
             )}
             <Switch
                 id={`module-${module.id}`}
+                className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
                 checked={module.enabled}
                 disabled={module.locked}
                 onCheckedChange={(checked) => onToggle(checked)}
@@ -98,7 +99,7 @@ function ModuleRow({
                 dragHandle={
                     <button
                         type="button"
-                        className="drag-handle cursor-grab touch-none text-muted-foreground hover:text-foreground"
+                        className="drag-handle cursor-grab touch-none rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
                         aria-label={t('a11y.reorder')}
                     >
                         <GripVertical className="size-4" />

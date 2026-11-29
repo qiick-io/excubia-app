@@ -9,6 +9,11 @@
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 
+/* Reserve the sticky settings footer and space for outlines when focus scrolls into view. */
+.settings-scroll-area {
+    scroll-padding-block-end: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+}
+
 /*
  * The one severity scale (#204), shared by the stacked severity charts and the severity badges
  * (`SEVERITY_SCALE` in components/reports/severity-badge.tsx): critical, high and medium carry
