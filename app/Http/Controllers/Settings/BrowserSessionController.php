@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Settings;
 
-use App\Actions\RevokeBrowserSessionsAction;
+use App\Actions\RevokeOwnBrowserSessionsAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ListQueryRequest;
 use App\Http\Requests\Settings\RevokeOwnBrowserSessionsRequest;
@@ -36,9 +36,9 @@ class BrowserSessionController extends Controller
         ]);
     }
 
-    public function destroy(RevokeOwnBrowserSessionsRequest $request, #[CurrentUser] User $user, RevokeBrowserSessionsAction $revoke, ?string $publicId = null): RedirectResponse
+    public function destroy(RevokeOwnBrowserSessionsRequest $request, #[CurrentUser] User $user, RevokeOwnBrowserSessionsAction $revoke, ?string $publicId = null): RedirectResponse
     {
-        $revoked = $revoke->execute($user->id, onlyPublicId: $publicId);
+        $revoked = $revoke->execute($user, $publicId);
         abort_if($publicId !== null && $revoked === 0, 404);
 
         if ($publicId === null || $publicId === $request->session()->get(BrowserSession::SESSION_KEY)) {

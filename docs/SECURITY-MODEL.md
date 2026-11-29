@@ -130,6 +130,8 @@ From Users, an administrator can sign out every browser for an account they may 
 
 Settings → Browser sessions shows active sign-ins for the current account. To end one or all of them, including the current browser, confirm a password or passkey through Fortify, or confirm at the configured identity provider. The SSO flow requests fresh authentication and verifies that the signed issuer and subject belong to the current account. Confirmation lasts five minutes and applies only in the browser that completed it.
 
+Ending sessions from Settings records the acting account and the number of revoked sessions in the `auth` activity log.
+
 ### 6. Alerts, digest and outbound requests
 
 - **Settings** (Settings → Integrations, `can-manage-project-settings`): the webhook signing secret, the Slack incoming-webhook URL and the Telegram bot token are encrypted with `APP_KEY`. The settings page shows an issued signing secret once so the operator can configure the receiver. Later visits show presence flags for these credentials. The activity log records the update without secret values. The alert webhook destination URL and Telegram chat id are shown.

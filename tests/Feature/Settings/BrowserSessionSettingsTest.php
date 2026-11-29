@@ -3,9 +3,16 @@
 declare(strict_types=1);
 
 use App\Actions\RegisterBrowserSessionAction;
+use App\Enums\ActivityEventEnum;
+use App\Models\Activity;
 use App\Models\BrowserSession;
 use App\Models\User;
+use Illuminate\Auth\SessionGuard;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Session;
 use Inertia\Testing\AssertableInertia as Assert;
 
 it('lists usable sessions owned by the viewer and identifies the current browser', function () {
@@ -45,4 +52,49 @@ it('requires recent confirmation and confines single and bulk termination to the
     $this->delete(route('browser-sessions.destroy'))->assertRedirect(route('login'));
     $this->assertGuest();
     expect(BrowserSession::query()->usable()->pluck('public_id')->all())->toBe([$unrelated->public_id]);
+    $entries = Activity::query()->where('log_name', 'auth')
+        ->where('event', ActivityEventEnum::BrowserSessionsRevoked->value)->get();
+    expect($entries)->toHaveCount(2);
+
+    foreach ($entries as $entry) {
+        expect((int) $entry->causer_id)->toBe($user->id)
+            ->and($entry->properties->get('revoked_count'))->toBe(1)
+            ->and($entry->properties->keys()->all())->not->toContain('ip', 'user_agent', 'public_id');
+    }
+});
+
+it('rejects a previously valid remember cookie after settings revokes that browser', function () {
+    config(['session.driver' => 'database']);
+
+    // Load each browser from the cookies on that request.
+    app()->terminating(function (): void {
+        Auth::forgetGuards();
+        Session::forgetDrivers();
+        Cookie::flushQueuedCookies();
+        app()->forgetInstance('auth.driver');
+        app()->forgetInstance('session.store');
+    });
+
+    $user = User::factory()->create();
+    $sessionName = Config::string('session.cookie');
+    /** @var SessionGuard $guard */
+    $guard = Auth::guard('web');
+    $rememberName = $guard->getRecallerName();
+    $credentials = ['email' => $user->email, 'password' => 'password'];
+    $current = $this->post(route('login.store'), $credentials)->assertRedirect(route('dashboard'));
+    $remembered = $this->post(route('login.store'), [...$credentials, 'remember' => true])->assertRedirect(route('dashboard'));
+    $currentCookies = [$sessionName => $current->getCookie($sessionName, decrypt: false)->getValue()];
+    $rememberCookies = [$rememberName => $remembered->getCookie($rememberName, decrypt: false)->getValue()];
+    $rememberedSession = BrowserSession::query()->where('user_id', $user->id)->where('is_remembered', true)->sole();
+
+    $this->call('GET', route('dashboard'), cookies: $rememberCookies)->assertOk();
+    $this->call('GET', route('browser-sessions.confirm'), cookies: $currentCookies)
+        ->assertRedirect(route('password.confirm'));
+    $this->call('POST', route('password.confirm.store'), ['password' => 'password'], $currentCookies)
+        ->assertRedirect(route('browser-sessions.confirm'));
+    $this->call('DELETE', route('browser-sessions.destroy', $rememberedSession->public_id), cookies: $currentCookies)
+        ->assertRedirect();
+
+    $this->call('GET', route('dashboard'), cookies: $rememberCookies)->assertRedirect(route('login'));
+    $this->call('GET', route('dashboard'), cookies: $currentCookies)->assertOk();
 });
