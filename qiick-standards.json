@@ -1,6 +1,6 @@
 {
-    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/v0.14.0/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
-    "ref": "v0.14.0",
+    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/bb41916b62ac332147a2f8c24f8a788e1f2af396/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
+    "ref": "bb41916b62ac332147a2f8c24f8a788e1f2af396",
     "uiPreset": "Genziana",
     "php": true,
     "frontendRoots": ["resources/js"],
@@ -89,7 +89,7 @@
             },
             {
                 "site": "App\\Services\\EffectivePermissionResolverService::isWithinOwnerCeiling",
-                "reason": "The API-key owner ceiling (design §6, decision 2026-11-26): assigned permissions, or the PermissionEnum cases for a super-admin, read fresh.",
+                "reason": "The API-key owner ceiling (design \u00a76, decision 2026-11-26): assigned permissions, or the PermissionEnum cases for a super-admin, read fresh.",
                 "decision": "docs/adoption-plan.md",
                 "review_by": "2027-03-01"
             },
@@ -100,5 +100,54 @@
                 "review_by": "2027-03-01"
             }
         ]
+    },
+    "conventions": {
+        "divergences": {
+            "F6": {
+                "reason": "excubia:prune-reports and excubia:prune-telemetry predate the --dry-run / chunked-delete rule; tracked separately from the F35 upgrade adoption.",
+                "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
+                "review_by": "2027-05-01"
+            },
+            "F8": {
+                "reason": "next_due_at and claimed_until were created as timestamp before the dateTime rule; migrations are frozen until 1.0 so the fix is a forward migration after stable, not an edit.",
+                "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
+                "review_by": "2027-05-01"
+            },
+            "F9": {
+                "reason": "Prune commands still delete in one statement; chunking and schedule onOneServer are out of scope for the F35 upgrade pin bump.",
+                "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
+                "review_by": "2027-05-01"
+            },
+            "F23": {
+                "reason": "No workflow yet calls qiick-io/app-ui/.github/workflows/signed-tag.yml on tag push; wiring the reusable signed-tag check is a separate F15/F23 adoption from the F35 upgrade pin bump.",
+                "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
+                "review_by": "2027-05-01"
+            },
+            "F24": {
+                "reason": "composer audit / npm audit / attest-build-provenance are not wired in every workflow yet; supply-chain hardening is separate from F35.",
+                "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
+                "review_by": "2027-05-01"
+            },
+            "F25": {
+                "reason": "URL::forceHttps(app()->isProduction()) is not called yet; the other F25 boot calls already are.",
+                "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
+                "review_by": "2027-05-01"
+            },
+            "F26": {
+                "reason": "excubia-app is Excubia's own dashboard: self-check packaging (excubia.json + scheduled excubia:check) is a dedicated adoption, not this upgrade-standard PR.",
+                "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
+                "review_by": "2027-05-01"
+            },
+            "F27": {
+                "reason": "OpenAPI for /api routes is tracked in #378; path versioning in #378 as well. Not part of F35.",
+                "decision": "knowledge/decisions/2026-11-20-core-hardening",
+                "review_by": "2027-05-01"
+            },
+            "F29": {
+                "reason": "docs/privacy.md exists but still needs Processors, Export and erasure, and Telemetry section headings the checker looks for; content pass is separate.",
+                "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
+                "review_by": "2027-05-01"
+            }
+        }
     }
 }

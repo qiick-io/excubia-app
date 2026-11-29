@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Services\SystemHealthService;
-use App\Services\Upgrade\ConfigFingerprintService;
 use App\Services\Upgrade\UpgradeGitService;
+use App\Traits\EnsuresFreshConfigurationForUpgradeTrait;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use Symfony\Component\Console\Attribute\AsCommand;
 
@@ -18,12 +17,16 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * Safe automated subset of an Excubia upgrade (migrate, permission and system project sync,
  * the qiick packages' checks, cache clear, queue restart), as externa-core's `externa:upgrade`.
  *
- * Optionally opt-in to git sync from the official upstream remote before those steps.
- * Does not run composer/npm — operators still install deps after code lands. See /docs/upgrade.
+ * Clears any on-disk configuration cache first (fleet F35 / app-ui #301) and never rebuilds
+ * `config:cache` — the deploy pipeline's `optimize` / `config:cache` does that. Optionally
+ * opt-in to git sync from the official upstream remote before those steps. Does not run
+ * composer/npm — operators still install deps after code lands. See /docs/upgrade.
  */
 #[AsCommand(name: 'excubia:upgrade')]
 class UpgradeCommand extends Command
 {
+    use EnsuresFreshConfigurationForUpgradeTrait;
+
     public const UPSTREAM_REMOTE = 'upstream';
 
     public const UPSTREAM_URL = 'https://github.com/qiick-io/excubia-app.git';
@@ -43,7 +46,7 @@ class UpgradeCommand extends Command
         {--dry-run : With --sync-upstream: list files that would change; do not merge or migrate}
         {--yes : Skip confirmation when applying --sync-upstream}';
 
-    protected $description = 'Run post-fetch upgrade steps (migrate, permission sync, cache clear, queue restart); optional opt-in --sync-upstream';
+    protected $description = 'Run post-fetch upgrade steps (migrate, permission sync, package checks, queue restart); optional opt-in --sync-upstream';
 
     public function handle(): int
     {
@@ -83,13 +86,11 @@ class UpgradeCommand extends Command
             return self::FAILURE;
         }
 
-        // Before anything reads the database or the packages' settings, and after the code is
-        // final (a --sync-upstream merge changes the configuration files).
-        if ($this->isConfigurationCachedByPreviousRelease()) {
-            return $this->rerunWithoutStaleConfiguration();
+        // After the code is final (--sync-upstream may change configuration files): never trust
+        // a config cache this process did not build (F35). Caching stays with the deploy pipeline.
+        if (($exitCode = $this->beginUpgradeWithFreshConfiguration()) !== null) {
+            return $exitCode;
         }
-
-        $wasConfigurationCached = $this->laravel->configurationIsCached();
 
         $this->warn('excubia:upgrade does not run composer or npm.');
         $this->line('After code is on the target release:');
@@ -139,13 +140,6 @@ class UpgradeCommand extends Command
         $this->info('Clearing caches…');
         $this->call('optimize:clear');
 
-        // A deploy that served cached config, routes and views (Laravel Cloud's build step, a
-        // Forge script) keeps doing so, now built from this release.
-        if ($wasConfigurationCached) {
-            $this->info('Caching the configuration, routes, events and views again…');
-            $this->call('optimize');
-        }
-
         // Workers keep the old code in memory until they restart.
         $this->call('queue:restart');
 
@@ -156,45 +150,17 @@ class UpgradeCommand extends Command
         return self::SUCCESS;
     }
 
-    /**
-     * Whether the configuration this process booted with was cached by a previous release: its
-     * fingerprint differs from this release's files. A cache this release's build step wrote
-     * (Laravel Cloud, Docker) matches and is kept.
-     */
-    private function isConfigurationCachedByPreviousRelease(): bool
+    protected function upgradeCommandName(): string
     {
-        return $this->laravel->configurationIsCached()
-            && config('excubia.config_fingerprint') !== ConfigFingerprintService::current();
+        return 'excubia:upgrade';
     }
 
     /**
-     * Clears the stale cache and runs the rest of the upgrade in a new process, which boots from
-     * this release's files with every package's defaults (an in-process reload would miss
-     * them), then caches again. Never fails the deploy for the cache itself.
+     * @return list<string>
      */
-    private function rerunWithoutStaleConfiguration(): int
+    protected function upgradeRerunOptionNames(): array
     {
-        $this->warn('The configuration was cached by a previous release: clearing it and running the upgrade on this release\'s configuration.');
-        $this->callSilently('config:clear');
-
-        $command = [PHP_BINARY, 'artisan', 'excubia:upgrade', '--no-interaction'];
-
-        foreach (['force', 'no-migrate', 'no-permissions'] as $option) {
-            if ($this->option($option)) {
-                $command[] = '--'.$option;
-            }
-        }
-
-        $result = Process::path(base_path())->forever()->run($command, fn (string $type, string $output) => $this->output->write($output));
-
-        if (! $result->successful()) {
-            return self::FAILURE;
-        }
-
-        $this->info('Caching the configuration, routes, events and views again…');
-        $this->call('optimize');
-
-        return self::SUCCESS;
+        return ['force', 'no-migrate', 'no-permissions'];
     }
 
     /**
