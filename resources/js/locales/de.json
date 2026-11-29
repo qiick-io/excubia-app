@@ -262,6 +262,27 @@
             "locale": "Sprache",
             "timezone": "Zeitzone"
         },
+        "browserSessions": {
+            "title": "Browser-Sitzungen",
+            "description": "Sieh nach, wo dein Konto angemeldet ist, und beende bei Bedarf Browser-Sitzungen.",
+            "browser": "Browser",
+            "unknownDevice": "Unbekannter Browser",
+            "current": "Dieser Browser",
+            "ipAddress": "IP-Adresse",
+            "signedIn": "Angemeldet",
+            "lastActive": "Zuletzt aktiv",
+            "actions": "Aktionen",
+            "confirmHint": "Bestätige deine Anmeldung, um Browser-Sitzungen zu beenden.",
+            "confirm": "Anmeldung bestätigen",
+            "confirmSso": "Mit Single Sign-On bestätigen",
+            "empty": "Keine aktiven Browser-Sitzungen.",
+            "signOut": "Browser abmelden",
+            "signOutAll": "Alle Browser abmelden",
+            "signOutTitle": "Diesen Browser abmelden?",
+            "signOutAllTitle": "Alle Browser abmelden?",
+            "includesCurrent": "Du wirst in deinem aktuellen Browser abgemeldet.",
+            "otherDescription": "Dieser Browser muss sich erneut anmelden."
+        },
         "security": {
             "head": "Sicherheitseinstellungen",
             "passwordTitle": "Passwort aktualisieren",

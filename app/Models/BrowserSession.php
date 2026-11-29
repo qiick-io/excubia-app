@@ -17,7 +17,10 @@ use Illuminate\Support\Facades\Date;
  *
  * @property string $public_id
  * @property int $user_id
+ * @property string|null $ip_address
+ * @property string|null $user_agent_summary
  * @property bool $is_remembered
+ * @property Carbon $authenticated_at
  * @property Carbon $last_activity_at
  * @property Carbon $expires_at
  */

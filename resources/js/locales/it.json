@@ -262,6 +262,27 @@
             "locale": "Lingua",
             "timezone": "Fuso orario"
         },
+        "browserSessions": {
+            "title": "Sessioni del browser",
+            "description": "Controlla dove hai effettuato l’accesso e chiudi le sessioni del browser.",
+            "browser": "Browser",
+            "unknownDevice": "Browser sconosciuto",
+            "current": "Questo browser",
+            "ipAddress": "Indirizzo IP",
+            "signedIn": "Accesso",
+            "lastActive": "Ultima attività",
+            "actions": "Azioni",
+            "confirmHint": "Conferma l’accesso per chiudere le sessioni del browser.",
+            "confirm": "Conferma l’accesso",
+            "confirmSso": "Conferma con Single Sign-On",
+            "empty": "Nessuna sessione attiva del browser.",
+            "signOut": "Disconnetti il browser",
+            "signOutAll": "Disconnetti tutti i browser",
+            "signOutTitle": "Disconnettere questo browser?",
+            "signOutAllTitle": "Disconnettere tutti i browser?",
+            "includesCurrent": "Ti disconnetterai dal browser attuale.",
+            "otherDescription": "Questo browser dovrà accedere di nuovo."
+        },
         "security": {
             "head": "Impostazioni sicurezza",
             "passwordTitle": "Aggiorna password",

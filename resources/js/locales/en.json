@@ -262,6 +262,27 @@
             "locale": "Language",
             "timezone": "Timezone"
         },
+        "browserSessions": {
+            "title": "Browser sessions",
+            "description": "See where your account is signed in and end any browser session.",
+            "browser": "Browser",
+            "unknownDevice": "Unknown browser",
+            "current": "This browser",
+            "ipAddress": "IP address",
+            "signedIn": "Signed in",
+            "lastActive": "Last active",
+            "actions": "Actions",
+            "confirmHint": "Confirm your sign-in to end browser sessions.",
+            "confirm": "Confirm your sign-in",
+            "confirmSso": "Confirm with single sign-on",
+            "empty": "No active browser sessions.",
+            "signOut": "Sign out browser",
+            "signOutAll": "Sign out all browsers",
+            "signOutTitle": "Sign out this browser?",
+            "signOutAllTitle": "Sign out all browsers?",
+            "includesCurrent": "This will sign you out of your current browser.",
+            "otherDescription": "This browser will need to sign in again."
+        },
         "security": {
             "head": "Security settings",
             "passwordTitle": "Update password",

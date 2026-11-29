@@ -122,6 +122,10 @@ Keeping the other sessions clears the offer. Revoking them records the account a
 
 The registry checks local sign-ins even when Laravel regenerates the session ID or restores a remembered browser. The registry UUID in the session and the encrypted remember cookie must refer to an active record for the account. Sign-ins issued before registry enforcement require a fresh sign-in on their next use. This action affects Excubia browser sign-ins. Personal API keys and sessions at the identity provider have their own lifecycle.
 
+#### Viewing and ending your own browser sessions
+
+Settings → Browser sessions shows active sign-ins for the current account. To end one or all of them, including the current browser, confirm a password or passkey through Fortify, or confirm at the configured identity provider. The SSO flow requests fresh authentication and verifies that the signed issuer and subject belong to the current account. Confirmation lasts five minutes and applies only in the browser that completed it.
+
 ### 6. Alerts, digest and outbound requests
 
 - **Settings** (Settings → Integrations, `can-manage-project-settings`): the webhook signing secret, the Slack incoming-webhook URL and the Telegram bot token are encrypted with `APP_KEY`. The settings page shows an issued signing secret once so the operator can configure the receiver. Later visits show presence flags for these credentials. The activity log records the update without secret values. The alert webhook destination URL and Telegram chat id are shown.

@@ -6,7 +6,7 @@ The scope covers the browser UI, push API, personal keys, MCP, optional OIDC and
 
 | Met | Partial | Not applicable | Gap |
 | --- | ------- | -------------- | --- |
-| 62  | 137     | 49             | 5   |
+| 63  | 137     | 49             | 4   |
 
 **Met** has evidence for the complete requirement. **Partial** identifies an implemented control and the remaining scope. **Not applicable** records why the feature or architecture is outside scope. Each **Gap** links to a remediation issue. Report sensitive security findings through [the security policy](../SECURITY.md).
 
@@ -172,7 +172,7 @@ For inherited evidence, the owner column names the Composer package and the evid
 | v5.0.0-7.4.4 | Partial | The authenticated shell provides logout. Review its visibility across responsive and alternate authenticated layouts under `resources/js/layouts/`.                                                                      |                      |
 | v5.0.0-7.4.5 | Gap     | `tests/Feature/Admin/UsersTest.php` covers user administration. Add and verify an administrator session termination control. [#525](https://github.com/qiick-io/excubia-app/issues/525)                                  |                      |
 | v5.0.0-7.5.1 | Partial | `routes/settings.php` protects security settings with password confirmation. Review all recovery-attribute mutations and all enabled factors.                                                                            |                      |
-| v5.0.0-7.5.2 | Gap     | `config/session.php` supplies the server session store. Add and verify a user-facing session list and revocation flow. [#526](https://github.com/qiick-io/excubia-app/issues/526)                                        |                      |
+| v5.0.0-7.5.2 | Met     | [Browser session settings](SECURITY-MODEL.md#viewing-and-ending-your-own-browser-sessions), `BrowserSessionSettingsTest.php` and `OidcAuthenticationTest.php` verify listing and confirmed revocation.                   |                      |
 | v5.0.0-7.6.1 | Partial | `tests/Feature/Auth/OidcAuthenticationTest.php` confirms back-channel session termination. Verify coordinated expiry, reauthentication and optional logout modes. See [locked package test][oidc-backchannellogouttest]. | `qiick/laravel-oidc` |
 | v5.0.0-7.6.2 | Met     | `tests/Feature/Auth/AuthenticationTest.php` and `tests/Feature/Auth/OidcAuthenticationTest.php` exercise explicit sign-in and a user-agent-bound OIDC transaction. See [locked package test][oidc-ssologintest].         | `qiick/laravel-oidc` |
 
