@@ -86,6 +86,7 @@ export function useFilterBarTimeRange(
             label: t(`timeRange.last.${item}`),
         })),
         value: range,
+        defaultValue: DEFAULT_TIME_RANGE,
         customRange: isCustom
             ? {
                   from: toLocalWire(rangeWindow.from),
