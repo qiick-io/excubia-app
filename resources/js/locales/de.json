@@ -845,7 +845,8 @@
             "name": "Name",
             "roles": "Rollen",
             "members": "Mitglieder",
-            "actions": "Aktionen"
+            "actions": "Aktionen",
+            "created": "Erstellt"
         },
         "empty": "Noch keine Gruppen.",
         "projectScope": {
@@ -879,7 +880,8 @@
         "columns": {
             "name": "Name",
             "projects": "Projekte",
-            "actions": "Aktionen"
+            "actions": "Aktionen",
+            "created": "Erstellt"
         },
         "empty": "Noch keine Projektgruppen.",
         "confirm": {
@@ -2623,5 +2625,30 @@
         "filters": "Filter",
         "activeFilters_one": "{{count}} aktiver Filter",
         "activeFilters_other": "{{count}} aktive Filter"
+    },
+    "filterBar": {
+        "activeCount_one": "{{count}} aktiver Filter",
+        "activeCount_other": "{{count}} aktive Filter",
+        "activeFilters": "Aktive Filter",
+        "apply": "Anwenden",
+        "atLeast": "ab {{value}}",
+        "atMost": "bis {{value}}",
+        "back": "Zurück zu den Feldern",
+        "between": "{{from}} – {{to}}",
+        "clearAll": "Alle löschen",
+        "customRange": "Eigener Zeitraum",
+        "customView": "Benutzerdefiniert",
+        "done": "Fertig",
+        "filterBy": "Filtern nach…",
+        "filters": "Filter",
+        "from": "Von",
+        "pickDates": "Daten wählen",
+        "remove": "Filter {{filter}} entfernen",
+        "savedViews": "Gespeicherte Ansichten",
+        "searchField": "{{field}} suchen…",
+        "selected": "Ausgewählt",
+        "sheetDescription": "Wählen Sie ein Feld und dann seine Werte. Änderungen gelten sofort.",
+        "timeRange": "Zeitraum",
+        "to": "Bis"
     }
 }

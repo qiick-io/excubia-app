@@ -59,7 +59,7 @@ class ProjectTelemetryService
         return $this->exceptionRows($groups, $range);
     }
 
-    /** @return array{groups: array<string, mixed>, filters: array<string, mixed>, counts: array{all: int, open: int, mine: int, new: int}} */
+    /** @return array{groups: array<string, mixed>, filters: array<string, mixed>, counts: array{all: int, open: int, mine: int, new: int}, environments: list<string>} */
     public function exceptionInbox(Project $project, TimeRangeData $range, ExceptionInboxData $filters, int $userId, CarbonImmutable $now): array
     {
         $cutoff = $now->subDay();
@@ -74,7 +74,9 @@ class ProjectTelemetryService
         $query = $this->withExceptionRangeCount($inRange->select('exception_groups.*'), $range)
             ->when($filters->status !== null, fn (Builder $groups) => $groups->where('exception_groups.status', $filters->status))
             ->when($filters->assignedUserId !== null, fn (Builder $groups) => $groups->where('assigned_user_id', $filters->assignedUserId))
-            ->when($filters->isNewOnly, fn (Builder $groups) => $groups->where('first_seen_at', '>=', $cutoff));
+            ->when($filters->isNewOnly, fn (Builder $groups) => $groups->where('first_seen_at', '>=', $cutoff))
+            ->when($filters->environments !== [], fn (Builder $groups) => $groups->whereIn('exception_groups.environment', $filters->environments))
+            ->when($filters->contextKinds !== [], fn (Builder $groups) => $groups->whereIn('exception_groups.context_kind', $filters->contextKinds));
 
         if ($filters->search !== '') {
             $pattern = '%'.strtr($filters->search, ['!' => '!!', '_' => '!_', '%' => '!%']).'%';
@@ -111,6 +113,8 @@ class ProjectTelemetryService
             'groups' => [...$groups->toArray(), 'data' => $this->exceptionRows(new Collection($groups->items()), $range)],
             'filters' => $filters->filters(),
             'counts' => ['all' => (int) $counts?->all_groups, 'open' => (int) $counts?->open_groups, 'mine' => (int) $counts?->mine, 'new' => (int) $counts?->new_groups],
+            // The environment filter's options: every environment the project has reported.
+            'environments' => array_values($project->exceptionGroups()->getQuery()->distinct()->orderBy('environment')->pluck('environment')->map(strval(...))->all()),
         ];
     }
 

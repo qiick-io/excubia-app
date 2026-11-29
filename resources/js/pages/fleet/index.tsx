@@ -13,7 +13,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { DataTable } from '@/components/admin/data-table';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
-import { FilterSearch } from '@/components/layout/page-header';
+import { FilterBar } from '@/components/admin/filter-bar';
 import { PageLayout, TablePanel } from '@/components/layout/page-layout';
 import {
     RuntimeSupportBadge,
@@ -26,10 +26,6 @@ import { InfoHint } from '@/components/info-hint';
 import { TableCellDetails } from '@/components/table-cell-details';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import {
-    NativeSelect,
-    NativeSelectOption,
-} from '@/components/ui/native-select';
 import {
     Table,
     TableBody,
@@ -839,33 +835,26 @@ function AdvisoriesView({
             // Two tables: the page scrolls instead of the first table.
             scrollContent={dismissed.length > 0}
             filters={
-                <>
-                    <FilterSearch
-                        value={search}
-                        onChange={setSearch}
-                        placeholder={t('fleet.advisories.search')}
-                        dataTest="fleet-advisory-search"
-                    />
-                    <NativeSelect
-                        value={kind}
-                        onChange={(changeEvent) =>
-                            setKind(
-                                changeEvent.target.value as ExposureKind | '',
-                            )
-                        }
-                        className="max-w-[12rem] min-w-[8rem] shrink-0"
-                        aria-label={t('fleet.advisories.kindLabel')}
-                    >
-                        <NativeSelectOption value="">
-                            {t('fleet.advisories.allKinds')}
-                        </NativeSelectOption>
-                        {EXPOSURE_KINDS.map((item) => (
-                            <NativeSelectOption key={item} value={item}>
-                                {t(`fleet.advisories.kind.${item}`)}
-                            </NativeSelectOption>
-                        ))}
-                    </NativeSelect>
-                </>
+                <FilterBar
+                    search={search}
+                    onSearchChange={setSearch}
+                    searchPlaceholder={t('fleet.advisories.search')}
+                    filters={[
+                        {
+                            key: 'kind',
+                            label: t('fleet.advisories.kindLabel'),
+                            type: 'select',
+                            options: EXPOSURE_KINDS.map((item) => ({
+                                value: item,
+                                label: t(`fleet.advisories.kind.${item}`),
+                            })),
+                        },
+                    ]}
+                    values={{ kind: kind === '' ? undefined : kind }}
+                    onValuesChange={(next) =>
+                        setKind((next.kind as ExposureKind | undefined) ?? '')
+                    }
+                />
             }
         >
             {dismissed.length > 0 ? (

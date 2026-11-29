@@ -19,22 +19,21 @@ import {
     dataTableSelectColumn,
     type DataTableSort,
 } from '@/components/admin/data-table';
-import { DataTableToolbar } from '@/components/admin/data-table-toolbar';
+import { FilterBar } from '@/components/admin/filter-bar';
+import { TimeRangeMenu } from '@/components/admin/filter-bar-fields';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { EmptyStatus } from '@/components/empty-status';
-import { InboxSavedViews } from '@/components/inbox-list';
-import { OpenExceptionsKpi } from '@/components/dashboard/kpi-history';
-import type { DashboardHistory } from '@/types/dashboard';
-import type { InboxSavedView } from '@/components/inbox-list';
+import type { FilterBarView } from '@/components/admin/filter-bar';
 import { PageLayout } from '@/components/layout/page-layout';
 import { useDrawerDeepLink } from '@/hooks/use-drawer-deep-link';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
 import { useListShortcuts } from '@/hooks/use-list-shortcuts';
-import { locationPageUrl } from '@/lib/admin-query-params';
+import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
+import { filterValuesToParams } from '@/lib/filter-bar';
+import { useExceptionFilters } from '@/components/reports/exception-filters';
+import type { ExceptionInboxFilters } from '@/components/reports/exception-filters';
 import { savedViewHref } from '@/lib/inbox-views';
 import {
-    AssignedToMeToggle,
-    AssigneeFacetFilter,
     AssigneeRowActions,
     AssigneeSelect,
     assigneeColumn,
@@ -50,7 +49,7 @@ import {
     useRangeTexts,
     useZoomToRange,
     deployMarkers,
-    TimeRangePicker,
+    useFilterBarTimeRange,
 } from '@/components/reports/time-range-picker';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -63,7 +62,6 @@ import {
     DrawerHeader,
     DrawerTitle,
 } from '@/components/ui/drawer';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 import projectsRoutes from '@/routes/projects';
 import type { ExceptionGroupRow, RuntimeDeploy, TimeRange } from '@/types';
@@ -74,19 +72,15 @@ import { DrawerCloseButton } from '@/components/drawer-close-button';
 const EXCEPTIONS_GUIDE_URL =
     'https://github.com/qiick-io/excubia-core/blob/main/docs/guides/exception-capture.md';
 
-type StatusFilter = ExceptionGroupRow['status'] | 'all';
-
 export type ExceptionInbox = {
     groups: Paginated<ExceptionGroupRow>;
-    filters: {
-        status: StatusFilter;
+    filters: ExceptionInboxFilters & {
         search: string;
-        isMine: boolean;
-        assignees: string[];
-        isNewOnly: boolean;
         direction: DataTableSort['direction'] | null;
     };
     counts: { all: number; open: number; mine: number; new: number };
+    /** Every environment the project reported, the environment filter's options. */
+    environments: string[];
 };
 
 const STATUS_VARIANTS = {
@@ -97,9 +91,9 @@ const STATUS_VARIANTS = {
 
 /**
  * Exceptions of a project grouped into issues (#26), as an admin list (app-ui
- * `docs/list-page.md`): search on the left, status as the always-visible trailing filter, and
- * assignee / assigned-to-me / time range (#113) behind the collapsible Filters control when the
- * row does not fit. The table pins the exception column (and select) left and actions right. A
+ * `docs/list-page.md`): the saved views, then the filter bar with the search, the Filters menu
+ * (status, Open by default; assignee; environment; where; assigned to me; new in 24 hours) and
+ * the one time range dropdown (#113), the active filters as chips under it. The table pins the exception column (and select) left and actions right. A
  * detail drawer shows the assignee (#254), occurrences over the range, the stack and the actions
  * (resolve, ignore, reopen, copy a fix prompt). Filters are server-driven (#564 family); each row
  * can be assigned from its actions (#332).
@@ -110,7 +104,6 @@ export function ExceptionsView({
     inbox,
     linkedException,
     hasExceptions,
-    kpiHistory,
     range,
     deploys,
     canManage,
@@ -122,7 +115,6 @@ export function ExceptionsView({
     linkedException: ExceptionGroupRow | null;
     /** Whether the project has groups at all, also outside the range. */
     hasExceptions: boolean;
-    kpiHistory?: DashboardHistory['exceptions'];
     range: TimeRange;
     deploys: RuntimeDeploy[];
     canManage: boolean;
@@ -136,7 +128,12 @@ export function ExceptionsView({
     const zoom = useZoomToRange(slug, 'exceptions');
     const { filters, counts } = inbox;
     const groups = inbox.groups.data;
-    const { status, isMine, isNewOnly, assignees: assigneeFilter } = filters;
+    const { status, isMine, isNewOnly } = filters;
+    // Filters no saved view sets: while any is on, no view is the active one.
+    const hasNarrowingFilters =
+        filters.assignees.length > 0 ||
+        filters.environments.length > 0 ||
+        filters.where.length > 0;
     const [search, setSearch] = useState(filters.search);
     const currentUserId = useCurrentUserId();
     const sort: DataTableSort | undefined =
@@ -157,49 +154,17 @@ export function ExceptionsView({
         onEdit: (id) => setSelectedId(Number(id)),
     });
 
-    const pendingFilterVisit = useRef<URL | null>(null);
-    const visitFilters = useCallback(
-        (overrides: Record<string, string | null>) => {
-            // The address changes after Inertia responds. Carry in-flight filters into the
-            // next visit so the search debounce cannot bring cleared filters back.
-            const url = new URL(
-                pendingFilterVisit.current?.href ?? locationPageUrl(),
-                window.location.origin,
-            );
-            url.searchParams.delete('page');
-
-            for (const [key, value] of Object.entries(overrides)) {
-                if (value === null || value === '') {
-                    url.searchParams.delete(key);
-                } else {
-                    url.searchParams.set(key, value);
-                }
-            }
-
-            if (url.href === pendingFilterVisit.current?.href) {
-                return;
-            }
-
-            pendingFilterVisit.current = url;
-            router.get(
-                url.pathname + url.search,
-                {},
-                {
-                    only: ['exceptionInbox', 'linkedException'],
-                    preserveScroll: true,
-                    preserveState: true,
-                    replace: true,
-                    onSuccess: () => setRowSelection({}),
-                    onFinish: () => {
-                        if (pendingFilterVisit.current === url) {
-                            pendingFilterVisit.current = null;
-                        }
-                    },
-                },
-            );
-        },
-        [],
-    );
+    const visitFilters = useFilterBarVisit({
+        only: ['exceptionInbox', 'linkedException'],
+        onSuccess: () => setRowSelection({}),
+    });
+    const exceptionFilters = useExceptionFilters({
+        filters,
+        assignees,
+        rowAssignees: groups.map((group) => group.assignee),
+        environments: inbox.environments,
+    });
+    const timeRange = useFilterBarTimeRange(slug, 'exceptions', range);
     const visitSearch = useCallback(
         (value: string) => visitFilters({ search: value }),
         [visitFilters],
@@ -254,13 +219,15 @@ export function ExceptionsView({
         },
     });
 
-    const picker = (
-        <TimeRangePicker slug={slug} view="exceptions" range={range} />
-    );
-
     if (counts.all === 0 && selected === null) {
         return (
-            <PageLayout filtersRight={hasExceptions ? picker : undefined}>
+            <PageLayout
+                filtersRight={
+                    hasExceptions ? (
+                        <TimeRangeMenu timeRange={timeRange} />
+                    ) : undefined
+                }
+            >
                 {hasExceptions ? (
                     <PageEmptyState
                         icon={SearchX}
@@ -287,9 +254,9 @@ export function ExceptionsView({
         status !== 'open' ||
         isMine ||
         isNewOnly ||
-        assigneeFilter.length > 0;
+        hasNarrowingFilters;
 
-    const savedViews: InboxSavedView[] = [
+    const savedViews: FilterBarView[] = [
         {
             id: 'unresolved',
             label: t('exceptions.views.unresolved'),
@@ -310,7 +277,7 @@ export function ExceptionsView({
         },
     ];
     const activeSavedViewId =
-        status !== 'open' || search.trim() !== '' || assigneeFilter.length > 0
+        status !== 'open' || search.trim() !== '' || hasNarrowingFilters
             ? undefined
             : isMine && !isNewOnly
               ? 'mine'
@@ -403,14 +370,15 @@ export function ExceptionsView({
                 const group = row.original;
 
                 return (
-                    <>
+                    // Capped so the whole table, the pinned actions included, fits at 1440px.
+                    <div className="max-w-64">
                         <div className="truncate font-mono text-xs font-medium">
                             {group.class}
                         </div>
                         <div className="truncate text-sm text-muted-foreground">
                             {group.message}
                         </div>
-                    </>
+                    </div>
                 );
             },
         },
@@ -423,7 +391,7 @@ export function ExceptionsView({
 
                 return (
                     <>
-                        <div className="truncate text-sm">
+                        <div className="max-w-40 truncate text-sm">
                             {group.context.name}
                         </div>
                         <div className="text-xs text-muted-foreground">
@@ -561,96 +529,30 @@ export function ExceptionsView({
             }}
         >
             <PageLayout
-                subheader={
-                    <InboxSavedViews
+                filters={
+                    <FilterBar
                         views={savedViews}
                         activeViewId={activeSavedViewId}
-                    />
-                }
-                filters={
-                    <DataTableToolbar
                         search={search}
                         onSearchChange={setSearch}
                         searchPlaceholder={t('exceptions.search')}
+                        filters={exceptionFilters.definitions}
+                        values={exceptionFilters.values}
+                        onValuesChange={(values) =>
+                            visitFilters(
+                                filterValuesToParams(
+                                    exceptionFilters.definitions,
+                                    values,
+                                ),
+                            )
+                        }
+                        timeRange={timeRange}
                         selectedCount={selectedIds.length}
                         onClearSelection={() => setRowSelection({})}
                         bulkActions={bulkActions}
-                        trailing={
-                            <ToggleGroup
-                                type="single"
-                                variant="outline"
-                                value={status}
-                                onValueChange={(value) => {
-                                    if (value) {
-                                        visitFilters({
-                                            status:
-                                                value === 'open' ? null : value,
-                                        });
-                                    }
-                                }}
-                                aria-label={t('exceptions.statusFilter')}
-                            >
-                                {(
-                                    [
-                                        'open',
-                                        'resolved',
-                                        'ignored',
-                                        'all',
-                                    ] as const
-                                ).map((item) => (
-                                    <ToggleGroupItem
-                                        key={item}
-                                        value={item}
-                                        className="px-2.5"
-                                    >
-                                        {t(`exceptions.status.${item}`)}
-                                    </ToggleGroupItem>
-                                ))}
-                            </ToggleGroup>
-                        }
-                        collapsibleFilters={
-                            <>
-                                <AssignedToMeToggle
-                                    isPressed={isMine}
-                                    onPressedChange={(value) =>
-                                        visitFilters({
-                                            assigned: value ? 'me' : null,
-                                        })
-                                    }
-                                />
-                                <AssigneeFacetFilter
-                                    options={assignees}
-                                    rowAssignees={groups.map(
-                                        (group) => group.assignee,
-                                    )}
-                                    selectedValues={assigneeFilter}
-                                    onSelectedValuesChange={(values) =>
-                                        visitFilters({
-                                            assignee: values.join(','),
-                                        })
-                                    }
-                                />
-                                {picker}
-                            </>
-                        }
-                        collapsibleFilterCount={
-                            Number(isMine) +
-                            Number(assigneeFilter.length > 0) +
-                            Number(isNewOnly) +
-                            Number(range !== '24h')
-                        }
                     />
                 }
             >
-                {kpiHistory && (
-                    <OpenExceptionsKpi
-                        history={kpiHistory}
-                        className="mb-4 max-w-sm"
-                        secondary={t(
-                            'dashboard.telemetry.openExceptionsContext',
-                        )}
-                    />
-                )}
                 {inbox.groups.total === 0 ? (
                     <PageEmptyState
                         icon={SearchX}
@@ -671,6 +573,8 @@ export function ExceptionsView({
                                             assigned: null,
                                             assignee: null,
                                             new: null,
+                                            environment: null,
+                                            where: null,
                                             status: 'all',
                                         });
                                     }}

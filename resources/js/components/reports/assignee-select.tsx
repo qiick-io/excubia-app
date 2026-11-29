@@ -1,11 +1,10 @@
 import { usePage, router } from '@inertiajs/react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { UserCheck, UserPlus, UserRound } from 'lucide-react';
+import { UserCheck, UserPlus, UserRound, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
-import { DataTableFacetedFilter } from '@/components/admin/data-table-faceted-filter';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { TruncatedText } from '@/components/admin/truncated-text';
 import { UserAvatar } from '@/components/admin/user-avatar';
@@ -32,6 +31,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import type { FilterDefinition } from '@/lib/filter-bar';
 import type { Auth } from '@/types';
 
 /** A user an exception group or a finding may be assigned to (#254). */
@@ -297,38 +297,33 @@ export function matchesAssigneeFilter(
     );
 }
 
-export function AssigneeFacetFilter({
-    options,
-    rowAssignees,
-    selectedValues,
-    onSelectedValuesChange,
-}: {
-    options: AssigneeOption[];
-    /** The assignees of the rows, so someone who lost access can still be filtered on. */
-    rowAssignees: (AssigneeOption | null)[];
-    selectedValues: string[];
-    onSelectedValuesChange: (values: string[]) => void;
-}) {
-    const { t } = useTranslation();
+/**
+ * The assignee field of the Exceptions and Findings filter bars (#254): "Unassigned" and every
+ * user who can see the project, plus the rows' own assignees, so someone who lost access can
+ * still be filtered on. Values are user ids and `none`, as the `assignee` query parameter.
+ */
+export function assigneeFilterDefinition(
+    labels: { column: string; none: string },
+    options: AssigneeOption[],
+    rowAssignees: (AssigneeOption | null)[],
+): FilterDefinition {
     const users = rowAssignees.reduce<AssigneeOption[]>(
         (all, assignee) => withCurrentAssignee(assignee, all),
         options,
     );
 
-    return (
-        <DataTableFacetedFilter
-            title={t('assignee.column')}
-            options={[
-                { value: UNASSIGNED, label: t('assignee.none') },
-                ...users.map((user) => ({
-                    value: String(user.id),
-                    label: user.name,
-                })),
-            ]}
-            selectedValues={selectedValues}
-            onSelectedValuesChange={onSelectedValuesChange}
-        />
-    );
+    return {
+        key: 'assignee',
+        label: labels.column,
+        type: 'user',
+        options: [
+            { value: UNASSIGNED, label: labels.none, icon: UserX },
+            ...users.map((user) => ({
+                value: String(user.id),
+                label: user.name,
+            })),
+        ],
+    };
 }
 
 /**

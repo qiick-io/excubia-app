@@ -845,7 +845,8 @@
             "name": "Nome",
             "roles": "Ruoli",
             "members": "Membri",
-            "actions": "Azioni"
+            "actions": "Azioni",
+            "created": "Creato"
         },
         "empty": "Ancora nessun gruppo.",
         "projectScope": {
@@ -879,7 +880,8 @@
         "columns": {
             "name": "Nome",
             "projects": "Progetti",
-            "actions": "Azioni"
+            "actions": "Azioni",
+            "created": "Creato"
         },
         "empty": "Ancora nessun gruppo di progetti.",
         "confirm": {
@@ -2623,5 +2625,30 @@
         "filters": "Filtri",
         "activeFilters_one": "{{count}} filtro attivo",
         "activeFilters_other": "{{count}} filtri attivi"
+    },
+    "filterBar": {
+        "activeCount_one": "{{count}} filtro attivo",
+        "activeCount_other": "{{count}} filtri attivi",
+        "activeFilters": "Filtri attivi",
+        "apply": "Applica",
+        "atLeast": "da {{value}}",
+        "atMost": "fino a {{value}}",
+        "back": "Torna ai campi",
+        "between": "{{from}} – {{to}}",
+        "clearAll": "Cancella tutto",
+        "customRange": "Intervallo personalizzato",
+        "customView": "Personalizzata",
+        "done": "Fatto",
+        "filterBy": "Filtra per…",
+        "filters": "Filtri",
+        "from": "Da",
+        "pickDates": "Scegli le date",
+        "remove": "Rimuovi filtro {{filter}}",
+        "savedViews": "Viste salvate",
+        "searchField": "Cerca {{field}}…",
+        "selected": "Selezionato",
+        "sheetDescription": "Scegli un campo, poi i suoi valori. Le modifiche si applicano subito.",
+        "timeRange": "Periodo",
+        "to": "A"
     }
 }

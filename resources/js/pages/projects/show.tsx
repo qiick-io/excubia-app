@@ -228,7 +228,6 @@ export default function ProjectShow({
                     inbox={exceptionInbox}
                     linkedException={linkedException}
                     hasExceptions={hasExceptions}
-                    kpiHistory={kpiHistory.exceptions}
                     range={range}
                     deploys={deploys}
                     canManage={canManageExceptions}

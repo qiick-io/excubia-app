@@ -5,11 +5,11 @@
     "ignore": [
         "resources/js/components/ui/**",
         "resources/js/components/admin/data-table.tsx",
-        "resources/js/components/admin/data-table-toolbar.tsx",
         "resources/js/components/admin/data-table-faceted-filter.tsx",
         "resources/js/components/charts/segmented-bar.tsx",
         "resources/js/components/charts/time-series-chart.tsx",
         "resources/js/components/layout/page-layout.tsx",
+        "resources/js/components/layout/page-header.tsx",
         "resources/js/components/user-menu-content.tsx",
         "resources/js/lib/clipboard.ts",
         "resources/js/lib/list-per-page.ts",
@@ -26,7 +26,10 @@
         "resources/js/lib/notification-sound.ts",
         "resources/js/components/api-keys/api-key-list-row.tsx",
         "resources/js/lib/api-key-scopes.ts",
-        "resources/js/components/admin/role-picker.tsx"
+        "resources/js/components/admin/role-picker.tsx",
+        "resources/js/components/admin/filter-bar.tsx",
+        "resources/js/components/admin/filter-bar-fields.tsx",
+        "resources/js/lib/filter-bar.ts"
     ],
     "ignoreDependencies": ["concurrently"],
     "ignoreBinaries": ["oxlint"]

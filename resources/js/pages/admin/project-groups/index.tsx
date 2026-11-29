@@ -1,12 +1,13 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Head, router } from '@inertiajs/react';
-import { ArrowDownAZ, ArrowUpAZ, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDateFormat } from '@/lib/date-format';
 import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
-import { DataTableToolbar } from '@/components/admin/data-table-toolbar';
+import { FilterBar } from '@/components/admin/filter-bar';
 import { ProjectGroupFormDrawer } from '@/components/admin/project-group-form-drawer';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { NameSlugCell } from '@/components/admin/name-slug-cell';
@@ -15,13 +16,6 @@ import { PageLayout } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Drawer } from '@/components/ui/drawer';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { PermissionEnum } from '@/enums/permission-enum';
 import { useCan } from '@/hooks/use-can';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
@@ -68,12 +62,8 @@ export default function AdminProjectGroupsIndex({
 }) {
     const groups = normalizePaginated(groupsProp);
     const { t } = useTranslation();
+    const dates = useDateFormat();
 
-    const groupSortFields: { value: GroupSortField; label: string }[] = [
-        { value: 'name', label: t('common.name') },
-        { value: 'created_at', label: t('common.created') },
-        { value: 'updated_at', label: t('common.updated') },
-    ];
     const { can } = useCan();
     const [search, setSearch] = useState(filters.search ?? '');
     const [sort, setSort] = useState<GroupSortField>(filters.sort ?? 'name');
@@ -227,6 +217,24 @@ export default function AdminProjectGroupsIndex({
             ),
         },
         {
+            // Sorting lives in the headers (app-ui#325): the date sort that the sort select used
+            // to offer stays reachable here.
+            accessorKey: 'created_at',
+            enableSorting: true,
+            meta: {
+                headerClassName: 'text-right',
+                cellClassName:
+                    'text-right text-xs text-muted-foreground tabular-nums',
+            },
+            header: ({ column }) => (
+                <DataTableColumnHeader
+                    column={column}
+                    title={t('projectGroups.columns.created')}
+                />
+            ),
+            cell: ({ row }) => <>{dates.date(row.original.created_at)}</>,
+        },
+        {
             size: 72,
             id: 'actions',
             header: t('projectGroups.columns.actions'),
@@ -275,69 +283,13 @@ export default function AdminProjectGroupsIndex({
             >
                 <PageLayout
                     filters={
-                        <DataTableToolbar
+                        <FilterBar
                             search={search}
                             onSearchChange={setSearch}
                             searchPlaceholder={t(
                                 'projectGroups.searchPlaceholder',
                             )}
                         />
-                    }
-                    filtersRight={
-                        <div className="flex items-center gap-1.5">
-                            <Select
-                                value={sort}
-                                onValueChange={(value) => {
-                                    if (
-                                        value === 'name' ||
-                                        value === 'created_at' ||
-                                        value === 'updated_at'
-                                    ) {
-                                        setSort(value);
-                                        visit({ sort: value });
-                                    }
-                                }}
-                            >
-                                <SelectTrigger
-                                    aria-label={t('projectGroups.sortBy')}
-                                    className="w-[7.5rem]"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent align="end">
-                                    {groupSortFields.map((field) => (
-                                        <SelectItem
-                                            key={field.value}
-                                            value={field.value}
-                                        >
-                                            {field.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="icon"
-                                aria-label={
-                                    direction === 'asc'
-                                        ? t('common.sortAscending')
-                                        : t('common.sortDescending')
-                                }
-                                onClick={() => {
-                                    const nextDirection =
-                                        direction === 'asc' ? 'desc' : 'asc';
-                                    setDirection(nextDirection);
-                                    visit({ direction: nextDirection });
-                                }}
-                            >
-                                {direction === 'asc' ? (
-                                    <ArrowUpAZ className="size-4" />
-                                ) : (
-                                    <ArrowDownAZ className="size-4" />
-                                )}
-                            </Button>
-                        </div>
                     }
                 >
                     <DataTable

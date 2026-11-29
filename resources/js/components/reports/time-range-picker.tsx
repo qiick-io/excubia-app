@@ -1,13 +1,12 @@
 import { router, usePage } from '@inertiajs/react';
 import { ArrowUpRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { DateRangePicker } from '@/components/admin/date-range-picker';
-import type { DateRangeValue } from '@/components/admin/date-range-picker';
+import { TimeRangeMenu } from '@/components/admin/filter-bar-fields';
+import type { FilterBarTimeRange } from '@/components/admin/filter-bar';
 import { shortRelease } from '@/components/reports/release-label';
 import type { ChartMarker } from '@/components/reports/severity-chart';
 import { Button } from '@/components/ui/button';
 import { CardAction } from '@/components/ui/card';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import projectsRoutes from '@/routes/projects';
 import type { RuntimeDeploy, TimeRange, TimeRangeWindow } from '@/types';
 import { useDateFormat } from '@/lib/date-format';
@@ -68,11 +67,52 @@ function visitRange(
 }
 
 /**
- * The time range of the runtime, AI, exceptions and schedule tabs (#113, #129): the presets as a
- * segmented control, like the dashboard period, and a custom from–to range with times (#247) on
- * the registry date range picker, bounded by the runtime retention and now. A change reloads the
- * tab with `?range=` (left out for the default) or `?from=&to=` (UTC), so the range survives
- * reloads, links and back; clearing the custom range goes back to the default preset.
+ * The same range as the filter bar's one time range dropdown (app-ui `docs/list-page.md`, "Filter
+ * bar"): the `TimeRangeEnum` presets and a custom from–to range with times, bounded by the
+ * runtime retention and now, visited exactly like {@link TimeRangePicker}.
+ */
+export function useFilterBarTimeRange(
+    slug: string,
+    view: RangeView,
+    range: TimeRange,
+): FilterBarTimeRange {
+    const { t } = useTranslation();
+    const { rangeWindow } = usePage<{ rangeWindow: TimeRangeWindow }>().props;
+    const isCustom = range === 'custom';
+
+    return {
+        presets: TIME_RANGES.map((item) => ({
+            value: item,
+            label: t(`timeRange.last.${item}`),
+        })),
+        value: range,
+        customRange: isCustom
+            ? {
+                  from: toLocalWire(rangeWindow.from),
+                  to: toLocalWire(rangeWindow.to),
+              }
+            : { from: '', to: '' },
+        onPresetChange: (preset) =>
+            visitRange(slug, view, {
+                range: preset === DEFAULT_TIME_RANGE ? undefined : preset,
+            }),
+        onCustomRangeChange: (value) =>
+            value.from === '' || value.to === ''
+                ? visitRange(slug, view, {})
+                : visitRange(slug, view, {
+                      from: new Date(value.from).toISOString(),
+                      to: new Date(value.to).toISOString(),
+                  }),
+        withTime: true,
+        min: new Date(rangeWindow.earliest),
+        max: new Date(),
+    };
+}
+
+/**
+ * The time range of the runtime, AI and schedule tabs (#113, #129): the one time range dropdown
+ * of the app-ui filter bar (presets and a custom from–to range with times, #247), visited like
+ * the exceptions inbox's, so the range survives reloads, links and back.
  */
 export function TimeRangePicker({
     slug,
@@ -83,65 +123,8 @@ export function TimeRangePicker({
     view: RangeView;
     range: TimeRange;
 }) {
-    const { t } = useTranslation();
-    const { rangeWindow } = usePage<{ rangeWindow: TimeRangeWindow }>().props;
-    const isCustom = range === 'custom';
-
     return (
-        <div className="flex flex-wrap items-center gap-1.5">
-            <DateRangePicker
-                className="w-auto max-w-80"
-                value={
-                    isCustom
-                        ? {
-                              from: toLocalWire(rangeWindow.from),
-                              to: toLocalWire(rangeWindow.to),
-                          }
-                        : { from: '', to: '' }
-                }
-                onChange={(value: DateRangeValue) =>
-                    value.from === '' || value.to === ''
-                        ? visitRange(slug, view, {})
-                        : visitRange(slug, view, {
-                              from: new Date(value.from).toISOString(),
-                              to: new Date(value.to).toISOString(),
-                          })
-                }
-                placeholder={t('timeRange.custom.placeholder')}
-                clearLabel={t('timeRange.custom.clear')}
-                aria-label={t('timeRange.custom.label')}
-                withTime
-                min={new Date(rangeWindow.earliest)}
-                max={new Date()}
-            />
-            <ToggleGroup
-                type="single"
-                variant="outline"
-                value={isCustom ? '' : range}
-                onValueChange={(value) => {
-                    if (value) {
-                        visitRange(slug, view, {
-                            range:
-                                value === DEFAULT_TIME_RANGE
-                                    ? undefined
-                                    : value,
-                        });
-                    }
-                }}
-                aria-label={t('timeRange.label')}
-            >
-                {TIME_RANGES.map((item) => (
-                    <ToggleGroupItem
-                        key={item}
-                        value={item}
-                        className="px-2.5"
-                        aria-label={t(`timeRange.last.${item}`)}
-                    >
-                        {t(`timeRange.option.${item}`)}
-                    </ToggleGroupItem>
-                ))}
-            </ToggleGroup>
-        </div>
+        <TimeRangeMenu timeRange={useFilterBarTimeRange(slug, view, range)} />
     );
 }
 
