@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { setBrowserPreferenceCookie } from '@/lib/browser-cookies';
 
 type ResolvedAppearance = 'light' | 'dark';
 export type Appearance = ResolvedAppearance | 'system';
@@ -18,15 +19,6 @@ const prefersDark = (): boolean => {
     }
 
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
-};
-
-const setCookie = (name: string, value: string, days = 365): void => {
-    if (typeof document === 'undefined') {
-        return;
-    }
-
-    const maxAge = days * 24 * 60 * 60;
-    document.cookie = `${name}=${value};path=/;max-age=${maxAge};SameSite=Lax`;
 };
 
 const isAppearance = (value: string | null): value is Appearance => {
@@ -125,7 +117,7 @@ export function useAppearance(): UseAppearanceReturn {
         currentAppearance = mode;
 
         localStorage.setItem('appearance', mode);
-        setCookie('appearance', mode);
+        setBrowserPreferenceCookie('appearance', mode);
 
         applyTheme(mode);
         notify();
