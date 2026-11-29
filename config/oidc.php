@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\ConfirmBrowserSessionSsoMiddleware;
+
 /*
  * Excubia's overrides of the qiick/laravel-oidc defaults (vendor/qiick/laravel-oidc/config/oidc.php).
  * Only these top-level keys are replaced; every other key keeps the package default.
@@ -26,7 +28,7 @@ return [
 
         'prefix' => 'auth/oidc',
 
-        'middleware' => ['web', 'guest', 'throttle:10,1'],
+        'middleware' => ['web', 'throttle:10,1,oidc', ConfirmBrowserSessionSsoMiddleware::class, 'guest'],
 
     ],
 

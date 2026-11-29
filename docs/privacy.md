@@ -24,7 +24,7 @@ runtime and exception data, which is about software, not people, except where no
 | `findings.assigned_user_id`, `exception_groups.assigned_user_id`                                                                                                       | Who works on a finding or an exception                         | The assignment, or erasure (the link points at the tombstone)                                                                                                                                                                      |
 | `erasure_requests`: `subject` (encrypted), `user_id`                                                                                                                   | An erasure in progress                                         | The end of the erasure: both become null when the case closes                                                                                                                                                                      |
 
-When browser session management is available, the session list shows the IP address and a summary of the browser and operating system.
+Settings → Browser sessions shows the IP address and a summary of the browser and operating system for the signed-in user's own sessions.
 
 **Outbound destinations.** Alert channels the operator configures (Slack, Telegram, email, the
 alert webhook) receive alert text, which names an assignee. An AI provider receives questions and
