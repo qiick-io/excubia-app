@@ -30,6 +30,8 @@ Settings → Browser sessions shows the IP address and a summary of the browser 
 alert webhook) receive alert text, which names an assignee. An AI provider receives questions and
 report data only when the operator turns the assistant on; tools never return user data. The Strong password policy sends a 5-character SHA-1 prefix to Have I Been Pwned (see Local passwords).
 
+For optional [remote security logging](runbooks/security-audit.md), the operator's collector receives event metadata, correlation IDs, the actor and subject's public identifiers, and the source IP recorded in the audit row. The export is off by default. The operator's legitimate interest is detecting and investigating security incidents. Where the GDPR applies, assess whether the collection is necessary for that purpose and balance it against the rights of the people affected. Restrict access to incident responders and set collector retention, including the shipper buffer and Docker log retention, to a period no longer than the configured audit retention (365 days by default). [GDPR Article 6(1)(f) and Recital 49](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng).
+
 ## Local passwords
 
 Excubia stores the bcrypt hash of a local password in `users.password` to verify sign-ins. A password change replaces that hash. Account erasure replaces it with a hash of a random value and deactivates the account.
@@ -112,6 +114,7 @@ and username become unique values derived from the public id, so the person can 
 ### Not covered by the erasure
 
 - Backups and logs keep their own retention; restore drills must not bring an erased person back.
+- When remote security logging is enabled, the operator handles access and erasure requests for the collector using its separate administrative credentials.
 - Alert texts already sent to Slack, Telegram or email stay with those services.
 - There is no legal hold or restriction (Art. 18) switch yet; answering within one month is the
   operator's duty.
