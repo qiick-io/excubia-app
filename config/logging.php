@@ -1,5 +1,8 @@
 <?php
 
+declare(strict_types=1);
+
+use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -19,6 +22,8 @@ return [
     */
 
     'default' => env('LOG_CHANNEL', 'stack'),
+
+    'security_audit_export' => filter_var(env('EXCUBIA_SECURITY_AUDIT_EXPORT', false), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) === true,
 
     /*
     |--------------------------------------------------------------------------
@@ -111,6 +116,13 @@ return [
             ],
             'formatter' => env('LOG_STDERR_FORMATTER'),
             'processors' => [PsrLogMessageProcessor::class],
+        ],
+
+        'security-audit' => [
+            'driver' => 'monolog',
+            'handler' => StreamHandler::class,
+            'handler_with' => ['stream' => 'php://stderr'],
+            'formatter' => JsonFormatter::class,
         ],
 
         'syslog' => [
