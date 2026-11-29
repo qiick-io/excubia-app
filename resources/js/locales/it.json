@@ -787,6 +787,10 @@
     "users": {
         "confirm": {
             "deleteTitle": "Eliminare l’utente “{{name}}”?",
+            "revokeBrowserSessionsTitle": "Disconnettere i browser di “{{name}}”?",
+            "revokeBrowserSessionsDescription": "L’utente dovrà accedere di nuovo da ogni browser.",
+            "revokeAllBrowserSessionsTitle": "Disconnettere tutti gli utenti?",
+            "revokeAllBrowserSessionsDescription": "Tutti dovranno accedere di nuovo, anche tu.",
             "deleteDescription": "L’account viene rimosso. Disattivalo invece per conservarlo."
         },
         "title": "Utenti",
@@ -805,7 +809,9 @@
         },
         "ssoBadge": "SSO",
         "actions": {
-            "sendResetEmail": "Invia email di reset"
+            "sendResetEmail": "Invia email di reset",
+            "revokeBrowserSessions": "Disconnetti i browser",
+            "revokeAllBrowserSessions": "Disconnetti tutti gli utenti"
         },
         "status": {
             "active": "Attivo",
