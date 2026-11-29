@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDateFormat } from '@/lib/date-format';
 import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
@@ -80,6 +81,7 @@ export default function AdminUsersIndex({
 }) {
     const users = normalizePaginated(usersProp);
     const { t } = useTranslation();
+    const dates = useDateFormat();
 
     const { can, auth } = useCan();
     const canCreateUsers = can(PermissionEnum.CanCreateUsers);
@@ -300,6 +302,24 @@ export default function AdminUsersIndex({
                         {t('users.status.inactive')}
                     </Badge>
                 ),
+        },
+        {
+            // Sorting lives in the headers (app-ui#325): the date sort that the sort select used
+            // to offer stays reachable here.
+            accessorKey: 'created_at',
+            enableSorting: true,
+            meta: {
+                headerClassName: 'text-right',
+                cellClassName:
+                    'text-right text-xs text-muted-foreground tabular-nums',
+            },
+            header: ({ column }) => (
+                <DataTableColumnHeader
+                    column={column}
+                    title={t('users.columns.created')}
+                />
+            ),
+            cell: ({ row }) => <>{dates.date(row.original.created_at)}</>,
         },
         {
             size: 72,
