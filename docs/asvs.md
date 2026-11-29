@@ -6,7 +6,7 @@ The scope covers the browser UI, push API, personal keys, MCP, optional OIDC and
 
 | Met | Partial | Not applicable | Gap |
 | --- | ------- | -------------- | --- |
-| 65  | 137     | 49             | 2   |
+| 65  | 138     | 49             | 1   |
 
 **Met** has evidence for the complete requirement. **Partial** identifies an implemented control and the remaining scope. **Not applicable** records why the feature or architecture is outside scope. Each **Gap** links to a remediation issue. Report sensitive security findings through [the security policy](../SECURITY.md).
 
@@ -333,7 +333,7 @@ For inherited evidence, the owner column names the Composer package and the evid
 | v5.0.0-16.3.4 | Partial | `config/logging.php` configures application error logging. The `docs/SECURITY-MODEL.md` covers outbound status. Verify logging of transport and security control failures.                                                                                                |                          |
 | v5.0.0-16.4.1 | Partial | `config/logging.php` uses framework logging and `app/Http/Middleware/RecordIngestRejectionMiddleware.php` supplies structured fields. Verify encoding in all production handlers.                                                                                         |                          |
 | v5.0.0-16.4.2 | Partial | `tests/Feature/Admin/ActivityLogTest.php` verifies application access. Verify operator permissions and immutability for each sink.                                                                                                                                        |                          |
-| v5.0.0-16.4.3 | Gap     | `config/logging.php` defines logging channels. Establish and verify a separate protected sink for security logs. [#536](https://github.com/qiick-io/excubia-app/issues/536)                                                                                               |                          |
+| v5.0.0-16.4.3 | Partial | `SecurityAuditExportTest.php` verifies the opt-in audit stream. The [remote logging runbook](runbooks/security-audit.md) covers protected delivery and installation-specific verification.                                                                                |                          |
 | v5.0.0-16.5.1 | Met     | `tests/Feature/Api/ErrorContractBasicsTest.php` and `tests/Feature/Http/ErrorPagesTest.php` verify generic production-safe errors.                                                                                                                                        |                          |
 | v5.0.0-16.5.2 | Partial | `tests/Feature/Settings/WebhookUrlGuardPinTest.php` and `tests/Feature/Assistant/AssistantTest.php` exercise optional external integrations. Verify failure handling across all dependencies. See [locked package test][outbound-pinnedhttpclienttransporterrorkindtest]. | `qiick/laravel-outbound` |
 | v5.0.0-16.5.3 | Partial | `tests/Feature/Auth/OidcAuthenticationTest.php` and `tests/Feature/Api/HealthIngestTest.php` cover specific rejected operations. Verify fail-closed handling across all security boundary errors. See [locked package test][oidc-ssologintest].                           | `qiick/laravel-oidc`     |
