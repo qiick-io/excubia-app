@@ -131,10 +131,11 @@ return [
     |
     */
 
-    'cookie' => env(
+    // The middleware adds the wire prefix after Laravel encrypts with this internal name.
+    'cookie' => Str::chopStart((string) env(
         'SESSION_COOKIE',
         Str::slug((string) env('APP_NAME', 'laravel')).'-session',
-    ),
+    ), '__Host-'),
 
     /*
     |--------------------------------------------------------------------------

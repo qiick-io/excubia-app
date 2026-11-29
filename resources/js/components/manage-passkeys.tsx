@@ -17,6 +17,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import type { Passkey } from '@/types/auth';
+import { configurePasskeysCsrf } from '@/lib/browser-cookies';
 
 export type Props = {
     canManagePasskeys?: boolean;
@@ -152,9 +153,12 @@ export default function ManagePasskeys({
                                         passkeyName.trim() === ''
                                     }
                                     data-test="add-passkey-button"
-                                    onClick={() =>
-                                        void registerPasskey(passkeyName.trim())
-                                    }
+                                    onClick={() => {
+                                        configurePasskeysCsrf();
+                                        void registerPasskey(
+                                            passkeyName.trim(),
+                                        );
+                                    }}
                                 >
                                     {registeringPasskey ? (
                                         <Spinner />

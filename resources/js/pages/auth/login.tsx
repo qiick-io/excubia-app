@@ -23,6 +23,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import AuthLayout from '@/layouts/auth-layout';
+import { configurePasskeysCsrf } from '@/lib/browser-cookies';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
 import { show as setup } from '@/routes/setup';
@@ -111,6 +112,7 @@ export default function Login({
             aria-busy={verifyingPasskey}
             onClick={() => {
                 if (passkeysSupported) {
+                    configurePasskeysCsrf();
                     void verify();
                 }
             }}
