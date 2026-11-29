@@ -14,6 +14,7 @@ import {
 import { PermissionEnum } from '@/enums/permission-enum';
 import apiKeysRoutes from '@/routes/api-keys';
 import aiSettings from '@/routes/ai-settings';
+import browserSessions from '@/routes/browser-sessions';
 import integrationsRoutes from '@/routes/project/integrations';
 import { useCan } from '@/hooks/use-can';
 import { useCurrentUrl } from '@/hooks/use-current-url';
@@ -61,6 +62,11 @@ export default function SettingsLayout({
         {
             title: t('settings.layout.security'),
             href: editSecurity(),
+            icon: null,
+        },
+        {
+            title: t('settings.browserSessions.title'),
+            href: browserSessions.index(),
             icon: null,
         },
         // Personal API keys (#315): every user manages their own.
@@ -208,7 +214,7 @@ export default function SettingsLayout({
         // App shell is h-svh + overflow-hidden. On `lg` only the content pane scrolls; below `lg`
         // the nav stacks above the content, so the whole column scrolls (a `min-h-0 flex-1` pane
         // under a tall nav would shrink to 0 px, #209).
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6 lg:overflow-hidden">
+        <div className="settings-scroll-area flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6 lg:overflow-hidden">
             <Heading
                 title={t('settings.layout.title')}
                 description={t('settings.layout.description')}
@@ -273,7 +279,7 @@ export default function SettingsLayout({
                 <div
                     data-test="settings-content"
                     className={cn(
-                        'lg:min-h-0 lg:flex-1 lg:overflow-y-auto',
+                        'settings-scroll-area lg:min-h-0 lg:flex-1 lg:overflow-y-auto',
                         wide ? 'md:max-w-4xl' : 'md:max-w-2xl',
                     )}
                 >
