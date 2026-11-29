@@ -288,6 +288,9 @@
             "defaultLanguage": "Standardsprache",
             "sidebarTitle": "Sidebar-Module",
             "sidebarDescription": "Module neu anordnen und auswählen. Gesperrte Einträge bleiben immer aktiv.",
+            "moveModuleUp": "{{module}} nach oben verschieben",
+            "moveModuleDown": "{{module}} nach unten verschieben",
+            "moduleMoved": "{{module}} wurde auf Position {{position}} von {{total}} verschoben.",
             "securityTitle": "Sicherheit",
             "securityDescription": "Passwortstärke, Login-Limits und Zwei-Faktor-Richtlinie",
             "passwordPolicy": "Passwortsicherheit",
@@ -2583,5 +2586,10 @@
         "legend": "Rollen",
         "description": "Die Berechtigungen aller ausgewählten Rollen gelten gemeinsam.",
         "superAdminHint": "Alle Berechtigungen. Kann nicht mit anderen Rollen kombiniert werden."
+    },
+    "dataTable": {
+        "filters": "Filter",
+        "activeFilters_one": "{{count}} aktiver Filter",
+        "activeFilters_other": "{{count}} aktive Filter"
     }
 }
