@@ -187,7 +187,7 @@ it('serves the logo to people who may see the project, with headers that keep an
 
     expect($response->headers->get('Content-Type'))->toBe('image/svg+xml')
         ->and($response->headers->get('X-Content-Type-Options'))->toBe('nosniff')
-        ->and($response->headers->get('Content-Security-Policy'))->toContain("default-src 'none'")->toContain('sandbox');
+        ->and($response->headers->get('Content-Security-Policy'))->toContain("default-src 'none'", "object-src 'none'", "base-uri 'none'", 'sandbox');
 });
 
 it('hides the logo of a project the user may not see', function () {

@@ -7,7 +7,7 @@
 }
 
 (csp_fallback) {
-	header ?Content-Security-Policy "default-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+	header Content-Security-Policy "default-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
 }
 
 http://{$EXCUBIA_HOST} {
@@ -23,12 +23,20 @@ http://{$EXCUBIA_HOST} {
 }
 
 {$EXCUBIA_HOST} {
-	import csp_fallback
 	tls {
 		protocols tls1.2 tls1.3
 		ciphers TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256
 	}
 	@trace method TRACE
-	respond @trace 403
-	reverse_proxy {$EXCUBIA_UPSTREAM}
+	handle @trace {
+		import csp_fallback
+		respond 403
+	}
+	handle {
+		reverse_proxy {$EXCUBIA_UPSTREAM}
+	}
+	handle_errors {
+		import csp_fallback
+		respond "{err.status_code} {err.status_text}"
+	}
 }

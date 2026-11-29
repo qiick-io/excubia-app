@@ -57,7 +57,7 @@ it('uploads a logo and a favicon, shares their URLs and serves them publicly', f
     $this->get(route('branding.show', 'logo'))
         ->assertOk()
         ->assertHeader('X-Content-Type-Options', 'nosniff')
-        ->assertHeader('Content-Security-Policy');
+        ->assertHeaderContains('Content-Security-Policy', 'sandbox');
     $this->get(route('branding.show', 'logo-dark'))->assertNotFound();
     $this->get('/login')->assertSee($settings->brandingUrls()['faviconUrl'], false);
 });

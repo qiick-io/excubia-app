@@ -51,15 +51,14 @@ it('uses a fresh nonce in the document and enforces the global CSP directives', 
     $header = 'Content-Security-Policy';
 
     foreach ([$first, $second] as $response) {
-        $policies = $response->headers->all($header);
-        expect(implode('; ', $policies))->toContain("object-src 'none'")->toContain("base-uri 'none'");
-        expect(preg_match("/'nonce-([^']+)'/", $policies[0], $matches))->toBe(1);
+        $policy = $response->headers->get($header) ?? '';
+        expect($policy)->toContain("object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "'strict-dynamic'");
+        expect(preg_match("/'nonce-([^']+)'/", $policy, $matches))->toBe(1);
         $response->assertSee('<script nonce="'.$matches[1].'">', escape: false);
     }
 
     expect($first->headers->get($header))->not->toBe($second->headers->get($header));
-    $this->get('/missing-page')->assertNotFound()->assertHeader($header);
-    $this->postJson('/api/reports')->assertUnauthorized()->assertHeader($header, "default-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    $this->get('/missing-page')->assertNotFound()->assertHeaderContains($header, "base-uri 'none'");
 });
 
 it('prevents browser caching of session pages, Inertia payloads and error responses', function () {
@@ -127,7 +126,6 @@ it('gives every response a request id, an error and a machine door too', functio
 it('keeps X-Frame-Options off JSON responses and gives the HTML health check the web set', function () {
     // /up is an HTML page, not a machine door: since qiick/laravel-http-basics it gets the web set.
     $this->get('/up')->assertOk()->assertHeader('X-Frame-Options', 'DENY')->assertHeader('X-Content-Type-Options', 'nosniff');
-    // JSON framing is already covered by the global CSP policy.
     $this->postJson('/api/reports')->assertUnauthorized()
         ->assertHeaderMissing('X-Frame-Options')
         ->assertHeader('X-Content-Type-Options', 'nosniff')

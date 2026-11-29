@@ -16,7 +16,7 @@ return [
         'csp' => [
 
             'mode' => env('HTTP_BASICS_CSP_MODE', 'enforce'),
-            'nonce' => (bool) env('HTTP_BASICS_CSP_NONCE', true),
+            'profile' => env('HTTP_BASICS_CSP_PROFILE', 'strict'),
 
         ],
 
