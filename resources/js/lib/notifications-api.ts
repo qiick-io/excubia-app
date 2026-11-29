@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { csrfHeaders } from '@/lib/browser-cookies';
 
 /**
  * The client side of the notification centre (`docs/notifications.md`): the
@@ -70,24 +71,6 @@ export type NotificationsEndpoints = {
 
 function endpointUrl(endpoint: EndpointUrl): string {
     return typeof endpoint === 'string' ? endpoint : endpoint.url;
-}
-
-/**
- * Laravel accepts the `XSRF-TOKEN` cookie back as `X-XSRF-TOKEN`; the
- * `csrf-token` meta tag is the fallback for apps without the cookie.
- */
-function csrfHeaders(): Record<string, string> {
-    const cookieMatch = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-
-    if (cookieMatch) {
-        return { 'X-XSRF-TOKEN': decodeURIComponent(cookieMatch[1]) };
-    }
-
-    const metaToken = document
-        .querySelector('meta[name="csrf-token"]')
-        ?.getAttribute('content');
-
-    return metaToken ? { 'X-CSRF-TOKEN': metaToken } : {};
 }
 
 /**
