@@ -1,4 +1,10 @@
-import { Bookmark, Check, Clock, ListFilter, Search } from 'lucide-react';
+import {
+    Bookmark,
+    ChevronRight,
+    Clock,
+    ListFilter,
+    Search,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +22,7 @@ import {
 import type { FilterBarView } from '@/components/admin/filter-bar-views';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Command,
     CommandEmpty,
@@ -157,6 +164,10 @@ export type FilterMenuProps = {
     viewMenu?: ReactNode;
     /** Set while the row has no room even for the search: first in the menu, and focused. */
     search?: FilterSearchProps;
+    /** Resets every filter, the search and the time range; the menu's last item. */
+    onClearAll: () => void;
+    /** Whether anything differs from its default; "Clear all filters" is disabled otherwise. */
+    canClearAll: boolean;
 };
 
 /** The bar owns whether the menu is open, so its controls stay put while it is. */
@@ -225,13 +236,12 @@ export function FilterPopover({
     );
 }
 
-/** Phones: every field, the time range included, in a bottom sheet with Clear all and Done. */
+/** Phones: every field, the time range included, in a bottom sheet with Done. */
 export function FilterSheet({
     isOpen,
     onOpenChange,
-    onClearAll,
     ...props
-}: FilterMenuProps & FilterMenuOpenProps & { onClearAll?: () => void }) {
+}: FilterMenuProps & FilterMenuOpenProps) {
     const { t } = useTranslation();
     const [fieldKey, setFieldKey] = useState<string | null>(null);
 
@@ -265,15 +275,6 @@ export function FilterSheet({
                     />
                 </DrawerBody>
                 <DrawerFooter className="flex-row justify-end">
-                    {onClearAll ? (
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={onClearAll}
-                        >
-                            {t('filterBar.clearAll')}
-                        </Button>
-                    ) : null}
                     <Button type="button" onClick={() => onOpenChange(false)}>
                         {t('filterBar.done')}
                     </Button>
@@ -325,6 +326,8 @@ function FilterMenuStep({
     activeViewId,
     viewMenu,
     search,
+    onClearAll,
+    canClearAll,
     fieldKey,
     onFieldKeyChange,
     onDone,
@@ -398,13 +401,14 @@ function FilterMenuStep({
                                 <span className="flex-1">
                                     {t('filterBar.savedViews')}
                                 </span>
-                                <span className="truncate text-xs text-muted-foreground">
+                                <FieldValue>
                                     {savedViewLabel(
                                         views,
                                         activeViewId,
                                         t('filterBar.customView'),
                                     )}
-                                </span>
+                                </FieldValue>
+                                <ChevronRight aria-hidden="true" />
                             </CommandItem>
                         ) : null}
                         {timeRange ? (
@@ -419,20 +423,29 @@ function FilterMenuStep({
                                 <span className="flex-1">
                                     {t('filterBar.timeRange')}
                                 </span>
-                                <span className="truncate text-xs text-muted-foreground">
-                                    {timeRangeLabel(timeRange)}
-                                </span>
+                                <FieldValue>
+                                    {timeRange.value === timeRange.defaultValue
+                                        ? t('filterBar.defaultValue', {
+                                              value: timeRangeLabel(timeRange),
+                                          })
+                                        : timeRangeLabel(timeRange)}
+                                </FieldValue>
+                                <ChevronRight aria-hidden="true" />
                             </CommandItem>
                         ) : null}
                         {filters.map((filter) => {
                             const value = values[filter.key];
                             const isActive = isFilterActive(filter, value);
+                            const isBoolean = filter.type === 'boolean';
 
                             return (
                                 <CommandItem
                                     key={filter.key}
                                     value={filter.key}
                                     keywords={[filter.label]}
+                                    aria-checked={
+                                        isBoolean ? isActive : undefined
+                                    }
                                     onSelect={() => {
                                         if (filter.type === 'boolean') {
                                             onValueChange(filter.key, !value);
@@ -450,14 +463,37 @@ function FilterMenuStep({
                                     <span className="flex-1">
                                         {filter.label}
                                     </span>
-                                    {filter.type === 'boolean' ? (
-                                        isActive ? (
-                                            <Check aria-hidden="true" />
-                                        ) : null
+                                    {isBoolean ? (
+                                        <Checkbox
+                                            checked={isActive}
+                                            tabIndex={-1}
+                                            aria-hidden="true"
+                                            className="pointer-events-none"
+                                        />
                                     ) : (
-                                        <span className="max-w-32 truncate text-xs text-muted-foreground">
-                                            {valueText(filter, value, labels)}
-                                        </span>
+                                        <>
+                                            <FieldValue>
+                                                {isActive
+                                                    ? valueText(
+                                                          filter,
+                                                          value,
+                                                          labels,
+                                                      )
+                                                    : isDefaultOn(filter, value)
+                                                      ? t(
+                                                            'filterBar.defaultValue',
+                                                            {
+                                                                value: valueText(
+                                                                    filter,
+                                                                    value,
+                                                                    labels,
+                                                                ),
+                                                            },
+                                                        )
+                                                      : ''}
+                                            </FieldValue>
+                                            <ChevronRight aria-hidden="true" />
+                                        </>
                                     )}
                                 </CommandItem>
                             );
@@ -468,6 +504,41 @@ function FilterMenuStep({
             {viewMenu ? (
                 <div className="flex border-t p-2">{viewMenu}</div>
             ) : null}
+            <div className="border-t p-1">
+                <Button
+                    type="button"
+                    variant="ghost"
+                    className="w-full justify-start font-normal"
+                    disabled={!canClearAll}
+                    onClick={onClearAll}
+                >
+                    {t('filterBar.clearAllFilters')}
+                </Button>
+            </div>
         </>
+    );
+}
+
+/**
+ * A field's current value, right-aligned and muted. Shown only while the field narrows the
+ * list: a changed value, or a default that filters ("Open (default)").
+ */
+function FieldValue({ children }: { children: string }) {
+    return children === '' ? null : (
+        <span className="max-w-32 truncate text-xs text-muted-foreground">
+            {children}
+        </span>
+    );
+}
+
+/** A select whose default value filters the list (Status: Open), sitting at that default. */
+function isDefaultOn(
+    definition: FilterDefinition,
+    value: FilterValue | undefined,
+): boolean {
+    return (
+        definition.type === 'select' &&
+        definition.defaultValue !== undefined &&
+        value === definition.defaultValue
     );
 }

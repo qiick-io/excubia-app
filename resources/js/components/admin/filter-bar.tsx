@@ -49,6 +49,12 @@ export type FilterBarProps = {
     timeRange?: FilterBarTimeRange;
     /** The column / view menu, just before Filters (a `DropdownMenu` with a text label). */
     viewMenu?: ReactNode;
+    /**
+     * Resets every filter, the search and the time range to their defaults in ONE visit
+     * ("Clear all" under the chips and "Clear all filters" in the menu). Without it the bar
+     * calls `onValuesChange`, `onSearchChange` and `timeRange.onPresetChange` one by one.
+     */
+    onClearAll?: () => void;
     /** How many view menu settings differ from their defaults (hidden columns, …): counted on Filters while the menu sits inside it. */
     viewMenuActiveCount?: number;
     selectedCount?: number;
@@ -229,6 +235,7 @@ export function FilterBar({
     values = {},
     onValuesChange,
     timeRange,
+    onClearAll,
     viewMenu,
     viewMenuActiveCount = 0,
     selectedCount = 0,
@@ -285,8 +292,37 @@ export function FilterBar({
     };
     const removeFilter = (key: string): void =>
         setValue(key, defaultFilterValues(filters)[key]);
-    const clearAll = (): void =>
-        onValuesChange?.({ ...values, ...resetValues(filters, active) });
+    const isTimeRangeChanged =
+        timeRange?.defaultValue !== undefined &&
+        timeRange.value !== timeRange.defaultValue;
+    const canClearAll =
+        active.length > 0 || search !== '' || isTimeRangeChanged;
+    // Read by screen readers after a clear: the chips vanish and the menu closes silently.
+    const [announcement, setAnnouncement] = useState('');
+    const clearAll = (): void => {
+        if (onClearAll) {
+            onClearAll();
+        } else {
+            onValuesChange?.({ ...values, ...resetValues(filters, active) });
+
+            if (search !== '') {
+                onSearchChange('');
+            }
+
+            if (isTimeRangeChanged && timeRange.defaultValue !== undefined) {
+                timeRange.onPresetChange(timeRange.defaultValue);
+            }
+        }
+
+        setIsMenuOpen(false);
+        setAnnouncement(t('filterBar.cleared'));
+
+        if (barRef.current) {
+            rowElement(barRef.current, 'filters')
+                ?.querySelector('button')
+                ?.focus();
+        }
+    };
     const searchProps = {
         value: search,
         onChange: onSearchChange,
@@ -308,6 +344,8 @@ export function FilterBar({
         search: isSearchMoved ? searchProps : undefined,
         isOpen: isMenuOpen,
         onOpenChange: setIsMenuOpen,
+        onClearAll: clearAll,
+        canClearAll,
     };
 
     return (
@@ -362,14 +400,7 @@ export function FilterBar({
                         {filters.length > 0 || overflowCount > 0 ? (
                             <div data-overflow="filters" className="shrink-0">
                                 {isNarrow ? (
-                                    <FilterSheet
-                                        {...menu}
-                                        onClearAll={
-                                            active.length > 0
-                                                ? clearAll
-                                                : undefined
-                                        }
-                                    />
+                                    <FilterSheet {...menu} />
                                 ) : (
                                     <FilterPopover {...menu} />
                                 )}
@@ -377,6 +408,9 @@ export function FilterBar({
                         ) : null}
                     </>
                 )}
+            </div>
+            <div role="status" className="sr-only">
+                {announcement}
             </div>
             {active.length > 0 && !hasSelection ? (
                 <div
