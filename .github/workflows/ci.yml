@@ -570,7 +570,7 @@ jobs:
   # Forward-only migrations (#193): a migration on `main`, on the latest `v*` tag or in the
   # freeze baseline `database/migrations/.frozen` is never modified, renamed or deleted.
   migrations-frozen:
-    uses: qiick-io/app-ui/.github/workflows/migrations-frozen.yml@8385724ee3d747f2e7aa985b1355b7e6aa48231b
+    uses: qiick-io/app-ui/.github/workflows/migrations-frozen.yml@0d97ae1429a856411c76e6de1ec258cae0eabab6
 
   # PHPStan at level 8 (the level never drops, the baseline only shrinks) and Pest with
   # line coverage that never falls below `coverage-floor.txt` (app-ui v0.6.0, #259).
@@ -583,7 +583,7 @@ jobs:
   # commit). The suite is in the `conformance` group, excluded from `tests`' default Pest run;
   # C5/C11/C15 need the real servers, so all 37 checks run here.
   conformance:
-    uses: qiick-io/app-ui/.github/workflows/conformance.yml@8385724ee3d747f2e7aa985b1355b7e6aa48231b
+    uses: qiick-io/app-ui/.github/workflows/conformance.yml@0d97ae1429a856411c76e6de1ec258cae0eabab6
 
   # The @qiick UI registry copies and the qiick standards pack (agent files,
   # architecture test, kebab-case file names) must match app-ui.
