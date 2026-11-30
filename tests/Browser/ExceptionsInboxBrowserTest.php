@@ -49,9 +49,10 @@ it('keeps the latest inbox filters when a visit outlasts the search debounce', f
         JS);
 
     if ($scenario === 'clear') {
-        $page->click('Clear filters')
-            ->assertVisible('tbody tr:has-text("SettledOrder")')
-            ->assertQueryStringHas('status', 'all')
+        // Clear all filters resets every filter to its default (Open) in one visit.
+        $page->click('Clear all filters')
+            ->assertVisible('tbody tr:has-text("RuntimeException")')
+            ->assertQueryStringMissing('status')
             ->assertQueryStringMissing('search');
     } else {
         $page->click('button:has-text("Filters")')
@@ -254,3 +255,80 @@ it('closes the exception and finding drawers with a visible button on a phone', 
         ->assertNotPresent('[role="dialog"]')
         ->assertNoJavaScriptErrors();
 });
+
+/**
+ * The bar the empty list keeps (app-ui `docs/list-page.md`, "Empty list"): the same row of
+ * controls whatever the list holds, so nothing jumps and the time range can still be widened.
+ *
+ * @return array{controls: list<string>, disabled: list<string>, top: float}
+ */
+function filterBarRow(mixed $page): array
+{
+    return $page->script(<<<'JS'
+        () => {
+            const row = document.querySelector('[data-slot="filter-bar"]').firstElementChild;
+            const controls = [...row.querySelectorAll('button, input')];
+            // Counts change with the rows; the controls themselves must not.
+            const name = (control) => (control.getAttribute('aria-label') ?? control.textContent.trim()).replace(/\d+/g, '#');
+
+            return {
+                controls: controls.map(name),
+                disabled: controls.filter((control) => control.getAttribute('aria-disabled') === 'true').map(name),
+                top: row.getBoundingClientRect().top,
+            };
+        }
+        JS);
+}
+
+it('keeps the whole filter bar enabled when the time range has no exceptions', function (string $scheme) {
+    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $project = seededA11yProject();
+    $path = route('projects.view', [$project->slug, 'exceptions'], false);
+    $withRows = filterBarRow(visit($path));
+
+    // Only seen three days ago: outside "Last 24 hours", inside "Last 7 days".
+    $project->exceptionGroups()->update(['last_seen_at' => now()->subDays(3)]);
+    $page = ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
+        ->assertSee('No results for these filters')
+        ->assertSee('widen the time range');
+    $empty = filterBarRow($page);
+
+    expect($empty['controls'])->toBe($withRows['controls'])
+        ->and($empty['disabled'])->toBe([])
+        ->and($empty['top'])->toBe($withRows['top']);
+
+    $page->click('button[aria-label$=", Time range"]')
+        ->click('Last 7 days')
+        ->assertSee('RuntimeException')
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
+
+it('keeps the filter bar disabled in place before the first exception', function (string $scheme) {
+    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $project = seededA11yProject();
+    $path = route('projects.view', [$project->slug, 'exceptions'], false);
+    $withRows = filterBarRow(visit($path));
+
+    $project->exceptionGroups()->delete();
+    $page = ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
+        ->assertSee('No exceptions')
+        ->assertDontSee('No results for these filters');
+    $firstUse = filterBarRow($page);
+
+    expect($firstUse['controls'])->toBe($withRows['controls'])
+        ->and($firstUse['disabled'])->toBe($withRows['controls'])
+        ->and($firstUse['top'])->toBe($withRows['top']);
+
+    // aria-disabled controls stay focusable but open nothing (Playwright will not click them).
+    $page->script(<<<'JS'
+        () => {
+            const timeRange = document.querySelector('button[aria-label$=", Time range"]');
+            timeRange.focus();
+            timeRange.click();
+        }
+        JS);
+    $page->keys('button[aria-label$=", Time range"]', 'Enter')
+        ->assertNotPresent('[data-slot="popover-content"]')
+        ->assertScript("() => document.activeElement?.matches('button[aria-label$=\", Time range\"]')", true)
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);

@@ -5,7 +5,6 @@ import {
     KeyRound,
     Pencil,
     Plus,
-    SearchX,
     ShieldOff,
     Trash2,
 } from 'lucide-react';
@@ -15,12 +14,11 @@ import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
 import { ProjectPinButton } from '@/components/project-pin-button';
-import { FilterBar } from '@/components/admin/filter-bar';
+import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { NameSlugCell } from '@/components/admin/name-slug-cell';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
-import { EmptyStatus } from '@/components/empty-status';
 import { PageLayout } from '@/components/layout/page-layout';
 import { ProjectAvatar } from '@/components/projects/project-avatar';
 import { ProjectFormDrawer } from '@/components/projects/project-form-drawer';
@@ -212,7 +210,8 @@ export default function ProjectsIndex({
 
     const hasActiveFilters = search.trim() !== '';
     const isListEmpty = projects.data.length === 0;
-    const hideListChrome = isListEmpty && !hasActiveFilters;
+    // Empty with no search: no record exists yet (first use), not a search that matched nothing.
+    const isFirstUse = isListEmpty && !hasActiveFilters;
     // How to pin, once, while nothing is pinned (#294): the empty Pinned block in the sidebar
     // no longer explains it.
     const { sidebarProjects } = usePage().props;
@@ -468,46 +467,21 @@ export default function ProjectsIndex({
                         shouldShowPinHint ? t('projects.pinHint') : undefined
                     }
                     filters={
-                        hideListChrome ? undefined : (
-                            <FilterBar
-                                search={search}
-                                onSearchChange={setSearch}
-                                searchPlaceholder={t(
-                                    'projects.searchPlaceholder',
-                                )}
-                            />
-                        )
+                        <FilterBar
+                            isDisabled={isFirstUse}
+                            search={search}
+                            onSearchChange={setSearch}
+                            searchPlaceholder={t('projects.searchPlaceholder')}
+                        />
                     }
                 >
-                    {isListEmpty ? (
+                    {isFirstUse ? (
                         <PageEmptyState
-                            icon={hasActiveFilters ? SearchX : FolderKanban}
-                            title={
-                                <EmptyStatus>
-                                    {hasActiveFilters
-                                        ? t('emptyState.projects.filteredTitle')
-                                        : t('emptyState.projects.title')}
-                                </EmptyStatus>
-                            }
-                            description={
-                                hasActiveFilters
-                                    ? t(
-                                          'emptyState.projects.filteredDescription',
-                                      )
-                                    : t('emptyState.projects.description')
-                            }
+                            icon={FolderKanban}
+                            title={t('emptyState.projects.title')}
+                            description={t('emptyState.projects.description')}
                             action={
-                                hasActiveFilters ? (
-                                    <Button
-                                        type="button"
-                                        onClick={() => {
-                                            setSearch('');
-                                            visit({ search: '' });
-                                        }}
-                                    >
-                                        {t('common.clearFilters')}
-                                    </Button>
-                                ) : canCreate ? (
+                                canCreate ? (
                                     <Button
                                         type="button"
                                         onClick={() => openDrawer(null)}
@@ -517,6 +491,13 @@ export default function ProjectsIndex({
                                     </Button>
                                 ) : undefined
                             }
+                        />
+                    ) : isListEmpty ? (
+                        <FilterBarNoResults
+                            onClearAll={() => {
+                                setSearch('');
+                                visit({ search: '' });
+                            }}
                         />
                     ) : (
                         <DataTable

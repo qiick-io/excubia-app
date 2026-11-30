@@ -6,7 +6,6 @@ import {
     CheckCheck,
     EyeOff,
     RotateCcw,
-    SearchX,
     Sparkles,
     UserCheck,
 } from 'lucide-react';
@@ -19,10 +18,8 @@ import {
     dataTableSelectColumn,
     type DataTableSort,
 } from '@/components/admin/data-table';
-import { FilterBar } from '@/components/admin/filter-bar';
-import { TimeRangeMenu } from '@/components/admin/filter-bar-fields';
+import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
-import { EmptyStatus } from '@/components/empty-status';
 import type { FilterBarView } from '@/components/admin/filter-bar';
 import { PageLayout } from '@/components/layout/page-layout';
 import { useDrawerDeepLink } from '@/hooks/use-drawer-deep-link';
@@ -124,7 +121,6 @@ export function ExceptionsView({
     const { t } = useTranslation();
     const formatNumber = useNumberFormat();
     const dates = useDateFormat();
-    const rangeTexts = useRangeTexts(range);
     const zoom = useZoomToRange(slug, 'exceptions');
     const { filters, counts } = inbox;
     const groups = inbox.groups.data;
@@ -219,42 +215,43 @@ export function ExceptionsView({
         },
     });
 
-    if (counts.all === 0 && selected === null) {
-        return (
-            <PageLayout
-                filtersRight={
-                    hasExceptions ? (
-                        <TimeRangeMenu timeRange={timeRange} />
-                    ) : undefined
-                }
-            >
-                {hasExceptions ? (
-                    <PageEmptyState
-                        icon={SearchX}
-                        title={t('exceptions.emptyRangeTitle')}
-                        description={t('exceptions.emptyRangeDescription', {
-                            during: rangeTexts.during,
-                        })}
-                    />
-                ) : (
-                    <PageEmptyState
-                        icon={Bug}
-                        title={t('exceptions.emptyTitle')}
-                        description={t('exceptions.emptyDescription')}
-                        docsHref={EXCEPTIONS_GUIDE_URL}
-                        docsLabel={t('exceptions.guide')}
-                    />
-                )}
-            </PageLayout>
-        );
-    }
-
     const hasActiveFilters =
         search.trim() !== '' ||
         status !== 'open' ||
         isMine ||
         isNewOnly ||
         hasNarrowingFilters;
+
+    // Every filter, the search and the time range back to their defaults in one full visit (the
+    // time range is a page prop, not part of the partial reload); only the sort survives.
+    const clearAllFilters = (): void => {
+        const current = new URLSearchParams(window.location.search);
+        const kept = ['sort', 'direction'].flatMap((key) => {
+            const value = current.get(key);
+
+            return value === null ? [] : [[key, value]];
+        });
+
+        router.get(
+            projectsRoutes.view.url(
+                { project: slug, view: 'exceptions' },
+                { query: Object.fromEntries(kept) },
+            ),
+            {},
+            {
+                preserveScroll: true,
+                preserveState: true,
+                replace: true,
+                // After the visit, so the debounced search sends no second one.
+                onSuccess: () => {
+                    setSearch('');
+                    setRowSelection({});
+                },
+            },
+        );
+    };
+    const canClearAll =
+        hasActiveFilters || timeRange.value !== timeRange.defaultValue;
 
     const savedViews: FilterBarView[] = [
         {
@@ -547,74 +544,26 @@ export function ExceptionsView({
                             )
                         }
                         timeRange={timeRange}
+                        isDisabled={!hasExceptions}
                         selectedCount={selectedIds.length}
-                        onClearAll={() => {
-                            // One full visit to the unfiltered list (the time range is a page
-                            // prop, not part of the partial reload); only the sort survives.
-                            const current = new URLSearchParams(
-                                window.location.search,
-                            );
-                            const kept = ['sort', 'direction'].flatMap(
-                                (key) => {
-                                    const value = current.get(key);
-
-                                    return value === null ? [] : [[key, value]];
-                                },
-                            );
-
-                            router.get(
-                                projectsRoutes.view.url(
-                                    { project: slug, view: 'exceptions' },
-                                    { query: Object.fromEntries(kept) },
-                                ),
-                                {},
-                                {
-                                    preserveScroll: true,
-                                    preserveState: true,
-                                    replace: true,
-                                    // After the visit, so the debounced search sends no second one.
-                                    onSuccess: () => {
-                                        setSearch('');
-                                        setRowSelection({});
-                                    },
-                                },
-                            );
-                        }}
+                        onClearAll={clearAllFilters}
                         onClearSelection={() => setRowSelection({})}
                         bulkActions={bulkActions}
                     />
                 }
             >
-                {inbox.groups.total === 0 ? (
+                {!hasExceptions ? (
                     <PageEmptyState
-                        icon={SearchX}
-                        title={
-                            <EmptyStatus>
-                                {t('exceptions.noMatchTitle')}
-                            </EmptyStatus>
-                        }
-                        description={t('exceptions.noMatchDescription')}
-                        action={
-                            hasActiveFilters ? (
-                                <Button
-                                    type="button"
-                                    onClick={() => {
-                                        setSearch('');
-                                        visitFilters({
-                                            search: null,
-                                            assigned: null,
-                                            assignee: null,
-                                            new: null,
-                                            environment: null,
-                                            where: null,
-                                            status: 'all',
-                                        });
-                                    }}
-                                >
-                                    {t('common.clearFilters')}
-                                </Button>
-                            ) : undefined
-                        }
+                        icon={Bug}
+                        title={t('exceptions.emptyTitle')}
+                        description={t('exceptions.emptyDescription')}
+                        docsHref={EXCEPTIONS_GUIDE_URL}
+                        docsLabel={t('exceptions.guide')}
+                    />
+                ) : inbox.groups.total === 0 ? (
+                    <FilterBarNoResults
+                        hasTimeRange
+                        onClearAll={canClearAll ? clearAllFilters : undefined}
                     />
                 ) : (
                     <DataTable

@@ -39,16 +39,12 @@
         "users": {
             "title": "No users yet",
             "description": "Invite teammates so they can manage content and settings.",
-            "cta": "Create your first user",
-            "filteredTitle": "No users found",
-            "filteredDescription": "Try a different search or clear filters to see all users."
+            "cta": "Create your first user"
         },
         "projects": {
             "title": "No projects yet",
             "description": "Register a Laravel project to start receiving its health reports.",
-            "cta": "Create your first project",
-            "filteredTitle": "No projects found",
-            "filteredDescription": "Try a different search or clear filters to see all projects."
+            "cta": "Create your first project"
         }
     },
     "roles": {
@@ -1113,8 +1109,6 @@
         "searchFindings": "Search findings…",
         "allSeverities": "All severities",
         "allChecks": "All checks",
-        "noMatchingFindings": "No findings match",
-        "noMatchingFindingsDescription": "Try a different search or clear the filters.",
         "noIssuesDescription": "The latest report has no finding that warns or fails.",
         "installed": "Installed",
         "fixedIn": "Fixed in",
@@ -1550,8 +1544,6 @@
             "ignored": "Ignored",
             "all": "All"
         },
-        "noMatchTitle": "No exceptions match",
-        "noMatchDescription": "Try another search or status.",
         "exception": "Exception",
         "context": "Where",
         "environment": "Environment",
@@ -1579,9 +1571,7 @@
         "occurrences": "Occurrences",
         "occurrencesDescription": "Occurrences {{bucket}} {{during}}, counted at the last occurrence of each push.",
         "inRange": "In range",
-        "emptyRangeDescription": "No exception group was seen {{during}}. Pick a longer range to see older groups.",
         "occurrencesChartLabel": "Bar chart of occurrences {{bucket}}: {{count}} {{during}}.",
-        "emptyRangeTitle": "No exceptions in this range",
         "views": {
             "unresolved": "Unresolved",
             "mine": "Assigned to me",
@@ -2270,8 +2260,6 @@
             "replacement": "Replace with {{package}}",
             "emptyTitle": "No exposed packages",
             "emptyDescription": "No latest report has a known advisory, an abandoned or a stale package.",
-            "noMatchTitle": "No matching packages",
-            "noMatchDescription": "Try another package name or advisory id.",
             "dismissedTitle": "Dismissed findings"
         },
         "eol": {
@@ -2645,6 +2633,9 @@
         "filterBy": "Filter by…",
         "filters": "Filters",
         "from": "From",
+        "noResultsDescription": "Change or clear the filters and the search.",
+        "noResultsTitle": "No results for these filters",
+        "noResultsWidenRange": "Change or clear the filters and the search, or widen the time range.",
         "pickDates": "Pick dates",
         "remove": "Remove filter {{filter}}",
         "savedViews": "Saved views",

@@ -13,7 +13,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { DataTable } from '@/components/admin/data-table';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
-import { FilterBar } from '@/components/admin/filter-bar';
+import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
 import { PageLayout, TablePanel } from '@/components/layout/page-layout';
 import {
     RuntimeSupportBadge,
@@ -720,19 +720,18 @@ function AdvisoriesView({
     ];
 
     const exposure =
-        filtered.length === 0 ? (
+        rows.length === 0 ? (
             <PageEmptyState
                 icon={PackageSearch}
-                title={
-                    rows.length === 0
-                        ? t('fleet.advisories.emptyTitle')
-                        : t('fleet.advisories.noMatchTitle')
-                }
-                description={
-                    rows.length === 0
-                        ? t('fleet.advisories.emptyDescription')
-                        : t('fleet.advisories.noMatchDescription')
-                }
+                title={t('fleet.advisories.emptyTitle')}
+                description={t('fleet.advisories.emptyDescription')}
+            />
+        ) : filtered.length === 0 ? (
+            <FilterBarNoResults
+                onClearAll={() => {
+                    setSearch('');
+                    setKind('');
+                }}
             />
         ) : (
             <DataTable
@@ -836,6 +835,8 @@ function AdvisoriesView({
             scrollContent={dismissed.length > 0}
             filters={
                 <FilterBar
+                    // Nothing exposed at all: search and kind cannot change the empty result.
+                    isDisabled={rows.length === 0}
                     search={search}
                     onSearchChange={setSearch}
                     searchPlaceholder={t('fleet.advisories.search')}
