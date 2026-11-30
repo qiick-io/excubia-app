@@ -8,7 +8,7 @@ use App\Models\User;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Schema;
-use Qiick\Settings\Settings;
+use Qiick\Settings\Contracts\SettingsContract;
 
 /**
  * What adopting qiick/laravel-settings adds (docs/adoption-plan.md §7): the package migration
@@ -35,7 +35,7 @@ it('keeps secrets out of all() and forEdit(), and surfaces has_ flags instead', 
 });
 
 it('refuses an undeclared settings key', function () {
-    expect(fn () => app(Settings::class)->set(['not_a_declared_key' => 'x']))
+    expect(fn () => app(SettingsContract::class)->set(['not_a_declared_key' => 'x']))
         ->toThrow(InvalidArgumentException::class);
 });
 

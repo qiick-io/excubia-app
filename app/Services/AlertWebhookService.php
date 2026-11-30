@@ -15,7 +15,7 @@ use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
 use Qiick\Outbound\Models\WebhookEndpoint;
 use Qiick\Outbound\Webhooks\WebhookException;
 use Qiick\Outbound\Webhooks\WebhookMessage;
-use Qiick\Outbound\Webhooks\WebhookSecretResolver;
+use Qiick\Outbound\Webhooks\WebhookSecretResolverContract;
 
 /**
  * The signed alert webhook (#22) on qiick/laravel-outbound: Excubia has one instance-level
@@ -29,7 +29,7 @@ class AlertWebhookService
 {
     public function __construct(
         private readonly WebhookDeliveryCoordinator $coordinator,
-        private readonly WebhookSecretResolver $secrets,
+        private readonly WebhookSecretResolverContract $secrets,
         private readonly RecordAlertDeliveryAction $recordDelivery,
     ) {}
 

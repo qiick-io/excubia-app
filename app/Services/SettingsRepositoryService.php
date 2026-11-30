@@ -13,8 +13,8 @@ use App\Enums\ThemePresetEnum;
 use App\Models\Setting;
 use App\Rules\ContextSpecificPasswordRule;
 use Illuminate\Validation\Rules\Password;
-use Qiick\Settings\Settings;
-use Qiick\Settings\UndecryptableSetting;
+use Qiick\Settings\Contracts\SettingsContract;
+use Qiick\Settings\UndecryptableSettingException;
 
 /**
  * Excubia's settings over qiick/laravel-settings, with typed getters for the code that uses them
@@ -132,7 +132,7 @@ class SettingsRepositoryService
         'ai_prices_updated_on' => 'string',
     ];
 
-    public function __construct(private Settings $settings) {}
+    public function __construct(private SettingsContract $settings) {}
 
     /**
      * A value in the declared type: null stays null (the default applies), numeric strings become
@@ -687,7 +687,7 @@ class SettingsRepositoryService
     {
         try {
             $plain = $this->settings->secret($key)?->reveal();
-        } catch (UndecryptableSetting) {
+        } catch (UndecryptableSettingException) {
             return null;
         }
 

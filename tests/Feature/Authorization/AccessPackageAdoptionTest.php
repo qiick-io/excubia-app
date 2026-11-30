@@ -18,10 +18,10 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
-use Qiick\Access\Contracts\ActorContext;
-use Qiick\Access\Contracts\ActorKind;
+use Qiick\Access\Data\ActorContextData;
+use Qiick\Access\Enums\ActorKindEnum;
+use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\Laravel\AccessContext;
-use Qiick\Access\Principals\DeactivationReason;
 
 /**
  * What adopting qiick/laravel-access adds to Excubia's authorization (docs/adoption-plan.md §2):
@@ -94,7 +94,7 @@ it('deactivates the principal as offboarded with the user and brings it back on 
 
     $update(false);
 
-    expect($owner->principal()->sole()->deactivation_reason)->toBe(DeactivationReason::Offboarded);
+    expect($owner->principal()->sole()->deactivation_reason)->toBe(DeactivationReasonEnum::Offboarded);
     $this->withToken($plainKey)->getJson('/__test/access-gate')->assertUnauthorized();
 
     $update(true);
@@ -114,7 +114,7 @@ it('keeps the API actor limits in a job dispatched behind a key', function () {
     config(['queue.default' => 'database']);
     $owner = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
 
-    AccessContext::enter(new ActorContext(ActorKind::ApiKey, $owner, (string) Str::uuid()));
+    AccessContext::enter(new ActorContextData(ActorKindEnum::ApiKey, $owner, (string) Str::uuid()));
 
     try {
         dispatch(function () use ($owner): void {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use Qiick\Audit\Concerns\LogsActivity;
+use Qiick\Audit\Concerns\LogsActivityTrait;
 use Spatie\Permission\Models\Role as SpatieRole;
 
 /**
@@ -12,5 +12,5 @@ use Spatie\Permission\Models\Role as SpatieRole;
  */
 class Role extends SpatieRole
 {
-    use LogsActivity;
+    use LogsActivityTrait;
 }

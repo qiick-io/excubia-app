@@ -34,7 +34,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
-use Qiick\Outbound\Contracts\HostResolver;
+use Qiick\Outbound\Contracts\HostResolverContract;
 use Qiick\Outbound\Models\WebhookDelivery;
 use Qiick\Outbound\Models\WebhookEndpoint;
 use Spatie\Permission\Models\Role;
@@ -243,7 +243,7 @@ it('records each channel delivery on the alert history', function () {
     app(AlertDispatcherService::class)->dispatch(AlertEventEnum::ProjectStale, $project, 'no report');
     // The first delivery is accepted; the second answers 410 Gone, which ends it at once.
     $responses = [204, 410];
-    bindPinnedAlertClient(app(HostResolver::class), static function () use (&$responses) {
+    bindPinnedAlertClient(app(HostResolverContract::class), static function () use (&$responses) {
         return Http::response('', array_shift($responses) ?? 500);
     });
     app()->call([new SendAlertWebhooksJob, 'handle']);

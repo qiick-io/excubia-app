@@ -8,7 +8,7 @@ use App\Notifications\ApiKeyExpiringNotification;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Notification;
-use Qiick\ApiKeys\Contracts\ApiKeyRepository;
+use Qiick\ApiKeys\Contracts\ApiKeyRepositoryContract;
 
 /**
  * Daily expiry warning (#351, qiick/laravel-api-keys `api-keys:notify-expiring`): once per key,
@@ -87,7 +87,7 @@ it('warns once even when the command runs again or the key stays in the window',
 it('lets only one of two overlapping runs claim a notice until its lease lapses', function () {
     Date::setTestNow('2026-11-17 10:00:00');
     $apiKey = ApiKey::factory()->create(['expires_at' => now()->addDays(6)]);
-    $repository = app(ApiKeyRepository::class);
+    $repository = app(ApiKeyRepositoryContract::class);
     $now = now()->toDateTimeImmutable();
 
     expect($repository->claimExpiryNotice($apiKey, $now, 900, 'first'))->toBeTrue()
@@ -103,13 +103,13 @@ it('never claims the notice of a revoked key', function () {
     Date::setTestNow('2026-11-17 10:00:00');
     $apiKey = ApiKey::factory()->create(['expires_at' => now()->addDays(6), 'revoked_at' => now()]);
 
-    expect(app(ApiKeyRepository::class)->claimExpiryNotice($apiKey, now()->toDateTimeImmutable(), 900, 'token'))->toBeFalse();
+    expect(app(ApiKeyRepositoryContract::class)->claimExpiryNotice($apiKey, now()->toDateTimeImmutable(), 900, 'token'))->toBeFalse();
 });
 
 it('drops a claim when the key changed expiry in between, as after a rotation', function () {
     Date::setTestNow('2026-11-17 10:00:00');
     $apiKey = ApiKey::factory()->create(['expires_at' => now()->addDays(6)]);
-    $repository = app(ApiKeyRepository::class);
+    $repository = app(ApiKeyRepositoryContract::class);
     $selected = ApiKey::query()->findOrFail($apiKey->id);
 
     expect($repository->claimExpiryNotice($selected, now()->toDateTimeImmutable(), 900, 'token'))->toBeTrue();

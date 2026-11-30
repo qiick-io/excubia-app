@@ -12,8 +12,8 @@ use App\Models\User;
 use App\Services\ErasureOrchestratorService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
-use Qiick\ApiKeys\Contracts\Clock;
-use Qiick\ApiKeys\Contracts\LifetimePolicy;
+use Qiick\ApiKeys\Contracts\ClockContract;
+use Qiick\ApiKeys\Contracts\LifetimePolicyContract;
 use Qiick\ApiKeys\LifetimeAssertion;
 use Qiick\ApiKeys\TokenCodec;
 
@@ -25,8 +25,8 @@ final class CreateApiKeyAction
 {
     public function __construct(
         private readonly TokenCodec $tokenCodec,
-        private readonly LifetimePolicy $lifetimePolicy,
-        private readonly Clock $clock,
+        private readonly LifetimePolicyContract $lifetimePolicy,
+        private readonly ClockContract $clock,
         private readonly ErasureOrchestratorService $erasure,
     ) {}
 

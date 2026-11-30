@@ -10,8 +10,8 @@ use App\Services\SuperAdminGuardService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\ExclusiveSuperAdminException;
-use Qiick\Access\Principals\DeactivationReason;
 use Qiick\Access\Principals\PrincipalDirectory;
 
 /**
@@ -75,7 +75,7 @@ class UpdateUserAction
             $principal = $this->principals->forMember($user, null);
 
             if (! $isActive) {
-                $this->principals->deactivate($principal, DeactivationReason::Offboarded);
+                $this->principals->deactivate($principal, DeactivationReasonEnum::Offboarded);
             }
 
             return $user;

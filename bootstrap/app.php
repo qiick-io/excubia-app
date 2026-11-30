@@ -19,7 +19,7 @@ use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Validation\ValidationException;
 use Qiick\Access\ExclusiveSuperAdminException;
-use Qiick\Access\Http\EnsureTwoFactorIsEnabled;
+use Qiick\Access\Http\Middleware\EnsureTwoFactorIsEnabledMiddleware;
 use Qiick\HttpBasics\Locale\SetLocaleMiddleware;
 use Qiick\HttpBasics\RequestId\AssignRequestIdMiddleware;
 use Qiick\HttpBasics\Security\SetSecurityHeadersMiddleware;
@@ -66,7 +66,7 @@ return Application::configure(basePath: dirname(__DIR__))
             EnforceAbsoluteSessionLifetimeMiddleware::class,
             EnsureUserIsActiveMiddleware::class,
             SetLocaleMiddleware::class,
-            EnsureTwoFactorIsEnabled::class,
+            EnsureTwoFactorIsEnabledMiddleware::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

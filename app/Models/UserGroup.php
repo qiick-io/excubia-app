@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Qiick\Access\EffectivePermissionResolver;
-use Qiick\Audit\Concerns\LogsActivity;
+use Qiick\Audit\Concerns\LogsActivityTrait;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -35,7 +35,7 @@ use Spatie\Permission\Models\Role;
 #[Fillable(['name', 'description'])]
 class UserGroup extends Model
 {
-    use HasUuids, LogsActivity, SoftDeletes;
+    use HasUuids, LogsActivityTrait, SoftDeletes;
 
     /** @var array<string, mixed> */
     protected $attributes = ['is_instance' => true];

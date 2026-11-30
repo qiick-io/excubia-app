@@ -7,14 +7,14 @@ namespace App\Services;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Qiick\Access\Contracts\ActiveUsers;
+use Qiick\Access\Contracts\ActiveUsersContract;
 
 /**
  * Which users count as active for qiick/laravel-access super-admin governance: `is_active`, and
  * never a soft-deleted account (the model scope). The package's SuperAdminGuard locks and counts
  * these when it decides whether a change would leave no active super-admin.
  */
-class ActiveUsersService implements ActiveUsers
+class ActiveUsersService implements ActiveUsersContract
 {
     /**
      * @return Builder<Model>

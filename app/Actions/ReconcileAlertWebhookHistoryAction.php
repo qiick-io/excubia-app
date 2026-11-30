@@ -7,7 +7,7 @@ namespace App\Actions;
 use App\Jobs\DeliverAlertJob;
 use App\Models\AlertLog;
 use Illuminate\Support\Str;
-use Qiick\Outbound\Delivery\DeliveryStatus;
+use Qiick\Outbound\Enums\WebhookDeliveryStatusEnum;
 use Qiick\Outbound\Models\WebhookDelivery;
 use Qiick\Outbound\Models\WebhookEndpoint;
 
@@ -39,14 +39,14 @@ class ReconcileAlertWebhookHistoryAction
         // PostgreSQL refuses to compare in SQL; bound values cast fine.
         WebhookDelivery::query()
             ->where(fn ($abandoned) => $abandoned
-                ->whereIn('status', [DeliveryStatus::Exhausted->value, DeliveryStatus::Cancelled->value])
+                ->whereIn('status', [WebhookDeliveryStatusEnum::Exhausted->value, WebhookDeliveryStatusEnum::Cancelled->value])
                 ->orWhere(fn ($orphaned) => $orphaned
-                    ->where('status', DeliveryStatus::Pending->value)
+                    ->where('status', WebhookDeliveryStatusEnum::Pending->value)
                     ->whereIn('endpoint_id', WebhookEndpoint::onlyTrashed()->select('id')))
                 // Pending past its body retention: the next prune exhausts it, and may delete the
                 // row in the same run, so it is reconciled before the prune.
                 ->orWhere(fn ($expiring) => $expiring
-                    ->where('status', DeliveryStatus::Pending->value)
+                    ->where('status', WebhookDeliveryStatusEnum::Pending->value)
                     ->where('payload_expires_at', '<=', now())))
             ->select(['id', 'event_id'])
             ->chunkById(500, function ($deliveries) use (&$marked): void {

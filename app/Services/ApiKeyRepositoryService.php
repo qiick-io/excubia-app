@@ -10,9 +10,9 @@ use DateTimeImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
-use Qiick\ApiKeys\Contracts\ApiKeyRecord;
-use Qiick\ApiKeys\Contracts\ApiKeyRepository;
-use Qiick\ApiKeys\CredentialKind;
+use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
+use Qiick\ApiKeys\Contracts\ApiKeyRepositoryContract;
+use Qiick\ApiKeys\Enums\CredentialKindEnum;
 use Qiick\ApiKeys\ExpiryNoticeClaimSql;
 use RuntimeException;
 use Throwable;
@@ -25,7 +25,7 @@ use Throwable;
  * write model activity, and the first-use stamp and the expiry claim are compare-and-sets so two
  * requests or workers cannot both win them.
  */
-class ApiKeyRepositoryService implements ApiKeyRepository
+class ApiKeyRepositoryService implements ApiKeyRepositoryContract
 {
     public function __construct(private readonly RecordApiKeyUseAction $recordApiKeyUse) {}
 
@@ -48,7 +48,7 @@ class ApiKeyRepositoryService implements ApiKeyRepository
 
     public function findByPublicId(string $publicId): ?ApiKey
     {
-        return ApiKey::query()->where('uuid', $publicId)->first();
+        return ApiKey::query()->where('public_id', $publicId)->first();
     }
 
     /**
@@ -59,7 +59,7 @@ class ApiKeyRepositoryService implements ApiKeyRepository
      * @throws Throwable when the audit entry cannot be written (the package reports it and the
      *                   request still authenticates)
      */
-    public function recordUsage(ApiKeyRecord $record, ?string $ip, ?string $userAgent, DateTimeImmutable $usedAt): void
+    public function recordUsage(ApiKeyRecordContract $record, ?string $ip, ?string $userAgent, DateTimeImmutable $usedAt): void
     {
         $stamp = [
             'last_used_at' => $usedAt,
@@ -97,7 +97,7 @@ class ApiKeyRepositoryService implements ApiKeyRepository
     {
         return array_values(ApiKey::query()
             ->with(['owner', 'creator'])
-            ->where('credential_kind', CredentialKind::ApiKey->value)
+            ->where('credential_kind', CredentialKindEnum::ApiKey->value)
             ->whereNull('revoked_at')
             ->whereNull('expiry_notified_at')
             ->whereNotNull('expires_at')
@@ -113,7 +113,7 @@ class ApiKeyRepositoryService implements ApiKeyRepository
      *
      * @return bool false when the claim was lost (nothing stamped)
      */
-    public function markExpiryNotified(ApiKeyRecord $record, DateTimeImmutable $notifiedAt, string $claimToken): bool
+    public function markExpiryNotified(ApiKeyRecordContract $record, DateTimeImmutable $notifiedAt, string $claimToken): bool
     {
         return $this->claimedBy($record, $claimToken)
             ?->update(['expiry_notified_at' => $notifiedAt, 'expiry_notice_claimed_at' => null, 'expiry_notice_claim_token' => null]) === 1;
@@ -124,7 +124,7 @@ class ApiKeyRepositoryService implements ApiKeyRepository
      * the key still has the expiry the command selected: a rotation in between never matches.
      * A revoked key is never claimed, in the same atomic update (qiick/laravel-api-keys 0.3.0-beta.4).
      */
-    public function claimExpiryNotice(ApiKeyRecord $record, DateTimeImmutable $now, int $leaseSeconds, string $claimToken): bool
+    public function claimExpiryNotice(ApiKeyRecordContract $record, DateTimeImmutable $now, int $leaseSeconds, string $claimToken): bool
     {
         $leaseCutoff = $now->modify('-'.$leaseSeconds.' seconds');
 
@@ -136,7 +136,7 @@ class ApiKeyRepositoryService implements ApiKeyRepository
             ->update(['expiry_notice_claimed_at' => $now, 'expiry_notice_claim_token' => $claimToken]) === 1;
     }
 
-    public function releaseExpiryNotice(ApiKeyRecord $record, string $claimToken): void
+    public function releaseExpiryNotice(ApiKeyRecordContract $record, string $claimToken): void
     {
         $this->claimedBy($record, $claimToken)
             ?->update(['expiry_notice_claimed_at' => null, 'expiry_notice_claim_token' => null]);
@@ -156,7 +156,7 @@ class ApiKeyRepositoryService implements ApiKeyRepository
      * The unsent notice row of the key, matched on the expiry the command selected
      * ({@see ExpiryNoticeClaimSql::expiryWindow()}); null for a key without an expiry.
      */
-    private function forSelectedExpiry(ApiKeyRecord $record): ?Builder
+    private function forSelectedExpiry(ApiKeyRecordContract $record): ?Builder
     {
         $expiresAt = $record->expiresAt();
 
@@ -167,13 +167,13 @@ class ApiKeyRepositoryService implements ApiKeyRepository
         [$expiresFrom, $expiresUntil] = ExpiryNoticeClaimSql::expiryWindow($expiresAt);
 
         return ApiKey::query()
-            ->where('uuid', $record->publicId())
+            ->where('public_id', $record->publicId())
             ->whereBetween('expires_at', [$expiresFrom, $expiresUntil])
             ->whereNull('expiry_notified_at')
             ->toBase();
     }
 
-    private function claimedBy(ApiKeyRecord $record, string $claimToken): ?Builder
+    private function claimedBy(ApiKeyRecordContract $record, string $claimToken): ?Builder
     {
         return $this->forSelectedExpiry($record)?->where('expiry_notice_claim_token', $claimToken);
     }

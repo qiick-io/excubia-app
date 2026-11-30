@@ -9,11 +9,11 @@ use App\Services\ApiKeyAuthorizerService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Qiick\Access\Contracts\ActorContext;
-use Qiick\Access\Contracts\ActorKind;
+use Qiick\Access\Data\ActorContextData;
+use Qiick\Access\Enums\ActorKindEnum;
 use Qiick\Access\Laravel\AccessContext;
 use Qiick\ApiKeys\ApiKeyAuthenticator;
-use Qiick\ApiKeys\Exceptions\ApiKeyRejection;
+use Qiick\ApiKeys\Exceptions\ApiKeyRejectionException;
 use Qiick\ApiKeys\Http\BearerTokenExtractor;
 use Qiick\ApiKeys\Http\KeyContextFactory;
 use Qiick\ApiKeys\Scope;
@@ -47,7 +47,7 @@ class AuthenticateApiKeyMiddleware
         $requiredScope = Scope::tryFromString($scope);
 
         if ($requiredScope === null) {
-            return ApiKeyRejection::noUsableScopes()->render();
+            return ApiKeyRejectionException::noUsableScopes()->render();
         }
 
         try {
@@ -57,7 +57,7 @@ class AuthenticateApiKeyMiddleware
                 KeyContextFactory::fromRequest($request),
                 $requiredScope,
             );
-        } catch (ApiKeyRejection $rejection) {
+        } catch (ApiKeyRejectionException $rejection) {
             return $rejection->render();
         }
 
@@ -67,7 +67,7 @@ class AuthenticateApiKeyMiddleware
 
         // The authorizer already refused a key without an active owner; never bind a null user.
         if ($owner === null) {
-            return ApiKeyRejection::invalidToken()->render();
+            return ApiKeyRejectionException::invalidToken()->render();
         }
 
         // Dedicated `api_key` guard only: the web session guard stays untouched so key auth cannot
@@ -79,7 +79,7 @@ class AuthenticateApiKeyMiddleware
         Auth::shouldUse('api_key');
         // The bound API actor: qiick/laravel-access never gives it the super-admin or permission
         // pass of Gate::before, and queued jobs dispatched now carry it.
-        AccessContext::enter(new ActorContext(ActorKind::ApiKey, $owner, $apiKey->uuid));
+        AccessContext::enter(new ActorContextData(ActorKindEnum::ApiKey, $owner, $apiKey->public_id));
         // Every activity row written under the key names it (qiick/laravel-audit attribution).
         AuditContext::bindCredential($apiKey->auditActor());
 

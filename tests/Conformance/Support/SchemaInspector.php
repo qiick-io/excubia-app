@@ -318,7 +318,11 @@ final class SchemaInspector
      *
      * Rolls back database side effects on this connection only. File writes,
      * config mutations, queued jobs and an explicit commit() of the outer
-     * transaction are outside this guarantee.
+     * transaction are outside this guarantee. A hook may commit the outer
+     * transaction on purpose, when its writes go through code that must open
+     * its own transaction (laravel-access `SuperAdminGuard` refuses to run
+     * inside one); then there is no savepoint left to roll back, and the hook
+     * owns the cleanup of what it committed.
      *
      * @template TReturn
      *
@@ -350,12 +354,19 @@ final class SchemaInspector
 
         try {
             $result = $callback();
-            $pdo->exec('ROLLBACK TO SAVEPOINT '.$savepoint);
-            $pdo->exec('RELEASE SAVEPOINT '.$savepoint);
+
+            if ($pdo->inTransaction()) {
+                $pdo->exec('ROLLBACK TO SAVEPOINT '.$savepoint);
+                $pdo->exec('RELEASE SAVEPOINT '.$savepoint);
+            }
 
             return $result;
         } catch (\Throwable $exception) {
             try {
+                if (! $pdo->inTransaction()) {
+                    throw $exception;
+                }
+
                 $pdo->exec('ROLLBACK TO SAVEPOINT '.$savepoint);
                 $pdo->exec('RELEASE SAVEPOINT '.$savepoint);
             } catch (\Throwable) {

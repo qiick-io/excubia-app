@@ -28,8 +28,8 @@ return [
              * By default one year in production when APP_URL is https, else 0 (none); a proxy may
              * send its own. 0 turns it off (EXCUBIA_HSTS_MAX_AGE before 1.0).
              */
-            'max_age' => (int) env(
-                'HTTP_BASICS_HSTS_MAX_AGE',
+            'max_age_seconds' => (int) env(
+                'HTTP_BASICS_HSTS_MAX_AGE_SECONDS',
                 env('APP_ENV', 'production') === 'production' && str_starts_with((string) env('APP_URL'), 'https://') ? 31536000 : 0,
             ),
 

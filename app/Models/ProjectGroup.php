@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
-use Qiick\Audit\Concerns\LogsActivity;
+use Qiick\Audit\Concerns\LogsActivityTrait;
 
 /**
  * Named group of projects (#252), generic on purpose: a client, a team, a product line or an
@@ -24,7 +24,7 @@ use Qiick\Audit\Concerns\LogsActivity;
 #[Fillable(['name', 'description'])]
 class ProjectGroup extends Model
 {
-    use LogsActivity;
+    use LogsActivityTrait;
 
     /**
      * @return BelongsToMany<Project, $this>

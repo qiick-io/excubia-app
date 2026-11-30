@@ -24,7 +24,7 @@ afterEach(function () {
 /** The package reads its policy once into a singleton: rebuild it after a config change. */
 function hstsMaxAge(int $seconds): void
 {
-    config(['http-basics.security.hsts.max_age' => $seconds]);
+    config(['http-basics.security.hsts.max_age_seconds' => $seconds]);
     app()->forgetInstance(SecurityHeadersPolicy::class);
 }
 

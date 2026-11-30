@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Services\ErasureOrchestratorService;
 use App\Services\SuperAdminGuardService;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -26,10 +25,10 @@ class DeleteUserAction
     ) {}
 
     /**
-     * Every lock first (SuperAdminGuardService::lockUsers()), then the actor's `delete` policy on
-     * the locked state, then the last-super-admin guard around step 0: a target that became a
-     * protected super-admin after the request's check is refused. Not a role write, so a mixed
-     * holder can still be deleted. A step that fails after the commit leaves the case `failed`
+     * In the package guard's transaction: every lock first (SuperAdminGuardService::lockUsers()),
+     * then the actor's `delete` policy on the locked state, then step 0 under the last-super-admin
+     * count: a target that became a protected super-admin after the request's check is refused.
+     * Not a role write, so a mixed holder can still be deleted. A step that fails after the commit leaves the case `failed`
      * for `excubia:resume-erasures`; the person is locked out already.
      *
      * @param  ?User  $actor  the admin deleting the account; null when people delete their own
@@ -39,15 +38,12 @@ class DeleteUserAction
      */
     public function execute(User $user, ?User $actor = null): void
     {
-        $erasureRequest = DB::transaction(function () use ($user, $actor) {
-            $this->superAdminGuard->lockUsers([$user->id]);
-
-            if ($actor !== null) {
-                Gate::forUser($actor)->authorize('delete', $user);
-            }
-
-            return $this->superAdminGuard->preventLosingLastSuperAdmin(fn () => $this->erasure->begin($user), 'user');
-        }, SuperAdminGuardService::TRANSACTION_ATTEMPTS);
+        $erasureRequest = $this->superAdminGuard->preventLosingLastSuperAdmin(
+            change: fn () => $this->erasure->begin($user),
+            errorKey: 'user',
+            lock: fn () => $this->superAdminGuard->lockUsers([$user->id]),
+            authorize: $actor === null ? null : fn () => Gate::forUser($actor)->authorize('delete', $user),
+        );
 
         $this->erasure->run($erasureRequest);
     }

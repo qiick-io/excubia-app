@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use Qiick\HttpBasics\Contracts\DefaultLocaleResolver;
-use Qiick\HttpBasics\Contracts\SupportedLocales;
+use Qiick\HttpBasics\Contracts\DefaultLocaleResolverContract;
+use Qiick\HttpBasics\Contracts\SupportedLocalesContract;
 
 /**
  * Excubia's locales for qiick/laravel-http-basics' locale negotiation: the locales of
@@ -13,7 +13,7 @@ use Qiick\HttpBasics\Contracts\SupportedLocales;
  * Localization. The package then picks, on web pages, the user's locale, else the `locale`
  * cookie, else this default; on the API and MCP, Accept-Language first.
  */
-class LocalePreferencesService implements DefaultLocaleResolver, SupportedLocales
+class LocalePreferencesService implements DefaultLocaleResolverContract, SupportedLocalesContract
 {
     public function __construct(private SettingsRepositoryService $settings) {}
 

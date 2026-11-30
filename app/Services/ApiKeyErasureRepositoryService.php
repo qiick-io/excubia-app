@@ -12,8 +12,8 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
+use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
-use Qiick\ApiKeys\RevocationReason;
 use SensitiveParameter;
 
 /**
@@ -79,15 +79,15 @@ class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract
         $ownedKeys = fn (): Builder => $connection->table('api_keys')->where(fn (Builder $keys) => $keys
             ->where('owner_id', $userId)
             ->orWhereIn('owner_principal_id', $publicIds)
-            ->orWhereIn('uuid', $publicIds));
+            ->orWhereIn('public_id', $publicIds));
         /** @var array<string, int|string> $keyIdsByPublicId */
-        $keyIdsByPublicId = $ownedKeys()->pluck('id', 'uuid')->all();
+        $keyIdsByPublicId = $ownedKeys()->pluck('id', 'public_id')->all();
         $ownedIds = array_values($keyIdsByPublicId);
         // Not yet a tombstone: the persisted state decides, never the name alone (an owner may
         // have named a key `[erased]`). A rotated UUID is part of it, so a key still carrying a
         // snapshot UUID is anonymised whatever else it looks like.
         $notYetErased = fn (): Builder => $ownedKeys()->where(fn (Builder $keys) => $keys
-            ->whereIn('uuid', $publicIds)
+            ->whereIn('public_id', $publicIds)
             ->orWhere('name', '!=', self::ERASED_TEXT)
             ->orWhereNull('revoked_at')
             ->orWhereNotNull('description')
@@ -133,7 +133,7 @@ class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract
         // Row by row: each key gets its own new UUID and unusable hash (both are unique).
         foreach ($notYetErased()->pluck('id') as $ownedId) {
             $connection->table('api_keys')->where('id', $ownedId)->update([
-                'uuid' => (string) Str::uuid7(),
+                'public_id' => (string) Str::uuid7(),
                 'name' => self::ERASED_TEXT,
                 'description' => null,
                 'key_hash' => hash('sha256', Str::random(64)),
@@ -150,7 +150,7 @@ class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract
                 'last_used_user_agent' => null,
                 'exposure_source' => null,
                 'revoked_at' => $connection->table('api_keys')->where('id', $ownedId)->value('revoked_at') ?? now(),
-                'revoked_reason' => RevocationReason::Owner->value,
+                'revocation_reason' => ApiKeyRevocationReasonEnum::Owner->value,
                 'revoked_by' => null,
                 'revocation_note' => null,
             ]);

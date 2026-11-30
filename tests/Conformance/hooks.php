@@ -37,6 +37,7 @@ use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\AlertWebhookService;
 use App\Services\EffectivePermissionResolverService;
+use App\Services\ErasureOrchestratorService;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\CreateSuperAdminSeeder;
 use Database\Seeders\PermissionSeeder;
@@ -53,17 +54,16 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Fortify;
-use Qiick\Access\Contracts\ActorContext;
-use Qiick\Access\Contracts\ActorKind;
+use Qiick\Access\Data\ActorContextData;
 use Qiick\Access\EffectivePermissionResolver;
+use Qiick\Access\Enums\ActorKindEnum;
+use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\Laravel\AccessContext;
-use Qiick\Access\Principals\DeactivationReason;
-use Qiick\Access\Principals\PrincipalDirectory;
-use Qiick\Outbound\Contracts\HostResolver;
+use Qiick\Outbound\Contracts\HostResolverContract;
 use Qiick\Outbound\Http\OutboundHttpStackData;
 use Qiick\Outbound\Models\WebhookDeliveryAttempt;
 use Qiick\Outbound\Ssrf\RemoteUrlGuard;
-use Qiick\Outbound\Ssrf\UnsafeUrl;
+use Qiick\Outbound\Ssrf\UnsafeUrlException;
 use Qiick\Standards\Conformance\Support\ConformanceBehaviourProbe;
 use Spatie\Permission\Models\Role as SpatieRole;
 
@@ -145,8 +145,11 @@ return [
             Artisan::call('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true]);
             $weakAdmin = User::query()->where('email', config('super_admin.email'))->sole();
             expect(Hash::check($weakPassword, $weakAdmin->password))->toBeTrue();
-            // A user with a principal is hard-deleted only through the access erasure.
-            app(PrincipalDirectory::class)->eraseUser($weakAdmin, fn (User $user) => $user->forceDelete());
+            // Deleted the way the product deletes users: through the erasure orchestrator, which runs
+            // the access eraser before the user row is tombstoned (DeleteUserAction minus the
+            // last-super-admin guard, which would refuse the only super-admin here).
+            $erasure = app(ErasureOrchestratorService::class);
+            $erasure->run($erasure->begin($weakAdmin));
 
             $settings->save(['password_policy' => 'strong']);
             $strongPassword = 'V3ry-Str0ng-Passphrase-2026';
@@ -227,7 +230,7 @@ return [
             ->and($apiKey->fresh()->isRevoked())->toBeTrue()
             // The erased tombstone keeps its user link (qiick/laravel-access markErased()).
             ->and($principal->fresh()->user_id)->toBe($owner->id)
-            ->and($principal->fresh()->deactivation_reason)->toBe(DeactivationReason::Erased)
+            ->and($principal->fresh()->deactivation_reason)->toBe(DeactivationReasonEnum::Erased)
             ->and($principal->fresh()->deactivated_at)->not->toBeNull();
 
         $needles = [$email, $username, $firstName, $lastName, $ip];
@@ -289,7 +292,7 @@ return [
         $activity = Activity::query()->where('log_name', 'ai')->where('causer_id', $user->id)->sole();
 
         expect($activity->properties['surface'])->toBe('mcp')
-            ->and($activity->properties['api_key_id'])->toBe($apiKey->uuid)
+            ->and($activity->properties['api_key_id'])->toBe($apiKey->public_id)
             ->and($activity->properties['api_key_id'])->not->toBe($apiKey->id);
     },
 
@@ -396,7 +399,7 @@ return [
 
         $request = null;
         $body = null;
-        $resolver = new class implements HostResolver
+        $resolver = new class implements HostResolverContract
         {
             public function resolve(string $host): array
             {
@@ -425,13 +428,13 @@ return [
                 $guard->authorize($url);
 
                 return null;
-            } catch (UnsafeUrl $exception) {
+            } catch (UnsafeUrlException $exception) {
                 return $exception->reason();
             }
         };
 
         $guard = OutboundHttpStackData::make(
-            new class implements HostResolver
+            new class implements HostResolverContract
             {
                 public function resolve(string $host): array
                 {
@@ -451,7 +454,7 @@ return [
             expect($guardReason($guard, $blockedLiteral))->toBe('Host is not allowed.');
         }
 
-        $resolver = new class implements HostResolver
+        $resolver = new class implements HostResolverContract
         {
             public int $calls = 0;
 
@@ -476,7 +479,7 @@ return [
             ->and($sentOptions['curl'] ?? null)->toBe([CURLOPT_CONNECT_TO => ['::93.184.216.34:443']]);
 
         foreach (['10.0.0.8' => 'Host resolves to a disallowed address.', '169.254.169.254' => 'Host resolves to a disallowed address.'] as $address => $reason) {
-            $blockedResolver = new class($address) implements HostResolver
+            $blockedResolver = new class($address) implements HostResolverContract
             {
                 public function __construct(private readonly string $address) {}
 
@@ -549,7 +552,7 @@ return [
         $resource = (new ApiKeyResource($apiKey))->resolve(request());
 
         expect($resource)->not->toHaveKey('id')
-            ->and($resource['uuid'])->toBe($apiKey->uuid);
+            ->and($resource['uuid'])->toBe($apiKey->public_id);
     },
 
     'assertEncryptedCasts' => static function (): void {
@@ -668,7 +671,7 @@ return [
         $owner = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
         $resolver = app(EffectivePermissionResolverService::class);
 
-        AccessContext::enter(new ActorContext(ActorKind::ApiKey, $owner, (string) Str::uuid()));
+        AccessContext::enter(new ActorContextData(ActorKindEnum::ApiKey, $owner, (string) Str::uuid()));
 
         try {
             expect(Gate::forUser($owner)->allows(PermissionEnum::CanShowSystem->value))->toBeFalse()
@@ -691,7 +694,7 @@ return [
         // from a scoped API actor even when the owner holds super-admin.
         $isWebAllowed = Gate::forUser($owner)->allows(PermissionEnum::CanShowSystem->value);
 
-        AccessContext::enter(new ActorContext(ActorKind::ApiKey, $owner, (string) Str::uuid()));
+        AccessContext::enter(new ActorContextData(ActorKindEnum::ApiKey, $owner, (string) Str::uuid()));
 
         try {
             $isApiAllowed = Gate::forUser($owner)->allows(PermissionEnum::CanShowSystem->value);

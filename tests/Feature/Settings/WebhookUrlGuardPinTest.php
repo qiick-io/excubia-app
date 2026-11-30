@@ -8,11 +8,11 @@ use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
-use Qiick\Outbound\Contracts\HostResolver;
+use Qiick\Outbound\Contracts\HostResolverContract;
 use Qiick\Outbound\Http\OutboundHttpStackData;
 use Qiick\Outbound\Models\WebhookDeliveryAttempt;
 use Qiick\Outbound\Ssrf\RemoteUrlGuard;
-use Qiick\Outbound\Ssrf\UnsafeUrl;
+use Qiick\Outbound\Ssrf\UnsafeUrlException;
 
 /**
  * What curl connects to for alert webhooks, and how the package guard knows it checked that address.
@@ -24,9 +24,9 @@ use Qiick\Outbound\Ssrf\UnsafeUrl;
  * hosts curl parses as an address; CURLOPT_CONNECT_TO with an empty source host pins whatever
  * spelling the URL uses.
  */
-function pinHostResolver(array $addresses = ['93.184.216.34']): HostResolver
+function pinHostResolver(array $addresses = ['93.184.216.34']): HostResolverContract
 {
-    return new class($addresses) implements HostResolver
+    return new class($addresses) implements HostResolverContract
     {
         /**
          * @param  list<string>  $addresses
@@ -45,9 +45,9 @@ function pinGuard(array $addresses = ['93.184.216.34']): RemoteUrlGuard
     return OutboundHttpStackData::make(pinHostResolver($addresses), httpsOnly: true)->guard;
 }
 
-function pinResolverThatMustNotResolve(): HostResolver
+function pinResolverThatMustNotResolve(): HostResolverContract
 {
-    return new class implements HostResolver
+    return new class implements HostResolverContract
     {
         public function resolve(string $host): array
         {
@@ -65,7 +65,7 @@ function pinGuardReason(RemoteUrlGuard $guard, string $url): ?string
         $guard->authorize($url);
 
         return null;
-    } catch (UnsafeUrl $exception) {
+    } catch (UnsafeUrlException $exception) {
         return $exception->reason();
     }
 }
@@ -79,7 +79,7 @@ function pinAuthorize(RemoteUrlGuard $guard, string $url): array
         $destination = $guard->authorize($url);
 
         return ['ok' => true, 'curl_connect_to' => [$destination->curlConnectToEntry]];
-    } catch (UnsafeUrl $exception) {
+    } catch (UnsafeUrlException $exception) {
         return ['ok' => false, 'reason' => $exception->reason()];
     }
 }
@@ -244,7 +244,7 @@ it('refuses a hostname with empty labels as an invalid URL, without resolving DN
 ]);
 
 it('resolves once per delivery and sends the request to the address it checked', function (): void {
-    $resolver = new class implements HostResolver
+    $resolver = new class implements HostResolverContract
     {
         public int $lookups = 0;
 

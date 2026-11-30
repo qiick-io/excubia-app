@@ -10,7 +10,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
-use Qiick\Outbound\Contracts\HostResolver;
+use Qiick\Outbound\Contracts\HostResolverContract;
 use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
 use Qiick\Outbound\Http\OutboundHttpLimits;
 use Qiick\Outbound\Http\OutboundHttpStackData;
@@ -130,7 +130,7 @@ function alertWebhookEvents(): array
  *
  * @param  (callable(Request, array): PromiseInterface)|null  $callback
  */
-function bindPinnedAlertClient(HostResolver $hostResolver, ?callable $callback = null): RemoteUrlGuard
+function bindPinnedAlertClient(HostResolverContract $hostResolver, ?callable $callback = null): RemoteUrlGuard
 {
     $stack = OutboundHttpStackData::make(
         $hostResolver,

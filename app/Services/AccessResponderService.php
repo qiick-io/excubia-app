@@ -6,15 +6,15 @@ namespace App\Services;
 
 use App\Enums\RoleEnum;
 use Illuminate\Http\Request;
-use Qiick\Access\Contracts\AuthorizationResponder;
-use Qiick\Access\Contracts\RoleCatalog;
+use Qiick\Access\Contracts\AuthorizationResponderContract;
+use Qiick\Access\Contracts\RoleCatalogContract;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Excubia's answers to qiick/laravel-access: the name of the super-admin role, and the refusal
  * of its `permission:` route middleware (Laravel's own 403, as every other refusal here).
  */
-class AccessResponderService implements AuthorizationResponder, RoleCatalog
+class AccessResponderService implements AuthorizationResponderContract, RoleCatalogContract
 {
     public function superAdminRoleName(): string
     {

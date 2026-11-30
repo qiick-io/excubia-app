@@ -6,21 +6,21 @@ namespace App\Services;
 
 use App\Models\ApiKey;
 use App\Models\User;
-use Qiick\ApiKeys\Contracts\ApiKeyRecord;
-use Qiick\ApiKeys\Contracts\ExpiryRecipientResolver;
-use Qiick\ApiKeys\ExpiryRecipient;
+use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
+use Qiick\ApiKeys\Contracts\ExpiryRecipientResolverContract;
+use Qiick\ApiKeys\Enums\ExpiryRecipientEnum;
 
 /**
  * Who `api-keys:notify-expiring` warns about a key: its owner and, when someone else issued it,
  * the issuer. Only active users: a deactivated or deleted account gets no mail.
  */
-class ApiKeyExpiryRecipientService implements ExpiryRecipientResolver
+class ApiKeyExpiryRecipientService implements ExpiryRecipientResolverContract
 {
     /**
-     * @param  list<ExpiryRecipient>  $roles
+     * @param  list<ExpiryRecipientEnum>  $roles
      * @return list<User>
      */
-    public function recipientsFor(ApiKeyRecord $record, array $roles): iterable
+    public function recipientsFor(ApiKeyRecordContract $record, array $roles): iterable
     {
         if (! $record instanceof ApiKey) {
             return [];
@@ -28,11 +28,11 @@ class ApiKeyExpiryRecipientService implements ExpiryRecipientResolver
 
         $recipients = [];
 
-        if (in_array(ExpiryRecipient::Owner, $roles, true) && $record->owner !== null) {
+        if (in_array(ExpiryRecipientEnum::Owner, $roles, true) && $record->owner !== null) {
             $recipients[$record->owner->id] = $record->owner;
         }
 
-        if (in_array(ExpiryRecipient::Issuer, $roles, true) && $record->creator !== null) {
+        if (in_array(ExpiryRecipientEnum::Issuer, $roles, true) && $record->creator !== null) {
             $recipients[$record->creator->id] = $record->creator;
         }
 

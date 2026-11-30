@@ -6,7 +6,7 @@ namespace App\Services;
 
 use App\Enums\RoleEnum;
 use App\Models\User;
-use Qiick\Access\Contracts\ActorResolver;
+use Qiick\Access\Contracts\ActorResolverContract;
 use Qiick\Access\EffectivePermissionResolver;
 
 /**
@@ -26,7 +26,7 @@ class EffectivePermissionResolverService
 {
     public function __construct(
         private readonly EffectivePermissionResolver $resolver,
-        private readonly ActorResolver $actors,
+        private readonly ActorResolverContract $actors,
     ) {}
 
     /**
@@ -85,7 +85,7 @@ class EffectivePermissionResolverService
      */
     public function isWithinOwnerCeiling(User $user, string $permission): bool
     {
-        return $this->resolver->isWithinOwnerCeiling($user, $permission, fresh: true);
+        return $this->resolver->isWithinOwnerCeiling($user, $permission, shouldBypassCache: true);
     }
 
     private function isApiActor(): bool
