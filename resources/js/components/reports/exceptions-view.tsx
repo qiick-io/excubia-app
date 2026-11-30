@@ -548,6 +548,38 @@ export function ExceptionsView({
                         }
                         timeRange={timeRange}
                         selectedCount={selectedIds.length}
+                        onClearAll={() => {
+                            // One full visit to the unfiltered list (the time range is a page
+                            // prop, not part of the partial reload); only the sort survives.
+                            const current = new URLSearchParams(
+                                window.location.search,
+                            );
+                            const kept = ['sort', 'direction'].flatMap(
+                                (key) => {
+                                    const value = current.get(key);
+
+                                    return value === null ? [] : [[key, value]];
+                                },
+                            );
+
+                            router.get(
+                                projectsRoutes.view.url(
+                                    { project: slug, view: 'exceptions' },
+                                    { query: Object.fromEntries(kept) },
+                                ),
+                                {},
+                                {
+                                    preserveScroll: true,
+                                    preserveState: true,
+                                    replace: true,
+                                    // After the visit, so the debounced search sends no second one.
+                                    onSuccess: () => {
+                                        setSearch('');
+                                        setRowSelection({});
+                                    },
+                                },
+                            );
+                        }}
                         onClearSelection={() => setRowSelection({})}
                         bulkActions={bulkActions}
                     />
