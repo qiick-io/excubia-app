@@ -31,7 +31,8 @@ it('indexes every foreign key column, which PostgreSQL does not do by itself', f
     $unindexed = [];
 
     foreach (schemaTables() as $table) {
-        $leadingColumns = array_map(fn (array $index): string => $index['columns'][0], Schema::getIndexes($table));
+        // An expression index (users.lower(email) on PostgreSQL) reports no columns and serves no foreign key.
+        $leadingColumns = array_filter(array_map(fn (array $index): ?string => $index['columns'][0] ?? null, Schema::getIndexes($table)));
 
         foreach (Schema::getForeignKeys($table) as $foreignKey) {
             if (! in_array($foreignKey['columns'][0], $leadingColumns, true)) {
