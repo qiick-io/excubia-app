@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "65f92c56428d66c4a285936cd1301aa9",
+    "content-hash": "b92c071fc05c3de01de66a0228388164",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -4509,16 +4509,16 @@
         },
         {
             "name": "qiick/laravel-access",
-            "version": "dev-develop",
+            "version": "dev-fix/102-nested-super-admin-guard",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-access.git",
-                "reference": "d7137e99647ee4e73f55e8848f679bc5f3c0ea71"
+                "reference": "c6e81ad27c6051e26e24f2f4e15f62bb8ade1c42"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/d7137e99647ee4e73f55e8848f679bc5f3c0ea71",
-                "reference": "d7137e99647ee4e73f55e8848f679bc5f3c0ea71",
+                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/c6e81ad27c6051e26e24f2f4e15f62bb8ade1c42",
+                "reference": "c6e81ad27c6051e26e24f2f4e15f62bb8ade1c42",
                 "shasum": ""
             },
             "require": {
@@ -4539,7 +4539,6 @@
                 "pestphp/pest-plugin-mutate": "^4.0",
                 "phpstan/phpstan": "^2.1"
             },
-            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -4577,8 +4576,8 @@
                 "issues": "https://github.com/qiick-io/laravel-access/issues",
                 "source": "https://github.com/qiick-io/laravel-access"
             },
-            "time": "2026-11-30T09:50:27+00:00",
-            "published-time": "2026-11-30T09:50:32+00:00"
+            "time": "2026-11-30T15:17:15+00:00",
+            "published-time": "2026-11-30T15:17:22+00:00"
         },
         {
             "name": "qiick/laravel-api-keys",
@@ -4900,12 +4899,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-outbound.git",
-                "reference": "9ec6fd652716ffdb8d7664f17cd5ab7849a04c09"
+                "reference": "22ac7004ad42fba1ab3659fbad087522c93e8910"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-outbound/zipball/9ec6fd652716ffdb8d7664f17cd5ab7849a04c09",
-                "reference": "9ec6fd652716ffdb8d7664f17cd5ab7849a04c09",
+                "url": "https://api.github.com/repos/qiick-io/laravel-outbound/zipball/22ac7004ad42fba1ab3659fbad087522c93e8910",
+                "reference": "22ac7004ad42fba1ab3659fbad087522c93e8910",
                 "shasum": ""
             },
             "require": {
@@ -4977,8 +4976,8 @@
                 "issues": "https://github.com/qiick-io/laravel-outbound/issues",
                 "source": "https://github.com/qiick-io/laravel-outbound"
             },
-            "time": "2026-11-30T14:01:10+00:00",
-            "published-time": "2026-11-30T14:01:16+00:00"
+            "time": "2026-11-30T15:00:05+00:00",
+            "published-time": "2026-11-30T15:00:12+00:00"
         },
         {
             "name": "qiick/laravel-settings",
@@ -14553,7 +14552,7 @@
     "aliases": [
         {
             "package": "qiick/laravel-access",
-            "version": "dev-develop",
+            "version": "dev-fix/102-nested-super-admin-guard",
             "alias": "0.1.0-beta.4",
             "alias_normalized": "0.1.0.0-beta4"
         },
