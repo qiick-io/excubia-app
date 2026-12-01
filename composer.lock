@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b92c071fc05c3de01de66a0228388164",
+    "content-hash": "171f46cceeee2a3b8d673d6cc4eff630",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -4895,16 +4895,16 @@
         },
         {
             "name": "qiick/laravel-outbound",
-            "version": "dev-develop",
+            "version": "v0.2.0-beta.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-outbound.git",
-                "reference": "22ac7004ad42fba1ab3659fbad087522c93e8910"
+                "reference": "5b68eab8769d99383a879b5aa358b9a25cc87b62"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-outbound/zipball/22ac7004ad42fba1ab3659fbad087522c93e8910",
-                "reference": "22ac7004ad42fba1ab3659fbad087522c93e8910",
+                "url": "https://api.github.com/repos/qiick-io/laravel-outbound/zipball/5b68eab8769d99383a879b5aa358b9a25cc87b62",
+                "reference": "5b68eab8769d99383a879b5aa358b9a25cc87b62",
                 "shasum": ""
             },
             "require": {
@@ -4938,7 +4938,6 @@
                 "pestphp/pest-plugin-mutate": "^4.0",
                 "phpstan/phpstan": "^2.1.11"
             },
-            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -4976,8 +4975,8 @@
                 "issues": "https://github.com/qiick-io/laravel-outbound/issues",
                 "source": "https://github.com/qiick-io/laravel-outbound"
             },
-            "time": "2026-11-30T15:00:05+00:00",
-            "published-time": "2026-11-30T15:00:12+00:00"
+            "time": "2026-12-01T08:21:50+00:00",
+            "published-time": "2026-12-01T08:22:02+00:00"
         },
         {
             "name": "qiick/laravel-settings",
@@ -14581,12 +14580,6 @@
             "alias_normalized": "1.0.0.0-beta10"
         },
         {
-            "package": "qiick/laravel-outbound",
-            "version": "dev-develop",
-            "alias": "0.2.0-beta.5",
-            "alias_normalized": "0.2.0.0-beta5"
-        },
-        {
             "package": "qiick/laravel-settings",
             "version": "dev-develop",
             "alias": "0.1.0-beta.3",
@@ -14601,7 +14594,7 @@
         "qiick/laravel-audit": 20,
         "qiick/laravel-http-basics": 20,
         "qiick/laravel-oidc": 20,
-        "qiick/laravel-outbound": 20,
+        "qiick/laravel-outbound": 10,
         "qiick/laravel-settings": 20
     },
     "prefer-stable": true,

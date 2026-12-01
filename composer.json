@@ -27,7 +27,7 @@
         "qiick/laravel-audit": "dev-develop#557b57b1869ddd16d398d7b2f454c580ba3d139a as 0.1.0-beta.3",
         "qiick/laravel-http-basics": "dev-develop#c03cea8f21c8fc5096e05a407cd81ce42bf9efd1 as 1.0.0-beta.3",
         "qiick/laravel-oidc": "dev-fix/167-adopt-outbound-renames#9364632b2fbef358f5b2158b8c977e74c57ff417 as 1.0.0-beta.10",
-        "qiick/laravel-outbound": "dev-develop#22ac7004ad42fba1ab3659fbad087522c93e8910 as 0.2.0-beta.5",
+        "qiick/laravel-outbound": "^0.2.0-beta.5",
         "qiick/laravel-settings": "dev-develop#1156a343a6246dd62eef438a9e173fe448ef580d as 0.1.0-beta.3",
         "spatie/laravel-activitylog": "^5.1.3",
         "spatie/laravel-permission": "^8.3"
