@@ -226,6 +226,19 @@ it('signs in the user linked to the identity, whatever the email', function () {
     expect(UserIdentity::query()->sole()->last_login_at)->not->toBeNull();
 });
 
+it('links an account created with a mixed-case email to the lower-case SSO email', function () {
+    // Users standard: the account stores its email lower-cased, which is how laravel-oidc matches it.
+    $identityProvider = FakeIdentityProvider::fake();
+    $user = User::factory()->create(['email' => ' SSO.User@Example.COM ']);
+
+    enableOidc(['oidc_auto_link' => true]);
+    signInThroughSso($this, $identityProvider, ['sub' => 'sub-mixed-case', 'email' => 'sso.user@example.com'])
+        ->assertRedirect('/dashboard');
+
+    $this->assertAuthenticatedAs($user);
+    expect(User::query()->count())->toBe(1);
+});
+
 it('links an existing user by verified email only with auto-link on', function () {
     $identityProvider = FakeIdentityProvider::fake();
     $user = User::factory()->create(['email' => 'sso.user@example.com']);
