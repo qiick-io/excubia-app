@@ -9,8 +9,8 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
-use Qiick\Access\Contracts\TwoFactorPolicy;
-use Qiick\Access\Contracts\TwoFactorResponder;
+use Qiick\Access\Contracts\TwoFactorPolicyContract;
+use Qiick\Access\Contracts\TwoFactorResponderContract;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -18,7 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
  * require 2FA, a web user needs a confirmed TOTP or at least one passkey (as externa-core), and
  * is sent to their security page until they have one.
  */
-class TwoFactorRequirementService implements TwoFactorPolicy, TwoFactorResponder
+class TwoFactorRequirementService implements TwoFactorPolicyContract, TwoFactorResponderContract
 {
     public function __construct(private readonly SettingsRepositoryService $settings) {}
 

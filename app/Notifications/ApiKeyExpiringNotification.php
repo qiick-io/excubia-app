@@ -56,7 +56,7 @@ class ApiKeyExpiringNotification extends Notification implements ShouldQueue
     {
         return [
             'type' => 'api_key_expiring',
-            'api_key_id' => $this->apiKey->uuid,
+            'api_key_id' => $this->apiKey->public_id,
             'key_name' => $this->apiKey->name,
             'key_prefix' => $this->apiKey->key_prefix,
             'expires_at' => Date::instance($this->expiresAt)->toIso8601String(),

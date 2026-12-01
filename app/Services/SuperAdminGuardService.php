@@ -48,23 +48,34 @@ class SuperAdminGuardService
     }
 
     /**
-     * Runs a change (role, group, membership, activation or deletion) and rolls it back when
-     * no active super-admin would be left. The package guard locks every active user before it
-     * reads, so two concurrent changes cannot each count the other as the remaining one.
+     * Runs a change (role, group, membership, activation or deletion) in the package guard's own
+     * transaction and rolls it back when no active super-admin would be left. The guard runs
+     * `$lock` (the caller's locking reads), then locks every active user and their roles, then
+     * `$authorize`, then counts, runs `$change` and counts again, so two concurrent changes cannot
+     * each count the other as the remaining one. It refuses to run inside another transaction:
+     * an outer one could hold an older snapshot. A deadlock retries the whole transaction, so the
+     * closures must not keep state across attempts.
      *
      * @template TResult
      *
      * @param  Closure(): TResult  $change
+     * @param  (Closure(): mixed)|null  $lock  locking reads only (`lockForUpdate()`)
+     * @param  (Closure(): mixed)|null  $authorize  throws to refuse; its return value is ignored
      * @return TResult
      *
      * @throws ValidationException under `$errorKey` when the change is refused
      */
-    public function preventLosingLastSuperAdmin(Closure $change, string $errorKey = 'roles'): mixed
+    public function preventLosingLastSuperAdmin(Closure $change, string $errorKey = 'roles', ?Closure $lock = null, ?Closure $authorize = null): mixed
     {
         $results = [];
-        $wouldLeaveNone = $this->superAdminGuard->wouldLeaveNoActiveSuperAdmin(function () use ($change, &$results): void {
-            $results[] = $change();
-        });
+        $wouldLeaveNone = $this->superAdminGuard->wouldLeaveNoActiveSuperAdmin(
+            change: function () use ($change, &$results): void {
+                $results = [$change()];
+            },
+            lock: $lock,
+            authorize: $authorize,
+            attempts: self::TRANSACTION_ATTEMPTS,
+        );
 
         if ($wouldLeaveNone) {
             throw ValidationException::withMessages([
@@ -89,13 +100,16 @@ class SuperAdminGuardService
      * 1. `$lockAnchors` locks what the write hangs on (the group or role row) and returns the ids
      *    of the users it touches, read with locking reads only;
      * 2. lockUsers() locks every active user and those users in one id-ordered query, the same
-     *    order every guarded write and the package guard use;
+     *    order every guarded write and the package guard use; then the package guard locks the
+     *    active users' role assignments;
      * 3. `$authorize` re-checks the actor's policy on the target as it now stands, so a target
      *    that became a protected super-admin after the request's check is refused;
      * 4. the last-super-admin guard and ExclusiveSuperAdmin::write() run over the locked users.
      *
-     * No plain read comes before the locks, so InnoDB's snapshot is taken after them. The whole
-     * transaction is retried on a deadlock; the closures must not keep state across attempts.
+     * Steps 1 and 2 are the guard's `$lock`, step 3 its `$authorize` (preventLosingLastSuperAdmin()):
+     * no plain read comes before the locks, so InnoDB's snapshot is taken after them. The guard
+     * owns the transaction and retries it on a deadlock; the closures must not keep state across
+     * attempts. Never call it inside another transaction: the guard refuses.
      *
      * @template TResult
      *
@@ -111,22 +125,21 @@ class SuperAdminGuardService
      */
     public function guardRoleWrite(?User $actor, Closure $lockAnchors, Closure $write, ?Closure $authorize = null, string $errorKey = 'roles'): mixed
     {
-        return DB::transaction(function () use ($actor, $lockAnchors, $write, $authorize, $errorKey): mixed {
-            $affectedUsers = $this->lockUsers($lockAnchors());
+        /** @var list<User> $affectedUsers set by `$lock` on every attempt, read by `$change` in the same attempt */
+        $affectedUsers = [];
 
-            if ($authorize !== null) {
-                $authorize();
-            }
-
-            if ($affectedUsers === []) {
-                return $this->preventLosingLastSuperAdmin($write, $errorKey);
-            }
-
-            return $this->preventLosingLastSuperAdmin(
-                fn (): mixed => $this->exclusiveSuperAdmin->write($affectedUsers, $write, $actor),
-                $errorKey,
-            );
-        }, self::TRANSACTION_ATTEMPTS);
+        return $this->preventLosingLastSuperAdmin(
+            change: function () use ($actor, $write, &$affectedUsers): mixed {
+                return $affectedUsers === []
+                    ? $write()
+                    : $this->exclusiveSuperAdmin->write($affectedUsers, $write, $actor);
+            },
+            errorKey: $errorKey,
+            lock: function () use ($lockAnchors, &$affectedUsers): void {
+                $affectedUsers = $this->lockUsers($lockAnchors());
+            },
+            authorize: $authorize,
+        );
     }
 
     /**

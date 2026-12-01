@@ -61,7 +61,7 @@ function erasableUser(): User
 it('erases a user in every step and closes the case without the person', function () {
     $user = erasableUser();
     $apiKey = ApiKey::query()->sole();
-    $originalKeyUuid = $apiKey->uuid;
+    $originalKeyUuid = $apiKey->public_id;
 
     app(DeleteUserAction::class)->execute($user);
 
@@ -73,7 +73,7 @@ it('erases a user in every step and closes the case without the person', functio
         ->and($erasureRequest->user_id)->toBeNull()
         ->and(collect($erasureRequest->steps)->pluck('status')->unique()->all())->toBe(['done'])
         ->and($apiKey->isRevoked())->toBeTrue()
-        ->and($apiKey->uuid)->not->toBe($originalKeyUuid)
+        ->and($apiKey->public_id)->not->toBe($originalKeyUuid)
         ->and($apiKey->name)->toBe('[erased]')
         ->and(User::withTrashed()->findOrFail($user->id)->trashed())->toBeTrue();
 
@@ -122,7 +122,7 @@ it('keeps the project name when the person only acted through their API key on a
         'causer_type' => $otherCauser->getMorphClass(),
         'causer_id' => (string) $otherCauser->id,
         'properties' => [
-            'api_key_id' => $apiKey->uuid,
+            'api_key_id' => $apiKey->public_id,
             'ip' => '203.0.113.9',
         ],
         'attribute_changes' => [
@@ -320,12 +320,12 @@ it('refuses a profile update and a new key that were authorised before the erasu
 it('anonymises a key its owner named [erased], and a second run changes nothing', function () {
     $user = erasableUser();
     ApiKey::query()->sole()->forceFill(['name' => '[erased]', 'last_used_ip' => '198.51.100.7'])->save();
-    $originalUuid = ApiKey::query()->sole()->uuid;
+    $originalUuid = ApiKey::query()->sole()->public_id;
 
     app(DeleteUserAction::class)->execute($user);
     $apiKey = ApiKey::query()->sole();
 
-    expect($apiKey->uuid)->not->toBe($originalUuid)
+    expect($apiKey->public_id)->not->toBe($originalUuid)
         ->and($apiKey->last_used_ip)->toBeNull()
         ->and($apiKey->isRevoked())->toBeTrue()
         ->and(app(ApiKeyErasureRepositoryService::class)->eraseForUser((string) $user->id, $user->public_id, 'anonymise', [], [], false)['anonymised'])->toBe(0);

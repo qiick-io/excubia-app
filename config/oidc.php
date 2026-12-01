@@ -38,9 +38,20 @@ return [
      * the browser; `allow_private_hosts` lets the SSRF guard accept a private-network IdP (only an explicit true:
      * an off value or a typo keeps private hosts refused).
      */
+    /*
+     * An SSO login skips Excubia's TOTP challenge when the signed id_token proves MFA at the IdP
+     * (OidcSecondFactorChallengeService): `amr` contains `mfa`, or Signaculum's MFA `acr`. Since
+     * 1.0.0-beta.9 the package trusts these claims only when told to.
+     */
+    'mfa' => [
+        'trust_provider' => true,
+        'amr_values' => ['mfa'],
+        'acr_values' => ['urn:qiick:loa:mfa'],
+    ],
+
     'http' => [
 
-        'timeout' => 10,
+        'timeout_seconds' => 10,
 
         'discovery_base' => env('OIDC_DISCOVERY_BASE'),
 

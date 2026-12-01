@@ -13,11 +13,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
-use Qiick\ApiKeys\Contracts\ApiKeyRecord;
-use Qiick\ApiKeys\CredentialKind;
-use Qiick\ApiKeys\RevocationReason;
-use Qiick\Audit\Concerns\LogsActivity;
-use Qiick\Audit\Contracts\AuditActor;
+use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
+use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
+use Qiick\ApiKeys\Enums\CredentialKindEnum;
+use Qiick\Audit\Concerns\LogsActivityTrait;
+use Qiick\Audit\Data\AuditActorData;
 use Spatie\Activitylog\Support\LogOptions;
 
 /**
@@ -26,10 +26,10 @@ use Spatie\Activitylog\Support\LogOptions;
  * (`exc_{env}_{id}`), for lookup and display.
  *
  * Token issue, verification, rotation and the refusal format belong to qiick/laravel-api-keys:
- * this model is the product's storage behind its {@see ApiKeyRecord} contract.
+ * this model is the product's storage behind its {@see ApiKeyRecordContract} contract.
  *
  * @property int $id
- * @property string $uuid
+ * @property string $public_id
  * @property string $name
  * @property string|null $description
  * @property string $key_prefix
@@ -62,7 +62,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $exposure_source
  * @property Carbon|null $revoked_at
  * @property int|null $revoked_by
- * @property string|null $revoked_reason
+ * @property string|null $revocation_reason
  * @property string|null $revocation_note
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -70,10 +70,10 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property-read Principal $ownerPrincipal
  * @property-read User|null $creator null once the issuing user is removed
  */
-class ApiKey extends Model implements ApiKeyRecord
+class ApiKey extends Model implements ApiKeyRecordContract
 {
     /** @use HasFactory<ApiKeyFactory> */
-    use HasFactory, HasUuids, LogsActivity;
+    use HasFactory, HasUuids, LogsActivityTrait;
 
     /** @var list<string> */
     protected $fillable = [
@@ -92,7 +92,7 @@ class ApiKey extends Model implements ApiKeyRecord
      */
     public function uniqueIds(): array
     {
-        return ['uuid'];
+        return ['public_id'];
     }
 
     /**
@@ -199,12 +199,12 @@ class ApiKey extends Model implements ApiKeyRecord
      * owner (Excubia's activity page and filters are per user; the key's principal is the owner's
      * own, which ApiKeyAuthorizerService checks), the public UUID, prefix and creator's public id.
      */
-    public function auditActor(): AuditActor
+    public function auditActor(): AuditActorData
     {
-        return new AuditActor(
+        return new AuditActorData(
             causer: $this->owner,
             actorKind: 'api_key',
-            apiKeyId: $this->uuid,
+            apiKeyId: $this->public_id,
             apiKeyPrefix: $this->key_prefix,
             apiKeyCreatedBy: $this->creator?->public_id,
         );
@@ -222,7 +222,7 @@ class ApiKey extends Model implements ApiKeyRecord
 
     public function publicId(): string
     {
-        return $this->uuid;
+        return $this->public_id;
     }
 
     public function keyPrefix(): string
@@ -263,9 +263,9 @@ class ApiKey extends Model implements ApiKeyRecord
     /**
      * An unknown stored kind reads as an OAuth grant, which the authenticator refuses (fail closed).
      */
-    public function credentialKind(): CredentialKind
+    public function credentialKind(): CredentialKindEnum
     {
-        return CredentialKind::tryFrom($this->credential_kind) ?? CredentialKind::OauthGrant;
+        return CredentialKindEnum::tryFrom($this->credential_kind) ?? CredentialKindEnum::OauthGrant;
     }
 
     public function oauthClientId(): ?string
@@ -345,9 +345,9 @@ class ApiKey extends Model implements ApiKeyRecord
         return $this->revoked_by;
     }
 
-    public function revokedReason(): ?RevocationReason
+    public function revocationReason(): ?ApiKeyRevocationReasonEnum
     {
-        return $this->revoked_reason === null ? null : RevocationReason::tryFrom($this->revoked_reason);
+        return $this->revocation_reason === null ? null : ApiKeyRevocationReasonEnum::tryFrom($this->revocation_reason);
     }
 
     public function revocationNote(): ?string

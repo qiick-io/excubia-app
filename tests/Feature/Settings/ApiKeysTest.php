@@ -82,7 +82,7 @@ it('creates a key, shows it once and stores only the hash of the full token', fu
     expect($plainKey)->toMatch(EXCUBIA_TOKEN_PATTERN)
         ->and($apiKey->owner_id)->toBe($user->id)
         ->and($apiKey->created_by)->toBe($user->id)
-        ->and($apiKey->uuid)->not->toBeEmpty()
+        ->and($apiKey->public_id)->not->toBeEmpty()
         ->and($apiKey->key_hash)->toBe(hash('sha256', $plainKey))
         ->and($apiKey->key_prefix)->toBe(apiKeyPrefixOf($plainKey))
         ->and($apiKey->key_prefix)->toStartWith('exc_test_')

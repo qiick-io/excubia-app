@@ -10,13 +10,13 @@ use App\Models\ApiKey;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
-use Qiick\ApiKeys\Contracts\Clock;
+use Qiick\ApiKeys\Contracts\ClockContract;
 use Qiick\ApiKeys\RotationService;
 use Qiick\ApiKeys\TokenCodec;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
- * Rotates a personal API key (#351): same row, uuid, key_prefix, scopes and audit trail; a new
+ * Rotates a personal API key (#351): same row, public_id, key_prefix, scopes and audit trail; a new
  * secret from qiick/laravel-api-keys' RotationService. The previous full-token hash stays valid
  * until the grace window (`api-keys.rotation_grace_hours`) ends.
  *
@@ -29,7 +29,7 @@ final class RotateApiKeyAction
     public function __construct(
         private readonly RotationService $rotationService,
         private readonly TokenCodec $tokenCodec,
-        private readonly Clock $clock,
+        private readonly ClockContract $clock,
     ) {}
 
     /**

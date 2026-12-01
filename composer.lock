@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "dd462b8e5c81f906b69d4cc954d5d99e",
+    "content-hash": "29b44143f0ebdece6761cd10dc6c2362",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -4509,16 +4509,16 @@
         },
         {
             "name": "qiick/laravel-access",
-            "version": "v0.1.0-beta.3",
+            "version": "dev-develop",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-access.git",
-                "reference": "412c79b2b97f03c6380e409ba5659d4d355ba557"
+                "reference": "5c9bba38d56c8f0866f387a2d4b53a2b32ead72e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/412c79b2b97f03c6380e409ba5659d4d355ba557",
-                "reference": "412c79b2b97f03c6380e409ba5659d4d355ba557",
+                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/5c9bba38d56c8f0866f387a2d4b53a2b32ead72e",
+                "reference": "5c9bba38d56c8f0866f387a2d4b53a2b32ead72e",
                 "shasum": ""
             },
             "require": {
@@ -4539,6 +4539,7 @@
                 "pestphp/pest-plugin-mutate": "^4.0",
                 "phpstan/phpstan": "^2.1"
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -4576,25 +4577,30 @@
                 "issues": "https://github.com/qiick-io/laravel-access/issues",
                 "source": "https://github.com/qiick-io/laravel-access"
             },
-            "time": "2026-11-27T13:57:00+00:00"
+            "time": "2026-12-01T09:28:29+00:00",
+            "published-time": "2026-12-01T09:28:34+00:00"
         },
         {
             "name": "qiick/laravel-api-keys",
-            "version": "v0.3.0-beta.4",
+            "version": "dev-develop",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-api-keys.git",
-                "reference": "56d4144b489e9b7526de46e3f5a2e85db02d6cb2"
+                "reference": "81d8905dbd21d849d23722e2947928d551c6d6d1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-api-keys/zipball/56d4144b489e9b7526de46e3f5a2e85db02d6cb2",
-                "reference": "56d4144b489e9b7526de46e3f5a2e85db02d6cb2",
+                "url": "https://api.github.com/repos/qiick-io/laravel-api-keys/zipball/81d8905dbd21d849d23722e2947928d551c6d6d1",
+                "reference": "81d8905dbd21d849d23722e2947928d551c6d6d1",
                 "shasum": ""
             },
             "require": {
+                "illuminate/cache": "^12.0 || ^13.0",
+                "illuminate/config": "^12.0 || ^13.0",
                 "illuminate/console": "^12.0 || ^13.0",
+                "illuminate/container": "^12.0 || ^13.0",
                 "illuminate/contracts": "^12.0 || ^13.0",
+                "illuminate/database": "^12.0 || ^13.0",
                 "illuminate/http": "^12.0 || ^13.0",
                 "illuminate/notifications": "^12.0 || ^13.0",
                 "illuminate/support": "^12.0 || ^13.0",
@@ -4609,6 +4615,7 @@
                 "pestphp/pest-plugin-mutate": "^4.0",
                 "phpstan/phpstan": "^2.1"
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -4646,20 +4653,21 @@
                 "issues": "https://github.com/qiick-io/laravel-api-keys/issues",
                 "source": "https://github.com/qiick-io/laravel-api-keys"
             },
-            "time": "2026-11-27T14:25:30+00:00"
+            "time": "2026-11-30T11:09:55+00:00",
+            "published-time": "2026-11-30T11:10:01+00:00"
         },
         {
             "name": "qiick/laravel-audit",
-            "version": "dev-chore/release-v0.1.0-beta.2",
+            "version": "dev-develop",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-audit.git",
-                "reference": "cd9ffe21d63d59258f8796b20e9a974f2dc650d4"
+                "reference": "557b57b1869ddd16d398d7b2f454c580ba3d139a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-audit/zipball/cd9ffe21d63d59258f8796b20e9a974f2dc650d4",
-                "reference": "cd9ffe21d63d59258f8796b20e9a974f2dc650d4",
+                "url": "https://api.github.com/repos/qiick-io/laravel-audit/zipball/557b57b1869ddd16d398d7b2f454c580ba3d139a",
+                "reference": "557b57b1869ddd16d398d7b2f454c580ba3d139a",
                 "shasum": ""
             },
             "require": {
@@ -4683,6 +4691,7 @@
             "suggest": {
                 "qiick/laravel-access": "Fills actor_kind from its ActorContext (design §4)."
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -4720,7 +4729,8 @@
                 "issues": "https://github.com/qiick-io/laravel-audit/issues",
                 "source": "https://github.com/qiick-io/laravel-audit"
             },
-            "time": "2026-11-28T08:48:17+00:00"
+            "time": "2026-11-30T11:01:41+00:00",
+            "published-time": "2026-11-30T11:01:46+00:00"
         },
         {
             "name": "qiick/laravel-http-basics",
@@ -4728,12 +4738,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-http-basics.git",
-                "reference": "f60e19b078d46c59bfd2ac25fa8e6866886096ff"
+                "reference": "c03cea8f21c8fc5096e05a407cd81ce42bf9efd1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-http-basics/zipball/f60e19b078d46c59bfd2ac25fa8e6866886096ff",
-                "reference": "f60e19b078d46c59bfd2ac25fa8e6866886096ff",
+                "url": "https://api.github.com/repos/qiick-io/laravel-http-basics/zipball/c03cea8f21c8fc5096e05a407cd81ce42bf9efd1",
+                "reference": "c03cea8f21c8fc5096e05a407cd81ce42bf9efd1",
                 "shasum": ""
             },
             "require": {
@@ -4799,41 +4809,50 @@
                 "issues": "https://github.com/qiick-io/laravel-http-basics/issues",
                 "source": "https://github.com/qiick-io/laravel-http-basics"
             },
-            "time": "2026-11-29T10:17:02+00:00"
+            "time": "2026-11-30T12:06:29+00:00",
+            "published-time": "2026-11-30T12:06:34+00:00"
         },
         {
             "name": "qiick/laravel-oidc",
-            "version": "v1.0.0-beta.8",
+            "version": "dev-develop",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-oidc.git",
-                "reference": "13a80f7568cbb3b341dba5f349e9218e2d6249c7"
+                "reference": "868c5b69a245d38ea515d3e1383bec8b38b48c80"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-oidc/zipball/13a80f7568cbb3b341dba5f349e9218e2d6249c7",
-                "reference": "13a80f7568cbb3b341dba5f349e9218e2d6249c7",
+                "url": "https://api.github.com/repos/qiick-io/laravel-oidc/zipball/868c5b69a245d38ea515d3e1383bec8b38b48c80",
+                "reference": "868c5b69a245d38ea515d3e1383bec8b38b48c80",
                 "shasum": ""
             },
             "require": {
                 "firebase/php-jwt": "^7.1.1",
                 "guzzlehttp/guzzle": "^7.8 || ^8.0",
+                "illuminate/auth": "^12.0 || ^13.0",
                 "illuminate/cache": "^12.0 || ^13.0",
+                "illuminate/config": "^12.0 || ^13.0",
+                "illuminate/console": "^12.0 || ^13.0",
+                "illuminate/contracts": "^12.0 || ^13.0",
+                "illuminate/database": "^12.0 || ^13.0",
                 "illuminate/http": "^12.0 || ^13.0",
                 "illuminate/support": "^12.0 || ^13.0",
+                "illuminate/validation": "^12.0 || ^13.0",
                 "php": "^8.3",
                 "phpseclib/phpseclib": "^3.0.58",
-                "qiick/laravel-outbound": "^0.1 || ^0.2"
+                "qiick/laravel-outbound": "^0.2.0-beta.5 || ^1.0"
             },
             "require-dev": {
                 "larastan/larastan": "^3.3.1",
-                "laravel/pint": "^1.30.4 <1.31.0",
+                "laravel/pint": "^1.30.4 <1.33.0 || ^1.0.0",
                 "nunomaduro/collision": "^8.5",
                 "orchestra/testbench": "^10.0 || ^11.0",
                 "pestphp/pest": "^4.0",
                 "pestphp/pest-plugin-mutate": "^4.0",
-                "phpstan/phpstan": "^2.1.11"
+                "phpstan/phpstan": "^2.1.11",
+                "qiick/laravel-http-basics": "^1.0.0-beta.2"
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -4873,20 +4892,21 @@
                 "issues": "https://github.com/qiick-io/laravel-oidc/issues",
                 "source": "https://github.com/qiick-io/laravel-oidc"
             },
-            "time": "2026-11-26T14:45:31+00:00"
+            "time": "2026-12-01T09:00:27+00:00",
+            "published-time": "2026-12-01T09:00:33+00:00"
         },
         {
             "name": "qiick/laravel-outbound",
-            "version": "v0.2.0-beta.4",
+            "version": "v0.2.0-beta.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-outbound.git",
-                "reference": "be74e41c45cfca087e43e647b865be34e0e102c3"
+                "reference": "5b68eab8769d99383a879b5aa358b9a25cc87b62"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-outbound/zipball/be74e41c45cfca087e43e647b865be34e0e102c3",
-                "reference": "be74e41c45cfca087e43e647b865be34e0e102c3",
+                "url": "https://api.github.com/repos/qiick-io/laravel-outbound/zipball/5b68eab8769d99383a879b5aa358b9a25cc87b62",
+                "reference": "5b68eab8769d99383a879b5aa358b9a25cc87b62",
                 "shasum": ""
             },
             "require": {
@@ -4894,16 +4914,26 @@
                 "ext-intl": "*",
                 "ext-mbstring": "*",
                 "guzzlehttp/guzzle": "^7.15.2 || ^8.0.1",
-                "illuminate/contracts": "^12.0 || ^13.0",
-                "illuminate/database": "^12.0 || ^13.0",
-                "illuminate/http": "^12.0 || ^13.0",
-                "illuminate/notifications": "^12.0 || ^13.0",
-                "illuminate/support": "^12.0 || ^13.0",
+                "illuminate/contracts": "^12.71.0 || ^13.40.0",
+                "illuminate/database": "^12.71.0 || ^13.40.0",
+                "illuminate/http": "^12.71.0 || ^13.40.0",
+                "illuminate/notifications": "^12.71.0 || ^13.40.0",
+                "illuminate/support": "^12.71.0 || ^13.40.0",
                 "php": "^8.3"
+            },
+            "conflict": {
+                "illuminate/mail": "<12.71.0 || >=13.0.0,<13.40.0",
+                "league/commonmark": "<2.10.2",
+                "paragonie/random_compat": "<2.0",
+                "symfony/http-foundation": "<6.4.50 || >=7.0.0,<7.4.23 || >=8.0.0,<8.1.11",
+                "symfony/http-kernel": "<6.4.51 || >=7.0.0,<7.4.24 || >=8.0.0,<8.1.12",
+                "symfony/mailer": "<6.4.40 || >=7.0.0,<7.4.24 || >=8.0.0,<8.1.12",
+                "symfony/mime": "<6.4.49 || >=7.0.0,<7.4.22 || >=8.0.0,<8.1.10",
+                "symfony/polyfill-intl-idn": "<1.38.1"
             },
             "require-dev": {
                 "larastan/larastan": "^3.3.1",
-                "laravel/pint": "^1.30.4 <1.31.0",
+                "laravel/pint": "^1.30.4 <1.31.0 || ^1.0.0",
                 "nunomaduro/collision": "^8.5",
                 "orchestra/testbench": "^10.0 || ^11.0",
                 "pestphp/pest": "^4.0",
@@ -4947,20 +4977,21 @@
                 "issues": "https://github.com/qiick-io/laravel-outbound/issues",
                 "source": "https://github.com/qiick-io/laravel-outbound"
             },
-            "time": "2026-11-27T15:02:05+00:00"
+            "time": "2026-12-01T08:21:50+00:00",
+            "published-time": "2026-12-01T08:22:02+00:00"
         },
         {
             "name": "qiick/laravel-settings",
-            "version": "dev-chore/release-v0.1.0-beta.2",
+            "version": "dev-develop",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-settings.git",
-                "reference": "5c63f6a4312423a2b6eec5273f34b82338cf4ddf"
+                "reference": "1156a343a6246dd62eef438a9e173fe448ef580d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-settings/zipball/5c63f6a4312423a2b6eec5273f34b82338cf4ddf",
-                "reference": "5c63f6a4312423a2b6eec5273f34b82338cf4ddf",
+                "url": "https://api.github.com/repos/qiick-io/laravel-settings/zipball/1156a343a6246dd62eef438a9e173fe448ef580d",
+                "reference": "1156a343a6246dd62eef438a9e173fe448ef580d",
                 "shasum": ""
             },
             "require": {
@@ -4980,6 +5011,7 @@
                 "pestphp/pest-plugin-mutate": "^4.0",
                 "phpstan/phpstan": "^2.1"
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -5015,7 +5047,8 @@
                 "issues": "https://github.com/qiick-io/laravel-settings/issues",
                 "source": "https://github.com/qiick-io/laravel-settings"
             },
-            "time": "2026-11-28T08:28:44+00:00"
+            "time": "2026-11-30T09:19:45+00:00",
+            "published-time": "2026-11-30T09:19:49+00:00"
         },
         {
             "name": "ramsey/collection",
@@ -14519,32 +14552,50 @@
     ],
     "aliases": [
         {
+            "package": "qiick/laravel-access",
+            "version": "dev-develop",
+            "alias": "0.1.0-beta.4",
+            "alias_normalized": "0.1.0.0-beta4"
+        },
+        {
+            "package": "qiick/laravel-api-keys",
+            "version": "dev-develop",
+            "alias": "0.3.0-beta.5",
+            "alias_normalized": "0.3.0.0-beta5"
+        },
+        {
             "package": "qiick/laravel-audit",
-            "version": "dev-chore/release-v0.1.0-beta.2",
-            "alias": "0.1.0-beta.2",
-            "alias_normalized": "0.1.0.0-beta2"
+            "version": "dev-develop",
+            "alias": "0.1.0-beta.3",
+            "alias_normalized": "0.1.0.0-beta3"
         },
         {
             "package": "qiick/laravel-http-basics",
             "version": "dev-develop",
-            "alias": "1.0.0-beta.2",
-            "alias_normalized": "1.0.0.0-beta2"
+            "alias": "1.0.0-beta.3",
+            "alias_normalized": "1.0.0.0-beta3"
+        },
+        {
+            "package": "qiick/laravel-oidc",
+            "version": "dev-develop",
+            "alias": "1.0.0-beta.10",
+            "alias_normalized": "1.0.0.0-beta10"
         },
         {
             "package": "qiick/laravel-settings",
-            "version": "dev-chore/release-v0.1.0-beta.2",
-            "alias": "0.1.0-beta.2",
-            "alias_normalized": "0.1.0.0-beta2"
+            "version": "dev-develop",
+            "alias": "0.1.0-beta.3",
+            "alias_normalized": "0.1.0.0-beta3"
         }
     ],
     "minimum-stability": "stable",
     "stability-flags": {
         "qiick/excubia-core": 10,
-        "qiick/laravel-access": 10,
-        "qiick/laravel-api-keys": 10,
+        "qiick/laravel-access": 20,
+        "qiick/laravel-api-keys": 20,
         "qiick/laravel-audit": 20,
         "qiick/laravel-http-basics": 20,
-        "qiick/laravel-oidc": 10,
+        "qiick/laravel-oidc": 20,
         "qiick/laravel-outbound": 10,
         "qiick/laravel-settings": 20
     },
@@ -14554,5 +14605,5 @@
         "php": "^8.4"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

@@ -8,7 +8,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use Qiick\HttpBasics\Contracts\SupportedLocales;
+use Qiick\HttpBasics\Contracts\SupportedLocalesContract;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -76,7 +76,7 @@ final class ErrorPageResponse
         } elseif (! $request->hasSession()) {
             // An unmatched URL bypasses web middleware. The locale cookie needs no session or database.
             $cookieLocale = $request->cookie('locale');
-            $locale = is_string($cookieLocale) && in_array($cookieLocale, app(SupportedLocales::class)->all(), true)
+            $locale = is_string($cookieLocale) && in_array($cookieLocale, app(SupportedLocalesContract::class)->all(), true)
                 ? $cookieLocale
                 : app()->getLocale();
             app()->setLocale($locale);

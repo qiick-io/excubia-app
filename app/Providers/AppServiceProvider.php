@@ -60,27 +60,27 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
-use Qiick\Access\Contracts\ActiveUsers;
-use Qiick\Access\Contracts\AuthorizationResponder;
-use Qiick\Access\Contracts\RoleCatalog;
-use Qiick\Access\Contracts\TwoFactorPolicy;
-use Qiick\Access\Contracts\TwoFactorResponder;
+use Qiick\Access\Contracts\ActiveUsersContract;
+use Qiick\Access\Contracts\AuthorizationResponderContract;
+use Qiick\Access\Contracts\RoleCatalogContract;
+use Qiick\Access\Contracts\TwoFactorPolicyContract;
+use Qiick\Access\Contracts\TwoFactorResponderContract;
 use Qiick\ApiKeys\ApiKeyAuthenticator;
 use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
-use Qiick\ApiKeys\Contracts\ApiKeyRepository;
-use Qiick\ApiKeys\Contracts\AttemptLimiter;
-use Qiick\ApiKeys\Contracts\Clock;
-use Qiick\ApiKeys\Contracts\ExpiryRecipientResolver;
-use Qiick\ApiKeys\Contracts\KeyAuthorizer;
-use Qiick\ApiKeys\Contracts\ScopeVocabulary;
+use Qiick\ApiKeys\Contracts\ApiKeyRepositoryContract;
+use Qiick\ApiKeys\Contracts\AttemptLimiterContract;
+use Qiick\ApiKeys\Contracts\ClockContract;
+use Qiick\ApiKeys\Contracts\ExpiryRecipientResolverContract;
+use Qiick\ApiKeys\Contracts\KeyAuthorizerContract;
+use Qiick\ApiKeys\Contracts\ScopeVocabularyContract;
 use Qiick\ApiKeys\FailedAttemptLimiter;
 use Qiick\ApiKeys\IpAllowlist;
 use Qiick\ApiKeys\TokenCodec;
 use Qiick\ApiKeys\UsageRecorder;
 use Qiick\Excubia\Contracts\HttpClientContract;
 use Qiick\Excubia\Services\SymfonyHttpClientService;
-use Qiick\HttpBasics\Contracts\DefaultLocaleResolver;
-use Qiick\HttpBasics\Contracts\SupportedLocales;
+use Qiick\HttpBasics\Contracts\DefaultLocaleResolverContract;
+use Qiick\HttpBasics\Contracts\SupportedLocalesContract;
 use Qiick\Oidc\Contracts\BreakGlassPolicyContract;
 use Qiick\Oidc\Contracts\ProviderConfigurationRepositoryContract;
 use Qiick\Oidc\Contracts\SecondFactorChallengeContract;
@@ -90,7 +90,7 @@ use Qiick\Oidc\Services\UserLinkingService;
 use Qiick\Outbound\Events\WebhookDeliveredEvent;
 use Qiick\Outbound\Events\WebhookDeliveryFailedEvent;
 use Qiick\Outbound\Models\WebhookDelivery;
-use Qiick\Settings\SettingsSchema;
+use Qiick\Settings\Contracts\SettingsSchemaContract;
 use RuntimeException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -105,7 +105,7 @@ class AppServiceProvider extends ServiceProvider
         // Scoped, not a singleton: it reads through qiick/laravel-settings, whose memo lives for
         // one request or job, so a queue worker never keeps a stale value.
         $this->app->scoped(SettingsRepositoryService::class);
-        $this->app->tag([ExcubiaSettingsSchema::class], SettingsSchema::class);
+        $this->app->tag([ExcubiaSettingsSchema::class], SettingsSchemaContract::class);
         $this->app->extend(
             UncompromisedVerifier::class,
             fn (): PwnedPasswordVerifierService => $this->app->make(PwnedPasswordVerifierService::class),
@@ -152,8 +152,8 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerHttpBasicsBindings(): void
     {
-        $this->app->bind(SupportedLocales::class, LocalePreferencesService::class);
-        $this->app->bind(DefaultLocaleResolver::class, LocalePreferencesService::class);
+        $this->app->bind(SupportedLocalesContract::class, LocalePreferencesService::class);
+        $this->app->bind(DefaultLocaleResolverContract::class, LocalePreferencesService::class);
     }
 
     /**
@@ -162,11 +162,11 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerAccessBindings(): void
     {
-        $this->app->bind(RoleCatalog::class, AccessResponderService::class);
-        $this->app->bind(ActiveUsers::class, ActiveUsersService::class);
-        $this->app->bind(AuthorizationResponder::class, AccessResponderService::class);
-        $this->app->bind(TwoFactorPolicy::class, TwoFactorRequirementService::class);
-        $this->app->bind(TwoFactorResponder::class, TwoFactorRequirementService::class);
+        $this->app->bind(RoleCatalogContract::class, AccessResponderService::class);
+        $this->app->bind(ActiveUsersContract::class, ActiveUsersService::class);
+        $this->app->bind(AuthorizationResponderContract::class, AccessResponderService::class);
+        $this->app->bind(TwoFactorPolicyContract::class, TwoFactorRequirementService::class);
+        $this->app->bind(TwoFactorResponderContract::class, TwoFactorRequirementService::class);
     }
 
     /**
@@ -177,22 +177,22 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerApiKeyBindings(): void
     {
-        $this->app->bind(ApiKeyRepository::class, ApiKeyRepositoryService::class);
-        $this->app->bind(KeyAuthorizer::class, ApiKeyAuthorizerService::class);
-        $this->app->bind(ScopeVocabulary::class, ApiKeyAuthorizerService::class);
-        $this->app->bind(ExpiryRecipientResolver::class, ApiKeyExpiryRecipientService::class);
+        $this->app->bind(ApiKeyRepositoryContract::class, ApiKeyRepositoryService::class);
+        $this->app->bind(KeyAuthorizerContract::class, ApiKeyAuthorizerService::class);
+        $this->app->bind(ScopeVocabularyContract::class, ApiKeyAuthorizerService::class);
+        $this->app->bind(ExpiryRecipientResolverContract::class, ApiKeyExpiryRecipientService::class);
         // Used only by the user erasure (ErasureOrchestratorService), never by authentication.
         $this->app->bind(ApiKeyErasureRepositoryContract::class, ApiKeyErasureRepositoryService::class);
 
         $this->app->bind(ApiKeyAuthenticator::class, fn (Application $app): ApiKeyAuthenticator => new ApiKeyAuthenticator(
             codec: $app->make(TokenCodec::class),
-            repository: $app->make(ApiKeyRepository::class),
-            authorizer: $app->make(KeyAuthorizer::class),
-            vocabulary: $app->make(ScopeVocabulary::class),
+            repository: $app->make(ApiKeyRepositoryContract::class),
+            authorizer: $app->make(KeyAuthorizerContract::class),
+            vocabulary: $app->make(ScopeVocabularyContract::class),
             ipAllowlist: new IpAllowlist,
             usageRecorder: new UsageRecorder,
-            clock: $app->make(Clock::class),
-            attemptLimiter: $app->make(AttemptLimiter::class),
+            clock: $app->make(ClockContract::class),
+            attemptLimiter: $app->make(AttemptLimiterContract::class),
             failedAttemptLimiter: $app->make(FailedAttemptLimiter::class),
             usageThrottleSeconds: config()->integer('api-keys.usage_throttle_seconds', 60),
             bypassThrottleOnIpChange: config()->boolean('api-keys.usage_bypass_throttle_on_ip_change', true),

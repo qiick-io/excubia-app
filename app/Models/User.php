@@ -22,7 +22,7 @@ use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Qiick\Access\Principals\PrincipalDirectory;
-use Qiick\Audit\Concerns\LogsActivity;
+use Qiick\Audit\Concerns\LogsActivityTrait;
 use Qiick\Oidc\Models\UserIdentity;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -57,7 +57,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, HasUuids, LogsActivity, Notifiable, PasskeyAuthenticatable, SoftDeletes, TwoFactorAuthenticatable;
+    use HasFactory, HasRoles, HasUuids, LogsActivityTrait, Notifiable, PasskeyAuthenticatable, SoftDeletes, TwoFactorAuthenticatable;
 
     /**
      * The full name travels with the user to the pages (avatar, menus).

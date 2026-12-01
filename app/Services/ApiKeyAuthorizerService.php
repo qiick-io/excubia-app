@@ -9,9 +9,9 @@ use App\Models\ApiKey;
 use App\Models\User;
 use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\ApiKeys\AuthorizationDecision;
-use Qiick\ApiKeys\Contracts\ApiKeyRecord;
-use Qiick\ApiKeys\Contracts\KeyAuthorizer;
-use Qiick\ApiKeys\Contracts\ScopeVocabulary;
+use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
+use Qiick\ApiKeys\Contracts\KeyAuthorizerContract;
+use Qiick\ApiKeys\Contracts\ScopeVocabularyContract;
 use Qiick\ApiKeys\KeyContext;
 use Qiick\ApiKeys\ResourceRestrictions;
 use Qiick\ApiKeys\Scope;
@@ -26,11 +26,11 @@ use Qiick\ApiKeys\ScopeSet;
  * Also the scope vocabulary: the values of {@see ApiKeyScopeEnum}. Excubia stores no resource
  * restrictions, so a key that carries some is refused rather than trusted (fail closed).
  */
-class ApiKeyAuthorizerService implements KeyAuthorizer, ScopeVocabulary
+class ApiKeyAuthorizerService implements KeyAuthorizerContract, ScopeVocabularyContract
 {
     public function __construct(private readonly PrincipalDirectory $principals) {}
 
-    public function authorizeActor(ApiKeyRecord $record, KeyContext $context): AuthorizationDecision
+    public function authorizeActor(ApiKeyRecordContract $record, KeyContext $context): AuthorizationDecision
     {
         if (! $record instanceof ApiKey) {
             return AuthorizationDecision::deny('The API key is not valid.');
@@ -56,7 +56,7 @@ class ApiKeyAuthorizerService implements KeyAuthorizer, ScopeVocabulary
     /**
      * The required scope was already checked against the narrowed set: nothing more to decide.
      */
-    public function authorizeScopes(ApiKeyRecord $record, ScopeSet $granted, ?Scope $required, KeyContext $context): AuthorizationDecision
+    public function authorizeScopes(ApiKeyRecordContract $record, ScopeSet $granted, ?Scope $required, KeyContext $context): AuthorizationDecision
     {
         return AuthorizationDecision::allow();
     }
@@ -65,7 +65,7 @@ class ApiKeyAuthorizerService implements KeyAuthorizer, ScopeVocabulary
      * @param  list<string>  $knownScopes
      * @return list<string>
      */
-    public function scopesCreatorMayGrant(ApiKeyRecord $record, array $knownScopes, KeyContext $context): array
+    public function scopesCreatorMayGrant(ApiKeyRecordContract $record, array $knownScopes, KeyContext $context): array
     {
         $owner = $record instanceof ApiKey ? $record->owner : null;
 
@@ -86,12 +86,12 @@ class ApiKeyAuthorizerService implements KeyAuthorizer, ScopeVocabulary
      *
      * @return list<never>
      */
-    public function rateLimit(ApiKeyRecord $record, KeyContext $context): array
+    public function rateLimit(ApiKeyRecordContract $record, KeyContext $context): array
     {
         return [];
     }
 
-    public function authorizeResources(ApiKeyRecord $record, ResourceRestrictions $resources, KeyContext $context): AuthorizationDecision
+    public function authorizeResources(ApiKeyRecordContract $record, ResourceRestrictions $resources, KeyContext $context): AuthorizationDecision
     {
         return AuthorizationDecision::deny('Excubia keys carry no resource restrictions.');
     }

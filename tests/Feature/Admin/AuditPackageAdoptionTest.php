@@ -39,7 +39,7 @@ it('attributes a row written under an API key to the key, whatever the caller pa
 
     $row = Activity::query()->where('description', 'written under a key')->sole();
 
-    expect($row->properties['api_key_id'])->toBe($apiKey->uuid)
+    expect($row->properties['api_key_id'])->toBe($apiKey->public_id)
         ->and($row->properties['api_key_prefix'])->toBe($apiKey->key_prefix)
         ->and($row->properties['api_key_created_by'])->toBe($owner->public_id)
         ->and($row->properties['actor_kind'])->toBe('api_key')

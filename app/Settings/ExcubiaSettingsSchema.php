@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Settings;
 
 use App\Services\SettingsRepositoryService;
+use Qiick\Settings\Contracts\SettingsSchemaContract;
 use Qiick\Settings\Definition;
-use Qiick\Settings\SettingsSchema;
 
 /**
  * Every Excubia setting declared for qiick/laravel-settings: instance scope, group `app`, the
@@ -15,7 +15,7 @@ use Qiick\Settings\SettingsSchema;
  *
  * Defaults are closures because several read config or the environment at the time of the read.
  */
-final class ExcubiaSettingsSchema implements SettingsSchema
+final class ExcubiaSettingsSchema implements SettingsSchemaContract
 {
     /**
      * @return list<Definition>

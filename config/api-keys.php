@@ -14,17 +14,17 @@ return [
     'product_prefix' => 'exc',
 
     // Hours the previous secret keeps working after a rotation (0 ends it at once, at most 168).
-    'rotation_grace_hours' => (int) env('API_KEYS_ROTATION_GRACE_HOURS', 24),
+    'rotation_grace_hours' => env('API_KEYS_ROTATION_GRACE_HOURS', 24),
 
     // Requests per minute for a key without its own `rate_limit_per_minute`.
-    'default_rate_limit_per_minute' => (int) env('API_KEYS_DEFAULT_RATE_LIMIT_PER_MINUTE', 60),
+    'default_rate_limit_per_minute' => env('API_KEYS_DEFAULT_RATE_LIMIT_PER_MINUTE', 60),
 
     // Failed guesses per minute from one client IP (/32, IPv6 /64) before every attempt answers 429.
     'failed_attempts_per_minute' => env('API_KEYS_FAILED_ATTEMPTS_PER_MINUTE', 20),
 
     'expiry' => [
         // Days before `expires_at` when the daily `api-keys:notify-expiring` warns, once per key.
-        'notice_days' => (int) env('API_KEYS_EXPIRY_NOTICE_DAYS', 7),
+        'notice_days' => env('API_KEYS_EXPIRY_NOTICE_DAYS', 7),
         // Excubia's translated mail and bell notification.
         'notification' => ApiKeyExpiringNotification::class,
     ],

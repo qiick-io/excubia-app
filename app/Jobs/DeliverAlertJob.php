@@ -19,7 +19,7 @@ use Qiick\Outbound\Http\OutboundHttpException;
 use Qiick\Outbound\Http\OutboundRequest;
 use Qiick\Outbound\Http\PinnedHttpClient;
 use Qiick\Outbound\Ssrf\RemoteUrlGuard;
-use Qiick\Outbound\Ssrf\UnsafeUrl;
+use Qiick\Outbound\Ssrf\UnsafeUrlException;
 use RuntimeException;
 use Throwable;
 
@@ -143,7 +143,7 @@ class DeliverAlertJob implements ShouldQueue
                 ),
                 default => $this->record($settings, false, 'Refused: the URL is missing, not HTTPS or points to a private address.'),
             };
-        } catch (UnsafeUrl $exception) {
+        } catch (UnsafeUrlException $exception) {
             $this->record($settings, false, 'Refused: '.$exception->reason());
         }
     }
@@ -246,7 +246,7 @@ class DeliverAlertJob implements ShouldQueue
     /**
      * Posts a raw JSON body to a Slack or Telegram URL through the pinned client.
      *
-     * @throws UnsafeUrl
+     * @throws UnsafeUrlException
      * @throws RuntimeException
      */
     private function deliverRaw(
@@ -267,7 +267,7 @@ class DeliverAlertJob implements ShouldQueue
     /**
      * @param  array<string, string>  $headers
      *
-     * @throws UnsafeUrl
+     * @throws UnsafeUrlException
      * @throws RuntimeException
      */
     private function post(
@@ -291,7 +291,7 @@ class DeliverAlertJob implements ShouldQueue
             // Telegram bot token: never let it reach failed_jobs, the logs or Settings (#51).
             throw new RuntimeException("Alert delivery to {$this->channel} failed: ".class_basename($exception->getPrevious() ?? $exception));
         } catch (Throwable $exception) {
-            if ($exception instanceof UnsafeUrl || $exception instanceof RuntimeException) {
+            if ($exception instanceof UnsafeUrlException || $exception instanceof RuntimeException) {
                 throw $exception;
             }
 

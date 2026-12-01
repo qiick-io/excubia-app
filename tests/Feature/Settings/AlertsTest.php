@@ -25,9 +25,9 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
-use Qiick\Outbound\Contracts\HostResolver;
-use Qiick\Outbound\Delivery\DeliveryStatus;
+use Qiick\Outbound\Contracts\HostResolverContract;
 use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
+use Qiick\Outbound\Enums\WebhookDeliveryStatusEnum;
 use Qiick\Outbound\Http\PinnedHttpClient;
 use Qiick\Outbound\Models\WebhookDelivery;
 use Qiick\Outbound\Models\WebhookDeliveryAttempt;
@@ -35,7 +35,7 @@ use Qiick\Outbound\Models\WebhookEndpoint;
 use Qiick\Outbound\Ssrf\RemoteUrlGuard;
 use Qiick\Outbound\Testing\FakeHostResolver;
 use Qiick\Outbound\Webhooks\StandardWebhookSigner;
-use Qiick\Outbound\Webhooks\WebhookSecretResolver;
+use Qiick\Outbound\Webhooks\WebhookSecretResolverContract;
 
 /**
  * Alerts (#22): Settings → Integrations, the events a report raises, delivery to the signed
@@ -47,7 +47,7 @@ beforeEach(function () {
     Date::setTestNow('2026-11-05 12:00:00');
     // Save-time SSRF validation resolves hostnames; pin public answers for form tests.
     app()->instance(
-        HostResolver::class,
+        HostResolverContract::class,
         new FakeHostResolver([
             'hooks.example.com' => ['93.184.216.34'],
             'hooks.slack.com' => ['93.184.216.34'],
@@ -204,7 +204,7 @@ it('saves the integrations settings, keeps secrets write-only and validates them
     ])->assertSessionHasErrors(['webhook_url']);
 
     app()->instance(
-        HostResolver::class,
+        HostResolverContract::class,
         new FakeHostResolver(['hooks.slack.com' => ['10.0.0.8']]),
     );
     app()->forgetInstance(RemoteUrlGuard::class);
@@ -273,7 +273,7 @@ it('generates the webhook signing secret, shows it once and rotates it with a gr
         ->assertInertia(fn (Assert $page) => $page->hasFlash('issuedWebhookSecret.reason', 'rotated'));
 
     // The previous secret keeps signing during the rotation grace.
-    $signingSet = app(WebhookSecretResolver::class)->signingSetFor(WebhookEndpoint::query()->sole());
+    $signingSet = app(WebhookSecretResolverContract::class)->signingSetFor(WebhookEndpoint::query()->sole());
 
     expect($signingSet->secretPublicIds())->toHaveCount(2)
         ->and(Activity::query()->where('event', 'webhook_secret_rotated')->count())->toBe(1);
@@ -387,9 +387,9 @@ function runAlertWebhooks(): void
 it('signs webhook deliveries and records the outcome', function () {
     // An IP literal: the address check needs no DNS lookup in tests.
     configureAlertChannels(['webhook_url' => 'https://93.184.216.34/excubia']);
-    $secret = app(WebhookSecretResolver::class)->signingSetFor(WebhookEndpoint::query()->sole())->secrets();
+    $secret = app(WebhookSecretResolverContract::class)->signingSetFor(WebhookEndpoint::query()->sole())->secrets();
     $captured = null;
-    bindPinnedAlertClient(app(HostResolver::class), function (Request $request) use (&$captured) {
+    bindPinnedAlertClient(app(HostResolverContract::class), function (Request $request) use (&$captured) {
         $captured = $request;
 
         return Http::response('', 204);
@@ -415,13 +415,13 @@ it('signs webhook deliveries and records the outcome', function () {
     expect($body)->toHaveKeys(['type', 'timestamp', 'data'])
         ->and($body['type'])->toBe('finding.new')
         ->and($captured->header('Webhook-Signature')[0])->toBe($signed->headers['webhook-signature'])
-        ->and(WebhookDelivery::query()->sole()->status)->toBe(DeliveryStatus::Delivered)
+        ->and(WebhookDelivery::query()->sole()->status)->toBe(WebhookDeliveryStatusEnum::Delivered)
         ->and(WebhookEndpoint::query()->sole()->last_success_at)->not->toBeNull();
 });
 
 it('refuses deliveries to private addresses', function (string $url) {
     configureAlertChannels(['webhook_url' => $url]);
-    bindPinnedAlertClient(app(HostResolver::class), static fn () => Http::response('', 204));
+    bindPinnedAlertClient(app(HostResolverContract::class), static fn () => Http::response('', 204));
 
     app(AlertWebhookService::class)->send(['id' => (string) Str::uuid(), 'event' => 'ping']);
     runAlertWebhooks();
@@ -444,7 +444,7 @@ it('refuses deliveries to private addresses', function (string $url) {
 
 it('never quotes the delivery URL in a transport error, so channel secrets stay out of the records (#51)', function () {
     configureAlertChannels(['webhook_url' => 'https://93.184.216.34/hook?key=url-secret-value']);
-    bindPinnedAlertClient(app(HostResolver::class), static fn () => throw new ConnectionException('cURL error 28: timed out for https://93.184.216.34/hook?key=url-secret-value'));
+    bindPinnedAlertClient(app(HostResolverContract::class), static fn () => throw new ConnectionException('cURL error 28: timed out for https://93.184.216.34/hook?key=url-secret-value'));
 
     app(AlertWebhookService::class)->send(['id' => (string) Str::uuid(), 'event' => 'ping']);
     runAlertWebhooks();
@@ -513,7 +513,7 @@ it('escapes Slack mrkdwn control sequences in the alert text', function () {
     // #477: pushed report text could add `<!channel>` mentions and disguised links.
     configureAlertChannels();
     $captured = null;
-    bindPinnedAlertClient(app(HostResolver::class), function (Request $request) use (&$captured) {
+    bindPinnedAlertClient(app(HostResolverContract::class), function (Request $request) use (&$captured) {
         $captured = $request;
 
         return Http::response('ok', 200);
@@ -535,12 +535,12 @@ it('names the assignee as the subject of a webhook delivery, and erasing them ca
     $delivery = WebhookDelivery::query()->sole();
 
     expect($delivery->subject_public_id)->toBe($assignee->public_id)
-        ->and($delivery->status)->toBe(DeliveryStatus::Pending);
+        ->and($delivery->status)->toBe(WebhookDeliveryStatusEnum::Pending);
 
     app(DeleteUserAction::class)->execute($assignee);
     $delivery->refresh();
 
-    expect($delivery->status)->toBe(DeliveryStatus::Cancelled)
+    expect($delivery->status)->toBe(WebhookDeliveryStatusEnum::Cancelled)
         ->and($delivery->subject_public_id)->toBeNull()
         ->and($delivery->getRawOriginal('payload'))->toBeNull();
 });

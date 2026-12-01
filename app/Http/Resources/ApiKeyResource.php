@@ -26,7 +26,7 @@ class ApiKeyResource extends JsonResource
 
         return [
             'id' => $apiKey->id,
-            'uuid' => $apiKey->uuid,
+            'uuid' => $apiKey->public_id,
             'name' => $apiKey->name,
             'key_prefix' => $apiKey->key_prefix,
             'scopes' => $apiKey->scopes,

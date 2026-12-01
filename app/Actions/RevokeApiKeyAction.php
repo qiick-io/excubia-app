@@ -7,7 +7,7 @@ namespace App\Actions;
 use App\Enums\ActivityEventEnum;
 use App\Models\ApiKey;
 use App\Models\User;
-use Qiick\ApiKeys\RevocationReason;
+use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 
 /**
  * Revokes a personal API key (#315, #351): the next request with it is rejected immediately. The
@@ -23,15 +23,15 @@ final class RevokeApiKeyAction
 
         // The owner revokes from Settings; anyone else (an admin, a job) is recorded apart.
         $revokedReason = match (true) {
-            $actor === null => RevocationReason::System,
-            $actor->id === $apiKey->owner_id => RevocationReason::User,
-            default => RevocationReason::Admin,
+            $actor === null => ApiKeyRevocationReasonEnum::System,
+            $actor->id === $apiKey->owner_id => ApiKeyRevocationReasonEnum::User,
+            default => ApiKeyRevocationReasonEnum::Admin,
         };
 
         $apiKey->forceFill([
             'revoked_at' => now(),
             'revoked_by' => $actor?->id,
-            'revoked_reason' => $revokedReason->value,
+            'revocation_reason' => $revokedReason->value,
             'previous_key_hash' => null,
             'previous_key_valid_until' => null,
         ])->saveQuietly();

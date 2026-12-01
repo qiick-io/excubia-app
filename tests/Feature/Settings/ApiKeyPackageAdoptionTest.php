@@ -21,11 +21,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-use Qiick\ApiKeys\Contracts\ApiKeyRepository;
-use Qiick\ApiKeys\Contracts\LifetimePolicy;
-use Qiick\ApiKeys\Contracts\ScopeVocabulary;
-use Qiick\ApiKeys\CredentialKind;
-use Qiick\ApiKeys\RevocationReason;
+use Qiick\ApiKeys\Contracts\ApiKeyRepositoryContract;
+use Qiick\ApiKeys\Contracts\LifetimePolicyContract;
+use Qiick\ApiKeys\Contracts\ScopeVocabularyContract;
+use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
+use Qiick\ApiKeys\Enums\CredentialKindEnum;
 use Qiick\ApiKeys\RotationService;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -164,7 +164,7 @@ it('records who revoked a key and why', function () {
     $apiKey->refresh();
 
     expect($apiKey->revoked_by)->toBe($owner->id)
-        ->and($apiKey->revoked_reason)->toBe('user');
+        ->and($apiKey->revocation_reason)->toBe('user');
 });
 
 it('records a revocation by someone other than the owner, and by the system', function () {
@@ -177,15 +177,15 @@ it('records a revocation by someone other than the owner, and by the system', fu
     app(RevokeApiKeyAction::class)->execute($bySystem);
     app(RevokeApiKeyAction::class)->execute($bySystem->fresh(), $admin);
 
-    expect($byAdmin->fresh()->revoked_reason)->toBe('admin')
+    expect($byAdmin->fresh()->revocation_reason)->toBe('admin')
         ->and($byAdmin->fresh()->revoked_by)->toBe($admin->id)
-        ->and($bySystem->fresh()->revoked_reason)->toBe('system')
+        ->and($bySystem->fresh()->revocation_reason)->toBe('system')
         ->and($bySystem->fresh()->revoked_by)->toBeNull();
 });
 
 it('refuses with 409 a rotation the lifetime policy forbids', function () {
     config(['api-keys.max_lifetime_days' => 30]);
-    app()->forgetInstance(LifetimePolicy::class);
+    app()->forgetInstance(LifetimePolicyContract::class);
     app()->forgetInstance(RotationService::class);
     $owner = adoptedKeyOwner();
     $apiKey = ApiKey::factory()->for($owner, 'owner')->create(['expires_at' => now()->addDays(90)]);
@@ -198,18 +198,18 @@ it('exposes the key row through the package record contract without its hashes',
     $apiKey = ApiKey::factory()->create([
         'description' => 'CI pipeline',
         'metadata' => ['labels' => ['ci']],
-        'revoked_reason' => 'exposure',
+        'revocation_reason' => 'exposure',
         'exposure_source' => 'manual',
     ]);
     $record = ApiKey::query()->findOrFail($apiKey->id);
 
     expect($record->id())->toBe($apiKey->id)
-        ->and($record->publicId())->toBe($apiKey->uuid)
+        ->and($record->publicId())->toBe($apiKey->public_id)
         ->and($record->description())->toBe('CI pipeline')
         ->and($record->metadata())->toBe(['labels' => ['ci']])
         ->and($record->oauthClientId())->toBeNull()
-        ->and($record->credentialKind())->toBe(CredentialKind::ApiKey)
-        ->and($record->revokedReason())->toBe(RevocationReason::Exposure)
+        ->and($record->credentialKind())->toBe(CredentialKindEnum::ApiKey)
+        ->and($record->revocationReason())->toBe(ApiKeyRevocationReasonEnum::Exposure)
         ->and($record->revokedByIdentifier())->toBeNull()
         ->and($record->revocationNote())->toBeNull()
         ->and($record->exposedAt())->toBeNull()
@@ -227,21 +227,21 @@ it('exposes the key row through the package record contract without its hashes',
 
     $record->forceFill(['credential_kind' => 'unknown']);
 
-    expect($record->credentialKind())->toBe(CredentialKind::OauthGrant);
+    expect($record->credentialKind())->toBe(CredentialKindEnum::OauthGrant);
 });
 
 it('finds a key by its public id and never reports legacy keys', function () {
     $apiKey = ApiKey::factory()->create();
-    $repository = app(ApiKeyRepository::class);
+    $repository = app(ApiKeyRepositoryContract::class);
 
-    expect($repository->findByPublicId($apiKey->uuid)?->is($apiKey))->toBeTrue()
+    expect($repository->findByPublicId($apiKey->public_id)?->is($apiKey))->toBeTrue()
         ->and($repository->findByPublicId((string) Str::uuid()))->toBeNull()
         ->and($repository->findActiveLegacy())->toBe([]);
 });
 
 it('releases a claimed expiry notice so the next run can claim it again', function () {
     $apiKey = ApiKey::factory()->create(['expires_at' => now()->addDays(3)]);
-    $repository = app(ApiKeyRepository::class);
+    $repository = app(ApiKeyRepositoryContract::class);
     $now = now()->toDateTimeImmutable();
 
     expect($repository->claimExpiryNotice($apiKey, $now, 900, 'token'))->toBeTrue();
@@ -254,7 +254,7 @@ it('releases a claimed expiry notice so the next run can claim it again', functi
 });
 
 it('lists the scope vocabulary from the scope enum', function () {
-    $vocabulary = app(ScopeVocabulary::class);
+    $vocabulary = app(ScopeVocabularyContract::class);
 
     expect($vocabulary->all())->toBe(['mcp:read', 'mcp:write'])
         ->and($vocabulary->contains('mcp:read'))->toBeTrue()
@@ -342,7 +342,7 @@ it('keeps the first use unstamped when its audit entry cannot be written, so the
     $firstUse = Activity::query()->where('event', 'api_key_first_used')->sole();
 
     expect($apiKey->fresh()->last_used_at)->not->toBeNull()
-        ->and($firstUse->properties['api_key_id'])->toBe($apiKey->uuid);
+        ->and($firstUse->properties['api_key_id'])->toBe($apiKey->public_id);
 });
 
 it('rethrows first-use audit failures without QueryException bindings that hold the request IP', function () {
@@ -385,7 +385,7 @@ it('rethrows usage stamp UPDATE failures without QueryException bindings that ho
     });
 
     try {
-        app(ApiKeyRepository::class)->recordUsage(
+        app(ApiKeyRepositoryContract::class)->recordUsage(
             $apiKey,
             $requestIp,
             null,
@@ -401,7 +401,7 @@ it('rethrows usage stamp UPDATE failures without QueryException bindings that ho
 
 it('logs a first use once even when two requests both saw the key unused', function () {
     $apiKey = ApiKey::factory()->create();
-    $repository = app(ApiKeyRepository::class);
+    $repository = app(ApiKeyRepositoryContract::class);
     $usedAt = now()->toDateTimeImmutable();
 
     // Both requests read last_used_at = null before either stamped it.
@@ -418,9 +418,9 @@ it('gives keys a UUIDv7 public id and puts it, not the row id, in the expiry bel
     $factoryKey = ApiKey::factory()->create();
     $bell = (new ApiKeyExpiringNotification($apiKey, new DateTimeImmutable('2026-12-01T09:00:00+00:00')))->toArray($owner);
 
-    expect(Str::isUuid($apiKey->uuid, 7))->toBeTrue()
-        ->and(Str::isUuid($factoryKey->uuid, 7))->toBeTrue()
-        ->and($bell['api_key_id'])->toBe($apiKey->uuid);
+    expect(Str::isUuid($apiKey->public_id, 7))->toBeTrue()
+        ->and(Str::isUuid($factoryKey->public_id, 7))->toBeTrue()
+        ->and($bell['api_key_id'])->toBe($apiKey->public_id);
 });
 
 it('writes the first-use entry inside the stamp transaction even when activity is buffered', function () {
