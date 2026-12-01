@@ -640,6 +640,11 @@
                 "search_unit": "Sucheinheit"
             }
         },
+        "exportData": {
+            "title": "Ihre Daten exportieren",
+            "description": "Laden Sie alles, was Excubia über Sie speichert, als JSON-Datei herunter. Sie werden nach Ihrem Passwort gefragt.",
+            "button": "Meine Daten exportieren"
+        },
         "deleteAccount": {
             "title": "Konto löschen",
             "description": "Ihr Konto und alle zugehörigen Ressourcen löschen",
@@ -759,6 +764,7 @@
             "api_key_first_used": "API-Schlüssel erstmals verwendet",
             "browser_sessions_revoked": "Browser-Sitzungen beendet",
             "erasure_completed": "Benutzer gelöscht",
+            "personal_data_exported": "Personenbezogene Daten exportiert",
             "collection_permissions_synced": "Collection-Berechtigungen synchronisiert",
             "file_permissions_synced": "Datei-Berechtigungen synchronisiert",
             "status_changed": "Status geändert",

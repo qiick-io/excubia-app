@@ -67,6 +67,7 @@ use Qiick\Access\Contracts\TwoFactorPolicyContract;
 use Qiick\Access\Contracts\TwoFactorResponderContract;
 use Qiick\ApiKeys\ApiKeyAuthenticator;
 use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
+use Qiick\ApiKeys\Contracts\ApiKeyExportRepositoryContract;
 use Qiick\ApiKeys\Contracts\ApiKeyRepositoryContract;
 use Qiick\ApiKeys\Contracts\AttemptLimiterContract;
 use Qiick\ApiKeys\Contracts\ClockContract;
@@ -183,6 +184,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(ExpiryRecipientResolverContract::class, ApiKeyExpiryRecipientService::class);
         // Used only by the user erasure (ErasureOrchestratorService), never by authentication.
         $this->app->bind(ApiKeyErasureRepositoryContract::class, ApiKeyErasureRepositoryService::class);
+        // Used only by the personal data export (PersonalDataExportService).
+        $this->app->bind(ApiKeyExportRepositoryContract::class, ApiKeyErasureRepositoryService::class);
 
         $this->app->bind(ApiKeyAuthenticator::class, fn (Application $app): ApiKeyAuthenticator => new ApiKeyAuthenticator(
             codec: $app->make(TokenCodec::class),

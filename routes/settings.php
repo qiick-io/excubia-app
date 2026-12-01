@@ -13,6 +13,7 @@ use App\Http\Controllers\Settings\ConfirmBrowserSessionSsoController;
 use App\Http\Controllers\Settings\DismissBrowserSessionTerminationOfferController;
 use App\Http\Controllers\Settings\LocaleController;
 use App\Http\Controllers\Settings\PerformanceSettingsController;
+use App\Http\Controllers\Settings\PersonalDataExportController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\ProjectIntegrationsSettingsController;
 use App\Http\Controllers\Settings\ProjectLocalizationSettingsController;
@@ -41,6 +42,11 @@ Route::middleware(['auth'])->group(function () {
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    // The file holds everything Excubia knows about the person: password again, and few per hour.
+    Route::get('settings/profile/export', PersonalDataExportController::class)
+        ->middleware([RequirePassword::class, 'throttle:5,60'])
+        ->name('profile.export');
 
     Route::get('settings/security', [SecurityController::class, 'edit'])
         ->middleware(RequirePassword::class)

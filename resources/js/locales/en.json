@@ -640,6 +640,11 @@
                 "search_unit": "Search unit"
             }
         },
+        "exportData": {
+            "title": "Export your data",
+            "description": "Download everything Excubia stores about you as a JSON file. You will be asked for your password.",
+            "button": "Export my data"
+        },
         "deleteAccount": {
             "title": "Delete account",
             "description": "Delete your account and all of its resources",
@@ -759,6 +764,7 @@
             "api_key_first_used": "API key first used",
             "browser_sessions_revoked": "Browser sessions signed out",
             "erasure_completed": "User erased",
+            "personal_data_exported": "Personal data exported",
             "collection_permissions_synced": "Collection permissions synced",
             "file_permissions_synced": "File permissions synced",
             "status_changed": "Status changed",
