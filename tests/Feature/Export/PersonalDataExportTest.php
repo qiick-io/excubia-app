@@ -78,7 +78,11 @@ it('exports every package and Excubia\'s own stores in the F37 shape', function 
     $excubia = $document['packages']['excubia'];
     expect($excubia['users']['rows'][0])->toMatchArray(['basis' => 'provided', 'email' => 'export-me@example.test', 'first_name' => 'Exporta'])
         ->and($excubia['users']['rows'][1])->toMatchArray(['basis' => 'observed', 'last_login_ip' => '198.51.100.7'])
-        ->and($excubia['users']['rows'][2])->toBe(['basis' => 'provided', 'field' => 'password', 'value' => null, 'secret' => true])
+        ->and(array_slice($excubia['users']['rows'], 2))->toBe([
+            ['basis' => 'provided', 'field' => 'password', 'value' => null, 'secret' => true],
+            ['basis' => 'provided', 'field' => 'two_factor_secret', 'value' => null, 'secret' => true],
+            ['basis' => 'provided', 'field' => 'two_factor_recovery_codes', 'value' => null, 'secret' => true],
+        ])
         ->and($excubia['sessions']['rows'])->toHaveCount(1)
         ->and($excubia['password_reset_tokens']['rows'])->toHaveCount(1)
         ->and(json_encode($document['packages']['api-keys']))->toContain('Exporta laptop');
@@ -96,6 +100,8 @@ it('leaves out other people\'s data, secrets and internal digests', function () 
         $other->email, $other->public_id, 'Otherina', '203.0.113.99', '203.0.113.98', 'OTHER-SESSION',
         // Secrets and digests of the person.
         $user->getRawOriginal('password'), $user->getRawOriginal('two_factor_secret'), $user->getRawOriginal('two_factor_recovery_codes'),
+        // The plaintext behind the 2FA ciphertext: a decrypting regression would leak these.
+        'TOTPSECRETVALUE', 'RECOVERY-CODE-ONE',
         'REMEMBER-TOKEN-VALUE', 'SESSION-ID-VALUE', 'PAYLOAD', 'RESET-TOKEN-DIGEST', $apiKey->key_hash,
     ] as $forbidden) {
         expect($json)->not->toContain(trim(json_encode($forbidden, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), '"'));
@@ -203,4 +209,21 @@ it('exports Excubia\'s own records: the person\'s in full, the ones they acted o
         ->and($json)->not->toContain('Project secret detail')
         ->and($json)->not->toContain('Muted by')
         ->and($json)->not->toContain('CREDENTIAL');
+});
+
+it('fails closed: an exporter error yields no document and no audit entry', function () {
+    $user = exportSubject();
+    // The OIDC store fails mid-document, after the earlier packages were already read.
+    DB::connection()->beforeExecuting(function (string $query): void {
+        if (str_contains($query, 'user_identities')) {
+            throw new RuntimeException('OIDC store unreadable.');
+        }
+    });
+
+    $response = $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()])->get(route('profile.export'));
+
+    $response->assertServerError()->assertHeaderMissing('Content-Disposition');
+    expect(fn () => $this->artisan('excubia:export-personal-data', ['user' => $user->public_id])->run())
+        ->toThrow(RuntimeException::class, 'OIDC store unreadable.');
+    expect(Activity::query()->where('event', ActivityEventEnum::PersonalDataExported->value)->exists())->toBeFalse();
 });
