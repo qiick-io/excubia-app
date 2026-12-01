@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
+use App\Actions\SyncFindingLifecycleAction;
 use App\Enums\RoleEnum;
+use App\Enums\SeverityEnum;
 use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 
 /**
  * The command palette (#274): opened from the header or with ⌘K / Ctrl+K, it finds a project
@@ -115,3 +118,42 @@ it('keeps record results out of Recent and clears it on sign-out, so the next ac
         ->assertDontSeeIn('[role="dialog"]', 'release-managers')
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
+
+it('opens a found finding in its drawer, from a current report and from a legacy one without fingerprints', function (string $subject, bool $hasReportFingerprint, string $scheme) {
+    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $this->actingAs($admin);
+    $project = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
+    $finding = ['checkId' => 'composer-audit', 'severity' => 'high', 'status' => 'fail', 'subject' => $subject, 'message' => 'Known vulnerability', 'fixHint' => "composer update {$subject}"];
+    $report = $project->healthReports()->create([
+        'batch_id' => (string) Str::uuid(),
+        'received_at' => now(),
+        'generated_at' => now(),
+        'worst_severity' => SeverityEnum::High,
+        'high_count' => 1,
+        'report' => ['checks' => [[
+            'checkId' => 'composer-audit',
+            'name' => 'Composer audit',
+            'status' => 'fail',
+            // excubia-core 1.0 sends the fingerprint; older reports leave Excubia to compute it.
+            'findings' => [$hasReportFingerprint ? [...$finding, 'fingerprint' => hash('sha256', "core:{$subject}")] : $finding],
+        ]]],
+    ]);
+    $project->forceFill(['last_report_at' => now()])->save();
+    app(SyncFindingLifecycleAction::class)->execute($project, $report);
+
+    $path = route('dashboard', absolute: false);
+    $page = ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
+        ->keys('#main-content', 'ControlOrMeta+k')
+        ->type('[cmdk-input]', $subject)
+        ->wait(1)
+        ->keys('[cmdk-input]', 'Enter')
+        ->wait(1)
+        ->assertPathIs(route('projects.view', ['project' => 'shop', 'view' => 'findings'], false))
+        ->assertNoJavaScriptErrors();
+
+    // The finding's drawer is open: an open drawer's content holds the finding's subject.
+    expect($page->script("() => [...document.querySelectorAll('[data-slot=\"drawer-content\"][data-state=\"open\"]')].some((drawer) => drawer.textContent.includes('{$subject}'))"))->toBeTrue();
+})->with([
+    'current report' => ['acme/current-package', true],
+    'legacy report' => ['acme/legacy-package', false],
+])->with(['light', 'dark']);
