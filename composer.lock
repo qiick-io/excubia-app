@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "171f46cceeee2a3b8d673d6cc4eff630",
+    "content-hash": "29b44143f0ebdece6761cd10dc6c2362",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -4509,16 +4509,16 @@
         },
         {
             "name": "qiick/laravel-access",
-            "version": "dev-fix/102-nested-super-admin-guard",
+            "version": "dev-develop",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-access.git",
-                "reference": "c6e81ad27c6051e26e24f2f4e15f62bb8ade1c42"
+                "reference": "5c9bba38d56c8f0866f387a2d4b53a2b32ead72e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/c6e81ad27c6051e26e24f2f4e15f62bb8ade1c42",
-                "reference": "c6e81ad27c6051e26e24f2f4e15f62bb8ade1c42",
+                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/5c9bba38d56c8f0866f387a2d4b53a2b32ead72e",
+                "reference": "5c9bba38d56c8f0866f387a2d4b53a2b32ead72e",
                 "shasum": ""
             },
             "require": {
@@ -4539,6 +4539,7 @@
                 "pestphp/pest-plugin-mutate": "^4.0",
                 "phpstan/phpstan": "^2.1"
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -4576,8 +4577,8 @@
                 "issues": "https://github.com/qiick-io/laravel-access/issues",
                 "source": "https://github.com/qiick-io/laravel-access"
             },
-            "time": "2026-11-30T15:17:15+00:00",
-            "published-time": "2026-11-30T15:17:22+00:00"
+            "time": "2026-12-01T09:28:29+00:00",
+            "published-time": "2026-12-01T09:28:34+00:00"
         },
         {
             "name": "qiick/laravel-api-keys",
@@ -4813,16 +4814,16 @@
         },
         {
             "name": "qiick/laravel-oidc",
-            "version": "dev-fix/167-adopt-outbound-renames",
+            "version": "dev-develop",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-oidc.git",
-                "reference": "9364632b2fbef358f5b2158b8c977e74c57ff417"
+                "reference": "868c5b69a245d38ea515d3e1383bec8b38b48c80"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-oidc/zipball/9364632b2fbef358f5b2158b8c977e74c57ff417",
-                "reference": "9364632b2fbef358f5b2158b8c977e74c57ff417",
+                "url": "https://api.github.com/repos/qiick-io/laravel-oidc/zipball/868c5b69a245d38ea515d3e1383bec8b38b48c80",
+                "reference": "868c5b69a245d38ea515d3e1383bec8b38b48c80",
                 "shasum": ""
             },
             "require": {
@@ -4851,6 +4852,7 @@
                 "phpstan/phpstan": "^2.1.11",
                 "qiick/laravel-http-basics": "^1.0.0-beta.2"
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -4890,8 +4892,8 @@
                 "issues": "https://github.com/qiick-io/laravel-oidc/issues",
                 "source": "https://github.com/qiick-io/laravel-oidc"
             },
-            "time": "2026-11-30T15:00:39+00:00",
-            "published-time": "2026-11-30T15:00:47+00:00"
+            "time": "2026-12-01T09:00:27+00:00",
+            "published-time": "2026-12-01T09:00:33+00:00"
         },
         {
             "name": "qiick/laravel-outbound",
@@ -14551,7 +14553,7 @@
     "aliases": [
         {
             "package": "qiick/laravel-access",
-            "version": "dev-fix/102-nested-super-admin-guard",
+            "version": "dev-develop",
             "alias": "0.1.0-beta.4",
             "alias_normalized": "0.1.0.0-beta4"
         },
@@ -14575,7 +14577,7 @@
         },
         {
             "package": "qiick/laravel-oidc",
-            "version": "dev-fix/167-adopt-outbound-renames",
+            "version": "dev-develop",
             "alias": "1.0.0-beta.10",
             "alias_normalized": "1.0.0.0-beta10"
         },
