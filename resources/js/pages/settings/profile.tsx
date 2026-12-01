@@ -13,6 +13,7 @@ import type {
 import ProfileLocaleFields from '@/components/settings/profile-locale-fields';
 import { Button } from '@/components/ui/button';
 import DeleteUser from '@/components/delete-user';
+import ExportPersonalData from '@/components/export-personal-data';
 import Heading from '@/components/heading';
 import { ListPreferences } from '@/components/settings/list-preferences';
 import { SettingsFormActions } from '@/components/settings-form-actions';
@@ -328,6 +329,10 @@ export default function Profile({
                     <Separator />
 
                     <ListPreferences />
+
+                    <Separator />
+
+                    <ExportPersonalData />
 
                     <Separator />
 

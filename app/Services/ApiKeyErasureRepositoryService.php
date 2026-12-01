@@ -12,6 +12,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
+use Qiick\ApiKeys\Contracts\ApiKeyExportRepositoryContract;
 use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
 use SensitiveParameter;
@@ -27,8 +28,11 @@ use SensitiveParameter;
  * are RESTRICT, so audit links survive). `delete` removes them. Other people's keys lose the
  * person's attribution (`created_by`, `revoked_by`) and any identifier in their free text.
  * Query-builder writes only: no model event and no activity entry carries the old values.
+ *
+ * It also serves the read side for ApiKeysExporter (the personal data export): the same owner
+ * matching, read in one query, without writing.
  */
-class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract
+class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract, ApiKeyExportRepositoryContract
 {
     private const ERASED_TEXT = '[erased]';
 
@@ -157,6 +161,37 @@ class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract
         }
 
         return ['deleted' => 0, 'anonymised' => $ownedToChange + $anonymisedOthers, 'keyIdsByPublicId' => $keyIdsByPublicId];
+    }
+
+    /**
+     * Owned keys by their current owner only (a key UUID in the snapshot never makes a key the
+     * person's: it may have changed owner); other owners' keys the person created or revoked are
+     * attributed.
+     *
+     * @param  list<string>  $publicIds
+     * @return array{owned: list<array<string, mixed>>, attributed: list<array<string, mixed>>}
+     */
+    public function exportForUser(
+        #[SensitiveParameter] string $userId,
+        #[SensitiveParameter] string $userPublicId,
+        #[SensitiveParameter] array $publicIds,
+    ): array {
+        $keys = $this->connection()->table('api_keys')
+            ->where(fn (Builder $matching) => $matching
+                ->where('owner_id', $userId)
+                ->orWhereIn('owner_principal_id', $publicIds)
+                ->orWhere('created_by', $userId)
+                ->orWhere('revoked_by', $userId))
+            ->orderBy('id')
+            ->get();
+        $credentials = ['owned' => [], 'attributed' => []];
+
+        foreach ($keys as $key) {
+            $isOwned = (string) $key->owner_id === $userId || in_array((string) $key->owner_principal_id, $publicIds, true);
+            $credentials[$isOwned ? 'owned' : 'attributed'][] = (array) $key;
+        }
+
+        return $credentials;
     }
 
     /**
