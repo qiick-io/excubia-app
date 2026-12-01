@@ -39,16 +39,12 @@
         "users": {
             "title": "Nessun utente ancora",
             "description": "Invita i colleghi per gestire contenuti e impostazioni.",
-            "cta": "Crea il tuo primo utente",
-            "filteredTitle": "Nessun utente trovato",
-            "filteredDescription": "Prova un'altra ricerca o cancella i filtri per vedere tutti gli utenti."
+            "cta": "Crea il tuo primo utente"
         },
         "projects": {
             "title": "Nessun progetto ancora",
             "description": "Registra un progetto Laravel per iniziare a ricevere i suoi report.",
-            "cta": "Crea il tuo primo progetto",
-            "filteredTitle": "Nessun progetto trovato",
-            "filteredDescription": "Prova un'altra ricerca o cancella i filtri per vedere tutti i progetti."
+            "cta": "Crea il tuo primo progetto"
         }
     },
     "roles": {
@@ -1113,8 +1109,6 @@
         "searchFindings": "Cerca problemi…",
         "allSeverities": "Tutte le severità",
         "allChecks": "Tutti i controlli",
-        "noMatchingFindings": "Nessun problema corrisponde",
-        "noMatchingFindingsDescription": "Prova un'altra ricerca o cancella i filtri.",
         "noIssuesDescription": "L'ultimo report non ha problemi che avvisano o falliscono.",
         "installed": "Installata",
         "fixedIn": "Corretto in",
@@ -1550,8 +1544,6 @@
             "ignored": "Ignorate",
             "all": "Tutte"
         },
-        "noMatchTitle": "Nessuna eccezione corrisponde",
-        "noMatchDescription": "Prova un'altra ricerca o un altro stato.",
         "exception": "Eccezione",
         "context": "Dove",
         "environment": "Ambiente",
@@ -1579,9 +1571,7 @@
         "occurrences": "Occorrenze",
         "occurrencesDescription": "Occorrenze {{bucket}} {{during}}, contate all'ultima occorrenza di ogni invio.",
         "inRange": "Nell’intervallo",
-        "emptyRangeDescription": "Nessun gruppo di eccezioni visto {{during}}. Scegli un intervallo più lungo per vedere i gruppi più vecchi.",
         "occurrencesChartLabel": "Grafico a barre delle occorrenze {{bucket}}: {{count}} {{during}}.",
-        "emptyRangeTitle": "Nessuna eccezione in questo intervallo",
         "views": {
             "unresolved": "Non risolte",
             "mine": "Assegnate a me",
@@ -2270,8 +2260,6 @@
             "replacement": "Sostituisci con {{package}}",
             "emptyTitle": "Nessun pacchetto esposto",
             "emptyDescription": "Nessun ultimo report ha advisory note, pacchetti abbandonati o non aggiornati.",
-            "noMatchTitle": "Nessun pacchetto corrispondente",
-            "noMatchDescription": "Prova un altro nome di pacchetto o id advisory.",
             "dismissedTitle": "Problemi ignorati"
         },
         "eol": {
@@ -2645,6 +2633,9 @@
         "filterBy": "Filtra per…",
         "filters": "Filtri",
         "from": "Da",
+        "noResultsDescription": "Modifica o rimuovi i filtri e la ricerca.",
+        "noResultsTitle": "Nessun risultato per questi filtri",
+        "noResultsWidenRange": "Modifica o rimuovi i filtri e la ricerca, oppure allarga l'intervallo di tempo.",
         "pickDates": "Scegli le date",
         "remove": "Rimuovi filtro {{filter}}",
         "savedViews": "Viste salvate",

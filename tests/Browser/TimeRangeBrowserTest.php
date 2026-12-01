@@ -25,9 +25,10 @@ it('picks a custom range with times and clears it', function () {
     $page = visit(route('projects.view', [$project, 'runtime'], false))
         ->click('button[aria-label$=", Time range"]')
         ->click('button[aria-label$=", Custom range"]')
-        // Today twice: a one-day range, from 00:00 to now (the end is clamped).
-        ->click('.rdp-today button')
-        ->click('.rdp-today button')
+        // Today twice: a one-day range, from 00:00 to now (the end is clamped). Only in the month
+        // that owns today: with two months shown, on the 1st it is also an outside day of the first.
+        ->click('.rdp-today:not(.rdp-outside) button')
+        ->click('.rdp-today:not(.rdp-outside) button')
         ->fill('#date-range-picker-start-time', '00:00')
         ->click('Apply')
         ->assertQueryStringHas('from')

@@ -39,16 +39,12 @@
         "users": {
             "title": "Noch keine Benutzer",
             "description": "Lade Teammitglieder ein, damit sie Inhalte und Einstellungen verwalten können.",
-            "cta": "Ersten Benutzer erstellen",
-            "filteredTitle": "Keine Benutzer gefunden",
-            "filteredDescription": "Andere Suche versuchen oder Filter zurücksetzen, um alle Benutzer zu sehen."
+            "cta": "Ersten Benutzer erstellen"
         },
         "projects": {
             "title": "Noch keine Projekte",
             "description": "Registriere ein Laravel-Projekt, um seine Berichte zu empfangen.",
-            "cta": "Erstes Projekt erstellen",
-            "filteredTitle": "Keine Projekte gefunden",
-            "filteredDescription": "Andere Suche versuchen oder Filter zurücksetzen, um alle Projekte zu sehen."
+            "cta": "Erstes Projekt erstellen"
         }
     },
     "roles": {
@@ -1113,8 +1109,6 @@
         "searchFindings": "Befunde suchen…",
         "allSeverities": "Alle Schweregrade",
         "allChecks": "Alle Prüfungen",
-        "noMatchingFindings": "Keine passenden Befunde",
-        "noMatchingFindingsDescription": "Andere Suche versuchen oder Filter zurücksetzen.",
         "noIssuesDescription": "Der letzte Bericht hat keine Befunde mit Warnung oder Fehler.",
         "installed": "Installiert",
         "fixedIn": "Behoben in",
@@ -1550,8 +1544,6 @@
             "ignored": "Ignoriert",
             "all": "Alle"
         },
-        "noMatchTitle": "Keine passenden Exceptions",
-        "noMatchDescription": "Andere Suche oder anderen Status versuchen.",
         "exception": "Exception",
         "context": "Wo",
         "environment": "Umgebung",
@@ -1579,9 +1571,7 @@
         "occurrences": "Vorkommen",
         "occurrencesDescription": "Vorkommen {{bucket}} {{during}}, gezählt beim letzten Vorkommen jedes Pushs.",
         "inRange": "Im Zeitraum",
-        "emptyRangeDescription": "Keine Exception-Gruppe wurde {{during}} gesehen. Wähle einen längeren Zeitraum für ältere Gruppen.",
         "occurrencesChartLabel": "Balkendiagramm der Vorkommen {{bucket}}: {{count}} {{during}}.",
-        "emptyRangeTitle": "Keine Exceptions in diesem Zeitraum",
         "views": {
             "unresolved": "Ungelöst",
             "mine": "Mir zugewiesen",
@@ -2270,8 +2260,6 @@
             "replacement": "Ersetzen durch {{package}}",
             "emptyTitle": "Keine betroffenen Pakete",
             "emptyDescription": "Kein neuester Bericht enthält ein bekanntes Advisory, ein aufgegebenes oder veraltetes Paket.",
-            "noMatchTitle": "Keine passenden Pakete",
-            "noMatchDescription": "Versuche einen anderen Paketnamen oder eine andere Advisory-ID.",
             "dismissedTitle": "Ausgeblendete Befunde"
         },
         "eol": {
@@ -2645,6 +2633,9 @@
         "filterBy": "Filtern nach…",
         "filters": "Filter",
         "from": "Von",
+        "noResultsDescription": "Ändern oder entfernen Sie die Filter und die Suche.",
+        "noResultsTitle": "Keine Ergebnisse für diese Filter",
+        "noResultsWidenRange": "Ändern oder entfernen Sie die Filter und die Suche, oder erweitern Sie den Zeitraum.",
         "pickDates": "Daten wählen",
         "remove": "Filter {{filter}} entfernen",
         "savedViews": "Gespeicherte Ansichten",
