@@ -108,19 +108,20 @@ type IssuedApiKey = {
 };
 
 /**
- * The status filter of the API keys list: Active (revoked hidden) by default, Revoked or All.
- * Extracted into its own function so the page component stays under the per-function line
- * limit (#623).
+ * The trashed filter of the API keys list: Active (revoked hidden) by default, Trashed or All.
+ * Revoked keys count as trashed: they stay in the database but are hidden unless the filter
+ * asks for them. Extracted into its own function so the page component stays under the
+ * per-function line limit (#623).
  */
-function apiKeyStatusFilters({
+function apiKeyTrashedFilters({
     t,
 }: {
     t: ReturnType<typeof useTranslation>['t'];
 }): FilterDefinition[] {
     return [
         {
-            key: 'status',
-            label: t('settings.apiKeys.filters.status'),
+            key: 'trashed',
+            label: t('settings.apiKeys.filters.trashed'),
             type: 'select',
             defaultValue: 'active',
             options: [
@@ -129,8 +130,8 @@ function apiKeyStatusFilters({
                     label: t('settings.apiKeys.filters.active'),
                 },
                 {
-                    value: 'revoked',
-                    label: t('settings.apiKeys.filters.revoked'),
+                    value: 'trashed',
+                    label: t('settings.apiKeys.filters.trashed'),
                 },
                 { value: 'all', label: t('settings.apiKeys.filters.all') },
             ],
@@ -148,7 +149,7 @@ function ApiKeysList({
     apiKeys,
     search,
     setSearch,
-    statusFilters,
+    trashedFilters,
     filterValues,
     visitFilters,
     isFirstUse,
@@ -160,7 +161,7 @@ function ApiKeysList({
     apiKeys: Paginated<ApiKeyRow>;
     search: string;
     setSearch: (value: string) => void;
-    statusFilters: FilterDefinition[];
+    trashedFilters: FilterDefinition[];
     filterValues: FilterValues;
     visitFilters: (params: Record<string, string | null>) => void;
     isFirstUse: boolean;
@@ -177,11 +178,11 @@ function ApiKeysList({
                 searchPlaceholder={t(
                     'settings.apiKeys.filters.searchPlaceholder',
                 )}
-                filters={statusFilters}
+                filters={trashedFilters}
                 values={filterValues}
                 isDisabled={isFirstUse}
                 onValuesChange={(values) =>
-                    visitFilters(filterValuesToParams(statusFilters, values))
+                    visitFilters(filterValuesToParams(trashedFilters, values))
                 }
             />
             {isFirstUse ? (
@@ -202,8 +203,8 @@ function ApiKeysList({
                     onClearAll={() => {
                         setSearch('');
                         visitFilters(
-                            filterValuesToParams(statusFilters, {
-                                status: 'active',
+                            filterValuesToParams(trashedFilters, {
+                                trashed: 'active',
                             }),
                         );
                     }}
@@ -234,10 +235,10 @@ export default function ApiKeysSettingsPage({
     apiKeys: LaravelPaginated<ApiKeyRow> | Paginated<ApiKeyRow>;
     /** The scopes the signed-in user may grant (`ApiKeyScopeEnum::scopesCreatorMayGrant`). */
     scopes: string[];
-    /** Normalized list filters from the server (`status`, `search`, `totalKeys`). */
+    /** Normalized list filters from the server (`trashed`, `search`, `totalKeys`). */
     filters?: {
         search?: string;
-        status?: 'active' | 'revoked' | 'all';
+        trashed?: 'active' | 'trashed' | 'all';
         totalKeys?: number;
     };
 }) {
@@ -258,13 +259,13 @@ export default function ApiKeysSettingsPage({
     const hasGrantableScopes = scopes.length > 0;
 
     /** Default 'Active' hides revoked keys; only 'All' shows them again. */
-    const statusFilters = apiKeyStatusFilters({ t });
+    const trashedFilters = apiKeyTrashedFilters({ t });
 
     const filterValues: FilterValues = useMemo(
         () => ({
-            status: filters.status ?? 'active',
+            trashed: filters.trashed ?? 'active',
         }),
-        [filters.status],
+        [filters.trashed],
     );
 
     const visitFilters = useFilterBarVisit({ only: ['apiKeys'] });
@@ -415,7 +416,7 @@ export default function ApiKeysSettingsPage({
                         apiKeys={apiKeys}
                         search={search}
                         setSearch={setSearch}
-                        statusFilters={statusFilters}
+                        trashedFilters={trashedFilters}
                         filterValues={filterValues}
                         visitFilters={visitFilters}
                         isFirstUse={isFirstUse}

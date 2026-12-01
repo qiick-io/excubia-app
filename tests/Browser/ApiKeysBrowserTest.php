@@ -105,8 +105,8 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
         ->waitForText('API key revoked.')
         ->assertNoJavaScriptErrors();
 
-    // Revoked keys are hidden by default (Active filter): filter to Revoked to see the key.
-    visit(route('api-keys.index', ['status' => 'revoked'], false))
+    // Revoked keys are hidden by default (Active filter): filter to Trashed to see the key.
+    visit(route('api-keys.index', ['trashed' => 'trashed'], false))
         ->assertSeeIn('tbody tr:first-child', 'Revoked')
         ->assertNoJavaScriptErrors();
 

@@ -679,9 +679,8 @@
         "apiKeys": {
             "description": "Personal keys for AI clients such as Claude Code or Cursor. A key acts as you: it sees only what you see in Excubia, and stops working when you revoke it or your account is deactivated.",
             "filters": {
-                "status": "Status",
+                "trashed": "Trashed",
                 "active": "Active",
-                "revoked": "Revoked",
                 "all": "All",
                 "searchPlaceholder": "Search keys…"
             },

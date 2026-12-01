@@ -34,20 +34,20 @@ class ApiKeyController extends Controller
         /** @var User $user */
         $user = $request->user('web');
 
-        $status = $request->input('status', 'active');
-        if (! in_array($status, ['active', 'revoked', 'all'], true)) {
-            $status = 'active';
+        $trashed = $request->input('trashed', 'active');
+        if (! in_array($trashed, ['active', 'trashed', 'all'], true)) {
+            $trashed = 'active';
         }
 
         $query = ApiKey::query()->where('owner_id', $user->id)->latest('id');
 
         $request->applySearch($query, ['name', 'key_prefix']);
 
-        match ($status) {
-            'active' => $query->whereNull('revoked_at'),
-            'revoked' => $query->whereNotNull('revoked_at'),
-            default => null,
-        };
+        if ($trashed === 'trashed') {
+            $query->whereNotNull('revoked_at');
+        } elseif ($trashed === 'active') {
+            $query->whereNull('revoked_at');
+        }
 
         $totalKeys = $user->apiKeys()->count();
 
@@ -59,7 +59,7 @@ class ApiKeyController extends Controller
             ),
             'filters' => [
                 'search' => $request->search(),
-                'status' => $status,
+                'trashed' => $trashed,
                 'totalKeys' => $totalKeys,
             ],
         ]);
