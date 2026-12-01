@@ -7,10 +7,11 @@ import { useDateFormat } from '@/lib/date-format';
 import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
-import { FilterBar } from '@/components/admin/filter-bar';
+import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
 import { ProjectGroupFormDrawer } from '@/components/admin/project-group-form-drawer';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { NameSlugCell } from '@/components/admin/name-slug-cell';
+import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
@@ -41,6 +42,97 @@ function isGroupSortField(value: string): value is GroupSortField {
     return (GROUP_SORT_FIELDS as string[]).includes(value);
 }
 
+/**
+ * The table columns for the project groups list. Extracted into its own function so the page
+ * component stays under the per-function line limit (#615).
+ */
+function projectGroupColumns({
+    t,
+    dates,
+    setPendingDeleteGroup,
+}: {
+    t: ReturnType<typeof useTranslation>['t'];
+    dates: ReturnType<typeof useDateFormat>;
+    setPendingDeleteGroup: (group: AdminProjectGroupRow | null) => void;
+}): ColumnDef<AdminProjectGroupRow>[] {
+    return [
+        {
+            accessorKey: 'name',
+            enableSorting: true,
+            meta: { cellClassName: 'max-w-[16rem]' },
+            header: ({ column }) => (
+                <DataTableColumnHeader
+                    column={column}
+                    title={t('projectGroups.columns.name')}
+                />
+            ),
+            cell: ({ row }) => (
+                <NameSlugCell
+                    name={row.original.name}
+                    slug={row.original.slug}
+                />
+            ),
+        },
+        {
+            id: 'projects',
+            header: t('projectGroups.columns.projects'),
+            cell: ({ row }) => (
+                <div className="flex flex-wrap gap-1">
+                    {row.original.projects.map((project) => (
+                        <Badge key={project.id} variant="secondary">
+                            {project.name}
+                        </Badge>
+                    ))}
+                </div>
+            ),
+        },
+        {
+            // Sorting lives in the headers (app-ui#325): the date sort that the sort select used
+            // to offer stays reachable here.
+            accessorKey: 'created_at',
+            enableSorting: true,
+            meta: {
+                headerClassName: 'text-right',
+                cellClassName:
+                    'text-right text-xs text-muted-foreground tabular-nums',
+            },
+            header: ({ column }) => (
+                <DataTableColumnHeader
+                    column={column}
+                    title={t('projectGroups.columns.created')}
+                />
+            ),
+            cell: ({ row }) => <>{dates.date(row.original.created_at)}</>,
+        },
+        {
+            size: 72,
+            id: 'actions',
+            header: t('projectGroups.columns.actions'),
+            meta: {
+                headerClassName: 'w-[1%] text-right',
+                cellClassName: 'text-right',
+                isRowClickIgnored: true,
+            },
+            cell: ({ row }) =>
+                row.original.can_delete ? (
+                    <DataTableRowActions
+                        label={t('projectGroups.columns.actions')}
+                    >
+                        <HeaderIconButton
+                            type="button"
+                            size="icon-sm"
+                            className="text-destructive hover:text-destructive"
+                            label={t('common.delete')}
+                            onClick={() => setPendingDeleteGroup(row.original)}
+                        >
+                            <Trash2 className="size-3.5" />
+                        </HeaderIconButton>
+                    </DataTableRowActions>
+                ) : null,
+        },
+    ];
+}
+
 type Filters = {
     search?: string;
     sort?: GroupSortField;
@@ -66,6 +158,11 @@ export default function AdminProjectGroupsIndex({
 
     const { can } = useCan();
     const [search, setSearch] = useState(filters.search ?? '');
+    const isListEmpty = groups.data.length === 0;
+    // First use: no project group exists yet, so no control can change the empty result. The bar
+    // stays (it never disappears) and every control is aria-disabled above the onboarding empty
+    // state.
+    const isFirstUse = isListEmpty && search === '';
     const [sort, setSort] = useState<GroupSortField>(filters.sort ?? 'name');
     const [direction, setDirection] = useState<GroupSortDirection>(
         filters.direction ?? 'asc',
@@ -185,82 +282,7 @@ export default function AdminProjectGroupsIndex({
         visit({ sort: nextSort.id, direction: nextSort.direction });
     };
 
-    const columns: ColumnDef<AdminProjectGroupRow>[] = [
-        {
-            accessorKey: 'name',
-            enableSorting: true,
-            meta: { cellClassName: 'max-w-[16rem]' },
-            header: ({ column }) => (
-                <DataTableColumnHeader
-                    column={column}
-                    title={t('projectGroups.columns.name')}
-                />
-            ),
-            cell: ({ row }) => (
-                <NameSlugCell
-                    name={row.original.name}
-                    slug={row.original.slug}
-                />
-            ),
-        },
-        {
-            id: 'projects',
-            header: t('projectGroups.columns.projects'),
-            cell: ({ row }) => (
-                <div className="flex flex-wrap gap-1">
-                    {row.original.projects.map((project) => (
-                        <Badge key={project.id} variant="secondary">
-                            {project.name}
-                        </Badge>
-                    ))}
-                </div>
-            ),
-        },
-        {
-            // Sorting lives in the headers (app-ui#325): the date sort that the sort select used
-            // to offer stays reachable here.
-            accessorKey: 'created_at',
-            enableSorting: true,
-            meta: {
-                headerClassName: 'text-right',
-                cellClassName:
-                    'text-right text-xs text-muted-foreground tabular-nums',
-            },
-            header: ({ column }) => (
-                <DataTableColumnHeader
-                    column={column}
-                    title={t('projectGroups.columns.created')}
-                />
-            ),
-            cell: ({ row }) => <>{dates.date(row.original.created_at)}</>,
-        },
-        {
-            size: 72,
-            id: 'actions',
-            header: t('projectGroups.columns.actions'),
-            meta: {
-                headerClassName: 'w-[1%] text-right',
-                cellClassName: 'text-right',
-                isRowClickIgnored: true,
-            },
-            cell: ({ row }) =>
-                row.original.can_delete ? (
-                    <DataTableRowActions
-                        label={t('projectGroups.columns.actions')}
-                    >
-                        <HeaderIconButton
-                            type="button"
-                            size="icon-sm"
-                            className="text-destructive hover:text-destructive"
-                            label={t('common.delete')}
-                            onClick={() => setPendingDeleteGroup(row.original)}
-                        >
-                            <Trash2 className="size-3.5" />
-                        </HeaderIconButton>
-                    </DataTableRowActions>
-                ) : null,
-        },
-    ];
+    const columns = projectGroupColumns({ t, dates, setPendingDeleteGroup });
 
     return (
         <AppLayout
@@ -284,6 +306,7 @@ export default function AdminProjectGroupsIndex({
                 <PageLayout
                     filters={
                         <FilterBar
+                            isDisabled={isFirstUse}
                             search={search}
                             onSearchChange={setSearch}
                             searchPlaceholder={t(
@@ -292,29 +315,45 @@ export default function AdminProjectGroupsIndex({
                         />
                     }
                 >
-                    <DataTable
-                        columns={columns}
-                        data={groups.data}
-                        getRowId={(group) => String(group.id)}
-                        sort={{ id: sort, direction }}
-                        onSortChange={changeSort}
-                        pagination={groups}
-                        columnPinning={{
-                            left: ['name'],
-                            right: ['actions'],
-                        }}
-                        onRowClick={openEdit}
-                        getRowProps={(group) => ({
-                            className: group.can_update
-                                ? 'cursor-pointer'
-                                : undefined,
-                        })}
-                        emptyState={
-                            <span className="text-muted-foreground">
-                                {t('projectGroups.empty')}
-                            </span>
-                        }
-                    />
+                    {isFirstUse ? (
+                        <PageEmptyState
+                            icon={Plus}
+                            title={t('projectGroups.empty')}
+                            description={t('projectGroups.emptyDescription')}
+                            action={
+                                <Button type="button" onClick={openCreate}>
+                                    <Plus className="size-4" />
+                                    {t('projectGroups.newGroup')}
+                                </Button>
+                            }
+                        />
+                    ) : isListEmpty ? (
+                        <FilterBarNoResults
+                            onClearAll={() => {
+                                setSearch('');
+                                visit({ search: '' });
+                            }}
+                        />
+                    ) : (
+                        <DataTable
+                            columns={columns}
+                            data={groups.data}
+                            getRowId={(group) => String(group.id)}
+                            sort={{ id: sort, direction }}
+                            onSortChange={changeSort}
+                            pagination={groups}
+                            columnPinning={{
+                                left: ['name'],
+                                right: ['actions'],
+                            }}
+                            onRowClick={openEdit}
+                            getRowProps={(group) => ({
+                                className: group.can_update
+                                    ? 'cursor-pointer'
+                                    : undefined,
+                            })}
+                        />
+                    )}
                 </PageLayout>
 
                 <ProjectGroupFormDrawer

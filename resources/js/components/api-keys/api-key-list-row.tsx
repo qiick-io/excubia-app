@@ -100,6 +100,8 @@ export type UseApiKeyColumnsOptions<Row extends ApiKeyListRow> = {
     onRevoke: (row: Row) => void;
     /** The moment the status is judged against; defaults to the render time. */
     now?: Date;
+    /** The signed-in user's timezone (#614): timestamps read in that zone, not the browser's. */
+    timeZone?: string;
 };
 
 /**
@@ -113,12 +115,14 @@ export function useApiKeyColumns<Row extends ApiKeyListRow>({
     onRotate,
     onRevoke,
     now,
+    timeZone,
 }: UseApiKeyColumnsOptions<Row>): ColumnDef<Row>[] {
     const { t, i18n } = useTranslation();
 
     return useMemo(() => {
         const judgedAt = now ?? new Date();
         const dateTimeFormat = new Intl.DateTimeFormat(i18n.language, {
+            timeZone,
             dateStyle: 'medium',
             timeStyle: 'short',
         });

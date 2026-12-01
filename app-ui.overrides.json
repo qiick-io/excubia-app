@@ -8,5 +8,6 @@
     "resources/js/components/notifications/notifications-drawer.tsx": "Only mounts the list for actual notification items and keeps loading, empty and failure messages outside it (#495). Drop the override once the registry has the same semantics.",
     "resources/js/components/layout/card-table-scroll.tsx": "Optional `label` for distinct scroll landmarks when several tables share a view (#506). Drop when the registry accepts the prop (qiick-io/app-ui).",
     "resources/js/components/ui/sidebar.tsx": "Writes the sidebar preference through Excubia's host-bound cookie helper so HTTPS uses the __Host- prefix (#514). Drop when the registry supports host-bound cookie names.",
-    "resources/js/lib/notifications-api.ts": "Reads the CSRF token through Excubia's host-bound cookie helper so HTTPS notifications use the active token (#514). Drop when the registry accepts the configured cookie name."
+    "resources/js/lib/notifications-api.ts": "Reads the CSRF token through Excubia's host-bound cookie helper so HTTPS notifications use the active token (#514). Drop when the registry accepts the configured cookie name.",
+    "resources/js/components/api-keys/api-key-list-row.tsx": "Accepts a `timeZone` option and passes it to `Intl.DateTimeFormat` so API key timestamps render in the signed-in user's timezone instead of the browser's (#614). Drop when the registry accepts a timezone prop."
 }
