@@ -18,6 +18,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { rankCommandPaletteMatch } from '@/lib/command-palette-search';
 import { RESERVED_SHORTCUTS } from '@/lib/shortcut-keys';
 import { cn } from '@/lib/utils';
 
@@ -27,12 +28,14 @@ import { cn } from '@/lib/utils';
  *
  * One dialog, opened with ⌘K / Ctrl+K or the header trigger, that reaches any
  * page, record or action by name. The app passes two kinds of results:
- * - `groups`: what the browser already knows (navigation, actions), filtered
- *   locally as the person types;
+ * - `groups`: what the browser already knows, filtered locally as the person
+ *   types: every page, generated from the app's menus with
+ *   `navigationCommandPaletteItems`, and actions;
  * - `search`: an async function for records only the server can find,
  *   debounced, with stale requests aborted.
  * Recently opened results are kept per browser, so the empty palette is
- * already useful.
+ * already useful. Results are ranked by `rankCommandPaletteMatch`: the start
+ * of a name before the start of a word, before text inside a word.
  */
 
 export type CommandPaletteItem = {
@@ -223,8 +226,9 @@ export function CommandPalette({
         onNavigate(item.href);
     };
 
-    // Server results already match the query; the keyword keeps the local
-    // filter from hiding a result whose label matches only loosely.
+    // Server results already match the query (an email, a message); the query
+    // as a keyword keeps the local filter from hiding them, while a label
+    // match still ranks them above it.
     const remoteGroupsWithQuery = useMemo(
         () =>
             remoteGroups.map((group) => ({
@@ -244,6 +248,7 @@ export function CommandPalette({
             title={t('commandPalette.title')}
             description={t('commandPalette.description')}
             inputLabel={t('commandPalette.placeholder')}
+            filter={rankCommandPaletteMatch}
             className="sm:max-w-xl"
         >
             <CommandInput

@@ -112,3 +112,72 @@ it('finds recent exception groups of visible projects, linking to their drawer',
     expect($exceptions['items'])->toHaveCount(1)
         ->and($exceptions['items'][0]['url'])->toBe(route('projects.view', ['project' => 'shop', 'view' => 'exceptions', 'range' => '14d', 'status' => 'all', 'exception' => $recent->id], false));
 });
+
+it('puts a name that starts with the query first, then one with a word that starts with it', function () {
+    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+
+    foreach (['Asset store', 'Reset tools', 'Big set', 'Settings hub'] as $name) {
+        Project::factory()->create(['name' => $name]);
+    }
+
+    $answer = $this->actingAs($admin)->getJson(route('search', ['query' => 'SET']))->json();
+
+    expect(searchLabels($answer, 'projects'))->toBe(['Settings hub', 'Big set', 'Asset store', 'Reset tools']);
+});
+
+it('never returns a restricted project to another user, only to the member of its group', function () {
+    $member = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $otherReader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $restricted = Project::factory()->create(['name' => 'Payroll', 'visibility' => ProjectVisibilityEnum::Admins]);
+    $projectGroup = ProjectGroup::query()->create(['name' => 'Finance']);
+    $projectGroup->projects()->attach($restricted->id);
+    $userGroup = UserGroup::query()->create(['name' => 'Finance team']);
+    $userGroup->projectGroups()->attach($projectGroup->id);
+    $userGroup->users()->attach($member->id);
+
+    expect(searchLabels($this->actingAs($member)->getJson(route('search', ['query' => 'payroll']))->json(), 'projects'))->toBe(['Payroll'])
+        ->and(searchLabels($this->actingAs($otherReader)->getJson(route('search', ['query' => 'payroll']))->json(), 'projects'))->toBe([]);
+});
+
+it('finds open findings of visible projects by message or subject, linking to their drawer', function () {
+    $reader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $visible = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
+    $hidden = Project::factory()->create(['visibility' => ProjectVisibilityEnum::Admins]);
+    $make = fn (Project $project, string $subject, string $status) => $project->findings()->create([
+        'fingerprint' => hash('sha256', $project->id.$subject), 'check_id' => 'composer-audit', 'severity' => 'high', 'status' => $status,
+        'finding' => ['checkId' => 'composer-audit', 'severity' => 'high', 'status' => 'fail', 'subject' => $subject, 'message' => 'Known Vulnerability'],
+        'first_seen_at' => now(), 'last_seen_at' => now(),
+    ]);
+    $make($visible, 'guzzlehttp/guzzle', 'open');
+    $make($visible, 'symfony/http-kernel', 'resolved');
+    $make($hidden, 'league/flysystem', 'open');
+
+    foreach (['vulnerab', 'GUZZLE'] as $query) {
+        $answer = $this->actingAs($reader)->getJson(route('search', ['query' => $query]))->assertOk()->json();
+        $findings = collect($answer['groups'])->firstWhere('type', 'findings');
+
+        expect($findings['items'])->toHaveCount(1)
+            ->and($findings['items'][0]['label'])->toBe('Known Vulnerability')
+            ->and($findings['items'][0]['description'])->toBe('Shop · guzzlehttp/guzzle')
+            ->and($findings['items'][0]['url'])->toBe(route('projects.view', ['project' => 'shop', 'view' => 'findings', 'finding' => 'composer-audit|guzzlehttp/guzzle|'], false));
+    }
+});
+
+it('returns roles only to who may list them', function () {
+    $superAdmin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    // Admins manage users and projects but not roles (RoleEnum::defaultPermissions()).
+    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+
+    expect(searchLabels($this->actingAs($superAdmin)->getJson(route('search', ['query' => 'read']))->json(), 'roles'))->toBe(['reader'])
+        ->and(searchLabels($this->actingAs($admin)->getJson(route('search', ['query' => 'read']))->json(), 'roles'))->toBe([]);
+});
+
+it('throttles the search', function () {
+    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+
+    for ($request = 0; $request < 60; $request++) {
+        $this->actingAs($admin)->getJson(route('search', ['query' => 'billing']))->assertOk();
+    }
+
+    $this->actingAs($admin)->getJson(route('search', ['query' => 'billing']))->assertTooManyRequests();
+});

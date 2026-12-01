@@ -9,7 +9,8 @@ use Database\Seeders\PermissionSeeder;
 
 /**
  * The command palette (#274): opened from the header or with ⌘K / Ctrl+K, it finds a project
- * through the server search and opens it, in light and dark.
+ * through the server search and opens it, and every Settings page from the menus, in light and
+ * dark.
  */
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
@@ -23,7 +24,7 @@ it('opens from the header, finds a project and navigates to it', function (strin
     $path = route('dashboard', absolute: false);
     $page = ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
         ->click('button[aria-haspopup="dialog"][aria-label="Search"]')
-        ->assertSee('Navigation')
+        ->assertSee('Pages')
         ->type('[cmdk-input]', 'billing')
         ->wait(1)
         ->assertSee('Billing API')
@@ -36,5 +37,21 @@ it('opens from the header, finds a project and navigates to it', function (strin
     $page->keys('#main-content', 'ControlOrMeta+k')
         ->assertSee('Recent')
         ->assertSee('Billing API')
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
+
+it('lists the Settings sub-pages from the settings menu and opens one', function (string $scheme) {
+    $user = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $this->actingAs($user);
+
+    $path = route('dashboard', absolute: false);
+    ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
+        ->keys('#main-content', 'ControlOrMeta+k')
+        ->type('[cmdk-input]', 'settings brow')
+        ->assertSee('Browser sessions')
+        ->assertSee('Settings › Account')
+        ->keys('[cmdk-input]', 'Enter')
+        ->wait(1)
+        ->assertPathIs(route('browser-sessions.index', absolute: false))
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);

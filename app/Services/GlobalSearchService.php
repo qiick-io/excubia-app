@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Data\GlobalSearchResultData;
+use App\Enums\FindingStatusEnum;
 use App\Models\ExceptionGroup;
+use App\Models\Finding;
 use App\Models\Project;
 use App\Models\ProjectGroup;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,9 +18,14 @@ use Illuminate\Support\Facades\Date;
 
 /**
  * Finds records by name for the command palette (#274, app-ui optional pattern
- * `command-palette`). Every group goes through the same access rules as its index page, so
- * the palette never reveals a record the user could not open: projects through
- * their policy's `viewAny` and `Project::visibleTo()`, users and groups through their policies' `viewAny`.
+ * `command-palette`, provider contract). Every group goes through the same access rules as its
+ * index page, so the palette never reveals a record the user could not open: projects, their
+ * exceptions and findings through the project policy's `viewAny` and `Project::visibleTo()`;
+ * project groups, users, groups and roles through their policies' `viewAny`. Each group selects
+ * only display columns (names, an email), never a token, hash or secret.
+ *
+ * Within a group a name that starts with the query comes first, then one with a word that starts
+ * with it, then any other match (relevance()), as the palette ranks.
  */
 final class GlobalSearchService
 {
@@ -33,12 +41,15 @@ final class GlobalSearchService
         // escape). They only widen the match inside what the user may see; escape them with a
         // per-driver ESCAPE clause if exact matching of those characters is ever needed.
         $pattern = "%{$query}%";
+        $canViewProjects = $user->can('viewAny', Project::class);
         $groups = [
-            'projects' => $user->can('viewAny', Project::class) ? $this->projects($user, $pattern) : [],
-            'exceptions' => $user->can('viewAny', Project::class) ? $this->exceptionGroups($user, $pattern) : [],
-            'projectGroups' => $user->can('viewAny', ProjectGroup::class) ? $this->projectGroups($pattern) : [],
-            'users' => $user->can('viewAny', User::class) ? $this->users($pattern) : [],
-            'groups' => $user->can('viewAny', UserGroup::class) ? $this->userGroups($pattern) : [],
+            'projects' => $canViewProjects ? $this->projects($user, $query, $pattern) : [],
+            'exceptions' => $canViewProjects ? $this->exceptionGroups($user, $pattern) : [],
+            'findings' => $canViewProjects ? $this->findings($user, $pattern) : [],
+            'projectGroups' => $user->can('viewAny', ProjectGroup::class) ? $this->projectGroups($query, $pattern) : [],
+            'users' => $user->can('viewAny', User::class) ? $this->users($query, $pattern) : [],
+            'groups' => $user->can('viewAny', UserGroup::class) ? $this->userGroups($query, $pattern) : [],
+            'roles' => $user->can('viewAny', Role::class) ? $this->roles($query, $pattern) : [],
         ];
 
         return array_filter($groups, fn (array $results): bool => $results !== []);
@@ -47,9 +58,9 @@ final class GlobalSearchService
     /**
      * @return list<GlobalSearchResultData>
      */
-    private function projects(User $user, string $pattern): array
+    private function projects(User $user, string $search, string $pattern): array
     {
-        return array_values(Project::query()
+        return array_values($this->relevance(Project::query(), $search, 'name', 'slug')
             ->visibleTo($user)
             ->where(fn (Builder $query) => $query
                 ->whereLike('name', $pattern)
@@ -108,9 +119,9 @@ final class GlobalSearchService
     /**
      * @return list<GlobalSearchResultData>
      */
-    private function projectGroups(string $pattern): array
+    private function projectGroups(string $search, string $pattern): array
     {
-        return array_values(ProjectGroup::query()
+        return array_values($this->relevance(ProjectGroup::query(), $search, 'name')
             ->whereLike('name', $pattern)
             ->orderBy('name')
             ->limit(self::LIMIT_PER_GROUP)
@@ -127,9 +138,9 @@ final class GlobalSearchService
     /**
      * @return list<GlobalSearchResultData>
      */
-    private function users(string $pattern): array
+    private function users(string $search, string $pattern): array
     {
-        return array_values(User::query()
+        return array_values($this->relevance(User::query(), $search, 'first_name', 'last_name', 'email')
             ->where(fn (Builder $query) => $query
                 ->whereLike('first_name', $pattern)
                 ->orWhereLike('last_name', $pattern)
@@ -150,9 +161,9 @@ final class GlobalSearchService
     /**
      * @return list<GlobalSearchResultData>
      */
-    private function userGroups(string $pattern): array
+    private function userGroups(string $search, string $pattern): array
     {
-        return array_values(UserGroup::query()
+        return array_values($this->relevance(UserGroup::query(), $search, 'name')
             ->whereLike('name', $pattern)
             ->orderBy('name')
             ->limit(self::LIMIT_PER_GROUP)
@@ -164,5 +175,96 @@ final class GlobalSearchService
                 url: route('groups.index', ['edit' => $userGroup->id], false),
             ))
             ->all());
+    }
+
+    /**
+     * Open findings (#18) of the projects the user may see, by message or subject (the package,
+     * file or setting it is about); each opens its drawer on the Findings tab.
+     *
+     * @return list<GlobalSearchResultData>
+     */
+    private function findings(User $user, string $pattern): array
+    {
+        $findings = Finding::query()
+            ->whereIn('project_id', Project::query()->visibleTo($user)->select('id'))
+            ->where('status', FindingStatusEnum::Open->value)
+            // ponytail: on MySQL a JSON value has a binary collation, so this LIKE is
+            // case-sensitive there (PostgreSQL uses ILIKE, SQLite's LIKE ignores ASCII case).
+            // Add a lower-cased generated column if MySQL installs need case-free finding search.
+            ->where(fn (Builder $query) => $query
+                ->whereLike('finding->message', $pattern)
+                ->orWhereLike('finding->subject', $pattern))
+            ->with('project:id,name,slug')
+            ->orderByDesc('last_seen_at')
+            ->limit(self::LIMIT_PER_GROUP)
+            ->get(['id', 'project_id', 'finding']);
+        $results = [];
+
+        foreach ($findings as $finding) {
+            $project = $finding->project;
+            $message = (string) ($finding->finding['message'] ?? '');
+            $subject = (string) ($finding->finding['subject'] ?? '');
+
+            if ($project === null) {
+                continue;
+            }
+
+            // The drawer's key, as `findingKey()` builds it on the page.
+            $findingKey = implode('|', [$finding->finding['checkId'] ?? '', $subject, $finding->finding['advisoryId'] ?? '']);
+            $results[] = new GlobalSearchResultData(
+                id: "finding:{$finding->id}",
+                label: $message !== '' ? $message : $subject,
+                description: $subject !== '' ? "{$project->name} · {$subject}" : $project->name,
+                url: route('projects.view', ['project' => $project->slug, 'view' => 'findings', 'finding' => $findingKey], false),
+            );
+        }
+
+        return $results;
+    }
+
+    /**
+     * Roles, for who may list them (Settings → Roles: admins).
+     *
+     * @return list<GlobalSearchResultData>
+     */
+    private function roles(string $search, string $pattern): array
+    {
+        return array_values($this->relevance(Role::query(), $search, 'name')
+            ->whereLike('name', $pattern)
+            ->orderBy('name')
+            ->limit(self::LIMIT_PER_GROUP)
+            ->get(['id', 'name'])
+            ->map(fn (Role $role): GlobalSearchResultData => new GlobalSearchResultData(
+                id: "role:{$role->id}",
+                label: $role->name,
+                description: null,
+                url: route('roles.edit', $role->id, false),
+            ))
+            ->all());
+    }
+
+    /**
+     * Orders a group by how well the query matches, before its own order: a column that starts
+     * with the query, then a word in a column that starts with it, then the rest.
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  literal-string  ...$columns  plain column names of the model's table
+     * @return Builder<TModel>
+     */
+    private function relevance(Builder $query, string $search, string ...$columns): Builder
+    {
+        $lowerSearch = mb_strtolower($search);
+        $anyColumnIsLike = '';
+
+        foreach ($columns as $column) {
+            $anyColumnIsLike .= ($anyColumnIsLike === '' ? '' : ' OR ')."LOWER({$column}) LIKE ?";
+        }
+
+        return $query->orderByRaw(
+            "CASE WHEN {$anyColumnIsLike} THEN 0 WHEN {$anyColumnIsLike} THEN 1 ELSE 2 END",
+            [...array_fill(0, count($columns), "{$lowerSearch}%"), ...array_fill(0, count($columns), "% {$lowerSearch}%")],
+        );
     }
 }

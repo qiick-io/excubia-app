@@ -11,26 +11,9 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { PermissionEnum } from '@/enums/permission-enum';
-import apiKeysRoutes from '@/routes/api-keys';
-import aiSettings from '@/routes/ai-settings';
-import browserSessions from '@/routes/browser-sessions';
-import integrationsRoutes from '@/routes/project/integrations';
-import { useCan } from '@/hooks/use-can';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import { useSettingsNavGroups } from '@/hooks/use-settings-nav-groups';
 import { cn, toUrl } from '@/lib/utils';
-import { edit as editAppearance } from '@/routes/appearance';
-import { edit as editSidebar } from '@/routes/appearance/sidebar';
-import jobs from '@/routes/jobs';
-import { edit as editPerformance } from '@/routes/performance';
-import permissions from '@/routes/permissions';
-import { edit } from '@/routes/profile';
-import { edit as editProject } from '@/routes/project';
-import { edit as editLocalization } from '@/routes/project/localization';
-import { edit as editProjectSecurity } from '@/routes/project/security';
-import roles from '@/routes/roles';
-import { edit as editSecurity } from '@/routes/security';
-import systemRoutes from '@/routes/system';
 import type { NavItem } from '@/types';
 
 const DEFAULT_REPORT_BUG_URL =
@@ -49,137 +32,10 @@ export default function SettingsLayout({
     wide = false,
 }: SettingsLayoutProps) {
     const { t } = useTranslation();
-    const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
-    const { can } = useCan();
+    const { isCurrentUrl } = useCurrentUrl();
     const { projectSettings } = usePage().props;
 
-    const accountNavItems: NavItem[] = [
-        {
-            title: t('settings.layout.profile'),
-            href: edit(),
-            icon: null,
-        },
-        {
-            title: t('settings.layout.security'),
-            href: editSecurity(),
-            icon: null,
-        },
-        {
-            title: t('settings.browserSessions.title'),
-            href: browserSessions.index(),
-            icon: null,
-        },
-        // Personal API keys (#315): every user manages their own.
-        {
-            title: t('settings.layout.apiKeys'),
-            href: apiKeysRoutes.index.url(),
-            icon: null,
-        },
-    ];
-
-    // Integrations needs `can-manage-alerts` (#22), the other project pages `can-manage-project-settings`.
-    const integrationsNavItem: NavItem[] = can(PermissionEnum.CanManageAlerts)
-        ? [
-              {
-                  title: t('settings.layout.integrations'),
-                  href: integrationsRoutes.edit.url(),
-                  icon: null,
-              },
-          ]
-        : [];
-
-    const projectNavItems: NavItem[] = can(
-        PermissionEnum.CanManageProjectSettings,
-    )
-        ? [
-              {
-                  title: t('settings.layout.general'),
-                  href: editProject(),
-                  icon: null,
-              },
-              {
-                  title: t('settings.layout.localization'),
-                  href: editLocalization(),
-                  icon: null,
-              },
-              {
-                  title: t('settings.layout.authSecurity'),
-                  href: editProjectSecurity(),
-                  icon: null,
-              },
-              ...integrationsNavItem,
-              {
-                  title: t('settings.layout.appearance'),
-                  href: editAppearance(),
-                  icon: null,
-              },
-              {
-                  title: t('settings.layout.sidebar'),
-                  href: editSidebar(),
-                  icon: null,
-              },
-              {
-                  title: t('settings.layout.performance'),
-                  href: editPerformance(),
-                  icon: null,
-              },
-          ]
-        : integrationsNavItem;
-
-    const accessNavItems: NavItem[] = [
-        ...(can(PermissionEnum.CanShowRoles)
-            ? [
-                  {
-                      title: t('settings.layout.roles'),
-                      href: roles.index.url(),
-                      icon: null,
-                  },
-              ]
-            : []),
-        ...(can(PermissionEnum.CanShowPermissions)
-            ? [
-                  {
-                      title: t('settings.layout.permissions'),
-                      href: permissions.index.url(),
-                      icon: null,
-                  },
-              ]
-            : []),
-        ...(can(PermissionEnum.CanShowJobs)
-            ? [
-                  {
-                      title: t('settings.layout.jobs'),
-                      href: jobs.index.url(),
-                      icon: null,
-                  },
-              ]
-            : []),
-        ...(can(PermissionEnum.CanShowSystem)
-            ? [
-                  {
-                      title: t('settings.layout.system'),
-                      href: systemRoutes.index.url(),
-                      icon: null,
-                  },
-              ]
-            : []),
-    ];
-
-    // AI group, as externa-core's: one entry, Settings → AI (#331). Its page holds the assistant
-    // tools (`can-manage-project-settings`) and the AI prices section (`can-manage-alerts`), whose
-    // price table (#129) is a sub-page, so the entry stays active there.
-    const aiNavItems: NavItem[] =
-        can(PermissionEnum.CanManageProjectSettings) ||
-        can(PermissionEnum.CanManageAlerts)
-            ? [
-                  {
-                      title: t('settings.layout.general'),
-                      href: aiSettings.edit.url(),
-                      icon: null,
-                      isActive: isCurrentOrParentUrl(aiSettings.edit.url()),
-                  },
-              ]
-            : [];
+    const settingsNavGroups = useSettingsNavGroups();
 
     const reportBugUrl =
         projectSettings.reportBugUrl?.trim() || DEFAULT_REPORT_BUG_URL;
@@ -226,31 +82,9 @@ export default function SettingsLayout({
                         className="flex flex-col gap-2"
                         aria-label={t('settings.layout.navAria')}
                     >
-                        {renderNavGroup(
-                            t('settings.layout.sectionAccount'),
-                            accountNavItems,
+                        {settingsNavGroups.map((group) =>
+                            renderNavGroup(group.label, group.items),
                         )}
-
-                        {projectNavItems.length > 0
-                            ? renderNavGroup(
-                                  t('settings.layout.sectionProject'),
-                                  projectNavItems,
-                              )
-                            : null}
-
-                        {accessNavItems.length > 0
-                            ? renderNavGroup(
-                                  t('settings.layout.sectionAccess'),
-                                  accessNavItems,
-                              )
-                            : null}
-
-                        {aiNavItems.length > 0
-                            ? renderNavGroup(
-                                  t('settings.layout.sectionAi'),
-                                  aiNavItems,
-                              )
-                            : null}
 
                         <SidebarGroup className="p-0">
                             <SidebarMenu>

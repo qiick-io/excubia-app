@@ -2421,13 +2421,15 @@
     },
     "palette": {
         "groups": {
-            "navigation": "Navigazione",
             "actions": "Azioni",
             "projects": "Progetti",
             "projectGroups": "Gruppi di progetti",
             "users": "Utenti",
             "groups": "Gruppi",
-            "exceptions": "Eccezioni"
+            "exceptions": "Eccezioni",
+            "findings": "Problemi",
+            "pages": "Pagine",
+            "roles": "Ruoli"
         },
         "actions": {
             "assistantPanel": "Apri il pannello dell'assistente",
