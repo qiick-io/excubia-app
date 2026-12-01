@@ -29,6 +29,8 @@ enum ActivityEventEnum: string
     case ApiKeyFirstUsed = 'api_key_first_used';
     // One entry per completed user erasure (#381): the case id and the counts, no personal data.
     case ErasureCompleted = 'erasure_completed';
+    // One entry per personal data export (#608): who asked and the surface, never the content.
+    case PersonalDataExported = 'personal_data_exported';
     case WebhookSecretCreated = 'webhook_secret_created';
     case WebhookSecretRotated = 'webhook_secret_rotated';
     // Writes that silence alerts (#431), filterable in the activity log.

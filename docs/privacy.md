@@ -44,10 +44,78 @@ The lookup is transient. If the provider is unavailable, the application log rec
 
 If the operator [enables upload scanning](self-hosting.md#upload-malware-scanning), Excubia streams the bytes of new project logos and branding images to the configured ClamAV daemon before saving them. It sends only the image bytes and the scanner protocol framing. It logs generic warnings for detections and unavailable scans. The operator controls the daemon and its network access.
 
+## Records of processing
+
+The GDPR Art. 30 record the operator, as controller, copies into their own. Excubia describes what
+the product does; the operator adds their organisation, contact, legal-basis decision and any
+transfer outside the EEA that their hosting or alert channels cause.
+
+| Processing activity              | Purpose                                              | Legal basis (Art. 6)                                | People and data                                                                       | Recipients                                                                   | Retention                                                                                     |
+| -------------------------------- | ---------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Accounts and sign-in             | Let staff use the dashboard securely                 | Contract or legitimate interest (operator's choice) | Staff: name, email, username, password hash, 2FA, passkeys, sessions, last sign-in IP | None                                                                         | Until erasure; sessions as in the table above                                                 |
+| Audit trail (`activity_log`)     | Accountability and security investigation            | Legitimate interest (Art. 6(1)(f))                  | Staff: actions, IP address, user agent                                                | The remote security log collector, only when the operator enables it         | Data retention setting (365 days by default)                                                  |
+| Assignments and alerts           | Route findings and exceptions to the person on them  | Legitimate interest                                 | Staff: name in alert text and webhook payloads                                        | The alert channels the operator configures (Slack, Telegram, email, webhook) | Alert history retention; webhook payloads 30 days at most                                     |
+| API keys                         | Machine access on the person's behalf                | Contract or legitimate interest                     | Staff: key names, scopes, last use IP and user agent                                  | None                                                                         | Until revoked and erased                                                                      |
+| AI assistant                     | Answer questions about the monitored projects        | Legitimate interest or consent (operator's choice)  | Staff: questions typed into the assistant                                             | The AI provider the operator configures                                      | Until the user deletes the chat, or erasure                                                   |
+| Personal data export and erasure | Answer GDPR access, portability and erasure requests | Legal obligation (Art. 6(1)(c))                     | Staff: everything above                                                               | The person who asked                                                         | The `personal_data_exported` and `erasure_completed` audit entries follow the audit retention |
+
+## Privacy by default
+
+Out of the box (Art. 25):
+
+- **Off until the operator turns it on:** the AI assistant, alert channels (Slack,
+  Telegram, email, webhook), remote security logging, upload malware scanning, and alert emails
+  and the weekly digest for each person (each one opts in from Settings → Profile).
+- **Optional fields:** last name, username, passkeys and two-factor authentication.
+- **Retention:** the data retention setting governs the audit trail; revoked browser sessions,
+  password resets and webhook payloads expire on their own (the table above).
+- **Nothing leaves the server unless configured:** no telemetry; only package names and versions
+  go out through `qiick/excubia-core`, and the Strong password policy's 5-character hash prefix.
+
 ## Export
 
-An admin reads a person's account in Users and their activity in the activity log (filter by
-user). There is no self-service export yet.
+A signed-in person downloads their own data from **Settings → Profile → Export my data** (the
+password is asked again, at most 5 exports an hour). For a person who cannot sign in, the operator
+runs `php artisan excubia:export-personal-data <email or public id> > export.json`. Both write one
+`personal_data_exported` audit entry (who asked, and `profile` or `cli`), never the content. The
+file is the answer; nothing is emailed.
+
+The format is one JSON document, UTF-8, built by `PersonalDataExportService`, the read-only twin
+of the erasure: every qiick package exporter gets the same subject keys its eraser gets, and
+Excubia adds its own tables.
+
+```json
+{"product": "excubia", "exported_at": "<RFC 3339 UTC>", "packages": {
+  "access": {…}, "api-keys": {…}, "oidc": {…}, "outbound": {…}, "http-basics": {…},
+  "audit": {…}, "settings": {…},
+  "excubia": {"<table>": {"basis": "provided|observed", "rows": [{…}]}}
+}}
+```
+
+Each store, named after the eraser's store or Excubia's table, has a `basis`, and a row may carry
+its own that overrides it:
+
+- **`provided`** is what the person gave (profile fields, alert preferences, pinned projects,
+  API key names and scopes, their messages to the assistant). It serves **portability**
+  (Art. 20) as well as access.
+- **`observed`** is what Excubia recorded about them (sign-ins, sessions, IP addresses, audit
+  rows, alerts that name them, assignments). It serves **access** (Art. 15) only. The operator
+  decides what to disclose for each request, with the purposes, recipients and retention above.
+
+Left out, and why:
+
+- **Secrets and internal digests:** password hash, two-factor secret and recovery codes, remember
+  and session tokens, password reset and API key token hashes, passkey credentials. A secret the
+  person set appears only as a presence row (`{"field": "password", "value": null, "secret":
+  true}`).
+- **Other people's data:** a record the person only acted on for somebody else (a finding they
+  were assigned or dismissed, an alert mute they set, another owner's API key they created) is a
+  reference: which record, what they did, when; never the project's or another person's data.
+- **Caches:** never read; their counters and markers are short-lived and listed empty.
+- **Internal ids** that mean nothing outside the database, except where Excubia's own pages use
+  them (findings, exception groups).
+
+An export fails as a whole when any part of it fails: a partial document is never handed out.
 
 ## Erasure
 
