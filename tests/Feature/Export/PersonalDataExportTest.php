@@ -198,7 +198,8 @@ it('exports Excubia\'s own records: the person\'s in full, the ones they acted o
         ->and($excubia['alert_mutes']['rows'])->toHaveCount(1)
         ->and($excubia['user_project_pins']['rows'][0])->toMatchArray(['project' => 'shop', 'position' => 1])
         ->and($excubia['passkeys']['rows'][0]['name'])->toBe('Exporta phone')
-        ->and(collect($excubia['agent_conversation_messages']['rows'])->pluck('basis', 'role')->all())->toBe(['user' => 'provided', 'assistant' => 'observed'])
+        // A question and its answer can share a second, so their order is not part of the contract.
+        ->and(collect($excubia['agent_conversation_messages']['rows'])->pluck('basis', 'role')->sortKeys()->all())->toBe(['assistant' => 'observed', 'user' => 'provided'])
         ->and($excubia['activity_log']['rows'])->toHaveCount(1)
         ->and($json)->not->toContain('Project secret detail')
         ->and($json)->not->toContain('Muted by')
