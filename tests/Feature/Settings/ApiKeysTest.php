@@ -213,6 +213,59 @@ it('lists only the signed-in user\'s keys', function () {
             ->where('apiKeys.data.0.name', 'Mine'));
 });
 
+it('hides revoked keys by default on the API keys list (#623)', function () {
+    $user = apiKeyOwner();
+    ApiKey::factory()->for($user, 'owner')->create(['name' => 'Active']);
+    ApiKey::factory()->for($user, 'owner')->create(['name' => 'Revoked', 'revoked_at' => now()]);
+
+    $this->actingAs($user)->get(route('api-keys.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('apiKeys.data', 1)
+            ->where('apiKeys.data.0.name', 'Active')
+            ->where('filters.trashed', 'active'));
+});
+
+it('shows revoked keys when the trashed filter is Trashed', function () {
+    $user = apiKeyOwner();
+    ApiKey::factory()->for($user, 'owner')->create(['name' => 'Active']);
+    $revoked = ApiKey::factory()->for($user, 'owner')->create(['name' => 'Revoked', 'revoked_at' => now()]);
+
+    $this->actingAs($user)->get(route('api-keys.index', ['trashed' => 'trashed']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('apiKeys.data', 1)
+            ->where('apiKeys.data.0.name', 'Revoked')
+            ->where('filters.trashed', 'trashed'));
+});
+
+it('shows every key when the trashed filter is All', function () {
+    $user = apiKeyOwner();
+    ApiKey::factory()->for($user, 'owner')->create(['name' => 'Active']);
+    ApiKey::factory()->for($user, 'owner')->create(['name' => 'Revoked', 'revoked_at' => now()]);
+
+    $this->actingAs($user)->get(route('api-keys.index', ['trashed' => 'all']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('apiKeys.data', 2)
+            ->where('filters.trashed', 'all'));
+});
+
+it('searches keys by name and prefix server-side', function () {
+    $user = apiKeyOwner();
+    $owned = ApiKey::factory()->for($user, 'owner')->create(['name' => 'Claude Code']);
+    $other = ApiKey::factory()->create(['name' => 'Someone else']);
+
+    $this->actingAs($user)->get(route('api-keys.index', ['search' => 'Claude']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('apiKeys.data', 1)
+            ->where('apiKeys.data.0.name', 'Claude Code')
+            ->where('filters.search', 'Claude'));
+
+    // The key prefix also matches (server-side, not just the name).
+    $this->actingAs($user)->get(route('api-keys.index', ['search' => $owned->key_prefix]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('apiKeys.data', 1)
+            ->where('apiKeys.data.0.id', $owned->id));
+});
+
 it('lets a key act as its owner on the api_key guard and logs its first use once', function () {
     $user = apiKeyOwner();
     $plainKey = plainApiKey($user);

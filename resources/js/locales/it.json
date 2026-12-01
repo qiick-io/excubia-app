@@ -678,6 +678,12 @@
         },
         "apiKeys": {
             "description": "Chiavi personali per client AI come Claude Code o Cursor. Una chiave agisce come te: vede solo ciò che vedi in Excubia e smette di funzionare quando la revochi o il tuo account viene disattivato.",
+            "filters": {
+                "trashed": "Cestino",
+                "active": "Attive",
+                "all": "Tutte",
+                "searchPlaceholder": "Cerca chiavi…"
+            },
             "create": "Crea chiave API",
             "createTitle": "Crea chiave API",
             "createDescription": "Dai alla chiave il nome del client che la usa, scegli cosa può fare e, se vuoi, quando scade.",

@@ -1,9 +1,11 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
 import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTable } from '@/components/admin/data-table';
+import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { ApiKeyForm } from '@/components/api-keys/api-key-form';
 import type { ApiKeyFormValues } from '@/components/api-keys/api-key-form';
@@ -29,6 +31,9 @@ import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { apiKeyStatus } from '@/lib/api-key-scopes';
 import { normalizePaginated } from '@/lib/pagination';
+import { filterValuesToParams } from '@/lib/filter-bar';
+import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
+import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
 import type { LaravelPaginated } from '@/lib/pagination';
 import apiKeysRoutes from '@/routes/api-keys';
 import { edit as editProfile } from '@/routes/profile';
@@ -103,6 +108,120 @@ type IssuedApiKey = {
 };
 
 /**
+ * The trashed filter of the API keys list: Active (revoked hidden) by default, Trashed or All.
+ * Revoked keys count as trashed: they stay in the database but are hidden unless the filter
+ * asks for them. Extracted into its own function so the page component stays under the
+ * per-function line limit (#623).
+ */
+function apiKeyTrashedFilters({
+    t,
+}: {
+    t: ReturnType<typeof useTranslation>['t'];
+}): FilterDefinition[] {
+    return [
+        {
+            key: 'trashed',
+            label: t('settings.apiKeys.filters.trashed'),
+            type: 'select',
+            defaultValue: 'active',
+            options: [
+                {
+                    value: 'active',
+                    label: t('settings.apiKeys.filters.active'),
+                },
+                {
+                    value: 'trashed',
+                    label: t('settings.apiKeys.filters.trashed'),
+                },
+                { value: 'all', label: t('settings.apiKeys.filters.all') },
+            ],
+        },
+    ];
+}
+
+/**
+ * The list view of the API keys page: the FilterBar plus the table or its empty state.
+ * Extracted into its own component so the page stays under the per-function line limit (#623).
+ */
+function ApiKeysList({
+    columns,
+    rows,
+    apiKeys,
+    search,
+    setSearch,
+    trashedFilters,
+    filterValues,
+    visitFilters,
+    isFirstUse,
+    isListEmpty,
+    openCreate,
+}: {
+    columns: ColumnDef<ApiKeyRow>[];
+    rows: ApiKeyRow[];
+    apiKeys: Paginated<ApiKeyRow>;
+    search: string;
+    setSearch: (value: string) => void;
+    trashedFilters: FilterDefinition[];
+    filterValues: FilterValues;
+    visitFilters: (params: Record<string, string | null>) => void;
+    isFirstUse: boolean;
+    isListEmpty: boolean;
+    openCreate: (event: MouseEvent<HTMLButtonElement>) => void;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <>
+            <FilterBar
+                search={search}
+                onSearchChange={setSearch}
+                searchPlaceholder={t(
+                    'settings.apiKeys.filters.searchPlaceholder',
+                )}
+                filters={trashedFilters}
+                values={filterValues}
+                isDisabled={isFirstUse}
+                onValuesChange={(values) =>
+                    visitFilters(filterValuesToParams(trashedFilters, values))
+                }
+            />
+            {isFirstUse ? (
+                <PageEmptyState
+                    icon={KeyRound}
+                    title={t('settings.apiKeys.empty.title')}
+                    description={t('settings.apiKeys.empty.description')}
+                    action={
+                        <Button type="button" onClick={openCreate}>
+                            <KeyRound className="size-4" />
+                            {t('settings.apiKeys.create')}
+                        </Button>
+                    }
+                    compact
+                />
+            ) : isListEmpty ? (
+                <FilterBarNoResults
+                    onClearAll={() => {
+                        setSearch('');
+                        visitFilters(
+                            filterValuesToParams(trashedFilters, {
+                                trashed: 'active',
+                            }),
+                        );
+                    }}
+                />
+            ) : (
+                <DataTable
+                    columns={columns}
+                    data={rows}
+                    getRowId={(key) => String(key.id)}
+                    pagination={apiKeys}
+                />
+            )}
+        </>
+    );
+}
+
+/**
  * Settings → API keys (#315, #364), built from the app-ui api-key items (docs/api-keys.md):
  * the signed-in user's own keys, since a key acts as its owner and there is no owner to pick.
  * A new or rotated secret arrives once as Inertia flash (`issuedApiKey`, stripped from
@@ -111,10 +230,17 @@ type IssuedApiKey = {
 export default function ApiKeysSettingsPage({
     apiKeys: apiKeysProp,
     scopes,
+    filters = {},
 }: {
     apiKeys: LaravelPaginated<ApiKeyRow> | Paginated<ApiKeyRow>;
     /** The scopes the signed-in user may grant (`ApiKeyScopeEnum::scopesCreatorMayGrant`). */
     scopes: string[];
+    /** Normalized list filters from the server (`trashed`, `search`, `totalKeys`). */
+    filters?: {
+        search?: string;
+        trashed?: 'active' | 'trashed' | 'all';
+        totalKeys?: number;
+    };
 }) {
     const { t, i18n } = useTranslation();
     const { auth } = usePage().props;
@@ -128,8 +254,28 @@ export default function ApiKeysSettingsPage({
         null,
     );
     const [isRevoking, setRevoking] = useState(false);
+    const [search, setSearch] = useState(filters.search ?? '');
     const form = useForm<ApiKeyFormValues>(EMPTY_FORM);
     const hasGrantableScopes = scopes.length > 0;
+
+    /** Default 'Active' hides revoked keys; only 'All' shows them again. */
+    const trashedFilters = apiKeyTrashedFilters({ t });
+
+    const filterValues: FilterValues = useMemo(
+        () => ({
+            trashed: filters.trashed ?? 'active',
+        }),
+        [filters.trashed],
+    );
+
+    const visitFilters = useFilterBarVisit({ only: ['apiKeys'] });
+
+    const isListEmpty = rows.length === 0;
+    // First use: the user has never created a key, so no filter can change the empty result.
+    // The bar stays (it never disappears) and every control is aria-disabled above the empty
+    // state. When keys exist but a filter matches nothing, the bar keeps every control enabled
+    // and FilterBarNoResults takes the table's place instead.
+    const isFirstUse = filters.totalKeys === 0 && search === '';
 
     useEffect(() => {
         if (flash.issuedApiKey) {
@@ -264,29 +410,19 @@ export default function ApiKeysSettingsPage({
                         description={t('settings.apiKeys.description')}
                     />
 
-                    {rows.length === 0 ? (
-                        <PageEmptyState
-                            icon={KeyRound}
-                            title={t('settings.apiKeys.empty.title')}
-                            description={t(
-                                'settings.apiKeys.empty.description',
-                            )}
-                            action={
-                                <Button type="button" onClick={openCreate}>
-                                    <KeyRound className="size-4" />
-                                    {t('settings.apiKeys.create')}
-                                </Button>
-                            }
-                            compact
-                        />
-                    ) : (
-                        <DataTable
-                            columns={columns}
-                            data={rows}
-                            getRowId={(key) => String(key.id)}
-                            pagination={apiKeys}
-                        />
-                    )}
+                    <ApiKeysList
+                        columns={columns}
+                        rows={rows}
+                        apiKeys={apiKeys}
+                        search={search}
+                        setSearch={setSearch}
+                        trashedFilters={trashedFilters}
+                        filterValues={filterValues}
+                        visitFilters={visitFilters}
+                        isFirstUse={isFirstUse}
+                        isListEmpty={isListEmpty}
+                        openCreate={openCreate}
+                    />
                 </div>
             </SettingsLayout>
 
