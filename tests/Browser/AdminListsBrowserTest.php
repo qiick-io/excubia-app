@@ -6,6 +6,7 @@ use App\Enums\RoleEnum;
 use App\Models\Project;
 use App\Models\ProjectGroup;
 use App\Models\User;
+use App\Models\UserGroup;
 use Database\Seeders\PermissionSeeder;
 
 require_once __DIR__.'/BrowserSeedHelpers.php';
@@ -34,6 +35,15 @@ it('sorts the users list from the column header', function () {
 it('sorts users, groups and project groups by creation date from the Created header', function (string $route) {
     $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
 
+    // An empty groups/project-groups list renders the onboarding empty state instead of the
+    // table (the bar never disappears, but the sortable header only exists once a record does),
+    // so seed one row to exercise the Created header sort.
+    match ($route) {
+        'groups.index' => UserGroup::create(['name' => 'Admins']),
+        'project-groups.index' => ProjectGroup::create(['name' => 'Acme']),
+        default => null,
+    };
+
     // Tables sort from their headers (app-ui#325): the date sort lives in the Created column.
     visit(route($route, absolute: false))
         ->click('thead button:has-text("Created")')
@@ -43,6 +53,67 @@ it('sorts users, groups and project groups by creation date from the Created hea
         ->assertAttribute('thead th[aria-sort="ascending"]', 'aria-sort', 'ascending')
         ->assertNoJavaScriptErrors();
 })->with(['users.index', 'groups.index', 'project-groups.index']);
+
+it('keeps the filter bar on the groups list when it is empty (first use)', function () {
+    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+
+    visit(route('groups.index', absolute: false))
+        ->assertSee('No groups yet.')
+        ->assertSee('New group')
+        // The bar never disappears: it stays, with every control aria-disabled above the
+        // onboarding empty state.
+        ->assertVisible('[data-slot="filter-bar"]')
+        ->assertAttribute('input[placeholder="Search groups…"]', 'aria-disabled', 'true')
+        ->assertNoJavaScriptErrors();
+});
+
+it('shows FilterBarNoResults when the groups search matches nothing, keeping the bar', function () {
+    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    UserGroup::create(['name' => 'Admins']);
+
+    visit(route('groups.index', absolute: false))
+        ->fill('input[placeholder="Search groups…"]', 'zzz-no-match')
+        ->assertSee('No results for these filters')
+        ->assertVisible('[data-slot="filter-bar"]')
+        ->assertVisible('input[placeholder="Search groups…"]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('keeps the filter bar on the project groups list when it is empty (first use)', function () {
+    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+
+    visit(route('project-groups.index', absolute: false))
+        ->assertSee('No project groups yet.')
+        ->assertSee('New project group')
+        ->assertVisible('[data-slot="filter-bar"]')
+        ->assertAttribute('input[placeholder="Search project groups…"]', 'aria-disabled', 'true')
+        ->assertNoJavaScriptErrors();
+});
+
+it('shows FilterBarNoResults when the project groups search matches nothing, keeping the bar', function () {
+    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    ProjectGroup::create(['name' => 'Acme']);
+
+    visit(route('project-groups.index', absolute: false))
+        ->fill('input[placeholder="Search project groups…"]', 'zzz-no-match')
+        ->assertSee('No results for these filters')
+        ->assertVisible('[data-slot="filter-bar"]')
+        ->assertVisible('input[placeholder="Search project groups…"]')
+        ->assertNoJavaScriptErrors();
+});
+
+it('shows the findings filter bar before the first report (#615)', function () {
+    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $project = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
+
+    // No report has arrived yet: the Findings tab still shows its filter bar with the empty
+    // state in place of the table.
+    visit(route('projects.view', [$project, 'findings'], false))
+        ->assertVisible('[data-slot="filter-bar"]')
+        ->assertVisible('input[placeholder="Search findings…"]')
+        ->assertSee('No issues')
+        ->assertNoJavaScriptErrors();
+});
 
 it('keeps super-admin exclusive in the user form role picker', function (string $scheme) {
     $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));

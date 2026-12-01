@@ -845,6 +845,7 @@
             "created": "Created"
         },
         "empty": "No groups yet.",
+        "emptyDescription": "Create one to start managing access and roles.",
         "projectScope": {
             "label": "Project scope",
             "hint": "Members also see the projects of these project groups, admin-only ones included. Their roles still decide what they can do there.",
@@ -880,6 +881,7 @@
             "created": "Created"
         },
         "empty": "No project groups yet.",
+        "emptyDescription": "Create one to group projects by client, team, product line or environment.",
         "confirm": {
             "deleteTitle": "Delete project group “{{name}}”?",
             "deleteDescription": "The projects stay; dashboard and alert filters on this group stop matching them. This cannot be undone."

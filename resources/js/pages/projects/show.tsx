@@ -198,9 +198,11 @@ export default function ProjectShow({
         >
             <Head title={project.name} />
             <ProjectTabs slug={project.slug} view={view} counts={viewCounts} />
-            {view === 'findings' && report !== null ? (
+            {view === 'findings' ? (
+                // The filter bar never disappears: it shows even before the first report, with
+                // the empty state in place of the table (#615).
                 <FindingsView
-                    rows={findings}
+                    rows={findings ?? []}
                     fixes={findingFixes}
                     projectId={project.id}
                     latestReceivedAt={latest?.received_at ?? null}

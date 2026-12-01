@@ -211,6 +211,7 @@ export default function ApiKeysSettingsPage({
     const columns = useApiKeyColumns<ApiKeyRow>({
         onRotate: rotate,
         onRevoke: setPendingRevokeKey,
+        timeZone: userTimezone,
     }).map((column) => {
         if (column.id !== 'actions') {
             return column;

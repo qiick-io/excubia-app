@@ -845,6 +845,7 @@
             "created": "Creato"
         },
         "empty": "Ancora nessun gruppo.",
+        "emptyDescription": "Creane uno per iniziare a gestire accesso e ruoli.",
         "projectScope": {
             "label": "Ambito progetti",
             "hint": "I membri vedono anche i progetti di questi gruppi di progetti, compresi quelli solo admin. I loro ruoli decidono comunque cosa possono farci.",
@@ -880,6 +881,7 @@
             "created": "Creato"
         },
         "empty": "Ancora nessun gruppo di progetti.",
+        "emptyDescription": "Creane uno per raggruppare progetti per cliente, team, linea di prodotto o ambiente.",
         "confirm": {
             "deleteTitle": "Eliminare il gruppo di progetti “{{name}}”?",
             "deleteDescription": "I progetti restano; i filtri della dashboard e degli avvisi su questo gruppo smettono di includerli. L’operazione è irreversibile."

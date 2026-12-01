@@ -845,6 +845,7 @@
             "created": "Erstellt"
         },
         "empty": "Noch keine Gruppen.",
+        "emptyDescription": "Erstelle eine, um Zugriff und Rollen zu verwalten.",
         "projectScope": {
             "label": "Projektbereich",
             "hint": "Mitglieder sehen auch die Projekte dieser Projektgruppen, auch die nur für Admins. Ihre Rollen bestimmen weiterhin, was sie dort tun dürfen.",
@@ -880,6 +881,7 @@
             "created": "Erstellt"
         },
         "empty": "Noch keine Projektgruppen.",
+        "emptyDescription": "Erstelle eine, um Projekte nach Kunde, Team, Produktlinie oder Umgebung zu gruppieren.",
         "confirm": {
             "deleteTitle": "Projektgruppe „{{name}}“ löschen?",
             "deleteDescription": "Die Projekte bleiben; Dashboard- und Alarmfilter auf diese Gruppe erfassen sie nicht mehr. Dies kann nicht rückgängig gemacht werden."
