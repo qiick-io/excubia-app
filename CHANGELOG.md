@@ -9,6 +9,10 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ## [Unreleased]
 
+### Fixed
+
+- **The filter bar never disappears on an empty list** (#606, qiick-io/app-ui#333): on the Exceptions page an empty "Last 24 hours" hid every control but the time range, and the bar jumped back with "Last 7 days". The bar now keeps the same row in every state. When the filters, the search or the time range match nothing, every control stays enabled and the table gives way to "No results for these filters" with **Clear all filters** and a hint to widen the time range (findings and fleet advisories too). Before the first record (no exception yet, no user or project yet, nothing exposed in the fleet) the bar stays in place with its controls disabled (`aria-disabled`) above the onboarding empty state. The `@qiick` registry pin moves to app-ui#333.
+
 ### Changed
 
 - **Filter bar priority+ overflow on the exceptions page** (#599, qiick-io/app-ui#328): the search sits left; the saved views and the time range sit right-aligned, and Filters is always last. As the bar narrows the time range, then the views, then (on the narrowest bars) the search move into the Filters menu, measured on the bar. A time range other than the 24h default counts on the Filters badge once moved. The Filters menu shows chevrons on fields with a list, checkboxes for "Assigned to me" and "New in 24h", values only while a field filters ("Open (default)" for the default status), and ends with **Clear all filters**; it and the chips' Clear all reset filters, search and time range in one visit and return focus to Filters. Exception rows show their actions all the time, and pinned and scrolling cells highlight together on hover. Re-pulls `filter-bar`, `data-table` and the theme, and adds the `filterBar.clearAllFilters`, `cleared` and `defaultValue` locale keys; the `@qiick` pin is `71f30d52240a88345dc6929bb6206c9828f81070` (app-ui develop after #328).

@@ -1,12 +1,6 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { router } from '@inertiajs/react';
-import {
-    ExternalLink,
-    ListChecks,
-    SearchX,
-    Sparkles,
-    UserCheck,
-} from 'lucide-react';
+import { ExternalLink, ListChecks, Sparkles, UserCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -15,8 +9,7 @@ import {
     dataTableSelectColumn,
 } from '@/components/admin/data-table';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
-import { EmptyStatus } from '@/components/empty-status';
-import { FilterBar } from '@/components/admin/filter-bar';
+import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
 import type { FilterBarView } from '@/components/admin/filter-bar';
 import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
 import { PageLayout } from '@/components/layout/page-layout';
@@ -541,6 +534,19 @@ export function FindingsView({
         },
     ];
 
+    // The empty state's Clear all filters: every finding filter and the search back to the defaults.
+    const clearAllFilters = (): void => {
+        setSearch('');
+        setIsMine(false);
+        setAssigneeFilter([]);
+        setIsNewOnly(false);
+        patchLocationQuery({ new: null });
+        setStatus('open');
+        setSeverity('all');
+        setCategory('all');
+        setCheckId('all');
+    };
+
     return (
         <Drawer
             direction="right"
@@ -601,44 +607,20 @@ export function FindingsView({
                     />
                 }
             >
-                {filtered.length === 0 ? (
+                {filtered.length === 0 && hasActiveFilters ? (
+                    <FilterBarNoResults onClearAll={clearAllFilters} />
+                ) : filtered.length === 0 ? (
                     <PageEmptyState
-                        icon={hasActiveFilters ? SearchX : ListChecks}
+                        icon={ListChecks}
                         title={
-                            <EmptyStatus>
-                                {hasActiveFilters
-                                    ? t('report.noMatchingFindings')
-                                    : status === 'resolved'
-                                      ? t('findings.noResolved')
-                                      : t('report.noIssues')}
-                            </EmptyStatus>
+                            status === 'resolved'
+                                ? t('findings.noResolved')
+                                : t('report.noIssues')
                         }
                         description={
-                            hasActiveFilters
-                                ? t('report.noMatchingFindingsDescription')
-                                : status === 'resolved'
-                                  ? t('findings.noResolvedDescription')
-                                  : t('report.noIssuesDescription')
-                        }
-                        action={
-                            hasActiveFilters ? (
-                                <Button
-                                    type="button"
-                                    onClick={() => {
-                                        setSearch('');
-                                        setIsMine(false);
-                                        setAssigneeFilter([]);
-                                        setIsNewOnly(false);
-                                        patchLocationQuery({ new: null });
-                                        setStatus('open');
-                                        setSeverity('all');
-                                        setCategory('all');
-                                        setCheckId('all');
-                                    }}
-                                >
-                                    {t('common.clearFilters')}
-                                </Button>
-                            ) : undefined
+                            status === 'resolved'
+                                ? t('findings.noResolvedDescription')
+                                : t('report.noIssuesDescription')
                         }
                     />
                 ) : (
