@@ -34,15 +34,34 @@ class ApiKeyController extends Controller
         /** @var User $user */
         $user = $request->user('web');
 
+        $status = $request->input('status', 'active');
+        if (! in_array($status, ['active', 'revoked', 'all'], true)) {
+            $status = 'active';
+        }
+
+        $query = ApiKey::query()->where('owner_id', $user->id)->latest('id');
+
+        $request->applySearch($query, ['name', 'key_prefix']);
+
+        match ($status) {
+            'active' => $query->whereNull('revoked_at'),
+            'revoked' => $query->whereNotNull('revoked_at'),
+            default => null,
+        };
+
+        $totalKeys = $user->apiKeys()->count();
+
         $page = Inertia::render('settings/api-keys', [
-            'apiKeys' => ApiKeyResource::collection($user->apiKeys()
-                ->latest('id')
-                ->paginate($request->perPage())
-                ->withQueryString()),
+            'apiKeys' => ApiKeyResource::collection($query->paginate($request->perPage())->withQueryString()),
             'scopes' => array_map(
                 fn (ApiKeyScopeEnum $scope): string => $scope->value,
                 ApiKeyScopeEnum::scopesCreatorMayGrant($user),
             ),
+            'filters' => [
+                'search' => $request->search(),
+                'status' => $status,
+                'totalKeys' => $totalKeys,
+            ],
         ]);
 
         // Only a full page visit takes the one-time secret (not a partial reload from another tab).

@@ -678,6 +678,13 @@
         },
         "apiKeys": {
             "description": "Persönliche Schlüssel für KI-Clients wie Claude Code oder Cursor. Ein Schlüssel handelt als Sie: Er sieht nur, was Sie in Excubia sehen, und funktioniert nicht mehr, sobald Sie ihn widerrufen oder Ihr Konto deaktiviert wird.",
+            "filters": {
+                "status": "Status",
+                "active": "Aktiv",
+                "revoked": "Widerrufen",
+                "all": "Alle",
+                "searchPlaceholder": "Schlüssel suchen…"
+            },
             "create": "API-Schlüssel erstellen",
             "createTitle": "API-Schlüssel erstellen",
             "createDescription": "Benennen Sie den Schlüssel nach dem Client, der ihn nutzt, wählen Sie, was er darf, und optional, wann er abläuft.",
