@@ -240,8 +240,11 @@ class PersonalDataExportService
             ],
         ];
 
-        if ($user->getRawOriginal('password') !== null) {
-            $rows[] = ['basis' => self::PROVIDED, 'field' => 'password', 'value' => null, 'secret' => true];
+        // Presence only: the raw column is checked, never decrypted.
+        foreach (['password', 'two_factor_secret', 'two_factor_recovery_codes'] as $secretColumn) {
+            if ($user->getRawOriginal($secretColumn) !== null) {
+                $rows[] = ['basis' => self::PROVIDED, 'field' => $secretColumn, 'value' => null, 'secret' => true];
+            }
         }
 
         return $rows;
