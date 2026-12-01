@@ -152,6 +152,8 @@ it('finds open findings of visible projects by message or subject, linking to th
     $make($visible, 'symfony/http-kernel', 'resolved');
     $make($hidden, 'league/flysystem', 'open');
 
+    // Other case than stored, on purpose: MySQL and MariaDB compare JSON values with a binary
+    // collation, so this proves the search ignores case there too (the MySQL CI job).
     foreach (['vulnerab', 'GUZZLE'] as $query) {
         $answer = $this->actingAs($reader)->getJson(route('search', ['query' => $query]))->assertOk()->json();
         $findings = collect($answer['groups'])->firstWhere('type', 'findings');

@@ -188,12 +188,7 @@ final class GlobalSearchService
         $findings = Finding::query()
             ->whereIn('project_id', Project::query()->visibleTo($user)->select('id'))
             ->where('status', FindingStatusEnum::Open->value)
-            // ponytail: on MySQL a JSON value has a binary collation, so this LIKE is
-            // case-sensitive there (PostgreSQL uses ILIKE, SQLite's LIKE ignores ASCII case).
-            // Add a lower-cased generated column if MySQL installs need case-free finding search.
-            ->where(fn (Builder $query) => $query
-                ->whereLike('finding->message', $pattern)
-                ->orWhereLike('finding->subject', $pattern))
+            ->where(fn (Builder $query) => $this->whereFindingTextIsLike($query, $pattern))
             ->with('project:id,name,slug')
             ->orderByDesc('last_seen_at')
             ->limit(self::LIMIT_PER_GROUP)
@@ -220,6 +215,27 @@ final class GlobalSearchService
         }
 
         return $results;
+    }
+
+    /**
+     * Matches a finding's message or subject, ignoring case on every supported database.
+     * PostgreSQL (ILIKE) and SQLite (LIKE) already ignore case, but MySQL and MariaDB give a
+     * JSON value a binary collation, so their LIKE would be case-sensitive: there both sides
+     * are lower-cased.
+     *
+     * @param  Builder<Finding>  $query
+     */
+    private function whereFindingTextIsLike(Builder $query, string $pattern): void
+    {
+        if (! in_array($query->getModel()->getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $query->whereLike('finding->message', $pattern)->orWhereLike('finding->subject', $pattern);
+
+            return;
+        }
+
+        $lowerPattern = mb_strtolower($pattern);
+        $query->whereRaw("LOWER(JSON_UNQUOTE(JSON_EXTRACT(finding, '$.message'))) LIKE ?", [$lowerPattern])
+            ->orWhereRaw("LOWER(JSON_UNQUOTE(JSON_EXTRACT(finding, '$.subject'))) LIKE ?", [$lowerPattern]);
     }
 
     /**
