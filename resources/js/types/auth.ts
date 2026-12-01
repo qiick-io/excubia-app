@@ -1,6 +1,8 @@
 /** Authenticated user record from shared Inertia props. */
 export type User = {
     id: number;
+    /** Public UUID (v7); safe to show or store, unlike the email. */
+    public_id: string;
     first_name: string;
     last_name: string | null;
     /** First and last name. */

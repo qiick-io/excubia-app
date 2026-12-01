@@ -124,7 +124,11 @@ export function FindingsView({
     const [category, setCategory] = useState<CheckCategory | 'all'>('all');
     const [checkId, setCheckId] = useState('all');
     const [openKey, setOpenKey] = useState<string | null>(null);
-    const openFinding = rows.find((row) => findingKey(row) === openKey) ?? null;
+    // `?finding=` holds the row key, or the fingerprint the global search links with (#619).
+    const openFinding =
+        rows.find(
+            (row) => findingKey(row) === openKey || row.fingerprint === openKey,
+        ) ?? null;
     const { syncEdit, syncClosed } = useDrawerDeepLink({
         editParam: 'finding',
         onEdit: setOpenKey,

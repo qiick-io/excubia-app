@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Data\GlobalSearchResultData;
 use App\Enums\FindingStatusEnum;
+use App\Enums\SeverityEnum;
 use App\Models\ExceptionGroup;
 use App\Models\Finding;
 use App\Models\Project;
@@ -181,6 +182,11 @@ final class GlobalSearchService
      * Open findings (#18) of the projects the user may see, by message or subject (the package,
      * file or setting it is about); each opens its drawer on the Findings tab.
      *
+     * The result never repeats the message or subject: they are report text a monitored app
+     * sends as it likes, so a custom check could carry a credential in them. It shows only
+     * fields Excubia validates: the check id (a short slug, else "finding"), the project's name,
+     * the severity, and the fingerprint (64 hex characters) that opens the drawer.
+     *
      * @return list<GlobalSearchResultData>
      */
     private function findings(User $user, string $pattern): array
@@ -192,25 +198,23 @@ final class GlobalSearchService
             ->with('project:id,name,slug')
             ->orderByDesc('last_seen_at')
             ->limit(self::LIMIT_PER_GROUP)
-            ->get(['id', 'project_id', 'finding']);
+            ->get(['id', 'project_id', 'fingerprint', 'check_id', 'severity']);
         $results = [];
 
         foreach ($findings as $finding) {
             $project = $finding->project;
-            $message = (string) ($finding->finding['message'] ?? '');
-            $subject = (string) ($finding->finding['subject'] ?? '');
 
             if ($project === null) {
                 continue;
             }
 
-            // The drawer's key, as `findingKey()` builds it on the page.
-            $findingKey = implode('|', [$finding->finding['checkId'] ?? '', $subject, $finding->finding['advisoryId'] ?? '']);
+            $severity = SeverityEnum::tryFrom($finding->severity);
+            $isFingerprintValid = preg_match('/^[0-9a-f]{64}$/', $finding->fingerprint) === 1;
             $results[] = new GlobalSearchResultData(
                 id: "finding:{$finding->id}",
-                label: $message !== '' ? $message : $subject,
-                description: $subject !== '' ? "{$project->name} · {$subject}" : $project->name,
-                url: route('projects.view', ['project' => $project->slug, 'view' => 'findings', 'finding' => $findingKey], false),
+                label: preg_match('/^[a-z0-9][a-z0-9._:-]{0,63}$/', $finding->check_id) === 1 ? $finding->check_id : 'finding',
+                description: $severity !== null ? "{$project->name} · {$severity->value}" : $project->name,
+                url: route('projects.view', ['project' => $project->slug, 'view' => 'findings', ...($isFingerprintValid ? ['finding' => $finding->fingerprint] : [])], false),
             );
         }
 

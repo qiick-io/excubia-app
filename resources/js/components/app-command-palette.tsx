@@ -12,17 +12,22 @@ import {
     UsersRound,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CommandPalette } from '@/components/command-palette';
 import type { CommandPaletteGroup } from '@/components/command-palette';
 import { projectAvatarIcon } from '@/components/projects/project-avatar';
+import { checkLabel } from '@/components/reports/check-details';
 import { PermissionEnum } from '@/enums/permission-enum';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useCan } from '@/hooks/use-can';
 import { useNavModules } from '@/hooks/use-nav-modules';
 import { useSettingsNavGroups } from '@/hooks/use-settings-nav-groups';
 import { toggleAiAssistant } from '@/lib/ai-open';
+import {
+    clearCommandPaletteRecents,
+    commandPaletteRecentStorageKey,
+} from '@/lib/command-palette-recents';
 import { navigationCommandPaletteItems } from '@/lib/command-palette-search';
 import { toUrl } from '@/lib/utils';
 import { search as searchRoute } from '@/routes';
@@ -68,7 +73,15 @@ export function AppCommandPalette({
 }) {
     const { t } = useTranslation();
     const { can } = useCan();
-    const { isAssistantEnabled } = usePage().props;
+    const { isAssistantEnabled, auth } = usePage().props;
+    const recentStorageKey = commandPaletteRecentStorageKey(
+        auth.user?.public_id ?? 'guest',
+    );
+
+    // Another user signed in on this browser: drop every recent list but theirs.
+    useEffect(() => {
+        clearCommandPaletteRecents(recentStorageKey);
+    }, [recentStorageKey]);
     const { resolvedAppearance, updateAppearance } = useAppearance();
     const navModules = useNavModules();
     const settingsNavGroups = useSettingsNavGroups();
@@ -158,7 +171,11 @@ export function AppCommandPalette({
                 heading: t(`palette.groups.${group.type}`),
                 items: group.items.map((item) => ({
                     id: item.id,
-                    label: item.label,
+                    // A finding's label is its check id, named as the report pages name it.
+                    label:
+                        group.type === 'findings'
+                            ? checkLabel(t, item.label)
+                            : item.label,
                     description: item.description ?? undefined,
                     icon: item.avatar
                         ? projectAvatarIcon({
@@ -180,7 +197,7 @@ export function AppCommandPalette({
             groups={groups}
             search={search}
             onNavigate={(href) => router.visit(href)}
-            recentStorageKey="excubia.palette.recent"
+            recentStorageKey={recentStorageKey}
         />
     );
 }

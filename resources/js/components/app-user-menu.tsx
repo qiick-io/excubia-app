@@ -4,6 +4,7 @@ import { UserMenuContent } from '@/components/user-menu-content';
 import { useAccessibilityPreferences } from '@/hooks/use-accessibility-preferences';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
+import { clearCommandPaletteRecents } from '@/lib/command-palette-recents';
 import i18n from '@/lib/i18n';
 import { logout } from '@/routes';
 import { update as updateLocale } from '@/routes/locale';
@@ -53,7 +54,10 @@ function AppUserMenuContent({ user }: { user: User }) {
             logoutHref={logout()}
             onNavigate={cleanup}
             // Drop the Inertia page cache so the next user never sees this one's pages.
-            onLogout={() => router.flushAll()}
+            onLogout={() => {
+                clearCommandPaletteRecents();
+                router.flushAll();
+            }}
             locale={{
                 current: locale,
                 options: availableLocales,
