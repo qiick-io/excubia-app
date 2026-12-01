@@ -2427,13 +2427,15 @@
     },
     "palette": {
         "groups": {
-            "navigation": "Navigation",
             "actions": "Aktionen",
             "projects": "Projekte",
             "projectGroups": "Projektgruppen",
             "users": "Benutzer",
             "groups": "Gruppen",
-            "exceptions": "Ausnahmen"
+            "exceptions": "Ausnahmen",
+            "findings": "Befunde",
+            "pages": "Seiten",
+            "roles": "Rollen"
         },
         "actions": {
             "assistantPanel": "Assistenten-Bereich öffnen",

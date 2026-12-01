@@ -5,21 +5,30 @@ import {
     FolderTree,
     MoonStar,
     PanelRight,
+    ShieldAlert,
+    ShieldCheck,
     Sun,
     User,
     UsersRound,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CommandPalette } from '@/components/command-palette';
 import type { CommandPaletteGroup } from '@/components/command-palette';
 import { projectAvatarIcon } from '@/components/projects/project-avatar';
+import { checkLabel } from '@/components/reports/check-details';
 import { PermissionEnum } from '@/enums/permission-enum';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useCan } from '@/hooks/use-can';
 import { useNavModules } from '@/hooks/use-nav-modules';
+import { useSettingsNavGroups } from '@/hooks/use-settings-nav-groups';
 import { toggleAiAssistant } from '@/lib/ai-open';
+import {
+    clearCommandPaletteRecents,
+    commandPaletteRecentStorageKey,
+} from '@/lib/command-palette-recents';
+import { navigationCommandPaletteItems } from '@/lib/command-palette-search';
 import { toUrl } from '@/lib/utils';
 import { search as searchRoute } from '@/routes';
 
@@ -27,9 +36,11 @@ import { search as searchRoute } from '@/routes';
 const SEARCH_GROUP_ICONS: Record<string, LucideIcon> = {
     projects: FolderKanban,
     exceptions: Bug,
+    findings: ShieldAlert,
     projectGroups: FolderTree,
     users: User,
     groups: UsersRound,
+    roles: ShieldCheck,
 };
 
 type SearchAnswer = {
@@ -47,9 +58,11 @@ type SearchAnswer = {
 };
 
 /**
- * Excubia's command palette (#274, app-ui optional pattern `command-palette`): the sidebar's
- * modules and a few actions, filtered locally, plus projects, project groups, users and
- * groups from the server search, which returns only what the user may open.
+ * Excubia's command palette (#274, app-ui optional pattern `command-palette`, provider contract).
+ * Pages are generated from the menus the user sees, the sidebar modules and every Settings entry
+ * by section, so a page added to a menu is in the palette too; a few actions; and the records
+ * of the server search (projects, exceptions, findings, project groups, users, groups, roles),
+ * which returns only what the user may open.
  */
 export function AppCommandPalette({
     open,
@@ -60,23 +73,43 @@ export function AppCommandPalette({
 }) {
     const { t } = useTranslation();
     const { can } = useCan();
-    const { isAssistantEnabled } = usePage().props;
+    const { isAssistantEnabled, auth } = usePage().props;
+    const recentStorageKey = commandPaletteRecentStorageKey(
+        auth.user?.public_id ?? 'guest',
+    );
+
+    // Another user signed in on this browser: drop every recent list but theirs.
+    useEffect(() => {
+        clearCommandPaletteRecents(recentStorageKey);
+    }, [recentStorageKey]);
     const { resolvedAppearance, updateAppearance } = useAppearance();
     const navModules = useNavModules();
+    const settingsNavGroups = useSettingsNavGroups();
 
     const groups = useMemo<CommandPaletteGroup[]>(() => {
         const isDark = resolvedAppearance === 'dark';
 
         return [
             {
-                id: 'navigation',
-                heading: t('palette.groups.navigation'),
-                items: navModules.map((module) => ({
-                    id: `nav:${module.id}`,
-                    label: t(module.titleKey),
-                    icon: module.icon,
-                    href: toUrl(module.href),
-                })),
+                id: 'pages',
+                heading: t('palette.groups.pages'),
+                items: navigationCommandPaletteItems(
+                    navModules.map((module) => ({
+                        title: t(module.titleKey),
+                        href: toUrl(module.href),
+                        icon: module.icon,
+                        items:
+                            module.id === 'settings'
+                                ? settingsNavGroups.map((group) => ({
+                                      title: group.label,
+                                      items: group.items.map((item) => ({
+                                          title: item.title,
+                                          href: toUrl(item.href),
+                                      })),
+                                  }))
+                                : undefined,
+                    })),
+                ),
             },
             {
                 id: 'actions',
@@ -108,6 +141,7 @@ export function AppCommandPalette({
         t,
         can,
         navModules,
+        settingsNavGroups,
         isAssistantEnabled,
         resolvedAppearance,
         updateAppearance,
@@ -137,7 +171,11 @@ export function AppCommandPalette({
                 heading: t(`palette.groups.${group.type}`),
                 items: group.items.map((item) => ({
                     id: item.id,
-                    label: item.label,
+                    // A finding's label is its check id, named as the report pages name it.
+                    label:
+                        group.type === 'findings'
+                            ? checkLabel(t, item.label)
+                            : item.label,
                     description: item.description ?? undefined,
                     icon: item.avatar
                         ? projectAvatarIcon({
@@ -159,7 +197,7 @@ export function AppCommandPalette({
             groups={groups}
             search={search}
             onNavigate={(href) => router.visit(href)}
-            recentStorageKey="excubia.palette.recent"
+            recentStorageKey={recentStorageKey}
         />
     );
 }

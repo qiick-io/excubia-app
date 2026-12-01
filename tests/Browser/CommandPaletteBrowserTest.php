@@ -2,14 +2,21 @@
 
 declare(strict_types=1);
 
+use App\Actions\SyncFindingLifecycleAction;
 use App\Enums\RoleEnum;
+use App\Enums\SeverityEnum;
 use App\Models\Project;
+use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 
 /**
  * The command palette (#274): opened from the header or with ⌘K / Ctrl+K, it finds a project
- * through the server search and opens it, in light and dark.
+ * through the server search and opens it, and every Settings page from the menus, in light and
+ * dark.
  */
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
@@ -23,7 +30,7 @@ it('opens from the header, finds a project and navigates to it', function (strin
     $path = route('dashboard', absolute: false);
     $page = ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
         ->click('button[aria-haspopup="dialog"][aria-label="Search"]')
-        ->assertSee('Navigation')
+        ->assertSee('Pages')
         ->type('[cmdk-input]', 'billing')
         ->wait(1)
         ->assertSee('Billing API')
@@ -32,9 +39,121 @@ it('opens from the header, finds a project and navigates to it', function (strin
         ->assertPathIs(route('projects.show', $project->slug, false))
         ->assertNoJavaScriptErrors();
 
-    // ⌘K / Ctrl+K reopens it, and the project is now under Recent.
+    // ⌘K / Ctrl+K reopens it. A server record never becomes recent (only pages do), so the
+    // next account on this browser cannot see its name.
     $page->keys('#main-content', 'ControlOrMeta+k')
-        ->assertSee('Recent')
-        ->assertSee('Billing API')
+        ->assertDontSee('Recent')
+        ->assertDontSeeIn('[role="dialog"]', 'Billing API')
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
+
+it('lists the Settings sub-pages from the settings menu and opens one', function (string $scheme) {
+    $user = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $this->actingAs($user);
+
+    $path = route('dashboard', absolute: false);
+    ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
+        ->keys('#main-content', 'ControlOrMeta+k')
+        ->type('[cmdk-input]', 'settings brow')
+        ->assertSee('Browser sessions')
+        ->assertSee('Settings › Account')
+        ->keys('[cmdk-input]', 'Enter')
+        ->wait(1)
+        ->assertPathIs(route('browser-sessions.index', absolute: false))
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
+
+it('keeps record results out of Recent and clears it on sign-out, so the next account never sees them', function (string $scheme) {
+    config(['session.driver' => 'database']);
+
+    // One container serves the browser: forget the guard after each response so a sign-in takes effect.
+    app()->terminating(function (): void {
+        Auth::forgetGuards();
+        Session::forgetDrivers();
+        app()->forgetInstance('auth.driver');
+        app()->forgetInstance('session.store');
+    });
+
+    $superAdmin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    // Admins may not list roles (RoleEnum::defaultPermissions()).
+    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $role = Role::query()->create(['name' => 'release-managers', 'guard_name' => 'web']);
+    $login = route('login', absolute: false);
+    $dashboard = route('dashboard', absolute: false);
+
+    $page = ($scheme === 'dark' ? visit($login)->inDarkMode() : visit($login)->inLightMode())
+        ->type('email', $superAdmin->email)
+        ->type('password', 'password')
+        ->press('Log in')
+        ->assertPathIs($dashboard)
+        ->keys('#main-content', 'ControlOrMeta+k')
+        ->type('[cmdk-input]', 'release')
+        ->wait(1)
+        ->assertSee('release-managers')
+        ->keys('[cmdk-input]', 'Enter')
+        ->wait(1)
+        ->assertPathIs(route('roles.edit', $role->id, false))
+        ->keys('#main-content', 'ControlOrMeta+k')
+        ->type('[cmdk-input]', 'settings brow')
+        ->keys('[cmdk-input]', 'Enter')
+        ->wait(1)
+        ->assertPathIs(route('browser-sessions.index', absolute: false))
+        ->keys('#main-content', 'ControlOrMeta+k')
+        ->assertSee('Recent')
+        ->assertDontSeeIn('[role="dialog"]', 'release-managers')
+        ->keys('[cmdk-input]', 'Escape')
+        ->navigate($dashboard)
+        ->click('[data-test="sidebar-menu-button"]')
+        ->click('[data-test="logout-button"]')
+        ->assertPathIs($login);
+
+    expect($page->script("() => Object.keys(localStorage).filter((key) => key.startsWith('excubia.palette.recent'))"))->toBe([]);
+
+    $page->type('email', $admin->email)
+        ->type('password', 'password')
+        ->press('Log in')
+        ->assertPathIs($dashboard)
+        ->keys('#main-content', 'ControlOrMeta+k')
+        ->assertDontSee('Recent')
+        ->assertDontSeeIn('[role="dialog"]', 'release-managers')
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
+
+it('opens a found finding in its drawer, from a current report and from a legacy one without fingerprints', function (string $subject, bool $hasReportFingerprint, string $scheme) {
+    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $this->actingAs($admin);
+    $project = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
+    $finding = ['checkId' => 'composer-audit', 'severity' => 'high', 'status' => 'fail', 'subject' => $subject, 'message' => 'Known vulnerability', 'fixHint' => "composer update {$subject}"];
+    $report = $project->healthReports()->create([
+        'batch_id' => (string) Str::uuid(),
+        'received_at' => now(),
+        'generated_at' => now(),
+        'worst_severity' => SeverityEnum::High,
+        'high_count' => 1,
+        'report' => ['checks' => [[
+            'checkId' => 'composer-audit',
+            'name' => 'Composer audit',
+            'status' => 'fail',
+            // excubia-core 1.0 sends the fingerprint; older reports leave Excubia to compute it.
+            'findings' => [$hasReportFingerprint ? [...$finding, 'fingerprint' => hash('sha256', "core:{$subject}")] : $finding],
+        ]]],
+    ]);
+    $project->forceFill(['last_report_at' => now()])->save();
+    app(SyncFindingLifecycleAction::class)->execute($project, $report);
+
+    $path = route('dashboard', absolute: false);
+    $page = ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
+        ->keys('#main-content', 'ControlOrMeta+k')
+        ->type('[cmdk-input]', $subject)
+        ->wait(1)
+        ->keys('[cmdk-input]', 'Enter')
+        ->wait(1)
+        ->assertPathIs(route('projects.view', ['project' => 'shop', 'view' => 'findings'], false))
+        ->assertNoJavaScriptErrors();
+
+    // The finding's drawer is open: an open drawer's content holds the finding's subject.
+    expect($page->script("() => [...document.querySelectorAll('[data-slot=\"drawer-content\"][data-state=\"open\"]')].some((drawer) => drawer.textContent.includes('{$subject}'))"))->toBeTrue();
+})->with([
+    'current report' => ['acme/current-package', true],
+    'legacy report' => ['acme/legacy-package', false],
+])->with(['light', 'dark']);

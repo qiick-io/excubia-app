@@ -159,7 +159,7 @@ class PersonalDataExportService
                     'updated_at' => $this->instant($conversation->updated_at),
                 ])->all()),
             // What the person typed is theirs to take along; the assistant's replies are observed.
-            'agent_conversation_messages' => $this->store(self::OBSERVED, DB::table('agent_conversation_messages')->whereIn('conversation_id', $conversationIds)->orderBy('created_at')->get()
+            'agent_conversation_messages' => $this->store(self::OBSERVED, DB::table('agent_conversation_messages')->whereIn('conversation_id', $conversationIds)->orderBy('created_at')->orderBy('id')->get()
                 ->map(fn (object $message): array => [
                     'basis' => $message->role === 'user' ? self::PROVIDED : self::OBSERVED,
                     'conversation_id' => $message->conversation_id,

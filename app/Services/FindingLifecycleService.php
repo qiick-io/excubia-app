@@ -75,6 +75,9 @@ class FindingLifecycleService
 
         return $this->findings->prioritize(array_values($all->map(fn (Finding $finding): array => [
             ...$finding->finding,
+            // The canonical fingerprint, also for legacy reports that sent none: the global
+            // search opens a finding's drawer by it (#619).
+            'fingerprint' => $finding->fingerprint,
             'lifecycle' => $this->lifecycle($finding),
         ])->all()));
     }
