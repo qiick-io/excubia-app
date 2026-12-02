@@ -31,7 +31,7 @@ function searchLabels(array $answer, string $type): array
 }
 
 it('finds projects by name or slug, linking to the project page', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $project = Project::factory()->create(['name' => 'Billing API', 'slug' => 'billing-api']);
     Project::factory()->create(['name' => 'Marketing site']);
 
@@ -46,7 +46,7 @@ it('finds projects by name or slug, linking to the project page', function () {
 });
 
 it('never returns a project the user cannot see', function () {
-    $reader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     Project::factory()->create(['name' => 'Client open']);
     Project::factory()->create(['name' => 'Client hidden', 'visibility' => ProjectVisibilityEnum::Admins]);
 
@@ -56,8 +56,8 @@ it('never returns a project the user cannot see', function () {
 });
 
 it('returns users and groups only to who may list them', function () {
-    $admin = User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Admin', 'email' => 'admin@example.com'])->assignRole(RoleEnum::Admin->value);
-    $reader = User::factory()->create(['first_name' => 'Rita', 'last_name' => 'Reader', 'email' => 'rita@example.com'])->assignRole(RoleEnum::Reader->value);
+    $admin = assignTestRole(User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Admin', 'email' => 'admin@example.com']), RoleEnum::Admin->value);
+    $reader = assignTestRole(User::factory()->create(['first_name' => 'Rita', 'last_name' => 'Reader', 'email' => 'rita@example.com']), RoleEnum::Reader->value);
     // Fixed emails: a random one could contain the query and match another user.
     User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Lovelace', 'email' => 'lovelace@example.com']);
     UserGroup::query()->create(['name' => 'Ada team']);
@@ -76,7 +76,7 @@ it('returns users and groups only to who may list them', function () {
 });
 
 it('caps each group', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     Project::factory()->count(GlobalSearchService::LIMIT_PER_GROUP + 2)->sequence(fn ($sequence) => ['name' => "Shop {$sequence->index}"])->create();
 
     $capped = $this->actingAs($admin)->getJson(route('search', ['query' => 'shop']))->json();
@@ -85,7 +85,7 @@ it('caps each group', function () {
 });
 
 it('needs two characters and a signed-in user', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
 
     $this->actingAs($admin)->getJson(route('search', ['query' => 'a']))->assertUnprocessable();
     auth()->logout();
@@ -93,7 +93,7 @@ it('needs two characters and a signed-in user', function () {
 });
 
 it('finds recent exception groups of visible projects, linking to their drawer', function () {
-    $reader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $visible = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
     $hidden = Project::factory()->create(['slug' => 'hidden', 'visibility' => ProjectVisibilityEnum::Admins]);
     $make = fn (Project $project, string $fingerprint, string $lastSeen) => ExceptionGroup::query()->create([
@@ -114,7 +114,7 @@ it('finds recent exception groups of visible projects, linking to their drawer',
 });
 
 it('puts a name that starts with the query first, then one with a word that starts with it', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
 
     foreach (['Asset store', 'Reset tools', 'Big set', 'Settings hub'] as $name) {
         Project::factory()->create(['name' => $name]);
@@ -126,21 +126,21 @@ it('puts a name that starts with the query first, then one with a word that star
 });
 
 it('never returns a restricted project to another user, only to the member of its group', function () {
-    $member = User::factory()->create()->assignRole(RoleEnum::Reader->value);
-    $otherReader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $member = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $otherReader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $restricted = Project::factory()->create(['name' => 'Payroll', 'visibility' => ProjectVisibilityEnum::Admins]);
     $projectGroup = ProjectGroup::query()->create(['name' => 'Finance']);
     $projectGroup->projects()->attach($restricted->id);
     $userGroup = UserGroup::query()->create(['name' => 'Finance team']);
-    $userGroup->projectGroups()->attach($projectGroup->id);
-    $userGroup->users()->attach($member->id);
+    syncTestGroupProjectGrants($userGroup, [$projectGroup->id]);
+    mutateTestGroupAssignment($userGroup->users(), 'attach', $member->id);
 
     expect(searchLabels($this->actingAs($member)->getJson(route('search', ['query' => 'payroll']))->json(), 'projects'))->toBe(['Payroll'])
         ->and(searchLabels($this->actingAs($otherReader)->getJson(route('search', ['query' => 'payroll']))->json(), 'projects'))->toBe([]);
 });
 
 it('finds open findings of visible projects by message or subject, linking to their drawer', function () {
-    $reader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $visible = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
     $hidden = Project::factory()->create(['visibility' => ProjectVisibilityEnum::Admins]);
     $make = fn (Project $project, string $subject, string $status) => $project->findings()->create([
@@ -169,7 +169,7 @@ it('finds open findings of visible projects by message or subject, linking to th
 });
 
 it('never repeats report text in a finding result, only validated fields', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $project = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
     // A custom check whose message and subject carry a credential, and whose ids are not valid.
     $project->findings()->create([
@@ -195,7 +195,7 @@ it('never repeats report text in a finding result, only validated fields', funct
 });
 
 it('answers only the display fields of every result', function () {
-    $superAdmin = User::factory()->create(['first_name' => 'Zed', 'email' => 'zed@example.com'])->assignRole(RoleEnum::SuperAdmin->value);
+    $superAdmin = assignTestRole(User::factory()->create(['first_name' => 'Zed', 'email' => 'zed@example.com']), RoleEnum::SuperAdmin->value);
     Project::factory()->create(['name' => 'Zed shop']);
     ProjectGroup::query()->create(['name' => 'Zed clients']);
     UserGroup::query()->create(['name' => 'Zed team']);
@@ -215,7 +215,7 @@ it('answers only the display fields of every result', function () {
 
 it('returns nothing to a user without any permission, and no project groups to a reader', function () {
     $nobody = User::factory()->create();
-    $reader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     Project::factory()->create(['name' => 'Ada shop']);
     ProjectGroup::query()->create(['name' => 'Ada clients']);
 
@@ -224,7 +224,7 @@ it('returns nothing to a user without any permission, and no project groups to a
 });
 
 it('drops a restricted project and its findings when the group membership expires', function () {
-    $member = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $member = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $restricted = Project::factory()->create(['name' => 'Payroll', 'visibility' => ProjectVisibilityEnum::Admins]);
     $restricted->findings()->create([
         'fingerprint' => hash('sha256', 'payroll'), 'check_id' => 'composer-audit', 'severity' => 'high', 'status' => 'open',
@@ -234,8 +234,8 @@ it('drops a restricted project and its findings when the group membership expire
     $projectGroup = ProjectGroup::query()->create(['name' => 'Finance']);
     $projectGroup->projects()->attach($restricted->id);
     $userGroup = UserGroup::query()->create(['name' => 'Finance team']);
-    $userGroup->projectGroups()->attach($projectGroup->id);
-    $userGroup->users()->attach($member->id, ['expires_at' => now()->subMinute()]);
+    syncTestGroupProjectGrants($userGroup, [$projectGroup->id]);
+    mutateTestGroupAssignment($userGroup->users(), 'attach', $member->id, ['expires_at' => now()->subMinute()]);
 
     $answer = $this->actingAs($member)->getJson(route('search', ['query' => 'payroll']))->assertOk()->json();
 
@@ -243,16 +243,16 @@ it('drops a restricted project and its findings when the group membership expire
 });
 
 it('returns roles only to who may list them', function () {
-    $superAdmin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $superAdmin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     // Admins manage users and projects but not roles (RoleEnum::defaultPermissions()).
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
 
     expect(searchLabels($this->actingAs($superAdmin)->getJson(route('search', ['query' => 'read']))->json(), 'roles'))->toBe(['reader'])
         ->and(searchLabels($this->actingAs($admin)->getJson(route('search', ['query' => 'read']))->json(), 'roles'))->toBe([]);
 });
 
 it('throttles the search', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
 
     for ($request = 0; $request < 60; $request++) {
         $this->actingAs($admin)->getJson(route('search', ['query' => 'billing']))->assertOk();

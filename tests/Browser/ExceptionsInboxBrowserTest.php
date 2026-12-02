@@ -18,7 +18,7 @@ beforeEach(function (): void {
 });
 
 it('keeps the latest inbox filters when a visit outlasts the search debounce', function (string $scenario) {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
     $resolved = $project->exceptionGroups()->firstOrFail()->replicate();
     $resolved->forceFill(['fingerprint' => hash('sha256', 'slow-inbox-fixture'), 'status' => 'resolved', 'class' => 'SettledOrder'])->save();
@@ -69,7 +69,7 @@ it('keeps the latest inbox filters when a visit outlasts the search debounce', f
 })->with(['clear', 'toggle']);
 
 it('opens a group from its link and resolves the selection in bulk', function (string $scheme) {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
     $group = ExceptionGroup::query()->where('project_id', $project->id)->firstOrFail();
 
@@ -92,7 +92,7 @@ it('opens a group from its link and resolves the selection in bulk', function (s
 })->with(['light', 'dark']);
 
 it('changes the inbox status on the server and opens a linked group outside it', function (string $scheme) {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
     $linkedGroup = $project->exceptionGroups()->firstOrFail();
     $resolved = $linkedGroup->replicate();
@@ -115,7 +115,7 @@ it('changes the inbox status on the server and opens a linked group outside it',
 })->with(['light', 'dark']);
 
 it('filters by environment from the filter bar and clears the chips', function (string $scheme) {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
     $production = $project->exceptionGroups()->firstOrFail();
     $staging = $production->replicate();
@@ -144,7 +144,7 @@ it('filters by environment from the filter bar and clears the chips', function (
 })->with(['light', 'dark']);
 
 it('opens the exception drawer from the keyboard and closes on the first Escape', function (string $scheme) {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
     $group = ExceptionGroup::query()->where('project_id', $project->id)->firstOrFail();
 
@@ -167,7 +167,7 @@ it('opens the exception drawer from the keyboard and closes on the first Escape'
 })->with(['light', 'dark']);
 
 it('moves focus with j and k, so Enter opens the row they point at', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
 
     $page = visit(route('projects.view', [$project->slug, 'exceptions'], false))
@@ -177,7 +177,7 @@ it('moves focus with j and k, so Enter opens the row they point at', function ()
 });
 
 it('keeps the filter bar on one row with the search first at narrow widths', function (int $width, string $scheme) {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
 
     $path = route('projects.view', [$project->slug, 'exceptions'], false);
@@ -233,7 +233,7 @@ it('keeps the filter bar on one row with the search first at narrow widths', fun
 })->with([320, 768])->with(['light', 'dark']);
 
 it('closes the exception and finding drawers with a visible button on a phone', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
     $group = ExceptionGroup::query()->where('project_id', $project->id)->firstOrFail();
 
@@ -281,7 +281,7 @@ function filterBarRow(mixed $page): array
 }
 
 it('keeps the whole filter bar enabled when the time range has no exceptions', function (string $scheme) {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
     $path = route('projects.view', [$project->slug, 'exceptions'], false);
     $withRows = filterBarRow(visit($path));
@@ -304,7 +304,7 @@ it('keeps the whole filter bar enabled when the time range has no exceptions', f
 })->with(['light', 'dark']);
 
 it('keeps the filter bar disabled in place before the first exception', function (string $scheme) {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
     $path = route('projects.view', [$project->slug, 'exceptions'], false);
     $withRows = filterBarRow(visit($path));

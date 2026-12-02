@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\Organisation;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -16,12 +17,18 @@ return new class extends Migration
     {
         Schema::create('projects', function (Blueprint $table): void {
             $table->id();
-            $table->string('name')->unique();
-            $table->string('slug')->unique();
+            $table->uuid('public_id')->unique();
+            $table->foreignUuid('organisation_id')->default(Organisation::DEFAULT_ID)->index()
+                ->constrained('organisations')->restrictOnDelete();
+            $table->string('name');
+            $table->string('slug');
+            $table->unique(['organisation_id', 'name']);
+            $table->unique(['organisation_id', 'slug']);
             $table->boolean('is_enabled')->default(true);
             // Excubia itself (#70): seeded, reported locally, never deleted.
             $table->boolean('is_system')->default(false);
             $table->string('visibility', 16)->default('everyone');
+            $table->index(['organisation_id', 'visibility', 'id']);
             $table->string('push_token_hash', 64)->nullable()->unique();
             $table->timestamp('last_report_at')->nullable();
             // Laravel app.env last reported by a report or runtime batch (core #203); null when never sent.

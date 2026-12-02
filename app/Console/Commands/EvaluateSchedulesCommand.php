@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\RuntimeAggregate;
 use App\Models\ScheduledTask;
 use App\Services\HealthStatusService;
+use App\Services\ProjectPerimeterService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Date;
 
@@ -31,7 +32,7 @@ class EvaluateSchedulesCommand extends Command
     {
         $count = 0;
 
-        Project::query()
+        app(ProjectPerimeterService::class)->scheduledProjects()
             ->where('is_enabled', true)
             ->whereIn('id', ScheduledTask::query()->select('project_id'))
             ->each(function (Project $project) use ($evaluate, &$count): void {
@@ -42,7 +43,7 @@ class EvaluateSchedulesCommand extends Command
         $this->components->info("Evaluated the schedules of {$count} projects.");
         $count = 0;
 
-        Project::query()
+        app(ProjectPerimeterService::class)->scheduledProjects()
             ->where('is_enabled', true)
             ->whereIn('id', RuntimeAggregate::query()
                 ->where('type', RuntimeTypeEnum::Health->value)

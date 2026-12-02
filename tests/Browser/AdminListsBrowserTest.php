@@ -20,7 +20,7 @@ beforeEach(function (): void {
 });
 
 it('sorts the users list from the column header', function () {
-    $this->actingAs(User::factory()->create(['first_name' => 'Zed', 'last_name' => 'Admin'])->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(['first_name' => 'Zed', 'last_name' => 'Admin']), RoleEnum::SuperAdmin->value));
     User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Lovelace']);
 
     visit(route('users.index', absolute: false))
@@ -33,7 +33,7 @@ it('sorts the users list from the column header', function () {
 });
 
 it('sorts users, groups and project groups by creation date from the Created header', function (string $route) {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     // An empty groups/project-groups list renders the onboarding empty state instead of the
     // table (the bar never disappears, but the sortable header only exists once a record does),
@@ -55,7 +55,7 @@ it('sorts users, groups and project groups by creation date from the Created hea
 })->with(['users.index', 'groups.index', 'project-groups.index']);
 
 it('keeps the filter bar on the groups list when it is empty (first use)', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     visit(route('groups.index', absolute: false))
         ->assertSee('No groups yet.')
@@ -68,7 +68,7 @@ it('keeps the filter bar on the groups list when it is empty (first use)', funct
 });
 
 it('shows FilterBarNoResults when the groups search matches nothing, keeping the bar', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     UserGroup::create(['name' => 'Admins']);
 
     visit(route('groups.index', absolute: false))
@@ -80,7 +80,7 @@ it('shows FilterBarNoResults when the groups search matches nothing, keeping the
 });
 
 it('keeps the filter bar on the project groups list when it is empty (first use)', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     visit(route('project-groups.index', absolute: false))
         ->assertSee('No project groups yet.')
@@ -91,7 +91,7 @@ it('keeps the filter bar on the project groups list when it is empty (first use)
 });
 
 it('shows FilterBarNoResults when the project groups search matches nothing, keeping the bar', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     ProjectGroup::create(['name' => 'Acme']);
 
     visit(route('project-groups.index', absolute: false))
@@ -103,7 +103,7 @@ it('shows FilterBarNoResults when the project groups search matches nothing, kee
 });
 
 it('shows the findings filter bar before the first report (#615)', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
 
     // No report has arrived yet: the Findings tab still shows its filter bar with the empty
@@ -116,7 +116,7 @@ it('shows the findings filter bar before the first report (#615)', function () {
 });
 
 it('keeps super-admin exclusive in the user form role picker', function (string $scheme) {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     visitA11y(route('users.index', absolute: false), $scheme)
         ->click('New user')
@@ -131,7 +131,7 @@ it('keeps super-admin exclusive in the user form role picker', function (string 
 })->with(['light', 'dark']);
 
 it('treats the new user password meter as advice without composition warnings', function (string $scheme) {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     visitA11y(route('users.index', absolute: false), $scheme)
         ->click('New user')
@@ -143,7 +143,7 @@ it('treats the new user password meter as advice without composition warnings', 
 })->with(['light', 'dark']);
 
 it('expands an activity log row with its details', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     activity()->causedBy($admin)->log('Browser check');
     $this->actingAs($admin);
 
@@ -156,7 +156,7 @@ it('expands an activity log row with its details', function () {
 });
 
 it('selects findings with the registry select column and the toolbar counts them', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
 
     visit(route('projects.view', [$project, 'findings'], false))
@@ -168,7 +168,7 @@ it('selects findings with the registry select column and the toolbar counts them
 });
 
 it('creates a project group with the project picker and narrows the dashboard to it', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     Project::factory()->create(['name' => 'Acme Shop']);
     Project::factory()->create(['name' => 'Blog']);
 
@@ -193,7 +193,7 @@ it('creates a project group with the project picker and narrows the dashboard to
 });
 
 it('returns focus to the button that opened a drawer when it closes', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     $page = visit(route('projects.index', absolute: false))
         ->click('New project')
@@ -206,7 +206,7 @@ it('returns focus to the button that opened a drawer when it closes', function (
 });
 
 it('opens a user from the keyboard: the row takes focus and Enter opens it', function () {
-    $this->actingAs(User::factory()->create(['first_name' => 'Zed', 'last_name' => 'Admin'])->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(['first_name' => 'Zed', 'last_name' => 'Admin']), RoleEnum::SuperAdmin->value));
     User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Lovelace']);
 
     // #424: rows opened only with a mouse click; the registry DataTable (app-ui #268) makes them focusable.

@@ -29,7 +29,7 @@ beforeEach(function () {
 
 function lifecycleUser(RoleEnum $role = RoleEnum::Admin): User
 {
-    return User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Lovelace'])->assignRole($role->value);
+    return assignTestRole(User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Lovelace']), $role->value);
 }
 
 /**

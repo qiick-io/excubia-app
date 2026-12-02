@@ -30,8 +30,8 @@ class StoreProjectRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:100', Rule::unique(Project::class)],
-            'slug' => ['required', 'string', Rule::unique(Project::class)],
+            'name' => ['required', 'string', 'max:100', Rule::unique(Project::class)->where('organisation_id', getPermissionsTeamId())],
+            'slug' => ['required', 'string', Rule::unique(Project::class)->where('organisation_id', getPermissionsTeamId())],
             'is_enabled' => ['boolean'],
             ...$this->projectLogoRules(),
         ];

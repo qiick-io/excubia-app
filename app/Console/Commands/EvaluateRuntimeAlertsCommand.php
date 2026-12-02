@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Models\Project;
 use App\Services\AiAlertsService;
+use App\Services\ProjectPerimeterService;
 use App\Services\RuntimeAlertsService;
 use Illuminate\Console\Command;
 
@@ -32,7 +33,7 @@ class EvaluateRuntimeAlertsCommand extends Command
 
         $count = 0;
 
-        Project::query()->where('is_enabled', true)->each(function (Project $project) use ($rules, $aiRules, $hasRuntimeRules, $hasAiRules, &$count): void {
+        app(ProjectPerimeterService::class)->scheduledProjects()->where('is_enabled', true)->each(function (Project $project) use ($rules, $aiRules, $hasRuntimeRules, $hasAiRules, &$count): void {
             $count += ($hasRuntimeRules ? $rules->evaluate($project) : 0) + ($hasAiRules ? $aiRules->evaluate($project) : 0);
         });
 

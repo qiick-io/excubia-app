@@ -135,7 +135,7 @@ it('stores the client secret encrypted and never shares it', function () {
     expect(Setting::query()->where('key', 'oidc_client_secret')->value('value'))->not->toBe('fake-client-secret')
         ->and(app(SettingsRepositoryService::class)->oidcClientSecret())->toBe('fake-client-secret');
 
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value))
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value))
         ->get(route('project.security.edit'))
         ->assertDontSee('fake-client-secret')
         ->assertInertia(fn (Assert $page) => $page
@@ -470,12 +470,12 @@ describe('SSO-only mode', function () {
         $this->assertGuest();
         expect(session('login.id'))->toBeNull();
     })->with([
-        'admin with TOTP' => [fn () => User::factory()->withTwoFactor()->create()->assignRole(RoleEnum::Admin->value)],
-        'super-admin without a second factor' => [fn () => User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value)],
+        'admin with TOTP' => [fn () => assignTestRole(User::factory()->withTwoFactor()->create(), RoleEnum::Admin->value)],
+        'super-admin without a second factor' => [fn () => assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value)],
         // A passkey is a break-glass factor for the passkey login only: with a password and no
         // TOTP there is no second factor to challenge, so the password would be enough.
         'super-admin with a passkey but no TOTP' => [function () {
-            $user = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+            $user = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
             $user->passkeys()->create(['name' => 'Laptop', 'credential_id' => 'credential-'.$user->id, 'credential' => []]);
 
             return $user;
@@ -483,7 +483,7 @@ describe('SSO-only mode', function () {
     ]);
 
     it('lets a super-admin with TOTP through to the two-factor challenge', function () {
-        $user = User::factory()->withTwoFactor()->create()->assignRole(RoleEnum::SuperAdmin->value);
+        $user = assignTestRole(User::factory()->withTwoFactor()->create(), RoleEnum::SuperAdmin->value);
 
         $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
             ->assertRedirect(route('two-factor.login'));
@@ -498,15 +498,15 @@ describe('SSO-only mode', function () {
             'credential' => [],
         ]);
 
-        $superAdmin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
-        $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+        $superAdmin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+        $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
 
         expect(Passkeys::allowsLogin(new Request, $passkeyFor($superAdmin)))->toBeTrue()
             ->and(Passkeys::allowsLogin(new Request, $passkeyFor($admin)))->toBeFalse();
     });
 
     it('refuses a passkey whose user was deleted instead of throwing a TypeError', function () {
-        $user = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+        $user = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
         $passkey = $user->passkeys()->create([
             'name' => 'Ada private laptop',
             'credential_id' => 'credential-orphan-'.$user->id,
@@ -522,7 +522,7 @@ describe('SSO-only mode', function () {
 
     it('never locks anyone out while SSO itself is off', function () {
         enableOidc(['oidc_only' => true, 'oidc_enabled' => false]);
-        $user = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+        $user = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
 
         $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
             ->assertSessionHasNoErrors();
@@ -532,7 +532,7 @@ describe('SSO-only mode', function () {
 });
 
 it('validates the SSO settings', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value))
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value))
         ->put(route('project.security.update'), [
             'password_policy' => 'weak',
             'login_max_attempts' => 5,
@@ -551,7 +551,7 @@ it('validates the SSO settings', function () {
 it('does not flash the OIDC client secret into the session on validation failure', function () {
     $clientSecret = 'oidc-secret-must-not-flash-'.Str::random(16);
 
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value))
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value))
         ->put(route('project.security.update'), [
             'password_policy' => 'weak',
             'login_max_attempts' => 5,
@@ -572,7 +572,7 @@ it('does not flash the OIDC client secret into the session on validation failure
 it('shows SSO-linked users in the user list', function () {
     linkIdentity(User::factory()->create(['first_name' => 'A', 'last_name' => 'linked']), 'sub-abc');
 
-    $this->actingAs(User::factory()->create(['first_name' => 'B', 'last_name' => 'local'])->assignRole(RoleEnum::Admin->value))
+    $this->actingAs(assignTestRole(User::factory()->create(['first_name' => 'B', 'last_name' => 'local']), RoleEnum::Admin->value))
         ->get(route('users.index', ['sort' => 'name', 'direction' => 'asc']))
         ->assertInertia(fn (Assert $page) => $page
             ->where('users.data.0.is_sso_linked', true)

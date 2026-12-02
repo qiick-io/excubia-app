@@ -6,9 +6,11 @@ namespace App\Policies;
 
 use App\Enums\PermissionEnum;
 use App\Models\User;
-use App\Models\UserGroup;
-use App\Services\EffectivePermissionResolverService;
 use App\Services\RoleGrantService;
+use Illuminate\Contracts\Auth\Authenticatable;
+use LogicException;
+use Qiick\Access\Groups\UserGroup;
+use Qiick\Access\Groups\UserGroupPolicy as AccessUserGroupPolicy;
 
 /**
  * Groups are managed with `can-*-groups`, but only groups whose roles the actor could grant
@@ -16,36 +18,22 @@ use App\Services\RoleGrantService;
  * one that carries `admin` by admins, so nobody adds members to a role they do not hold or
  * strips it from them.
  */
-class UserGroupPolicy
+class UserGroupPolicy extends AccessUserGroupPolicy
 {
-    public function __construct(
-        private RoleGrantService $roleGrants,
-        private EffectivePermissionResolverService $permissions,
-    ) {}
-
-    public function viewAny(User $actor): bool
+    protected function permissionFor(string $ability): string
     {
-        return $this->permissions->hasPermission($actor, PermissionEnum::CanShowGroups->value);
+        return match ($ability) {
+            'viewAny', 'view' => PermissionEnum::CanShowGroups->value,
+            'create' => PermissionEnum::CanCreateGroups->value,
+            'update', 'restore' => PermissionEnum::CanEditGroups->value,
+            'delete', 'forceDelete' => PermissionEnum::CanDeleteGroups->value,
+            default => throw new LogicException('Unregistered group policy ability.'),
+        };
     }
 
-    public function create(User $actor): bool
+    protected function allowsProductRules(Authenticatable $actor, string $ability, ?UserGroup $group): bool
     {
-        return $this->permissions->hasPermission($actor, PermissionEnum::CanCreateGroups->value);
-    }
-
-    public function update(User $actor, UserGroup $group): bool
-    {
-        return $this->permissions->hasPermission($actor, PermissionEnum::CanEditGroups->value) && $this->canTouch($actor, $group);
-    }
-
-    public function delete(User $actor, UserGroup $group): bool
-    {
-        return $this->permissions->hasPermission($actor, PermissionEnum::CanDeleteGroups->value) && $this->canTouch($actor, $group);
-    }
-
-    /** The group carries no role the actor could not grant (super-admins pass). */
-    private function canTouch(User $actor, UserGroup $group): bool
-    {
-        return $this->roleGrants->canGrantRoles($actor, array_values($group->roles()->pluck('name')->all()));
+        return $actor instanceof User && ($group === null || in_array($ability, ['viewAny', 'view'], true)
+            || app(RoleGrantService::class)->canGrantRoles($actor, array_values($group->roles()->pluck('name')->all())));
     }
 }

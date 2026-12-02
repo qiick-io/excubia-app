@@ -5,20 +5,19 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\ProjectVisibilityEnum;
-use App\Services\EffectivePermissionResolverService;
+use App\Services\ProjectPerimeterService;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Qiick\Audit\Concerns\LogsActivityTrait;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -28,6 +27,8 @@ use Spatie\Activitylog\Support\LogOptions;
  * project is Excubia itself (#70): seeded, reported locally, never deleted.
  *
  * @property int $id
+ * @property string $public_id
+ * @property string $organisation_id
  * @property string $name
  * @property string $slug
  * @property bool $is_enabled
@@ -51,7 +52,7 @@ class Project extends Model
     public const ENVIRONMENT_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/';
 
     /** @use HasFactory<ProjectFactory> */
-    use HasFactory, LogsActivityTrait;
+    use HasFactory, HasUuids, LogsActivityTrait;
 
     /**
      * Column defaults, so a new model has them before it is refreshed.
@@ -59,9 +60,16 @@ class Project extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
+        'organisation_id' => Organisation::DEFAULT_ID,
         'is_system' => false,
         'visibility' => 'everyone',
     ];
+
+    /** @return list<string> */
+    public function uniqueIds(): array
+    {
+        return ['public_id'];
+    }
 
     /**
      * Token changes are logged as `token_rotated` / `token_revoked` events, never the hash.
@@ -145,28 +153,14 @@ class Project extends Model
     }
 
     /**
-     * Projects the user may see: all of them for admins and super-admins, otherwise those visible
-     * to everyone plus those in a project group linked to one of the user's groups (#253). The
-     * single access filter: lists, policies, alert recipients and AI tools all go through it.
+     * Intersects the product query with the fleet's complete SQL authorization relation.
      *
      * @param  Builder<self>  $query
      */
     #[Scope]
     protected function visibleTo(Builder $query, ?User $user): void
     {
-        if ($user !== null && app(EffectivePermissionResolverService::class)->isAdmin($user)) {
-            return;
-        }
-
-        if ($user === null) {
-            $query->where('visibility', ProjectVisibilityEnum::Everyone->value);
-
-            return;
-        }
-
-        $query->where(fn (Builder $visible) => $visible
-            ->where('visibility', ProjectVisibilityEnum::Everyone->value)
-            ->orWhereIn('id', self::scopedProjectIds($user)));
+        app(ProjectPerimeterService::class)->constrain($query, $user);
     }
 
     /**
@@ -180,7 +174,8 @@ class Project extends Model
     {
         $user = auth()->user();
 
-        return $this->resolveRouteBindingQuery(self::query()->visibleTo($user instanceof User ? $user : null), $value, $field)->first();
+        return self::query()->visibleTo($user instanceof User ? $user : null)
+            ->where($field ?? $this->getRouteKeyName(), $value)->first();
     }
 
     /**
@@ -190,26 +185,6 @@ class Project extends Model
     public function isVisibleTo(?User $user): bool
     {
         return self::query()->whereKey($this->getKey())->visibleTo($user)->exists();
-    }
-
-    /**
-     * The ids of the projects in a project group linked to one of the user's live groups (#253),
-     * through an unexpired membership, as a subquery: no extra round trip for visibleTo().
-     */
-    private static function scopedProjectIds(User $user): QueryBuilder
-    {
-        return DB::table('project_group_project')
-            ->select('project_group_project.project_id')
-            ->join('user_group_project_group', 'user_group_project_group.project_group_id', '=', 'project_group_project.project_group_id')
-            ->join('user_group_user', 'user_group_user.user_group_id', '=', 'user_group_project_group.user_group_id')
-            // A deleted group (soft-deleted, its pivots kept) and an expired membership grant
-            // nothing, as for the group's roles.
-            ->join('user_groups', 'user_groups.id', '=', 'user_group_user.user_group_id')
-            ->whereNull('user_groups.deleted_at')
-            ->where(fn (QueryBuilder $membership) => $membership
-                ->whereNull('user_group_user.expires_at')
-                ->orWhere('user_group_user.expires_at', '>', now()))
-            ->where('user_group_user.user_id', $user->getKey());
     }
 
     /**

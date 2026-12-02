@@ -33,8 +33,9 @@ class AlertNotification extends Notification
      * @param  array<string, mixed>  $alert  the alert payload of AlertDispatcherService (the worst one of a group)
      * @param  string  $summary  the alert's one-line summary; empty for a group
      * @param  list<array{id: string, event: string, severity: string, summary: string}>  $alerts  every alert of a group, worst first; empty for one alert
+     * @param  list<string>  $projectPublicIds
      */
-    public function __construct(public readonly array $alert, public readonly string $summary, public readonly array $alerts = []) {}
+    public function __construct(public readonly array $alert, public readonly string $summary, public readonly array $alerts = [], public readonly array $projectPublicIds = []) {}
 
     /**
      * @return list<string>
@@ -45,7 +46,7 @@ class AlertNotification extends Notification
     }
 
     /**
-     * @return array{type: string, alert_id: string, event: string, severity: string, project: array{name: string, slug: string}|null, count: int, events: list<string>, title: string, body: string, url: string}
+     * @return array{type: string, alert_id: string, event: string, severity: string, project: array{name: string, slug: string}|null, project_public_id: string|null, count: int, events: list<string>, title: string, body: string, url: string}
      */
     public function toArray(object $notifiable): array
     {
@@ -59,6 +60,7 @@ class AlertNotification extends Notification
             'event' => (string) $this->alert['event'],
             'severity' => (string) $this->alert['severity'],
             'project' => $project === null ? null : ['name' => (string) $project['name'], 'slug' => (string) $project['slug']],
+            'project_public_id' => $this->projectPublicIds[0] ?? null,
             'count' => $count,
             'events' => $this->events(),
             // English fallback; the drawer builds a localised title from the fields above.

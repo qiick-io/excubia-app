@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\BindWebAccessActorMiddleware;
 use App\Http\Middleware\EnforceAbsoluteSessionLifetimeMiddleware;
 use App\Http\Middleware\EnsureUserIsActiveMiddleware;
 use App\Http\Middleware\HandleAppearance;
@@ -51,6 +52,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // counter upsert per endpoint, status, reason and hour, never a row per request.
         $middleware->prependToPriorityList(ThrottleRequests::class, RecordIngestRejectionMiddleware::class);
         $middleware->appendToPriorityList(StartSession::class, EnforceAbsoluteSessionLifetimeMiddleware::class);
+        $middleware->appendToPriorityList(EnforceAbsoluteSessionLifetimeMiddleware::class, BindWebAccessActorMiddleware::class);
 
         // Health probes answer in maintenance too, so a platform (Laravel Cloud, Docker) does not
         // mark a deploy failed or restart a container that is down on purpose.
@@ -64,6 +66,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(append: [SetLocaleMiddleware::class]);
         $middleware->web(append: [
             EnforceAbsoluteSessionLifetimeMiddleware::class,
+            BindWebAccessActorMiddleware::class,
             EnsureUserIsActiveMiddleware::class,
             SetLocaleMiddleware::class,
             EnsureTwoFactorIsEnabledMiddleware::class,

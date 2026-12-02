@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\SuperAdminGuardService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
-use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
@@ -20,14 +20,20 @@ function groupMember(?RoleEnum $role = null, array $attributes = []): User
 {
     $user = User::factory()->create($attributes);
 
-    return $role === null ? $user : $user->assignRole($role->value);
+    return $role === null ? $user : assignTestRole($user, $role->value);
 }
 
 function groupWithRoles(string $name, array $roles, array $users = []): UserGroup
 {
-    $group = UserGroup::query()->create(['name' => $name]);
-    $group->roles()->sync(Role::query()->whereIn('name', $roles)->pluck('id'));
-    $group->users()->sync(collect($users)->pluck('id'));
+    $group = new UserGroup(['name' => $name]);
+
+    if (in_array(RoleEnum::SuperAdmin->value, $roles, true)) {
+        $group->forceFill(['organisation_id' => null, 'is_instance' => true]);
+    }
+
+    $group->save();
+    mutateTestGroupAssignment($group->roles(), 'sync', Role::query()->whereIn('name', $roles)->pluck('id'));
+    mutateTestGroupAssignment($group->users(), 'sync', collect($users)->pluck('id'));
 
     return $group;
 }
@@ -128,10 +134,10 @@ it('keeps super-admin groups away from admins', function () {
 
     $this->actingAs($admin)->get(route('groups.index'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('groups.data.0.can_update', false)
+            ->has('groups.data', 0)
             ->where('roles', fn ($roles) => ! in_array(RoleEnum::SuperAdmin->value, collect($roles)->pluck('name')->all(), true)));
-    $this->actingAs($admin)->put(route('groups.update', $owners), ['name' => 'owners', 'roles' => [], 'users' => [$admin->id]])->assertForbidden();
-    $this->actingAs($admin)->delete(route('groups.destroy', $owners))->assertForbidden();
+    $this->actingAs($admin)->put(route('groups.update', $owners), ['name' => 'owners', 'roles' => [], 'users' => [$admin->id]])->assertNotFound();
+    $this->actingAs($admin)->delete(route('groups.destroy', $owners))->assertNotFound();
     $this->actingAs($admin)->post(route('groups.store'), [
         'name' => 'escalate',
         'roles' => [RoleEnum::SuperAdmin->value],
@@ -160,12 +166,12 @@ it('counts only usable group super-admins when guarding the last one', function 
     $expired = groupMember();
     $group = groupWithRoles('owners', [RoleEnum::SuperAdmin->value], [$expired]);
     // The resolver ignores an expired membership: that user is no super-admin any more.
-    $group->users()->updateExistingPivot($expired->id, ['expires_at' => now()->subMinute()]);
+    mutateTestGroupAssignment($group->users(), 'updateExistingPivot', $expired->id, ['expires_at' => now()->subMinute()]);
 
     expect(app(SuperAdminGuardService::class)->isLastSuperAdmin($owner))->toBeTrue();
 
     expect(fn () => app(SuperAdminGuardService::class)->preventLosingLastSuperAdmin(
-        fn () => $owner->removeRole(RoleEnum::SuperAdmin->value),
+        fn () => removeTestRole($owner, RoleEnum::SuperAdmin->value),
     ))->toThrow(ValidationException::class);
 
     expect($owner->fresh()->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue();
@@ -212,7 +218,7 @@ it('lets a super-admin through a group be saved without direct roles and ignores
     ])->assertSessionHasErrors('users.0');
 
     // An expired membership grants nothing, so it does not conflict.
-    $admins->users()->updateExistingPivot($member->id, ['expires_at' => now()->subDay()]);
+    mutateTestGroupAssignment($admins->users(), 'updateExistingPivot', $member->id, ['expires_at' => now()->subDay()]);
     $this->actingAs($superAdmin)->post(route('groups.store'), [
         'name' => 'readers', 'roles' => [RoleEnum::Reader->value], 'users' => [$member->id],
     ])->assertSessionHasNoErrors();

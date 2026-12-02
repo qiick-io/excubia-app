@@ -11,6 +11,7 @@ use App\Models\ExceptionGroup;
 use App\Models\Finding;
 use App\Models\Project;
 use App\Models\ProjectGroup;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\ProjectAssigneeService;
@@ -18,7 +19,6 @@ use App\Services\ReportAlertsService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Date;
 use Inertia\Testing\AssertableInertia as Assert;
-use Spatie\Permission\Models\Role;
 
 /**
  * Who is on an exception group or a finding (#254): assign and unassign from the drawers, only
@@ -32,7 +32,7 @@ beforeEach(function () {
 
 function assigneeUser(RoleEnum $role, string $firstName): User
 {
-    return User::factory()->create(['first_name' => $firstName, 'last_name' => 'Tester'])->assignRole($role->value);
+    return assignTestRole(User::factory()->create(['first_name' => $firstName, 'last_name' => 'Tester']), $role->value);
 }
 
 function assigneeException(Project $project, string $fingerprint = 'a'): ExceptionGroup
@@ -138,15 +138,15 @@ it('only assigns to active users who can see the project, including through a pr
     $admin = assigneeUser(RoleEnum::Admin, 'Ada');
     $outsider = assigneeUser(RoleEnum::Reader, 'Grace');
     $scoped = assigneeUser(RoleEnum::Reader, 'Linus');
-    $inactive = User::factory()->create(['first_name' => 'Old', 'is_active' => false])->assignRole(RoleEnum::Admin->value);
+    $inactive = assignTestRole(User::factory()->create(['first_name' => 'Old', 'is_active' => false]), RoleEnum::Admin->value);
     $project = Project::factory()->create(['visibility' => ProjectVisibilityEnum::Admins]);
     $group = assigneeException($project);
 
     $projectGroup = ProjectGroup::query()->create(['name' => 'Client A']);
     $projectGroup->projects()->sync([$project->id]);
     $userGroup = UserGroup::query()->create(['name' => 'Client A team']);
-    $userGroup->users()->sync([$scoped->id]);
-    $userGroup->projectGroups()->sync([$projectGroup->id]);
+    mutateTestGroupAssignment($userGroup->users(), 'sync', [$scoped->id]);
+    syncTestGroupProjectGrants($userGroup, [$projectGroup->id]);
 
     expect(array_column(app(ProjectAssigneeService::class)->optionsFor($project), 'name'))->toBe(['Ada Tester', 'Linus Tester']);
 
@@ -175,7 +175,7 @@ it('needs the permission of the item, a visible project and an item of the proje
     $this->actingAs($admin)->put(route('projects.exceptions.assignee', [$other, $group]), ['assigned_user_id' => null])->assertForbidden();
 
     Role::findOrCreate('triager')->givePermissionTo([PermissionEnum::CanShowProjects->value, PermissionEnum::CanManageExceptions->value, PermissionEnum::CanDismissFindings->value]);
-    $triager = assigneeUser(RoleEnum::Reader, 'Linus')->assignRole('triager');
+    $triager = assignTestRole(assigneeUser(RoleEnum::Reader, 'Linus'), 'triager');
     $hiddenGroup = assigneeException($hidden, 'b');
 
     $this->actingAs($triager)->put(route('projects.exceptions.assignee', [$hidden, $hiddenGroup]), ['assigned_user_id' => null])->assertNotFound();

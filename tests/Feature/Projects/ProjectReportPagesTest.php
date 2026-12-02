@@ -25,7 +25,7 @@ beforeEach(function () {
 
 function reportReader(): User
 {
-    return User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    return assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
 }
 
 function pushedReport(Project $project, string $receivedAt, ?SeverityEnum $worst = null, array $counts = []): HealthReport

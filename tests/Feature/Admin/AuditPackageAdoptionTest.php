@@ -31,7 +31,7 @@ beforeEach(function () {
 });
 
 it('attributes a row written under an API key to the key, whatever the caller passes', function () {
-    $owner = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $owner = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $plainKey = app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData('Agent', [ApiKeyScopeEnum::McpRead], null));
     $apiKey = ApiKey::query()->sole();
 
@@ -57,7 +57,7 @@ it('drops a caller-supplied api_key_id on a web request', function () {
 });
 
 it('erases a deleted user from the activity log, keeping the events', function () {
-    User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $user = User::factory()->create(['first_name' => 'Grace', 'last_name' => 'Hopper', 'email' => 'grace.hopper@example.com']);
     activity()->causedBy($user)->withProperties(['email' => 'grace.hopper@example.com'])->log('Grace Hopper changed the alert settings');
 

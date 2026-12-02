@@ -112,7 +112,7 @@ it('leaves an existing user untouched when seeding in production', function () {
         'is_active' => false,
         'email_verified_at' => null,
     ]);
-    $existing->assignRole(RoleEnum::Admin->value);
+    assignTestRole($existing, RoleEnum::Admin->value);
 
     $this->artisan('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true])
         ->assertSuccessful();

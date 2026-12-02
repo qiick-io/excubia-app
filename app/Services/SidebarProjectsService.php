@@ -11,7 +11,6 @@ use App\Models\Finding;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cache;
 
 /**
  * The projects under "Projects" in the sidebar (#273, app-ui optional pattern
@@ -19,18 +18,13 @@ use Illuminate\Support\Facades\Cache;
  * problems, worst first, each with its logo URL for the avatar (#287). Only projects the user may view (`Project::visibleTo()`, #253 scope
  * included), so a pin the user can no longer see simply drops out.
  *
- * It is a shared prop on every page, so it costs three queries and is cached per user for a
- * few seconds; pinning and unpinning forget the cache.
+ * The shared prop reauthorizes projects on each page so grants can be revoked immediately.
  */
 final class SidebarProjectsService
 {
     public const int PINNED_LIMIT = 8;
 
     public const int ATTENTION_LIMIT = 5;
-
-    private const int CACHE_SECONDS = 30;
-
-    private const string GENERATION_KEY = 'sidebar-projects:generation';
 
     /** Findings of these severities make a project critical; any other open one a warning. */
     private const array CRITICAL_SEVERITIES = [SeverityEnum::Critical, SeverityEnum::High];
@@ -44,32 +38,7 @@ final class SidebarProjectsService
             return ['pinned' => [], 'needsAttention' => []];
         }
 
-        return Cache::remember(self::cacheKey($user), self::CACHE_SECONDS, fn (): array => $this->build($user));
-    }
-
-    /** Called after a pin changes, so the sidebar shows it on the next page. */
-    public static function forget(User $user): void
-    {
-        Cache::forget(self::cacheKey($user));
-    }
-
-    /**
-     * Called after a project is deleted or changed (#432), so no user's sidebar keeps its old
-     * name, link or visibility: every cached entry is keyed by a generation this bumps.
-     */
-    public static function forgetAll(): void
-    {
-        Cache::forever(self::GENERATION_KEY, self::generation() + 1);
-    }
-
-    private static function cacheKey(User $user): string
-    {
-        return 'sidebar-projects:'.self::generation().":{$user->id}";
-    }
-
-    private static function generation(): int
-    {
-        return (int) Cache::get(self::GENERATION_KEY, 0);
+        return $this->build($user);
     }
 
     /**
@@ -78,14 +47,14 @@ final class SidebarProjectsService
     private function build(User $user): array
     {
         $visibleProjectIds = Project::query()->visibleTo($user)->select('id');
-        $openExceptionsByProject = ExceptionGroup::query()
+        $openExceptionsByProject = ExceptionGroup::query()->useWritePdo()
             ->whereIn('project_id', $visibleProjectIds)
             ->where('status', ExceptionStatusEnum::Open->value)
             ->selectRaw('project_id, count(*) as aggregate')
             ->groupBy('project_id')
             ->pluck('aggregate', 'project_id');
         /** @var Collection<int, Collection<int, Finding>> $activeFindingsByProject */
-        $activeFindingsByProject = Finding::query()
+        $activeFindingsByProject = Finding::query()->useWritePdo()
             ->whereIn('project_id', $visibleProjectIds)
             ->active()
             ->selectRaw('project_id, severity, count(*) as aggregate')
@@ -95,6 +64,7 @@ final class SidebarProjectsService
 
         // The scope's own `id` would be ambiguous next to the pivot table, so it filters by id.
         $pinned = $user->pinnedProjects()
+            ->useWritePdo()
             ->whereIn('projects.id', $visibleProjectIds)
             ->limit(self::PINNED_LIMIT)
             ->get(['projects.id', 'projects.slug', 'projects.name', 'projects.logo_path']);
@@ -104,6 +74,7 @@ final class SidebarProjectsService
             ->unique()
             ->reject(fn (int $projectId): bool => in_array($projectId, $pinnedIds, true));
         $troubledProjects = Project::query()
+            ->visibleTo($user)
             ->whereIn('id', $troubledIds->all())
             ->orderBy('name')
             ->get(['id', 'slug', 'name', 'logo_path']);

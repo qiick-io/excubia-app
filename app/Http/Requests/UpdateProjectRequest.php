@@ -37,7 +37,8 @@ class UpdateProjectRequest extends FormRequest
         $canChangeVisibility = $project instanceof Project && (bool) $this->user()?->can('changeVisibility', $project);
 
         return [
-            'name' => [Rule::requiredIf(! $isSystem), 'string', 'max:100', Rule::unique(Project::class)->ignore($project instanceof Project ? $project->id : null)],
+            'name' => [Rule::requiredIf(! $isSystem), 'string', 'max:100', Rule::unique(Project::class)->where('organisation_id', getPermissionsTeamId())
+                ->ignore($project instanceof Project ? $project->id : null)],
             'is_enabled' => ['boolean'],
             'visibility' => $canChangeVisibility
                 ? ['sometimes', Rule::enum(ProjectVisibilityEnum::class)]

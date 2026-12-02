@@ -54,7 +54,7 @@ class AuthenticateApiKeyMiddleware
             // A missing header goes through the authenticator too, so the brake counts it.
             $authentication = $this->authenticator->authenticate(
                 $this->bearerTokenExtractor->fromRequest($request) ?? '',
-                KeyContextFactory::fromRequest($request),
+                KeyContextFactory::fromRequest($request, (string) getPermissionsTeamId()),
                 $requiredScope,
             );
         } catch (ApiKeyRejectionException $rejection) {

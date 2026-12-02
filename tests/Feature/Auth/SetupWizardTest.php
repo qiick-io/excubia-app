@@ -148,7 +148,7 @@ it('locks the admin step once a user exists', function () {
 it('creates the first project and shows its push token once with the install snippet', function () {
     $this->seed(PermissionSeeder::class);
     $this->seed(SystemProjectSeeder::class);
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     $this->post(route('setup.project.store'), ['name' => 'Shop'])
         ->assertRedirect(route('setup.show'));
@@ -174,7 +174,7 @@ it('creates the first project and shows its push token once with the install sni
 
 it('keeps the project step from users who cannot create projects and from guests', function () {
     $this->seed(PermissionSeeder::class);
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::Reader->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value));
 
     $this->get(route('setup.show'))->assertRedirect(route('dashboard'));
     $this->post(route('setup.project.store'), ['name' => 'Shop'])->assertForbidden();

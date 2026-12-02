@@ -341,7 +341,7 @@ it('refuses unbounded counters and never overflows a stored count', function () 
     ExceptionOccurrence::query()->update(['count' => ExceptionGroup::MAX_COUNT]);
     ExceptionOccurrence::query()->first()?->replicate()->fill(['bucket' => '2026-11-05T11:00:00Z'])->save();
     $this->seed(PermissionSeeder::class);
-    $viewer = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $viewer = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->actingAs($viewer)->get(route('projects.show', $project->slug))->assertOk();
     $this->actingAs($viewer)->get(route('projects.view', [$project->slug, 'exceptions']))->assertOk();
 

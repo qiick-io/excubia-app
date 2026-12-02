@@ -41,7 +41,7 @@ function viewCountsFinding(Project $project, string $subject, string $severity, 
 }
 
 it('counts open exception groups and active findings, with the worst severity', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $project = Project::factory()->create(['slug' => 'shop']);
     viewCountsException($project, 'a', 'open');
     viewCountsException($project, 'b', 'open');
@@ -58,7 +58,7 @@ it('counts open exception groups and active findings, with the worst severity', 
 });
 
 it('marks findings as critical from a high or critical one, and leaves a clean project unmarked', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $project = Project::factory()->create(['slug' => 'shop']);
     Project::factory()->create(['slug' => 'clean']);
     viewCountsFinding($project, 'one', 'high');

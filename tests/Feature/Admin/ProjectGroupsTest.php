@@ -10,10 +10,10 @@ use App\Enums\RoleEnum;
 use App\Enums\SeverityEnum;
 use App\Models\Project;
 use App\Models\ProjectGroup;
+use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
-use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
@@ -21,7 +21,7 @@ beforeEach(function () {
 
 function projectGroupActor(RoleEnum $role): User
 {
-    return User::factory()->create()->assignRole($role->value);
+    return assignTestRole(User::factory()->create(), $role->value);
 }
 
 /**
@@ -37,7 +37,7 @@ function projectGroupManager(): User
         PermissionEnum::CanDeleteProjectGroups->value,
     ]);
 
-    return User::factory()->create()->assignRole('group-manager');
+    return assignTestRole(User::factory()->create(), 'group-manager');
 }
 
 function projectGroupWith(string $name, array $projects): ProjectGroup

@@ -402,7 +402,7 @@ export default function AdminGroupsIndex({
 
                     setDeleting(true);
                     router.delete(
-                        groupsRoutes.destroy.url(pendingDeleteGroup.id),
+                        groupsRoutes.destroy.url(pendingDeleteGroup.public_id),
                         {
                             preserveScroll: true,
                             onFinish: () => setDeleting(false),

@@ -18,6 +18,7 @@ use App\Models\AlertMute;
 use App\Models\ExceptionGroup;
 use App\Models\MaintenanceWindow;
 use App\Models\Project;
+use App\Models\Role;
 use App\Models\RuntimeAggregate;
 use App\Models\User;
 use App\Services\AlertDispatcherService;
@@ -37,7 +38,6 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Qiick\Outbound\Contracts\HostResolverContract;
 use Qiick\Outbound\Models\WebhookDelivery;
 use Qiick\Outbound\Models\WebhookEndpoint;
-use Spatie\Permission\Models\Role;
 
 /**
  * Alert controls (#114): mutes of a rule or an issue, maintenance windows and maintenance mode,
@@ -57,7 +57,7 @@ beforeEach(function () {
 
 function controlsAdmin(RoleEnum $role = RoleEnum::SuperAdmin): User
 {
-    return User::factory()->create()->assignRole($role->value);
+    return assignTestRole(User::factory()->create(), $role->value);
 }
 
 /**
@@ -750,7 +750,7 @@ it('writes mutes and maintenance windows to the activity log with the acting use
     // An auditor who cannot see the project does not see its entries.
     Role::findOrCreate('auditor')->givePermissionTo(PermissionEnum::CanShowActivityLogs->value);
     $project->update(['visibility' => ProjectVisibilityEnum::Admins]);
-    $auditor = User::factory()->create()->assignRole('auditor');
+    $auditor = assignTestRole(User::factory()->create(), 'auditor');
     $this->actingAs($auditor)->get(route('activity-logs.index'))
         ->assertInertia(fn ($page) => $page->where('activityLogs.data', fn ($rows) => collect($rows)->whereIn('event', ['alert_muted', 'maintenance_window_created'])->isEmpty()));
 });

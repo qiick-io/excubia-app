@@ -7,23 +7,28 @@ namespace App\Actions;
 use App\Enums\AlertEventEnum;
 use App\Models\Project;
 use App\Services\AlertDispatcherService;
-use App\Services\SidebarProjectsService;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Deletes a project; its push token stops working with it. `project.deleted` (#22) is raised
- * first, while the project row exists: its history row goes with the project, the deliveries
- * still go out (they carry the project's name and slug). Its logo file (#287) goes too.
+ * first, while the project row exists. Its scope grants and logo are also retired.
  */
 class DeleteProjectAction
 {
-    public function __construct(private AlertDispatcherService $alerts, private SaveProjectLogoAction $saveLogo) {}
+    public function __construct(
+        private AlertDispatcherService $alerts,
+        private SaveProjectLogoAction $saveLogo,
+        private RetireProjectScopeGrantsAction $grants,
+    ) {}
 
     public function execute(Project $project): void
     {
-        $this->alerts->dispatch(AlertEventEnum::ProjectDeleted, $project, 'project deleted');
-        $project->delete();
-        // No sidebar keeps listing it from its cache (#432).
-        SidebarProjectsService::forgetAll();
+        DB::transaction(function () use ($project): void {
+            $this->grants->execute($project->organisation_id, 'project', $project->public_id);
+            $this->alerts->dispatch(AlertEventEnum::ProjectDeleted, $project, 'project deleted');
+            $project->delete();
+        });
+
         $this->saveLogo->deleteFile($project);
     }
 }

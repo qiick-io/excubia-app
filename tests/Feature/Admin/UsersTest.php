@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Models\Role;
 use App\Models\User;
 use App\Notifications\ResetPasswordNotification;
 use Database\Seeders\PermissionSeeder;
@@ -11,7 +12,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
-use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
@@ -19,7 +19,7 @@ beforeEach(function () {
 
 function managedUser(RoleEnum $role = RoleEnum::Reader, array $attributes = []): User
 {
-    return User::factory()->create($attributes)->assignRole($role->value);
+    return assignTestRole(User::factory()->create($attributes), $role->value);
 }
 
 /**
@@ -81,7 +81,7 @@ it('rejects context words when an admin creates or updates an account password',
 
 it('reads the role catalogue once while rendering the user row policies', function () {
     $admin = managedUser(RoleEnum::Admin);
-    User::factory()->count(12)->create()->each(fn (User $user) => $user->assignRole(RoleEnum::Reader->value));
+    User::factory()->count(12)->create()->each(fn (User $user) => assignTestRole($user, RoleEnum::Reader->value));
 
     $catalogueReads = 0;
     DB::listen(function ($query) use (&$catalogueReads): void {
@@ -153,7 +153,7 @@ it('searches, sorts and paginates users', function () {
 
 it('lets group managers search users for the group picker', function () {
     Role::create(['name' => 'group-keeper'])->givePermissionTo([PermissionEnum::CanShowGroups->value, PermissionEnum::CanCreateGroups->value, PermissionEnum::CanEditGroups->value, PermissionEnum::CanDeleteGroups->value]);
-    $keeper = User::factory()->create()->assignRole('group-keeper');
+    $keeper = assignTestRole(User::factory()->create(), 'group-keeper');
 
     $this->actingAs($keeper)->get(route('users.index'))->assertForbidden();
     $this->actingAs($keeper)->getJson(route('users.index', ['search' => $keeper->email]))
@@ -340,8 +340,8 @@ it('splits user permissions per operation, as in externa-core', function () {
     // The editor also holds can-show-projects: it may only manage users whose roles (here
     // reader) it could grant itself (#151).
     Role::create(['name' => 'user-editor'])->givePermissionTo([PermissionEnum::CanShowUsers->value, PermissionEnum::CanEditUsers->value, PermissionEnum::CanShowProjects->value]);
-    $viewer = User::factory()->create()->assignRole('user-viewer');
-    $editor = User::factory()->create()->assignRole('user-editor');
+    $viewer = assignTestRole(User::factory()->create(), 'user-viewer');
+    $editor = assignTestRole(User::factory()->create(), 'user-editor');
     $target = managedUser();
 
     $this->actingAs($viewer)->get(route('users.index'))->assertOk();

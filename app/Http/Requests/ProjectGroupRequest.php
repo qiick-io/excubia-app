@@ -33,7 +33,8 @@ class ProjectGroupRequest extends FormRequest
         $projectGroup = $this->route('project_group');
 
         return [
-            'name' => ['required', 'string', 'max:100', Rule::unique(ProjectGroup::class)->ignore($projectGroup instanceof ProjectGroup ? $projectGroup->id : null)],
+            'name' => ['required', 'string', 'max:100', Rule::unique(ProjectGroup::class)->where('organisation_id', getPermissionsTeamId())
+                ->ignore($projectGroup instanceof ProjectGroup ? $projectGroup->id : null)],
             'description' => ['nullable', 'string', 'max:1000'],
             'projects' => ['array'],
             'projects.*' => ['integer', 'distinct', Rule::in(Project::query()->visibleTo($this->user())->pluck('id')->all())],

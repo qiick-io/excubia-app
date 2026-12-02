@@ -1,7 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Models\Role;
-use Spatie\Permission\DefaultTeamResolver;
+use App\Services\OrganisationTeamResolverService;
 use Spatie\Permission\Models\Permission;
 
 return [
@@ -155,12 +157,12 @@ return [
      * (view the latest version of this package's migration file)
      */
 
-    'teams' => false,
+    'teams' => true,
 
     /*
      * The class to use to resolve the permissions team id
      */
-    'team_resolver' => DefaultTeamResolver::class,
+    'team_resolver' => OrganisationTeamResolverService::class,
 
     /*
      * Passport Client Credentials Grant

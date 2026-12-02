@@ -35,7 +35,7 @@ class ProjectGroupController extends Controller
         $sort = $request->sortColumn(self::SORTABLE_COLUMNS, 'name');
         $direction = $request->sortDirection('asc');
 
-        $projectGroups = $request->applySearch(ProjectGroup::query(), ['name', 'description'])
+        $projectGroups = $request->applySearch(ProjectGroup::query()->where('organisation_id', getPermissionsTeamId()), ['name', 'description'])
             ->with(['projects' => fn ($projects) => $projects->visibleTo($actor instanceof User ? $actor : null)->orderBy('name')->select(['projects.id', 'projects.name'])])
             ->orderBy($sort, $direction)
             ->orderBy('id')
@@ -66,11 +66,11 @@ class ProjectGroupController extends Controller
         return to_route('project-groups.index');
     }
 
-    public function destroy(ProjectGroup $projectGroup): RedirectResponse
+    public function destroy(ProjectGroup $projectGroup, SaveProjectGroupAction $groups): RedirectResponse
     {
         Gate::authorize('delete', $projectGroup);
 
-        $projectGroup->delete();
+        $groups->delete($projectGroup);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Project group deleted.')]);
 

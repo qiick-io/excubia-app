@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
-use Spatie\Permission\Models\Role;
 
 /**
  * Queue monitor (`/settings/jobs`) for the `database` queue, behind `jobs.manage`.
@@ -20,7 +20,7 @@ beforeEach(function () {
 
 function jobsPageUser(RoleEnum|string $role): User
 {
-    return User::factory()->create()->assignRole($role instanceof RoleEnum ? $role->value : $role);
+    return assignTestRole(User::factory()->create(), $role instanceof RoleEnum ? $role->value : $role);
 }
 
 function jobPayload(string $uuid, string $displayName): string

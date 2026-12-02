@@ -17,7 +17,7 @@ beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
     // The MCP line shows only while MCP serves the tool.
     config(['excubia.mcp_enabled' => true]);
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     $project = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
     $project->healthReports()->create([

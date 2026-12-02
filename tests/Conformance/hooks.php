@@ -32,7 +32,9 @@ use App\Jobs\SendAlertWebhooksJob;
 use App\Models\Activity;
 use App\Models\ApiKey;
 use App\Models\HealthReport;
+use App\Models\Organisation;
 use App\Models\Project;
+use App\Models\Role as SpatieRole;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\AlertWebhookService;
@@ -54,6 +56,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Fortify;
+use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\Data\ActorContextData;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\Enums\ActorKindEnum;
@@ -65,7 +68,6 @@ use Qiick\Outbound\Models\WebhookDeliveryAttempt;
 use Qiick\Outbound\Ssrf\RemoteUrlGuard;
 use Qiick\Outbound\Ssrf\UnsafeUrlException;
 use Qiick\Standards\Conformance\Support\ConformanceBehaviourProbe;
-use Spatie\Permission\Models\Role as SpatieRole;
 
 /** Seeds the built-in roles the behaviour hooks assert against. */
 $seedPermissions = static function (): void {
@@ -85,15 +87,15 @@ return [
         $member = User::factory()->create();
         $reader = SpatieRole::query()->where('name', RoleEnum::Reader->value)->sole();
         $group = UserGroup::query()->create(['name' => 'conformance-viewers']);
-        $group->roles()->sync([$reader->id]);
-        $group->users()->sync([$member->id]);
+        mutateTestGroupAssignment($group->roles(), 'sync', [$reader->id]);
+        mutateTestGroupAssignment($group->users(), 'sync', [$member->id]);
 
         $resolver = app(EffectivePermissionResolverService::class);
         $permission = PermissionEnum::CanShowProjects->value;
 
         expect($resolver->hasPermission($member, $permission))->toBeTrue();
 
-        $group->delete();
+        mutateTestGroupLifecycle($group, 'delete');
 
         expect($resolver->hasPermission($member, $permission))->toBeFalse();
     },
@@ -256,7 +258,7 @@ return [
         $seedPermissions();
         config(['excubia.mcp_enabled' => true]);
 
-        $user = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+        $user = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
 
         if (! $user->hasPermissionTo(PermissionEnum::CanUseAi->value)) {
             $user->givePermissionTo(PermissionEnum::CanUseAi->value);
@@ -333,7 +335,7 @@ return [
     'assertPaginationShape' => static function () use ($seedPermissions): void {
         $seedPermissions();
 
-        $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+        $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
         $payload = test()->actingAs($admin)->getJson(route('users.index'))->json();
         $rolesPayload = test()->actingAs($admin)->getJson(route('users.assignable-roles'))->json();
 
@@ -504,20 +506,22 @@ return [
         expect(config('permission.teams'))->toBeTrue();
 
         $user = User::factory()->create();
-        $teamA = (string) Str::uuid();
-        $teamB = (string) Str::uuid();
+        $teamA = Organisation::DEFAULT_ID;
+        $teamB = (new Organisation)->forceFill(['name' => 'Conformance second team']);
+        $teamB->save();
+        $teams = app(TeamContextContract::class);
 
-        setPermissionsTeamId($teamA);
-        $user->assignRole(RoleEnum::Reader->value);
+        $teams->switchTo($teamA);
+        assignTestRole($user, RoleEnum::Reader->value);
 
         expect($user->fresh()->hasRole(RoleEnum::Reader->value))->toBeTrue();
 
-        setPermissionsTeamId($teamB);
+        $teams->switchTo($teamB->id);
         $user->unsetRelation('roles')->unsetRelation('permissions');
 
         expect($user->hasRole(RoleEnum::Reader->value))->toBeFalse();
 
-        setPermissionsTeamId($teamA);
+        $teams->switchTo($teamA);
         $user->unsetRelation('roles')->unsetRelation('permissions');
 
         expect($user->hasRole(RoleEnum::Reader->value))->toBeTrue();
@@ -527,14 +531,15 @@ return [
         $seedPermissions();
 
         $user = User::factory()->create();
-        $user->assignRole(RoleEnum::SuperAdmin->value);
+        assignTestRole($user, RoleEnum::SuperAdmin->value);
 
         /** @var Builder $schema */
         $schema = Schema::connection(config('database.default'));
 
-        expect(config('permission.teams'))->toBeFalse()
-            ->and($schema->hasColumn('roles', 'organisation_id'))->toBeFalse()
-            ->and($user->fresh()->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue()
+        expect(config('permission.teams'))->toBeTrue()
+            ->and($schema->hasColumn('roles', 'organisation_id'))->toBeTrue()
+            ->and(SpatieRole::query()->where('name', RoleEnum::SuperAdmin->value)->value('organisation_id'))->toBeNull()
+            ->and(DB::table('model_has_roles')->where('model_id', $user->id)->value('organisation_id'))->toBe(Organisation::DEFAULT_ID)
             ->and(app(EffectivePermissionResolverService::class)->isSuperAdmin($user))->toBeTrue()
             ->and($user->can(PermissionEnum::CanShowProjects->value))->toBeTrue();
     },
@@ -542,7 +547,7 @@ return [
     'assertApiResourcesHideBigints' => static function () use ($seedPermissions): void {
         $seedPermissions();
 
-        $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+        $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
         $users = test()->actingAs($admin)->getJson(route('users.index'))->json('data');
 
         expect($users)->not->toBeEmpty()
@@ -588,7 +593,7 @@ return [
 
         $apiKey = ApiKey::factory()->create(['owner_id' => $user->id]);
 
-        expect($apiKey->key_hash)->toMatch('/^[a-f0-9]{64}$/');
+        expect($apiKey->key_hash)->toMatch('/^\$sha256\$v=1\$[a-f0-9]{64}$/D');
 
         // Rotate the app's own encrypter through config/app.php: APP_PREVIOUS_KEYS must survive
         // the rotation without setting app.previous_keys by hand. No custom Encrypter in this probe.
@@ -653,12 +658,12 @@ return [
     'assertRoleDetachClearsResolver' => static function (ConformanceBehaviourProbe $probe) use ($seedPermissions): void {
         $seedPermissions();
 
-        $user = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+        $user = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
         $resolver = app(EffectivePermissionResolverService::class);
 
         expect($resolver->hasPermission($user, PermissionEnum::CanShowProjects->value))->toBeTrue();
 
-        $user->removeRole(RoleEnum::Reader->value);
+        removeTestRole($user, RoleEnum::Reader->value);
 
         expect($resolver->hasPermission($user, PermissionEnum::CanShowProjects->value))->toBeFalse();
         $probe->pass();
@@ -668,7 +673,7 @@ return [
     'assertApiActorDeniedSuperAdmin' => static function (ConformanceBehaviourProbe $probe) use ($seedPermissions): void {
         $seedPermissions();
 
-        $owner = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+        $owner = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
         $resolver = app(EffectivePermissionResolverService::class);
 
         AccessContext::enter(new ActorContextData(ActorKindEnum::ApiKey, $owner, (string) Str::uuid()));
@@ -689,7 +694,7 @@ return [
     'policySuperAdminDecisions' => static function () use ($seedPermissions): array {
         $seedPermissions();
 
-        $owner = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+        $owner = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
         // Same ability C71 probes: Gate::before grants it to a web super-admin and withholds it
         // from a scoped API actor even when the owner holds super-admin.
         $isWebAllowed = Gate::forUser($owner)->allows(PermissionEnum::CanShowSystem->value);
@@ -711,8 +716,8 @@ return [
 
         $member = User::factory()->create();
         $group = UserGroup::query()->create(['name' => 'conformance-owners']);
-        $group->roles()->sync([SpatieRole::query()->where('name', RoleEnum::SuperAdmin->value)->sole()->id]);
-        $group->users()->sync([$member->id => ['expires_at' => now()->subMinute()]]);
+        mutateTestGroupAssignment($group->roles(), 'sync', [SpatieRole::query()->where('name', RoleEnum::SuperAdmin->value)->sole()->id]);
+        mutateTestGroupAssignment($group->users(), 'sync', [$member->id => ['expires_at' => now()->subMinute()]]);
         app(EffectivePermissionResolver::class)->flush();
 
         $resolver = app(EffectivePermissionResolverService::class);
@@ -726,7 +731,7 @@ return [
     'assertAccessActivityUuidOnly' => static function (ConformanceBehaviourProbe $probe) use ($seedPermissions): void {
         $seedPermissions();
 
-        User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+        assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
         $member = User::factory()->create();
         $group = UserGroup::query()->create(['name' => 'conformance-activity']);
         app(SaveUserGroupAction::class)->execute(null, $group, 'conformance-activity', null, [RoleEnum::Reader->value], [$member->id]);

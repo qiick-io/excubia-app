@@ -30,7 +30,7 @@ function bulkFinding(Project $project, string $subject): Finding
 }
 
 it('assigns the selected findings, with an activity and a history event each', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $project = Project::factory()->create(['slug' => 'shop']);
     $findings = [bulkFinding($project, 'vendor/one'), bulkFinding($project, 'vendor/two')];
     $ids = array_map(fn (Finding $finding): int => $finding->id, $findings);
@@ -46,8 +46,8 @@ it('assigns the selected findings, with an activity and a history event each', f
 });
 
 it('refuses findings of another project and users who cannot handle findings', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
-    $reader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $project = Project::factory()->create(['slug' => 'shop']);
     $own = bulkFinding($project, 'vendor/one');
     $foreign = bulkFinding(Project::factory()->create(['slug' => 'other']), 'vendor/two');

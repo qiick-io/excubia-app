@@ -9,6 +9,7 @@ use App\Enums\ApiKeyScopeEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Http\Middleware\AuthenticateApiKeyMiddleware;
+use App\Models\Organisation;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\UserGroup;
@@ -27,7 +28,7 @@ use Qiick\Access\Laravel\AccessContext;
  * What adopting qiick/laravel-access adds to Excubia's authorization (docs/adoption-plan.md §2):
  * an API key never carries the super-admin or permission pass of Gate::before, its owner
  * ceiling counts assigned permissions (every PermissionEnum case for a super-admin), principals follow the package lifecycle, and
- * Excubia's groups are instance groups.
+ * Excubia's ordinary groups are scoped to the default organisation.
  */
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
@@ -44,13 +45,13 @@ function accessKeyFor(User $owner): string
 }
 
 it('gives a super-admin web session every permission ability', function () {
-    $superAdmin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $superAdmin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 
     expect($superAdmin->can(PermissionEnum::CanShowSystem->value))->toBeTrue();
 });
 
 it('limits a key to what its owner is assigned', function () {
-    $owner = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $owner = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $plainKey = accessKeyFor($owner);
 
     // Admin is assigned can-show-projects but not can-show-system.
@@ -62,7 +63,7 @@ it('limits a key to what its owner is assigned', function () {
 
 it('gives the key of a super-admin alone every permission, never the super-admin pass', function () {
     // Decision 2026-11-26: a super-admin's key ceiling is every PermissionEnum case.
-    $owner = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $owner = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $plainKey = accessKeyFor($owner);
     Route::middleware(AuthenticateApiKeyMiddleware::class.':mcp:read')
         ->get('/__test/access-undefined', fn () => response()->json(['allowed' => Gate::allows('not-a-permission')]));
@@ -77,16 +78,16 @@ it('gives the key of a super-admin alone every permission, never the super-admin
         ->assertJsonPath('allowed', false);
 
     // Demoted: the next request reads the ceiling fresh.
-    $owner->syncRoles([RoleEnum::Reader->value]);
+    syncTestRoles($owner, [RoleEnum::Reader->value]);
 
     $this->withToken($plainKey)->getJson('/__test/access-gate')
         ->assertForbidden()
         ->assertJsonPath('error', 'insufficient_scope');
 });
 
-it('deactivates the principal as offboarded with the user and brings it back on reactivation', function () {
-    $owner = User::factory()->create()->assignRole(RoleEnum::Admin->value);
-    User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+it('reactivates an offboarded member and requires a newly approved credential', function () {
+    $owner = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $plainKey = accessKeyFor($owner);
     $update = fn (bool $isActive) => app(UpdateUserAction::class)->execute(
         null, $owner, $owner->first_name, $owner->last_name, $owner->email, $owner->username, null, [RoleEnum::Admin->value], $isActive,
@@ -100,19 +101,23 @@ it('deactivates the principal as offboarded with the user and brings it back on 
     $update(true);
 
     expect($owner->principal()->sole()->deactivated_at)->toBeNull();
-    $this->withToken($plainKey)->getJson('/__test/access-gate')->assertOk();
+    $this->withToken($plainKey)->getJson('/__test/access-gate')->assertForbidden();
+
+    $newKey = app(CreateApiKeyAction::class)->execute($owner->fresh(), new ApiKeyData('Reapproved', [ApiKeyScopeEnum::McpRead], null));
+    $this->withToken($newKey)->getJson('/__test/access-gate')->assertOk();
 });
 
-it('creates every group as an instance group', function () {
+it('creates an ordinary group in the default organisation', function () {
     $group = UserGroup::query()->create(['name' => 'operators']);
 
-    expect($group->fresh()->is_instance)->toBeTruthy()
+    expect($group->fresh()->is_instance)->toBeFalse()
+        ->and($group->fresh()->organisation_id)->toBe(Organisation::DEFAULT_ID)
         ->and($group->fresh()->public_id)->toBeString();
 });
 
 it('keeps the API actor limits in a job dispatched behind a key', function () {
     config(['queue.default' => 'database']);
-    $owner = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $owner = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 
     AccessContext::enter(new ActorContextData(ActorKindEnum::ApiKey, $owner, (string) Str::uuid()));
 

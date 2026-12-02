@@ -98,7 +98,7 @@ class ErasureOrchestratorService
 
         // Every column, whatever the caller loaded (the profile page loads a partial user).
         $user = User::query()->whereKey($user->getKey())->firstOrFail();
-        $principal = $this->principals->forMember($user, null);
+        $principal = $user->principal()->useWritePdo()->where('organisation_id', $user->organisation_id)->firstOrFail();
         /** @var array<string, int> $apiKeyIdsByPublicId */
         $apiKeyIdsByPublicId = $user->apiKeys()->pluck('id', 'public_id')->all();
 

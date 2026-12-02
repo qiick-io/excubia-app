@@ -21,7 +21,7 @@ beforeEach(function (): void {
 
 it('renders the error page with the shared props for each status', function (int $status) {
     config(['app.debug' => false]);
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     $this->get("/__error/{$status}")
         ->assertStatus($status)
@@ -32,7 +32,7 @@ it('renders the error page with the shared props for each status', function (int
 })->with([403, 404, 500, 503]);
 
 it('renders a missing route-bound project inside the app shell', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     $this->get('/projects/does-not-exist')
         ->assertNotFound()

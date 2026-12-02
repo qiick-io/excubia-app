@@ -28,7 +28,7 @@ function brandingPayload(array $overrides = []): array
 
 function brandingManager(): User
 {
-    return User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    return assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 }
 
 it('uploads a logo and a favicon, shares their URLs and serves them publicly', function () {

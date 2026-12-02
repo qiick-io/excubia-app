@@ -12,11 +12,13 @@ use App\Models\Activity as ActivityModel;
 use App\Models\ApiKey;
 use App\Models\Project;
 use App\Models\User;
+use App\Models\UserGroup;
 use App\Policies\ActivityPolicy;
 use App\Policies\JobPolicy;
 use App\Policies\PermissionPolicy;
 use App\Policies\RolePolicy;
 use App\Policies\SystemHealthPolicy;
+use App\Policies\UserGroupPolicy;
 use App\Services\AccessResponderService;
 use App\Services\ActiveUsersService;
 use App\Services\ApiKeyAuthorizerService;
@@ -32,7 +34,9 @@ use App\Services\OidcBreakGlassPolicyService;
 use App\Services\OidcSecondFactorChallengeService;
 use App\Services\OidcSettingsRepositoryService;
 use App\Services\OidcUserProvisioningService;
+use App\Services\ProjectPerimeterService;
 use App\Services\PwnedPasswordVerifierService;
+use App\Services\ResourceAccessGovernanceService;
 use App\Services\SelfMonitoringService;
 use App\Services\SettingsRepositoryService;
 use App\Services\SystemHealthService;
@@ -62,9 +66,15 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Qiick\Access\Contracts\ActiveUsersContract;
 use Qiick\Access\Contracts\AuthorizationResponderContract;
+use Qiick\Access\Contracts\PerimeterActorResolverContract;
+use Qiick\Access\Contracts\ResourceGrantGovernanceContract;
+use Qiick\Access\Contracts\ResourceRoleDelegationContract;
 use Qiick\Access\Contracts\RoleCatalogContract;
+use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\Contracts\TwoFactorPolicyContract;
 use Qiick\Access\Contracts\TwoFactorResponderContract;
+use Qiick\Access\Laravel\SpatieTeamContext;
+use Qiick\Access\Resources\ResourceRegistryService;
 use Qiick\ApiKeys\ApiKeyAuthenticator;
 use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
 use Qiick\ApiKeys\Contracts\ApiKeyExportRepositoryContract;
@@ -168,6 +178,13 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(AuthorizationResponderContract::class, AccessResponderService::class);
         $this->app->bind(TwoFactorPolicyContract::class, TwoFactorRequirementService::class);
         $this->app->bind(TwoFactorResponderContract::class, TwoFactorRequirementService::class);
+        $this->app->scoped(TeamContextContract::class, fn (): SpatieTeamContext => $this->app->make(SpatieTeamContext::class));
+        $this->app->singleton(ResourceRegistryService::class, ProjectPerimeterService::registry(...));
+        $this->app->scoped(ProjectPerimeterService::class);
+        $this->app->alias(ProjectPerimeterService::class, PerimeterActorResolverContract::class);
+        $this->app->scoped(ResourceAccessGovernanceService::class);
+        $this->app->alias(ResourceAccessGovernanceService::class, ResourceGrantGovernanceContract::class);
+        $this->app->alias(ResourceAccessGovernanceService::class, ResourceRoleDelegationContract::class);
     }
 
     /**
@@ -291,7 +308,7 @@ class AppServiceProvider extends ServiceProvider
     {
         RateLimiter::for('excubia-push', function (Request $request): Limit {
             $token = $request->bearerToken();
-            $projectId = $token === null ? null : Project::query()->where('push_token_hash', hash('sha256', $token))->value('id');
+            $projectId = app(ProjectPerimeterService::class)->ingestProject($token)?->id;
 
             return Limit::perMinute(config('excubia.push_requests_per_minute'))
                 ->by($projectId === null ? 'ip:'.$request->ip() : 'project:'.$projectId);
@@ -307,6 +324,7 @@ class AppServiceProvider extends ServiceProvider
     protected function configureAuthorization(): void
     {
         Gate::policy(Role::class, RolePolicy::class);
+        Gate::policy(UserGroup::class, UserGroupPolicy::class);
         Gate::policy(ActivityModel::class, ActivityPolicy::class);
         Gate::policy(Permission::class, PermissionPolicy::class);
         // Queue rows have no model: the queue monitor's policy is keyed on its read service.

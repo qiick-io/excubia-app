@@ -19,7 +19,7 @@ beforeEach(function (): void {
 });
 
 it('assigns an exception group from its drawer and filters the list to mine', function (string $scheme) {
-    $admin = User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Lovelace'])->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Lovelace']), RoleEnum::SuperAdmin->value);
     $this->actingAs($admin);
     $project = seededA11yProject();
     $group = ExceptionGroup::query()->where('project_id', $project->id)->firstOrFail();
@@ -49,7 +49,7 @@ it('assigns an exception group from its drawer and filters the list to mine', fu
 })->with(['light', 'dark']);
 
 it('assigns an exception group to me from its row and shows my avatar', function (string $scheme) {
-    $admin = User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Lovelace'])->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Lovelace']), RoleEnum::SuperAdmin->value);
     $this->actingAs($admin);
     $project = seededA11yProject();
     $group = ExceptionGroup::query()->where('project_id', $project->id)->firstOrFail();
@@ -69,8 +69,8 @@ it('assigns an exception group to me from its row and shows my avatar', function
 })->with(['light', 'dark']);
 
 it('assigns a finding to someone from the row menu and filters the list by assignee', function (string $scheme) {
-    $admin = User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Lovelace'])->assignRole(RoleEnum::SuperAdmin->value);
-    User::factory()->create(['first_name' => 'Grace', 'last_name' => 'Hopper'])->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Lovelace']), RoleEnum::SuperAdmin->value);
+    assignTestRole(User::factory()->create(['first_name' => 'Grace', 'last_name' => 'Hopper']), RoleEnum::SuperAdmin->value);
     $this->actingAs($admin);
     $project = seededA11yProject();
 

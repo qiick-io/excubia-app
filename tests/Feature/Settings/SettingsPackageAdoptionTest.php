@@ -20,7 +20,8 @@ beforeEach(function () {
 });
 
 it('uses the package settings table shape', function () {
-    expect(Schema::hasColumns('settings', ['encryption', 'revision', 'metadata']))->toBeTrue()
+    expect(Schema::hasColumns('settings', ['encryption', 'revision', 'metadata', 'organisation_id']))->toBeTrue()
+        ->and(Schema::hasIndex('settings', ['scope', 'scope_id', 'organisation_key', 'group', 'key'], 'unique'))->toBeTrue()
         ->and(Schema::hasTable('settings_write_locks'))->toBeTrue();
 });
 
@@ -40,7 +41,7 @@ it('refuses an undeclared settings key', function () {
 });
 
 it('passes settings:check after adoption', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     $this->artisan('settings:check')->assertSuccessful();
 });

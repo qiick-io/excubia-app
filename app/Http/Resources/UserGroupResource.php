@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
-use Spatie\Permission\Models\Role;
+use Qiick\Access\Contracts\TeamContextContract;
 
 /**
  * A user group with its roles, members and project scope (#253) for the admin list and the
@@ -30,16 +30,17 @@ class UserGroupResource extends JsonResource
         /** @var UserGroup $group */
         $group = $this->resource;
         $actor = $request->user();
-        $canUpdate = Gate::allows('update', $group);
+        $canUpdate = $this->canUpdate($group);
 
         return [
             'id' => $group->id,
+            'public_id' => $group->public_id,
             'name' => $group->name,
             'slug' => Str::slug($group->name),
             'description' => $group->description,
             'users_count' => $group->users_count,
-            'roles' => $this->whenLoaded('roles', fn (): array => $group->roles
-                ->map(fn (Role $role): array => ['id' => $role->id, 'name' => $role->name])
+            'roles' => $this->whenLoaded('roles', fn (): array => $group->roles->pluck('name', 'id')
+                ->map(fn (string $name, int $id): array => ['id' => $id, 'name' => $name])
                 ->values()
                 ->all(), []),
             'users' => $this->whenLoaded('users', fn (): array => $group->users
@@ -57,5 +58,22 @@ class UserGroupResource extends JsonResource
             'created_at' => $group->created_at?->toIso8601String(),
             'updated_at' => $group->updated_at?->toIso8601String(),
         ];
+    }
+
+    private function canUpdate(UserGroup $group): bool
+    {
+        if (! $group->is_instance) {
+            return Gate::allows('update', $group);
+        }
+
+        $teams = app(TeamContextContract::class);
+        $previousTeam = $teams->currentId();
+        $teams->switchTo(null);
+
+        try {
+            return Gate::allows('update', $group);
+        } finally {
+            $teams->switchTo($previousTeam);
+        }
     }
 }

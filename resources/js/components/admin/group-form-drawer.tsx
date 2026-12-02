@@ -107,7 +107,7 @@ export function GroupFormDrawer({
         };
 
         if (editing) {
-            form.put(groups.update.url(editing.id), opts);
+            form.put(groups.update.url(editing.public_id), opts);
         } else {
             form.post(groups.store.url(), opts);
         }

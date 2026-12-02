@@ -21,7 +21,7 @@ require_once __DIR__.'/BrowserSeedHelpers.php';
 it('asks before a write call and resumes the turn once approved', function (string $scheme) {
     config(['excubia.ai_enabled' => true]);
     $this->seed(PermissionSeeder::class);
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $this->actingAs($admin);
     $project = Project::factory()->create(['slug' => 'shop']);
     $group = ExceptionGroup::query()->create([

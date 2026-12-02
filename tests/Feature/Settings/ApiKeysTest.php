@@ -49,7 +49,7 @@ beforeEach(function () {
  */
 function apiKeyOwner(): User
 {
-    return User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    return assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
 }
 
 function plainApiKey(User $user, ?string $expiresAt = null, array $scopes = [ApiKeyScopeEnum::McpRead]): string
@@ -83,7 +83,7 @@ it('creates a key, shows it once and stores only the hash of the full token', fu
         ->and($apiKey->owner_id)->toBe($user->id)
         ->and($apiKey->created_by)->toBe($user->id)
         ->and($apiKey->public_id)->not->toBeEmpty()
-        ->and($apiKey->key_hash)->toBe(hash('sha256', $plainKey))
+        ->and($apiKey->key_hash)->toBe(app(TokenCodec::class)->hash($plainKey))
         ->and($apiKey->key_prefix)->toBe(apiKeyPrefixOf($plainKey))
         ->and($apiKey->key_prefix)->toStartWith('exc_test_')
         ->and(strlen($apiKey->key_prefix))->toBe(strlen('exc_test_') + 8)
@@ -135,7 +135,7 @@ it('validates the name, the scopes and the expiry date', function (array $body, 
 ]);
 
 it('refuses a scope the creator does not hold on the settings form', function () {
-    $creator = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $creator = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
 
     expect(ApiKeyScopeEnum::scopesCreatorMayGrant($creator))->toBe([]);
 
@@ -148,7 +148,7 @@ it('refuses a scope the creator does not hold on the settings form', function ()
 });
 
 it('refuses a scope the creator does not hold over the JSON API', function () {
-    $creator = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $creator = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
 
     $this->actingAs($creator)->postJson(route('api-keys.store'), [
         'name' => 'Escalated',
@@ -165,7 +165,7 @@ it('narrows a key at use time when the owner loses the permission the scope need
     callWithApiKey($plainKey)->assertOk();
     callWithApiKey($plainKey, '/__test/api-key-write')->assertOk();
 
-    $owner->syncRoles([RoleEnum::Reader->value]);
+    syncTestRoles($owner, [RoleEnum::Reader->value]);
 
     callWithApiKey($plainKey)
         ->assertForbidden()
@@ -445,7 +445,7 @@ it('rotates a key: previous secret works in the grace window and not after', fun
 
     expect($newPlain)->not->toBe($oldPlain)
         ->and($newPlain)->toStartWith($apiKey->key_prefix)
-        ->and($apiKey->previous_key_hash)->toBe(hash('sha256', $oldPlain))
+        ->and($apiKey->previous_key_hash)->toBe(app(TokenCodec::class)->hash($oldPlain))
         ->and($apiKey->previous_key_valid_until?->toDateTimeString())->toBe('2026-11-18 12:00:00')
         ->and(Activity::query()->where('event', 'rotated')->count())->toBe(1)
         ->and(json_encode(Activity::query()->get()))->not->toContain($newPlain)
@@ -552,7 +552,7 @@ it('redirects with a toast when rotating a key whose scopes the owner no longer 
     $plainKey = plainApiKey($user, scopes: [ApiKeyScopeEnum::McpWrite]);
     $apiKey = ApiKey::query()->where('key_prefix', apiKeyPrefixOf($plainKey))->sole();
 
-    $user->syncRoles([RoleEnum::Reader->value]);
+    syncTestRoles($user, [RoleEnum::Reader->value]);
 
     $this->actingAs($user)->post(route('api-keys.rotate', $apiKey))
         ->assertRedirect(route('api-keys.index'))

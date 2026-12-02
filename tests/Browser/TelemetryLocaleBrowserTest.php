@@ -12,7 +12,7 @@ require_once __DIR__.'/BrowserSeedHelpers.php';
 
 it('uses the UI locale for dashboard and exception counts with an English browser', function (string $locale) {
     $this->seed(PermissionSeeder::class);
-    $this->actingAs(User::factory()->create(['locale' => $locale])->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(['locale' => $locale]), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
     $project->exceptionGroups()->firstOrFail()->forceFill(['count' => 12345])->save();
 
@@ -28,7 +28,7 @@ it('uses the UI locale for dashboard and exception counts with an English browse
 
 it('uses the UI locale for telemetry decimals and estimated AI spend with an English browser', function () {
     $this->seed(PermissionSeeder::class);
-    $this->actingAs(User::factory()->create(['locale' => 'de'])->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(['locale' => 'de']), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
     $project->forceFill(['ai_monthly_budget' => 1234.50])->save();
     $report = $project->healthReports()->firstOrFail();

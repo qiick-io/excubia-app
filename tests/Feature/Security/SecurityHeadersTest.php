@@ -29,7 +29,7 @@ function hstsMaxAge(int $seconds): void
 }
 
 it('sends the anti-framing and baseline headers on guest and signed-in pages', function () {
-    $user = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $user = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 
     foreach ([$this->get(route('login')), $this->actingAs($user)->get(route('dashboard')), $this->actingAs($user)->get(route('projects.index'))] as $response) {
         $response->assertOk()
@@ -64,7 +64,7 @@ it('uses a fresh nonce in the document and enforces the global CSP directives', 
 it('prevents browser caching of session pages, Inertia payloads and error responses', function () {
     $this->get(route('login'))->assertOk()->assertHeaderContains('Cache-Control', 'no-store');
 
-    $user = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $user = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->actingAs($user);
 
     $this->get(route('dashboard'))->assertOk()->assertHeaderContains('Cache-Control', 'no-store');
@@ -76,7 +76,7 @@ it('prevents browser caching of session pages, Inertia payloads and error respon
 });
 
 it('prevents browser caching of authenticated JSON', function () {
-    $user = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $user = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 
     $this->actingAs($user)->getJson(route('notifications.index'))
         ->assertOk()

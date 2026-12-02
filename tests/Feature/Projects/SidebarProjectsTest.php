@@ -41,7 +41,7 @@ function sidebarFinding(Project $project, string $severity): void
 }
 
 it('pins and unpins a project, in pin order, shown in the shared prop', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $billing = Project::factory()->create(['name' => 'Billing', 'slug' => 'billing']);
     $api = Project::factory()->create(['name' => 'API', 'slug' => 'api']);
 
@@ -63,7 +63,7 @@ it('pins and unpins a project, in pin order, shown in the shared prop', function
 });
 
 it('keeps at most eight pins', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $projects = Project::factory()->count(SidebarProjectsService::PINNED_LIMIT + 1)->create();
 
     foreach ($projects->take(SidebarProjectsService::PINNED_LIMIT) as $project) {
@@ -76,7 +76,7 @@ it('keeps at most eight pins', function () {
 });
 
 it('refuses to pin a project the user cannot see, and drops a pin that became hidden', function () {
-    $reader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $hidden = Project::factory()->create(['slug' => 'hidden', 'visibility' => ProjectVisibilityEnum::Admins]);
     $open = Project::factory()->create(['slug' => 'open']);
 
@@ -84,13 +84,12 @@ it('refuses to pin a project the user cannot see, and drops a pin that became hi
     $this->actingAs($reader)->post(route('projects.pin.store', $open->slug))->assertRedirect();
 
     $open->update(['visibility' => ProjectVisibilityEnum::Admins]);
-    SidebarProjectsService::forget($reader);
 
     expect(app(SidebarProjectsService::class)->forUser($reader)['pinned'])->toBe([]);
 });
 
 it('lists troubled projects that are not pinned, critical first, capped at five', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $pinned = Project::factory()->create(['name' => 'Pinned', 'slug' => 'pinned']);
     sidebarOpenException($pinned);
     $warning = Project::factory()->create(['name' => 'Aardvark', 'slug' => 'aardvark']);
@@ -112,13 +111,11 @@ it('lists troubled projects that are not pinned, critical first, capped at five'
         sidebarOpenException(Project::factory()->create(), (string) $index);
     }
 
-    SidebarProjectsService::forget($admin);
-
     expect(app(SidebarProjectsService::class)->forUser($admin)['needsAttention'])->toHaveCount(SidebarProjectsService::ATTENTION_LIMIT);
 });
 
 it('drops a deleted project from the sidebar at once', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $shop = Project::factory()->create(['slug' => 'shop']);
     sidebarFinding($shop, 'critical');
 
@@ -132,8 +129,8 @@ it('drops a deleted project from the sidebar at once', function () {
 });
 
 it('drops a project from every user\'s cached sidebar when it becomes hidden', function () {
-    $reader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
-    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $shop = Project::factory()->create(['slug' => 'shop']);
     sidebarFinding($shop, 'critical');
 

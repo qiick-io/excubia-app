@@ -55,7 +55,7 @@ beforeEach(function () {
         ],
     ]);
 
-    $this->subscriber = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $this->subscriber = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->subscriber->forceFill(['has_alert_emails' => true, 'alert_email_filters' => ['minimum_severity' => 'info', 'event_types' => null, 'project_ids' => []]])->save();
 });
 

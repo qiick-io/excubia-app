@@ -21,9 +21,13 @@ return [
     'principals' => [
         // Excubia's subclass adds the `apiKeys` relation.
         'model' => Principal::class,
-        'types' => ['user', 'service'],
-        'organisation_required' => false,
+        'types' => ['user', 'service', 'ingest', 'scheduler', 'ceiling'],
+        'organisation_required' => true,
         'instance_types' => [],
+    ],
+
+    'resource_grants' => [
+        'enabled' => true,
     ],
 
     'two_factor' => [

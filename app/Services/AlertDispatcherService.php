@@ -9,6 +9,7 @@ use App\Enums\AlertEventEnum;
 use App\Enums\SeverityEnum;
 use App\Jobs\DeliverAlertJob;
 use App\Models\AlertLog;
+use App\Models\Organisation;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Support\Facades\Date;
@@ -42,7 +43,7 @@ class AlertDispatcherService
     /**
      * The messages held back by grouped(), per channel.
      *
-     * @var array<string, non-empty-list<array{payload: array<string, mixed>, summary: string, subjects: array<string, string>}>>|null
+     * @var array<string, array<string, non-empty-list<array{payload: array<string, mixed>, summary: string, subjects: array<string, string>, projectPublicId: string}>>>|null
      */
     private ?array $group = null;
 
@@ -118,10 +119,10 @@ class AlertDispatcherService
             ]);
 
             foreach ($channels as $channel) {
-                $alert = ['payload' => $payload, 'summary' => $summary, 'subjects' => $subjects];
+                $alert = ['payload' => $payload, 'summary' => $summary, 'subjects' => $subjects, 'projectPublicId' => $project->public_id];
 
                 if ($this->group !== null && $channel !== DeliverAlertJob::WEBHOOK) {
-                    $this->group[$channel][] = $alert;
+                    $this->group[$channel][$project->public_id][] = $alert;
 
                     continue;
                 }
@@ -156,15 +157,17 @@ class AlertDispatcherService
             throw $exception;
         }
 
-        foreach ($this->takeGroup() as $channel => $alerts) {
-            $this->queue($channel, $alerts);
+        foreach ($this->takeGroup() as $channel => $alertsByProject) {
+            foreach ($alertsByProject as $projectAlerts) {
+                $this->queue($channel, $projectAlerts);
+            }
         }
     }
 
     /**
      * Ends grouping and returns the messages it held back.
      *
-     * @return array<string, non-empty-list<array{payload: array<string, mixed>, summary: string, subjects: array<string, string>}>>
+     * @return array<string, array<string, non-empty-list<array{payload: array<string, mixed>, summary: string, subjects: array<string, string>, projectPublicId: string}>>>
      */
     private function takeGroup(): array
     {
@@ -179,7 +182,7 @@ class AlertDispatcherService
      * listed worst first, under the worst one's payload, and the job records the outcome on
      * every alert's history row.
      *
-     * @param  non-empty-list<array{payload: array<string, mixed>, summary: string, subjects: array<string, string>}>  $alerts
+     * @param  non-empty-list<array{payload: array<string, mixed>, summary: string, subjects: array<string, string>, projectPublicId: string}>  $alerts
      * @param  string|null  $subjectPublicId  the person a single webhook alert names
      */
     private function queue(string $channel, array $alerts, ?string $subjectPublicId = null): void
@@ -198,7 +201,7 @@ class AlertDispatcherService
             ['payload' => $payload, 'summary' => $summary] = $alerts[0];
             $body = $isPerUser ? $summary : $this->line($payload, $summary, true).PHP_EOL.$payload['url'];
 
-            DeliverAlertJob::dispatch($channel, $payload, $body, [], $alerts[0]['subjects'])->afterCommit();
+            DeliverAlertJob::dispatch($channel, $payload, $body, [], $alerts[0]['subjects'], [$alerts[0]['projectPublicId']])->afterCommit();
 
             return;
         }
@@ -225,7 +228,7 @@ class AlertDispatcherService
             ]);
         }
 
-        DeliverAlertJob::dispatch($channel, $lead, $text, $items, array_merge(...array_column($alerts, 'subjects')))->afterCommit();
+        DeliverAlertJob::dispatch($channel, $lead, $text, $items, array_merge(...array_column($alerts, 'subjects')), array_values(array_unique(array_column($alerts, 'projectPublicId'))))->afterCommit();
     }
 
     /**
@@ -257,13 +260,14 @@ class AlertDispatcherService
         ];
         $channels = array_keys(array_filter(
             $isConfigured,
-            fn (bool $isReady, string $channel): bool => $isReady && $this->settings->alertChannelFilter($channel)->accepts($event, $severity, $project),
+            fn (bool $isReady, string $channel): bool => $project->organisation_id === Organisation::DEFAULT_ID
+                && $isReady && $this->settings->alertChannelFilter($channel)->accepts($event, $severity, $project),
             ARRAY_FILTER_USE_BOTH,
         ));
 
-        // ponytail: one policy check per subscriber; fine for a self-hosted team, cache the
-        // visible project ids per user if installs get hundreds of subscribers.
+        // Resolve each recipient's live project perimeter before queueing.
         $subscribers = User::query()
+            ->inOrganisation($project->organisation_id)
             ->where('is_active', true)
             ->where(fn ($subscribed) => $subscribed
                 ->where('has_alert_in_app', true)
@@ -271,7 +275,7 @@ class AlertDispatcherService
             ->orderBy('id')
             ->get()
             ->filter(fn (User $user): bool => AlertFilterData::fromStored($user->alert_email_filters, SeverityEnum::High)->accepts($event, $severity, $project)
-                && $user->can('view', $project));
+                && app(ProjectPerimeterService::class)->asRecipient($user, fn (): bool => $user->can('view', $project)));
 
         foreach ($subscribers as $user) {
             if ($user->has_alert_emails && $user->email_verified_at !== null) {

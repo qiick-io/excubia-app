@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\EffectivePermissionResolverService;
 use Database\Seeders\PermissionSeeder;
-use Spatie\Permission\Models\Role;
 
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
@@ -22,22 +22,22 @@ test('soft-deleting a group drops its members permissions immediately', function
     $member = User::factory()->create();
     $reader = Role::query()->where('name', RoleEnum::Reader->value)->sole();
     $group = UserGroup::query()->create(['name' => 'viewers']);
-    $group->roles()->sync([$reader->id]);
-    $group->users()->sync([$member->id]);
+    mutateTestGroupAssignment($group->roles(), 'sync', [$reader->id]);
+    mutateTestGroupAssignment($group->users(), 'sync', [$member->id]);
 
     $resolver = app(EffectivePermissionResolverService::class);
 
     expect($resolver->roleNamesFor($member))->toContain(RoleEnum::Reader->value)
         ->and($resolver->hasPermission($member, PermissionEnum::CanShowProjects->value))->toBeTrue();
 
-    $group->delete();
+    mutateTestGroupLifecycle($group, 'delete');
 
     expect($group->trashed())->toBeTrue()
         ->and(UserGroup::query()->whereKey($group->getKey())->exists())->toBeFalse()
         ->and($resolver->roleNamesFor($member))->not->toContain(RoleEnum::Reader->value)
         ->and($resolver->hasPermission($member, PermissionEnum::CanShowProjects->value))->toBeFalse();
 
-    $group->restore();
+    mutateTestGroupLifecycle($group, 'restore');
 
     expect($resolver->roleNamesFor($member))->toContain(RoleEnum::Reader->value)
         ->and($resolver->hasPermission($member, PermissionEnum::CanShowProjects->value))->toBeTrue();

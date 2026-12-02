@@ -47,7 +47,7 @@ beforeEach(function () {
 
 function toolUser(RoleEnum $role = RoleEnum::Reader): User
 {
-    $user = User::factory()->create()->assignRole($role->value);
+    $user = assignTestRole(User::factory()->create(), $role->value);
 
     if (! $user->hasPermissionTo(PermissionEnum::CanUseAi->value)) {
         $user->givePermissionTo(PermissionEnum::CanUseAi->value);
@@ -355,7 +355,7 @@ it('never puts tokens, API keys, user data or file paths in what the write tools
     config(['excubia.mcp_enabled' => true]);
     Queue::fake();
     ['project' => $shop, 'token' => $token, 'assignee' => $assignee] = leakyProject();
-    $assignee->assignRole(RoleEnum::Reader->value);
+    assignTestRole($assignee, RoleEnum::Reader->value);
     Project::factory()->create(['slug' => 'excubia', 'is_system' => true]);
     $admin = toolUser(RoleEnum::Admin);
     $admin->forceFill(['email' => 'reader@example.test'])->save();
@@ -372,10 +372,9 @@ it('never puts tokens, API keys, user data or file paths in what the write tools
 
     // The same calls again over MCP: the mute, window and finding exist again first.
     foreach (writeToolCalls($shop) as $name => $arguments) {
-        $outputs[] = (string) $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $name, 'arguments' => $arguments, '_meta' => $meta]], [...$headers, 'Mcp-Method' => 'tools/call', 'Mcp-Name' => $name])
-            ->assertOk()
-            ->assertJsonPath('result.isError', false)
-            ->getContent();
+        $response = $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $name, 'arguments' => $arguments, '_meta' => $meta]], [...$headers, 'Mcp-Method' => 'tools/call', 'Mcp-Name' => $name])->assertOk();
+        expect($response->json('result.isError'))->toBeFalse($name.' '.(string) $response->getContent());
+        $outputs[] = (string) $response->getContent();
     }
 
     expectNoLeaks(implode("\n", $outputs), $shop, $token, $assignee, $apiKey);

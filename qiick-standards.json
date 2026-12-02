@@ -10,8 +10,9 @@
         "userModel": "App\\Models\\User",
         "publicIdColumn": "public_id",
         "apiPrefix": "api",
-        "usesSpatieTeams": false,
-        "hasOrganisations": false,
+        "usesSpatieTeams": true,
+        "hasOrganisations": true,
+        "membershipTable": "principals",
         "hasUserGroups": true,
         "hasPrincipals": true,
         "hasApiKeys": true,
@@ -20,6 +21,11 @@
         "usesLaravelAccess": true
     },
     "divergences": {
+        "C14": {
+            "reason": "The pinned settings package adds the generated organisation_key to its unique index so two organisations can use the same setting identity. The app asserts the five-column key in SettingsPackageAdoptionTest and retains the C15 duplicate-instance check.",
+            "decision": "docs/adoption-plan.md#resource-grants-and-users-cutover",
+            "review_by": "2027-01-15"
+        },
         "C3": {
             "reason": "Runner gap in v0.13.0-v0.14.0: C3 inserts its fixture user as a raw row with only public_id, email, locale, timezone and is_active, so Excubia's NOT NULL first_name (no default) refuses it on PostgreSQL and MySQL before the case-sensitivity assertion runs. Upstream: the runner should create the user through the product's model factory or a hook. The schema itself is checked by laravel-oidc's own tests.",
             "decision": "knowledge/decisions/2026-11-19-fleet-core-schema",
@@ -81,6 +87,12 @@
     ],
     "access": {
         "direct_checks": [
+            {
+                "site": "App\\Services\\ResourceAccessGovernanceService::authorize",
+                "reason": "The package calls the product governance contract inside its locked write transaction. These coarse checks approve the specific product operations before the package applies delegation.",
+                "decision": "docs/adoption-plan.md",
+                "review_by": "2027-03-01"
+            },
             {
                 "site": "App\\Services\\EffectivePermissionResolverService::hasPermission",
                 "reason": "The product's one resolver entry point the policies call: it forwards to the package resolver, with the owner ceiling under an API actor.",

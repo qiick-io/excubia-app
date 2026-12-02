@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Actions\SyncUserRolesAction;
 use App\Enums\RoleEnum;
 use App\Models\User;
 use Illuminate\Support\Str;
-use Qiick\Access\ExclusiveSuperAdmin;
 use Qiick\Oidc\Contracts\UserProvisioningContract;
 use Qiick\Oidc\Data\AuthenticatedIdentityData;
 
@@ -23,7 +23,7 @@ class OidcUserProvisioningService implements UserProvisioningContract
 {
     public function __construct(
         private SuperAdminGuardService $superAdminGuard,
-        private ExclusiveSuperAdmin $exclusiveSuperAdmin,
+        private SyncUserRolesAction $roles,
     ) {}
 
     /**
@@ -46,7 +46,9 @@ class OidcUserProvisioningService implements UserProvisioningContract
             ]);
             $user->save();
 
-            return $this->exclusiveSuperAdmin->write($user, fn (): User => $user->assignRole(RoleEnum::Reader->value));
+            $this->roles->execute($user, [RoleEnum::Reader->value], isProvisioning: true);
+
+            return $user;
         });
     }
 }

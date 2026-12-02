@@ -13,6 +13,7 @@ use App\Models\AlertMute;
 use App\Models\MaintenanceWindow;
 use App\Models\Project;
 use App\Models\ProjectGroup;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\AlertDispatcherService;
@@ -24,7 +25,6 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
-use Spatie\Permission\Models\Role;
 
 /**
  * Alerts (#22), second part: the email channel with per-user subscriptions, the per-channel
@@ -43,7 +43,7 @@ beforeEach(function () {
  */
 function emailUser(RoleEnum $role = RoleEnum::Reader, array $attributes = []): User
 {
-    return User::factory()->create(['has_alert_in_app' => false, ...$attributes])->assignRole($role->value);
+    return assignTestRole(User::factory()->create(['has_alert_in_app' => false, ...$attributes]), $role->value);
 }
 
 /**
@@ -84,7 +84,7 @@ it('gives can-manage-alerts to admins and super-admins, and gates Integrations w
 
     // The permission alone opens Integrations, not the other project settings.
     Role::create(['name' => 'alert-keeper'])->givePermissionTo([PermissionEnum::CanShowProjects->value, PermissionEnum::CanManageAlerts->value]);
-    $keeper = User::factory()->create()->assignRole('alert-keeper');
+    $keeper = assignTestRole(User::factory()->create(), 'alert-keeper');
 
     $this->actingAs($keeper)->get(route('project.integrations.edit'))->assertOk();
     $this->actingAs($keeper)->get(route('project.edit'))->assertForbidden();
@@ -98,7 +98,7 @@ it('needs can-manage-alerts, not the right to edit the project, to mute and add 
         'summary' => 'stale', 'status' => AlertLog::SKIPPED, 'deliveries' => [],
     ]);
     Role::create(['name' => 'project-editor'])->givePermissionTo([PermissionEnum::CanShowProjects->value, PermissionEnum::CanEditProjects->value]);
-    $editor = User::factory()->create()->assignRole('project-editor');
+    $editor = assignTestRole(User::factory()->create(), 'project-editor');
     $window = ['name' => 'Deploy', 'recurrence' => 'once', 'timezone' => 'UTC', 'starts_at' => '2026-11-08T10:00', 'ends_at' => '2026-11-08T11:00'];
 
     $this->actingAs($editor)->post(route('projects.alert-mutes.store', $project), ['alert_id' => $alert->id, 'scope' => 'rule', 'duration' => '1h'])->assertForbidden();
@@ -191,7 +191,7 @@ it('lets a user subscribe to alert emails with their own filters, limited to the
 
     // Users who cannot see projects have no subscription.
     Role::create(['name' => 'nobody']);
-    $nobody = User::factory()->create()->assignRole('nobody');
+    $nobody = assignTestRole(User::factory()->create(), 'nobody');
     $this->actingAs($nobody)->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page->where('alertSubscription', null));
     $this->actingAs($nobody)->put(route('profile.alerts.update'), ['alerts' => ['minimum_severity' => 'high']])->assertForbidden();
 });
@@ -228,8 +228,8 @@ it('emails a member of a user group scoped to an admin-only project (#253)', fun
     $projectGroup = ProjectGroup::query()->create(['name' => 'Client A']);
     $projectGroup->projects()->sync([$hidden->id]);
     $userGroup = UserGroup::query()->create(['name' => 'Client A team']);
-    $userGroup->users()->sync([$member->id]);
-    $userGroup->projectGroups()->sync([$projectGroup->id]);
+    mutateTestGroupAssignment($userGroup->users(), 'sync', [$member->id]);
+    syncTestGroupProjectGrants($userGroup, [$projectGroup->id]);
 
     staleAlert($hidden);
     expect(queuedChannels())->toBe(['email:'.$member->id]);

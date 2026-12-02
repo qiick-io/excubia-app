@@ -26,7 +26,7 @@ function sidebarPinFocusedLabel(mixed $page): ?string
 }
 
 it('pins and unpins a project from the sidebar with the keyboard', function (string $scheme) {
-    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->actingAs($admin);
     seededA11yProject();
     $rowLink = '[data-sidebar="menu-sub"] a[href$="/projects/shop"]';
@@ -62,7 +62,7 @@ it('pins and unpins a project from the sidebar with the keyboard', function (str
 })->with(['light', 'dark']);
 
 it('pins and unpins from the row menu, and explains pinning on the projects list', function (string $scheme) {
-    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->actingAs($admin);
     seededA11yProject();
     $rowLink = '[data-sidebar="menu-sub"] a[href$="/projects/shop"]';
@@ -88,7 +88,7 @@ it('pins and unpins from the row menu, and explains pinning on the projects list
 })->with(['light', 'dark']);
 
 it('shows the eight-pin limit as an error toast', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->actingAs($admin);
     seededA11yProject();
     Project::factory()->count(8)->create()->each(

@@ -28,7 +28,7 @@ beforeEach(function () {
     $this->seed(PermissionSeeder::class);
     Date::setTestNow('2026-11-05 12:30:00');
     $this->project = Project::factory()->create(['slug' => 'shop']);
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::Reader->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value));
 });
 
 function rangeRequest(Project $project, string $bucket, int $count, int $errors = 0, float $sampleRate = 1): void

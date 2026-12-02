@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Models\Project;
 use App\Services\EolAlertsService;
+use App\Services\ProjectPerimeterService;
 use Illuminate\Console\Command;
 
 /**
@@ -23,7 +24,7 @@ class AlertEndOfLifeCommand extends Command
     {
         $count = 0;
 
-        Project::query()
+        app(ProjectPerimeterService::class)->scheduledProjects()
             ->where('is_enabled', true)
             ->whereNotNull('last_report_at')
             ->with('latestReport')

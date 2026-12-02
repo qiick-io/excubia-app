@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Models\Project;
+use App\Services\ProjectPerimeterService;
 use App\Services\SelfMonitoringService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
@@ -36,7 +37,7 @@ class StoreSystemTelemetryAction
     public function execute(): array
     {
         $stored = ['runtime' => 0, 'exceptions' => 0];
-        $project = Project::query()->where('is_system', true)->where('is_enabled', true)->first();
+        $project = app(ProjectPerimeterService::class)->scheduledProjects()->where('is_system', true)->where('is_enabled', true)->first();
         $startedAtMs = SelfMonitoringService::clockMs();
         $configuration = $this->selfMonitoring->configuration(app());
 

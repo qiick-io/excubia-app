@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Enums\AlertEventEnum;
+use App\Models\Organisation;
 use App\Models\Project;
 use App\Services\AlertDispatcherService;
 
@@ -18,7 +19,8 @@ class CreateProjectAction
 
     public function execute(string $name, string $slug, bool $isEnabled): Project
     {
-        $project = Project::query()->create(['name' => $name, 'slug' => $slug, 'is_enabled' => $isEnabled]);
+        $project = new Project(['name' => $name, 'slug' => $slug, 'is_enabled' => $isEnabled]);
+        $project->forceFill(['organisation_id' => getPermissionsTeamId() ?? Organisation::DEFAULT_ID])->save();
         $this->alerts->dispatch(AlertEventEnum::ProjectCreated, $project, 'project created');
 
         return $project;

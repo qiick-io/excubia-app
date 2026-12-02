@@ -46,7 +46,7 @@ beforeEach(function () {
 
 function writerUser(RoleEnum $role = RoleEnum::Admin): User
 {
-    return User::factory()->create()->assignRole($role->value);
+    return assignTestRole(User::factory()->create(), $role->value);
 }
 
 function writerException(Project $project, string $fingerprint): ExceptionGroup
@@ -158,8 +158,8 @@ it('assigns exception groups and findings to me, to a user by email or to nobody
     $group = writerException($shop, 'a');
     $finding = writerFinding($shop);
     $admin = writerUser();
-    $otherAdmin = User::factory()->create(['email' => 'ops@example.test'])->assignRole(RoleEnum::Admin->value);
-    User::factory()->create(['email' => 'reader@example.test'])->assignRole(RoleEnum::Reader->value);
+    $otherAdmin = assignTestRole(User::factory()->create(['email' => 'ops@example.test']), RoleEnum::Admin->value);
+    assignTestRole(User::factory()->create(['email' => 'reader@example.test']), RoleEnum::Reader->value);
 
     $result = runWriteTool('assign-items', $admin, ['project' => 'shop', 'exception_group_ids' => [$group->id], 'assignee' => 'me']);
 
@@ -479,7 +479,7 @@ it('lets a super-admin\'s key use every permission in the MCP tools, never the s
     $group = writerException($shop, 'a');
     // Decision 2026-11-26: the owner's ceiling is every PermissionEnum case, but the
     // super-admin pass (here: admins-only projects) never reaches the key.
-    $owner = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $owner = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $plainKey = writerKey($owner);
 
     $projects = json_decode((string) writerMcp($plainKey, 'tools/call', ['name' => 'list-projects', 'arguments' => []], 'list-projects')
@@ -495,7 +495,7 @@ it('lets a super-admin\'s key use every permission in the MCP tools, never the s
 });
 
 it('offers a super-admin alone every scope, so they can create a key without another role', function () {
-    $superAdmin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $superAdmin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 
     expect(ApiKeyScopeEnum::scopesCreatorMayGrant($superAdmin))->toBe(ApiKeyScopeEnum::cases());
 
@@ -505,7 +505,7 @@ it('offers a super-admin alone every scope, so they can create a key without ano
 });
 
 it('offers no scope to a user without can-use-ai', function () {
-    $reader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
 
     expect(ApiKeyScopeEnum::scopesCreatorMayGrant($reader))->toBe([]);
 });

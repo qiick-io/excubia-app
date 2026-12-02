@@ -4,14 +4,22 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\RoleEnum;
+use App\Models\Organisation;
 use App\Models\ProjectGroup;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\SuperAdminGuardService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use LogicException;
+use Qiick\Access\Contracts\TeamContextContract;
+use Qiick\Access\Data\ActorContextData;
 use Qiick\Access\EffectivePermissionResolver;
+use Qiick\Access\Enums\ActorKindEnum;
 use Qiick\Access\ExclusiveSuperAdminException;
+use Qiick\Access\Groups\WriteResourceGroupAction;
+use Qiick\Access\Laravel\AccessContext;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -27,6 +35,9 @@ class SaveUserGroupAction
 {
     public function __construct(
         private SuperAdminGuardService $superAdminGuard,
+        private WriteResourceGroupAction $groups,
+        private SyncUserGroupProjectGrantsAction $projectGrants,
+        private TeamContextContract $teams,
     ) {}
 
     /**
@@ -40,16 +51,52 @@ class SaveUserGroupAction
      */
     public function execute(?User $actor, UserGroup $group, string $name, ?string $description, array $roles, array $userIds, array $projectGroupIds = []): UserGroup
     {
-        return $this->superAdminGuard->guardRoleWrite(
-            $actor,
-            fn (): array => [...$this->superAdminGuard->lockGroupMemberIds($group), ...$userIds],
-            fn (): UserGroup => $this->save($group, $name, $description, $roles, $userIds, $projectGroupIds),
-            match (true) {
-                $actor === null => null,
-                $group->exists => fn () => Gate::forUser($actor)->authorize('update', $group),
-                default => fn () => Gate::forUser($actor)->authorize('create', UserGroup::class),
-            },
-        );
+        if (! $group->exists && in_array(RoleEnum::SuperAdmin->value, $roles, true)) {
+            $group->forceFill(['organisation_id' => null, 'is_instance' => true]);
+        }
+
+        if ($group->is_instance && ($actor === null || ! app(EffectivePermissionResolver::class)->isActorSuperAdmin($actor))) {
+            throw new ExclusiveSuperAdminException('Only a super-admin can manage an instance group.');
+        }
+
+        $context = app(AccessContext::class);
+        $previousTeam = $this->teams->currentId();
+        $isExplicitActor = $actor !== null && $context->get() === null;
+
+        if ($isExplicitActor) {
+            $context->push(new ActorContextData(ActorKindEnum::WebSession, $actor));
+        }
+
+        try {
+            if ($previousTeam !== $group->organisation_id) {
+                $this->teams->switchTo($group->organisation_id);
+            }
+
+            return $this->superAdminGuard->guardRoleWrite(
+                $actor,
+                fn (): array => [...$this->superAdminGuard->lockGroupMemberIds($group), ...$userIds],
+                fn (): UserGroup => $this->save($actor, $group, $name, $description, $roles, $userIds, $projectGroupIds),
+                match (true) {
+                    $actor === null => null,
+                    $group->exists => fn () => Gate::forUser($actor)->authorize('update', $group),
+                    default => fn () => Gate::forUser($actor)->authorize('create', UserGroup::class),
+                },
+            );
+        } catch (LogicException $exception) {
+            if ($exception->getMessage() !== 'Resource group change would remove the last active super-admin.') {
+                throw $exception;
+            }
+
+            throw ValidationException::withMessages(['roles' => __('The last active super-admin must stay an active super-admin.')]);
+        } finally {
+            if ($this->teams->currentId() !== $previousTeam) {
+                $this->teams->switchTo($previousTeam);
+            }
+
+            if ($isExplicitActor) {
+                $context->pop();
+            }
+        }
     }
 
     /**
@@ -57,15 +104,27 @@ class SaveUserGroupAction
      * @param  list<int>  $userIds
      * @param  list<int>  $projectGroupIds
      */
-    private function save(UserGroup $group, string $name, ?string $description, array $roles, array $userIds, array $projectGroupIds): UserGroup
+    private function save(?User $actor, UserGroup $group, string $name, ?string $description, array $roles, array $userIds, array $projectGroupIds): UserGroup
     {
         $group->fill(['name' => $name, 'description' => $description])->save();
         $roleModels = Role::query()->whereIn('name', $roles)->orderBy('name')->get(['id', 'name']);
-        $group->roles()->sync($roleModels->pluck('id'));
-        $group->users()->sync($userIds);
+        $currentMembers = $group->users()->get()->keyBy('id');
+        $isProvisioning = $actor === null || app(EffectivePermissionResolver::class)->isActorSuperAdmin($actor);
+        $roleIds = array_values(array_map(intval(...), $roleModels->modelKeys()));
+        $this->groups->syncRoles($group, $roleIds, $isProvisioning);
+
+        foreach ($currentMembers->except($userIds) as $member) {
+            $this->groups->removeMember($group, $member);
+        }
+
+        foreach (User::query()->inOrganisation($group->organisation_id ?? $actor->organisation_id ?? Organisation::DEFAULT_ID)
+            ->whereKey(array_diff($userIds, $currentMembers->keys()->all()))->get() as $member) {
+            $this->groups->addMember($group, $member, isProvisioning: $isProvisioning);
+        }
+
         // Pivot syncs fire no Spatie event: drop the resolver's per-request cache.
         app(EffectivePermissionResolver::class)->flush();
-        $projectGroupChanges = $group->projectGroups()->sync($projectGroupIds);
+        $hasProjectGroupChanges = $this->projectGrants->execute($group, $projectGroupIds, $isProvisioning);
 
         // Public ids and names only: the activity log never carries numeric row ids (C74).
         activity()
@@ -80,7 +139,7 @@ class SaveUserGroupAction
             ->withProperties(['role_names' => $roleModels->pluck('name')->values()->all()])
             ->log('Group roles synced');
 
-        if (array_filter($projectGroupChanges) !== []) {
+        if ($hasProjectGroupChanges) {
             activity()
                 ->performedOn($group)
                 ->event('project_groups_synced')

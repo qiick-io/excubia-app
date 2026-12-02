@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Models\Project;
+use App\Services\ProjectPerimeterService;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -21,7 +22,7 @@ class PruneHealthReportsAction
     {
         $deleted = 0;
 
-        Project::query()->select('id')->each(function (Project $project) use ($keep, &$deleted): void {
+        app(ProjectPerimeterService::class)->scheduledProjects()->select('id')->each(function (Project $project) use ($keep, &$deleted): void {
             $oldReports = $project->healthReports()->getQuery();
 
             if ($keep > 0) {

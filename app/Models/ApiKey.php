@@ -29,6 +29,10 @@ use Spatie\Activitylog\Support\LogOptions;
  * this model is the product's storage behind its {@see ApiKeyRecordContract} contract.
  *
  * @property int $id
+ * @property string|null $organisation_id
+ * @property string|null $ceiling_principal_id
+ * @property string|null $actor_principal_id
+ * @property int $ceiling_version
  * @property string $public_id
  * @property string $name
  * @property string|null $description
@@ -271,6 +275,16 @@ class ApiKey extends Model implements ApiKeyRecordContract
     public function oauthClientId(): ?string
     {
         return $this->oauth_client_id;
+    }
+
+    public function organisationId(): ?string
+    {
+        return $this->organisation_id;
+    }
+
+    public function ceilingPrincipalId(): ?string
+    {
+        return $this->ceiling_principal_id;
     }
 
     public function description(): ?string

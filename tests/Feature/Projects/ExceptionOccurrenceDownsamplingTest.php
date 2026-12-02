@@ -33,7 +33,7 @@ beforeEach(function () {
     Cache::forget(DownsampleExceptionOccurrencesAction::FOLDED_UNTIL_KEY);
     Cache::forget(DownsampleRuntimeAction::FOLDED_UNTIL_KEY);
     $this->project = Project::factory()->create();
-    $this->reader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $this->reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
 });
 
 /**

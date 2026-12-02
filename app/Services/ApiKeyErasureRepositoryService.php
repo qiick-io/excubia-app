@@ -44,8 +44,13 @@ class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract,
     /**
      * @return array<string, int|string>
      */
-    public function keyIdsFromSnapshot(#[SensitiveParameter] string $userPublicId): array
+    public function keyIdsFromSnapshot(#[SensitiveParameter] string $userPublicId, #[SensitiveParameter] ?string $organisationId = null): array
     {
+        if ($organisationId !== null) {
+            // Excubia's encrypted snapshot represents a full-account case.
+            return [];
+        }
+
         $openRequests = ErasureRequest::query()
             ->whereIn('status', [ErasureRequest::STATUS_PENDING, ErasureRequest::STATUS_RUNNING, ErasureRequest::STATUS_FAILED])
             ->whereNotNull('subject')
@@ -78,9 +83,11 @@ class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract,
         #[SensitiveParameter] array $publicIds,
         #[SensitiveParameter] array $identifiers,
         bool $isDryRun,
+        ?string $organisationId = null,
     ): array {
         $connection = $this->connection();
-        $ownedKeys = fn (): Builder => $connection->table('api_keys')->where(fn (Builder $keys) => $keys
+        $inScope = $this->keysInOrganisation($connection, $organisationId);
+        $ownedKeys = fn (): Builder => (clone $inScope)->where(fn (Builder $keys) => $keys
             ->where('owner_id', $userId)
             ->orWhereIn('owner_principal_id', $publicIds)
             ->orWhereIn('public_id', $publicIds));
@@ -95,6 +102,8 @@ class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract,
             ->orWhere('name', '!=', self::ERASED_TEXT)
             ->orWhereNull('revoked_at')
             ->orWhereNotNull('description')
+            ->orWhereNotNull('ceiling_principal_id')
+            ->orWhereNotNull('actor_principal_id')
             ->orWhereNotNull('previous_key_hash')
             ->orWhereNotNull('created_by')
             ->orWhereNotNull('revoked_by')
@@ -106,11 +115,11 @@ class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract,
             ->orWhereNotNull('revocation_note')
             ->orWhereNotNull('expiry_notice_claim_token'));
         $ownedToChange = $mode === ApiKeysEraser::DELETE ? count($ownedIds) : $notYetErased()->count();
-        $attributed = $connection->table('api_keys')->whereNotIn('id', $ownedIds)
+        $attributed = (clone $inScope)->whereNotIn('id', $ownedIds)
             ->where(fn (Builder $keys) => $keys->where('created_by', $userId)->orWhere('revoked_by', $userId))
             ->pluck('id')
             ->all();
-        $textMatches = $this->freeTextMatches($connection, $ownedIds, $identifiers);
+        $textMatches = $this->freeTextMatches(clone $inScope, $ownedIds, $identifiers);
         $anonymisedOthers = count(array_unique([...$attributed, ...array_keys($textMatches)]));
 
         if ($isDryRun) {
@@ -140,6 +149,8 @@ class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract,
                 'public_id' => (string) Str::uuid7(),
                 'name' => self::ERASED_TEXT,
                 'description' => null,
+                'ceiling_principal_id' => null,
+                'actor_principal_id' => null,
                 'key_hash' => hash('sha256', Str::random(64)),
                 'previous_key_prefix' => null,
                 'previous_key_hash' => null,
@@ -175,8 +186,9 @@ class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract,
         #[SensitiveParameter] string $userId,
         #[SensitiveParameter] string $userPublicId,
         #[SensitiveParameter] array $publicIds,
+        #[SensitiveParameter] ?string $organisationId = null,
     ): array {
-        $keys = $this->connection()->table('api_keys')
+        $keys = $this->keysInOrganisation($this->connection(), $organisationId)
             ->where(fn (Builder $matching) => $matching
                 ->where('owner_id', $userId)
                 ->orWhereIn('owner_principal_id', $publicIds)
@@ -202,14 +214,14 @@ class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract,
      * @param  list<string>  $identifiers
      * @return array<int|string, array<string, string>>
      */
-    private function freeTextMatches(Connection $connection, array $ownedIds, array $identifiers): array
+    private function freeTextMatches(Builder $inScope, array $ownedIds, array $identifiers): array
     {
         if ($identifiers === []) {
             return [];
         }
 
         $matches = [];
-        $keys = $connection->table('api_keys')->whereNotIn('id', $ownedIds)->get(['id', 'name', 'description', 'revocation_note']);
+        $keys = $inScope->whereNotIn('id', $ownedIds)->get(['id', 'name', 'description', 'revocation_note']);
 
         foreach ($keys as $key) {
             $scrubbedColumns = [];
@@ -228,5 +240,12 @@ class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract,
         }
 
         return $matches;
+    }
+
+    private function keysInOrganisation(Connection $connection, ?string $organisationId): Builder
+    {
+        $keys = $connection->table('api_keys')->useWritePdo();
+
+        return $organisationId === null ? $keys : $keys->where('organisation_id', $organisationId);
     }
 }

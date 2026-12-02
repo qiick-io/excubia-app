@@ -98,12 +98,12 @@ function fleetRuntime(string $version, ?string $cycle, ?string $securityEndsOn, 
 
 function fleetReader(): User
 {
-    return User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    return assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
 }
 
 function fleetAdmin(): User
 {
-    return User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    return assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 }
 
 it('shows how many projects can move to the next Laravel major and what blocks the others', function () {

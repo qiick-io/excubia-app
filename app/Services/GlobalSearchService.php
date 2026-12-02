@@ -47,10 +47,10 @@ final class GlobalSearchService
             'projects' => $canViewProjects ? $this->projects($user, $query, $pattern) : [],
             'exceptions' => $canViewProjects ? $this->exceptionGroups($user, $pattern) : [],
             'findings' => $canViewProjects ? $this->findings($user, $pattern) : [],
-            'projectGroups' => $user->can('viewAny', ProjectGroup::class) ? $this->projectGroups($query, $pattern) : [],
-            'users' => $user->can('viewAny', User::class) ? $this->users($query, $pattern) : [],
-            'groups' => $user->can('viewAny', UserGroup::class) ? $this->userGroups($query, $pattern) : [],
-            'roles' => $user->can('viewAny', Role::class) ? $this->roles($query, $pattern) : [],
+            'projectGroups' => $user->can('viewAny', ProjectGroup::class) ? $this->projectGroups($user, $query, $pattern) : [],
+            'users' => $user->can('viewAny', User::class) ? $this->users($user, $query, $pattern) : [],
+            'groups' => $user->can('viewAny', UserGroup::class) ? $this->userGroups($user, $query, $pattern) : [],
+            'roles' => $user->can('viewAny', Role::class) ? $this->roles($user, $query, $pattern) : [],
         ];
 
         return array_filter($groups, fn (array $results): bool => $results !== []);
@@ -87,7 +87,7 @@ final class GlobalSearchService
      */
     private function exceptionGroups(User $user, string $pattern): array
     {
-        $groups = ExceptionGroup::query()
+        $groups = ExceptionGroup::query()->useWritePdo()
             ->whereIn('project_id', Project::query()->visibleTo($user)->select('id'))
             ->where('last_seen_at', '>=', Date::now()->subDays(14))
             ->where(fn (Builder $query) => $query
@@ -120,9 +120,10 @@ final class GlobalSearchService
     /**
      * @return list<GlobalSearchResultData>
      */
-    private function projectGroups(string $search, string $pattern): array
+    private function projectGroups(User $user, string $search, string $pattern): array
     {
         return array_values($this->relevance(ProjectGroup::query(), $search, 'name')
+            ->where('organisation_id', $user->organisation_id)
             ->whereLike('name', $pattern)
             ->orderBy('name')
             ->limit(self::LIMIT_PER_GROUP)
@@ -139,9 +140,10 @@ final class GlobalSearchService
     /**
      * @return list<GlobalSearchResultData>
      */
-    private function users(string $search, string $pattern): array
+    private function users(User $user, string $search, string $pattern): array
     {
         return array_values($this->relevance(User::query(), $search, 'first_name', 'last_name', 'email')
+            ->inOrganisation($user->organisation_id)
             ->where(fn (Builder $query) => $query
                 ->whereLike('first_name', $pattern)
                 ->orWhereLike('last_name', $pattern)
@@ -162,9 +164,10 @@ final class GlobalSearchService
     /**
      * @return list<GlobalSearchResultData>
      */
-    private function userGroups(string $search, string $pattern): array
+    private function userGroups(User $user, string $search, string $pattern): array
     {
         return array_values($this->relevance(UserGroup::query(), $search, 'name')
+            ->where('organisation_id', $user->organisation_id)
             ->whereLike('name', $pattern)
             ->orderBy('name')
             ->limit(self::LIMIT_PER_GROUP)
@@ -191,7 +194,7 @@ final class GlobalSearchService
      */
     private function findings(User $user, string $pattern): array
     {
-        $findings = Finding::query()
+        $findings = Finding::query()->useWritePdo()
             ->whereIn('project_id', Project::query()->visibleTo($user)->select('id'))
             ->where('status', FindingStatusEnum::Open->value)
             ->where(fn (Builder $query) => $this->whereFindingTextIsLike($query, $pattern))
@@ -247,9 +250,10 @@ final class GlobalSearchService
      *
      * @return list<GlobalSearchResultData>
      */
-    private function roles(string $search, string $pattern): array
+    private function roles(User $user, string $search, string $pattern): array
     {
         return array_values($this->relevance(Role::query(), $search, 'name')
+            ->where(fn (Builder $roles) => $roles->where('organisation_id', $user->organisation_id)->orWhereNull('organisation_id'))
             ->whereLike('name', $pattern)
             ->orderBy('name')
             ->limit(self::LIMIT_PER_GROUP)

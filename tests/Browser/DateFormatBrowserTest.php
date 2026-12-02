@@ -16,7 +16,7 @@ beforeEach(function (): void {
 });
 
 it('formats dates in the app language and the user timezone, whatever the browser says', function () {
-    $admin = User::factory()->create(['locale' => 'en', 'timezone' => 'Europe/Rome'])->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(['locale' => 'en', 'timezone' => 'Europe/Rome']), RoleEnum::SuperAdmin->value);
     $this->actingAs($admin);
     activity()->causedBy($admin)->log('Browser check');
     Activity::query()->update(['created_at' => '2026-11-26 19:29:28']);
@@ -31,7 +31,7 @@ it('formats dates in the app language and the user timezone, whatever the browse
 });
 
 it('shows API key expiry in the user timezone, whatever the browser says (#614)', function () {
-    $admin = User::factory()->create(['locale' => 'en', 'timezone' => 'Europe/Rome'])->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(['locale' => 'en', 'timezone' => 'Europe/Rome']), RoleEnum::SuperAdmin->value);
     $this->actingAs($admin);
 
     ApiKey::factory()->for($admin, 'owner')->create([

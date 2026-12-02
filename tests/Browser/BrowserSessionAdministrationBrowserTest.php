@@ -8,7 +8,7 @@ use Database\Seeders\PermissionSeeder;
 
 it('shows the scope of administrative session termination before confirmation', function (string $appearance) {
     $this->seed(PermissionSeeder::class);
-    $administrator = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $administrator = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $page = visit(route('login', absolute: false));
 
     if ($appearance === 'dark') {

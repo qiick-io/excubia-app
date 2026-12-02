@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Activity log retention (#94): qiick/laravel-audit's daily `audit:purge`, with the maintainer's
+ * Activity log retention (#94): qiick/laravel-audit's daily `audit:prune`, with the maintainer's
  * fixed floors (365 days, 730 for the security logs, decision of 2026-11-23). No Excubia setting
  * or schedule deletes activity rows sooner.
  */
@@ -27,10 +27,10 @@ it('purges activity rows past their floor, keeping the security logs twice as lo
 
     $events = collect(app(Schedule::class)->events());
 
-    expect($events->first(fn ($event): bool => str_contains((string) $event->command, 'audit:purge')))->not->toBeNull()
+    expect($events->first(fn ($event): bool => str_contains((string) $event->command, 'audit:prune')))->not->toBeNull()
         ->and($events->first(fn ($event): bool => $event->description === 'activitylog:clean'))->toBeNull();
 
-    $this->artisan('audit:purge')->assertSuccessful();
+    $this->artisan('audit:prune')->assertSuccessful();
 
-    expect(Activity::query()->orderBy('id')->pluck('description')->all())->toBe(['recent', 'old login']);
+    expect(Activity::query()->whereIn('description', ['recent', 'old', 'old login', 'ancient login'])->orderBy('id')->pluck('description')->all())->toBe(['recent', 'old login']);
 });

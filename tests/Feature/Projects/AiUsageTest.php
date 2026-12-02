@@ -69,7 +69,7 @@ function pushAiRuntime(array $aggregates): void
 
 function aiUser(RoleEnum $role): User
 {
-    return User::factory()->create()->assignRole($role->value);
+    return assignTestRole(User::factory()->create(), $role->value);
 }
 
 /**

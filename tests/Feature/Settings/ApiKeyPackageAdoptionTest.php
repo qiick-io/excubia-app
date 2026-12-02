@@ -42,7 +42,7 @@ beforeEach(function () {
 
 function adoptedKeyOwner(): User
 {
-    return User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    return assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
 }
 
 function adoptedPlainKey(User $owner): string

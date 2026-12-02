@@ -18,7 +18,7 @@ beforeEach(function (): void {
 });
 
 it('triages the exceptions list with the keyboard', function (string $scheme) {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
     $group = ExceptionGroup::query()->where('project_id', $project->id)->firstOrFail();
 
@@ -36,7 +36,7 @@ it('triages the exceptions list with the keyboard', function (string $scheme) {
 })->with(['light', 'dark']);
 
 it('turns single-key shortcuts off and tables compact in the profile settings', function () {
-    $this->actingAs(User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Admin'])->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Admin']), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
 
     // #433: the preferences moved from the user menu to Settings, with a description each.

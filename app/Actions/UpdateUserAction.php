@@ -18,7 +18,8 @@ use Qiick\Access\Principals\PrincipalDirectory;
  * Updates a dashboard user. A null password keeps the current one.
  *
  * Side effects: deactivating the user deactivates their principal as `offboarded` (their API keys
- * stop working); reactivating brings it back (qiick/laravel-access PrincipalDirectory).
+ * stop working). Reactivating restores the member principal; retired credential profiles
+ * require a new issuance (qiick/laravel-access PrincipalDirectory).
  */
 class UpdateUserAction
 {
@@ -72,7 +73,7 @@ class UpdateUserAction
             $this->syncRoles->execute($user, $roles);
 
             // Offboarded, not admin: reactivating the user brings their principal (and keys) back.
-            $principal = $this->principals->forMember($user, null);
+            $principal = $this->principals->forMember($user, $user->organisation_id, isProvisioning: true);
 
             if (! $isActive) {
                 $this->principals->deactivate($principal, DeactivationReasonEnum::Offboarded);
