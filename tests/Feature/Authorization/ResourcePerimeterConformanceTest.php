@@ -266,3 +266,16 @@ it('uses the installation policy when a super-admin lists an instance group', fu
         ->where('groups.data.0.public_id', $instanceGroup->public_id)
         ->where('groups.data.0.can_update', true));
 });
+
+it('filters project activity before pagination for an organisation administrator', function (): void {
+    $other = perimeterOtherOrganisation();
+    $administrator = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $ownProject = Project::factory()->create(['visibility' => ProjectVisibilityEnum::Admins]);
+    $otherProject = Project::factory()->create(['organisation_id' => $other->id]);
+    activity()->performedOn($ownProject)->log('Perimeter activity in own organisation');
+    activity()->performedOn($otherProject)->log('Perimeter activity outside organisation');
+
+    $this->actingAs($administrator)->get(route('activity-logs.index', ['search' => 'Perimeter activity']))
+        ->assertInertia(fn ($page) => $page->has('activityLogs.data', 1)
+            ->where('activityLogs.data.0.description', 'Perimeter activity in own organisation'));
+});
