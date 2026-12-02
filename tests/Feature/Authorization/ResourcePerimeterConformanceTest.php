@@ -201,3 +201,68 @@ it('honours live membership windows and rejects cross-organisation role witnesse
     $this->travelTo($expiresAt);
     expect($private->isVisibleTo($reader))->toBeFalse();
 });
+
+it('selects the second member boundary for web requests and notification recipients', function (): void {
+    $other = perimeterOtherOrganisation();
+    $teams = app(TeamContextContract::class);
+    $existingProject = Project::factory()->create(['name' => 'First team project', 'slug' => 'same-slug']);
+    $otherProject = Project::factory()->create([
+        'name' => 'Second team project', 'slug' => $existingProject->slug, 'organisation_id' => $other->id,
+    ]);
+
+    $teams->switchTo($other->id);
+    $this->seed(PermissionSeeder::class);
+    $member = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $teams->switchTo(Organisation::DEFAULT_ID);
+
+    $this->actingAs($member)->getJson(route('projects.index'))->assertOk()
+        ->assertJsonPath('data.0.name', $otherProject->name)->assertJsonCount(1, 'data');
+    expect($teams->currentId())->toBe(Organisation::DEFAULT_ID);
+
+    $perimeter = app(ProjectPerimeterService::class);
+    expect($perimeter->asRecipient($member, fn (): bool => $member->can('view', $otherProject)))->toBeTrue()
+        ->and($perimeter->asRecipient($member, fn (): bool => $member->can('view', $existingProject)))->toBeFalse()
+        ->and($teams->currentId())->toBe(Organisation::DEFAULT_ID);
+});
+
+it('requires grant management to expand an assigned project group and retires its grants on deletion', function (): void {
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $editor = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $editor->givePermissionTo(PermissionEnum::CanEditProjectGroups->value);
+    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $private = Project::factory()->create(['visibility' => ProjectVisibilityEnum::Admins]);
+    $editorGroup = UserGroup::query()->create(['name' => 'Scoped editors']);
+    $editorProjects = ProjectGroup::query()->create(['name' => 'Editor projects']);
+    $editorProjects->projects()->attach($private);
+    syncTestGroupProjectGrants($editorGroup, [$editorProjects->id]);
+    mutateTestGroupAssignment($editorGroup->users(), 'attach', $editor->id);
+
+    $readerGroup = UserGroup::query()->create(['name' => 'Scoped readers']);
+    $readerProjects = ProjectGroup::query()->create(['name' => 'Reader projects']);
+    syncTestGroupProjectGrants($readerGroup, [$readerProjects->id]);
+    mutateTestGroupAssignment($readerGroup->users(), 'attach', $reader->id);
+    $update = ['name' => $readerProjects->name, 'projects' => [$private->id]];
+
+    $this->actingAs($editor)->put(route('project-groups.update', $readerProjects), $update)->assertForbidden();
+    expect($private->isVisibleTo($reader))->toBeFalse();
+    $this->actingAs($admin)->put(route('project-groups.update', $readerProjects), $update)->assertRedirect()
+        ->assertSessionHasNoErrors();
+    expect($private->isVisibleTo($reader))->toBeTrue();
+
+    $this->actingAs($admin)->delete(route('project-groups.destroy', $readerProjects))->assertRedirect();
+    expect($private->isVisibleTo($reader))->toBeFalse()
+        ->and(DB::table('resource_grants')->where('scope_public_id', $readerProjects->public_id)
+            ->whereNotNull('revoked_at')->exists())->toBeTrue();
+});
+
+it('uses the installation policy when a super-admin lists an instance group', function (): void {
+    $root = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+    $instanceGroup = (new UserGroup(['name' => 'Protected operators']))->forceFill([
+        'organisation_id' => null, 'is_instance' => true,
+    ]);
+    $instanceGroup->save();
+
+    $this->actingAs($root)->get(route('groups.index'))->assertInertia(fn ($page) => $page
+        ->where('groups.data.0.public_id', $instanceGroup->public_id)
+        ->where('groups.data.0.can_update', true));
+});
