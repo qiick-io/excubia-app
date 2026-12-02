@@ -16,6 +16,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // A fresh MySQL migration drops tables and can leave this view behind.
+        DB::statement('DROP VIEW IF EXISTS excubia_project_group_scopes');
+
         Schema::create('project_groups', function (Blueprint $table): void {
             $table->id();
             $table->uuid('public_id')->unique();
