@@ -20,7 +20,6 @@ use Qiick\Access\Contracts\ResourceGrantGovernanceContract;
 use Qiick\Access\Contracts\ResourceRoleDelegationContract;
 use Qiick\Access\Data\ResourceGrantData;
 use Qiick\Access\Groups\UserGroup;
-use Qiick\Access\Principals\Principal;
 use Qiick\Audit\Audit;
 
 /**
@@ -195,10 +194,10 @@ class ResourceAccessGovernanceService implements ResourceGrantGovernanceContract
         $this->assertAssignableRoles($roleIds);
     }
 
-    public function assertPrincipalActivation(Authenticatable $user, ?string $organisationId, ?Principal $principal): void
+    public function assertPrincipalActivation(Authenticatable $user, ?string $organisationId, ?string $principalPublicId): void
     {
         if (! $user instanceof User || $organisationId === null
-            || ($principal === null ? getPermissionsTeamId() !== $organisationId : $user->organisation_id !== $organisationId)) {
+            || ($principalPublicId === null ? getPermissionsTeamId() !== $organisationId : $user->organisation_id !== $organisationId)) {
             throw new AuthorizationException;
         }
     }
