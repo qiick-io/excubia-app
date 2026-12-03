@@ -27,8 +27,7 @@ final class ConversationExportService
         $participantId = Conversation::participantKey($user);
         $owned = ConversationPolicy::ownedBy($participantType, $participantId);
         $conversationIds = (clone $owned)->select('id');
-        $orphanMessages = $this->lifecycle->orphanMessages()->where('participant_type', $participantType)
-            ->where('participant_id', $participantId)->select('id');
+        $orphanMessages = $this->lifecycle->orphanMessages()->select('id');
 
         return [
             (new Conversation)->getTable() => ['basis' => 'observed', 'rows' => array_values((clone $owned)
@@ -49,6 +48,7 @@ final class ConversationExportService
                     'updated_at' => $this->instant($context->getAttribute('updated_at')),
                 ])->all())],
             (new ConversationMessage)->getTable() => ['basis' => 'observed', 'rows' => array_values(ConversationMessage::query()->useWritePdo()
+                ->where('participant_type', $participantType)->where('participant_id', $participantId)
                 ->where(fn (Builder $messages) => $messages->whereIn('conversation_id', $conversationIds)->orWhereIn('id', $orphanMessages))
                 ->orderBy('id')->get()->map(fn (ConversationMessage $message): array => [
                     'basis' => $message->getAttribute('role') === 'user' ? 'provided' : 'observed',

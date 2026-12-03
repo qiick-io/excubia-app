@@ -31,6 +31,7 @@ use Laravel\Ai\Contracts\VerifiesConversationOwnership;
 use Laravel\Ai\Messages\UserMessage;
 use Laravel\Ai\Models\Conversation;
 use Laravel\Ai\Models\ConversationMessage;
+use Laravel\Ai\Storage\DatabaseConversationStore;
 use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\Laravel\AccessContext;
 use Qiick\Audit\Models\Activity;
@@ -246,6 +247,9 @@ it('prunes inactive histories in dry-run and live modes even when the assistant 
     $expiredId = $this->actingAs($member)->postJson(route('ai.store'), ['message' => 'Expired'])->assertOk()->json('conversationId');
     $this->travelBack();
     $freshId = $this->postJson(route('ai.store'), ['message' => 'Fresh'])->assertOk()->json('conversationId');
+    config(['excubia.ai_enabled' => false, 'excubia.ai_conversation_retention_days' => null]);
+    $this->artisan('excubia:prune-assistant-conversations')->assertSuccessful();
+    expect(Conversation::query()->count())->toBe(2);
     config(['excubia.ai_enabled' => false, 'excubia.ai_conversation_retention_days' => true]);
     $this->artisan('excubia:prune-assistant-conversations')->assertFailed();
     expect(Conversation::query()->count())->toBe(2);
@@ -256,4 +260,19 @@ it('prunes inactive histories in dry-run and live modes even when the assistant 
     $this->artisan('excubia:prune-assistant-conversations')->expectsOutputToContain('Pruned 1')->assertSuccessful();
     expect(ConversationContext::query()->pluck('conversation_id')->all())->toBe([$freshId])
         ->and(ConversationMessage::query()->where('conversation_id', $expiredId)->exists())->toBeFalse();
+});
+
+it('exports messages only for the subject participant', function (): void {
+    $member = assistantPerimeterMember();
+    $other = assistantPerimeterMember();
+    $conversationId = newAssistantPerimeterConversation($member);
+    $store = app(DatabaseConversationStore::class);
+    $store->storeUserMessage($conversationId, $member->getMorphClass(), $member->id, ExcubiaAssistantAgent::class, new UserMessage('Owner message'));
+    $store->storeUserMessage($conversationId, $other->getMorphClass(), $other->id, ExcubiaAssistantAgent::class, new UserMessage('Foreign participant'));
+    $store->storeUserMessage($conversationId, Organisation::class, $member->id, ExcubiaAssistantAgent::class, new UserMessage('Foreign participant type'));
+    $store->storeUserMessage((string) Str::uuid7(), $member->getMorphClass(), $member->id, ExcubiaAssistantAgent::class, new UserMessage('Orphaned owner message'));
+
+    $document = app(PersonalDataExportService::class)->export($member, 'cli');
+    expect(array_column($document['packages']['excubia']['agent_conversation_messages']['rows'], 'content'))
+        ->toBe(['Owner message', 'Orphaned owner message']);
 });

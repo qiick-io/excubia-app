@@ -30,6 +30,8 @@ use Laravel\Ai\Responses\AgentResponse;
  */
 class AssistantApprovalService
 {
+    public const int APPROVAL_LIFETIME_MINUTES = 15;
+
     public function __construct(private readonly ConversationPolicy $policy) {}
 
     /**
@@ -56,7 +58,7 @@ class AssistantApprovalService
         $createdAt = $message->getAttribute('created_at');
 
         if ($message->getAttribute('role') !== 'assistant' || $message->getAttribute('status') !== MessageStatus::Paused
-            || ! $createdAt instanceof CarbonInterface || $createdAt->lte(now()->subMinutes(15))) {
+            || ! $createdAt instanceof CarbonInterface || $createdAt->lte(now()->subMinutes(self::APPROVAL_LIFETIME_MINUTES))) {
             return [];
         }
 

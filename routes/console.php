@@ -66,7 +66,10 @@ Schedule::command('outbound:prune-deliveries')->daily()->onOneServer()
 Schedule::command('oidc:prune-logout-revocations')->hourly()->onOneServer();
 
 Schedule::command('excubia:prune-browser-sessions')->daily()->withoutOverlapping()->onOneServer();
-Schedule::command('excubia:prune-assistant-conversations')->daily()->withoutOverlapping()->onOneServer();
+
+if (config('excubia.ai_conversation_retention_days') !== null) {
+    Schedule::command('excubia:prune-assistant-conversations')->daily()->withoutOverlapping()->onOneServer();
+}
 
 // Personal API keys (#351): warn owners once when a key enters its expiry notice window
 // (qiick/laravel-api-keys, claim-leased so overlapping runs cannot send twice).

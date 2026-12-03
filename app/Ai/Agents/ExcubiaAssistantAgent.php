@@ -31,6 +31,7 @@ use App\Services\AssistantApprovalService;
 use App\Services\AssistantTurnService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Auth\Access\AuthorizationException;
+use InvalidArgumentException;
 use Laravel\Ai\Ai;
 use Laravel\Ai\Approvals\Decisions;
 use Laravel\Ai\Concerns\RemembersConversations;
@@ -76,12 +77,21 @@ class ExcubiaAssistantAgent implements Agent, Conversational, HasTools
     public function prompt(AgentInput|UserMessage|Decisions|string $prompt, array $attachments = [], Lab|array|string|null $provider = null, ?string $model = null, ?int $timeout = null): AgentResponse
     {
         $this->authorizeParticipant();
+        $stepTimeout = $this->getTimeout($timeout);
 
-        return app(AssistantTurnService::class)->run($this->user, $this->currentConversation(), $this->queuedOrganisationId,
-            function () use ($prompt, $attachments, $provider, $model, $timeout): AgentResponse {
+        if ($stepTimeout < 1) {
+            throw new InvalidArgumentException('Assistant turns require a positive HTTP timeout.');
+        }
+
+        $providerCount = max(1, count($this->getProvidersAndModels($provider, $model)));
+        // The SDK allows a second request per step and a Retry-After delay of up to ten seconds.
+        $providerBudgetSeconds = $providerCount * $this->maxSteps() * (2 * $stepTimeout + 10);
+
+        return app(AssistantTurnService::class)->run($this->user, $this->currentConversation(), $this->queuedOrganisationId, $providerBudgetSeconds,
+            function () use ($prompt, $attachments, $provider, $model, $stepTimeout): AgentResponse {
                 $this->authorizeDecisions($prompt);
 
-                return $this->sdkPrompt($prompt, $attachments, $provider, $model, $timeout);
+                return $this->sdkPrompt($prompt, $attachments, $provider, $model, $stepTimeout);
             });
     }
 

@@ -22,6 +22,7 @@ use App\Models\Finding;
 use App\Models\MaintenanceWindow;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\AssistantApprovalService;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Http;
@@ -32,6 +33,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Ai\Models\Conversation;
 use Laravel\Ai\Responses\Data\ToolCall;
 use Laravel\Ai\Tools\Request;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * The write tools of the Assistant and the MCP server (#320): each one through the Assistant and
@@ -394,6 +396,48 @@ it('pauses an assistant turn on a write call until the user approves it', functi
             ->where('messages.1.content', 'Resolved the payment exception.'));
 
     $this->actingAs($admin)->postJson(route('ai.approvals', $conversationId), ['approved' => true])->assertUnprocessable();
+});
+
+it('keeps a slow approval locked until its write results are recorded', function () {
+    config(['excubia.ai_enabled' => true]);
+    $group = writerException(Project::factory()->create(['slug' => 'shop']), 'a');
+    $member = writerUser();
+    Http::fake(['*/api/chat' => Http::sequence()
+        ->push(['model' => 'qwen', 'done_reason' => 'stop', 'message' => ['role' => 'assistant', 'content' => '', 'tool_calls' => [
+            ['id' => 'slow_call', 'function' => ['name' => 'UpdateExceptionStatusTool', 'arguments' => ['project' => 'shop', 'ids' => [$group->id], 'status' => 'resolved']]],
+        ]]])
+        ->push(['model' => 'qwen', 'done_reason' => 'stop', 'message' => ['role' => 'assistant', 'content' => 'Resolved.']]),
+    ]);
+
+    $conversationId = $this->actingAs($member)->postJson(route('ai.store'), ['message' => 'Resolve it'])
+        ->assertOk()->json('conversationId');
+    $hasAttemptedDuplicate = false;
+    Activity::created(function (Activity $activity) use ($member, $conversationId, &$hasAttemptedDuplicate): void {
+        if ($activity->event !== 'ai_tool' || $hasAttemptedDuplicate) {
+            return;
+        }
+
+        // The tool has run and the SDK has yet to store its result. The decision is still live.
+        $hasAttemptedDuplicate = true;
+        $turnStartedAt = now();
+        $this->travelTo($turnStartedAt->copy()->addMinutes(5));
+
+        try {
+            expect(fn () => app(AssistantApprovalService::class)->resolve($member, $conversationId, true, false))
+                ->toThrow(ConflictHttpException::class, 'An assistant turn is already running.');
+            // Twelve steps with two 180-second requests and a ten-second retry delay each.
+            $this->travelTo($turnStartedAt->copy()->addMinutes(74));
+            expect(fn () => (new ExcubiaAssistantAgent($member))->continue($conversationId, as: $member)->prompt('A competing reply'))
+                ->toThrow(ConflictHttpException::class, 'An assistant turn is already running.');
+        } finally {
+            $this->travelBack();
+        }
+    });
+
+    $this->postJson(route('ai.approvals', $conversationId), ['approved' => true])->assertOk();
+    expect($hasAttemptedDuplicate)->toBeTrue()
+        ->and(Activity::query()->where('event', 'ai_tool')->count())->toBe(1)
+        ->and($group->fresh()->status)->toBe(ExceptionStatusEnum::Resolved);
 });
 
 it('does not resume or expose an expired approval', function () {

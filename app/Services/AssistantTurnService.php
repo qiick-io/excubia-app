@@ -29,10 +29,10 @@ final class AssistantTurnService
      *
      * @param  Closure(): AgentResponse  $prompt
      */
-    public function run(User $user, ?string $conversationId, ?string $queuedOrganisationId, Closure $prompt): AgentResponse
+    public function run(User $user, ?string $conversationId, ?string $queuedOrganisationId, int $providerBudgetSeconds, Closure $prompt): AgentResponse
     {
         if ($queuedOrganisationId === null) {
-            return $this->runInPerimeter($user, $conversationId, $prompt);
+            return $this->runInPerimeter($user, $conversationId, $providerBudgetSeconds, $prompt);
         }
 
         $member = User::query()->useWritePdo()->whereKey($user->id)->where('is_active', true)->first();
@@ -43,17 +43,17 @@ final class AssistantTurnService
 
         $this->permissions->forget($member);
 
-        return $this->perimeter->asRecipient($member, function () use ($member, $conversationId, $queuedOrganisationId, $prompt): AgentResponse {
+        return $this->perimeter->asRecipient($member, function () use ($member, $conversationId, $queuedOrganisationId, $providerBudgetSeconds, $prompt): AgentResponse {
             if ($this->policy->authorizeTurn($member, $conversationId) !== $queuedOrganisationId) {
                 throw new AuthorizationException('The queued assistant turn is unavailable.');
             }
 
-            return $this->runInPerimeter($member, $conversationId, $prompt);
+            return $this->runInPerimeter($member, $conversationId, $providerBudgetSeconds, $prompt);
         });
     }
 
     /** @param Closure(): AgentResponse $prompt */
-    private function runInPerimeter(User $member, ?string $conversationId, Closure $prompt): AgentResponse
+    private function runInPerimeter(User $member, ?string $conversationId, int $providerBudgetSeconds, Closure $prompt): AgentResponse
     {
         $this->policy->authorizeTurn($member, $conversationId);
 
@@ -61,9 +61,12 @@ final class AssistantTurnService
             return $prompt();
         }
 
-        // A retry or double-submit must see the stored decision before it can run any write tool.
+        // Allow time for tool execution and persistence after provider I/O. If a tool stalls,
+        // the lock still outlives the paused decision, so a replay cannot run the tool again.
+        $lockSeconds = max($providerBudgetSeconds, AssistantApprovalService::APPROVAL_LIFETIME_MINUTES * 60) + 60;
+
         try {
-            return Cache::lock('assistant-turn:'.$conversationId, 240)->block(0, $prompt);
+            return Cache::lock('assistant-turn:'.$conversationId, $lockSeconds)->block(0, $prompt);
         } catch (LockTimeoutException) {
             throw new ConflictHttpException('An assistant turn is already running.');
         }

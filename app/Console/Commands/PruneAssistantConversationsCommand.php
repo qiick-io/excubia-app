@@ -17,12 +17,19 @@ final class PruneAssistantConversationsCommand extends Command
     public function handle(ConversationLifecycleService $conversations): int
     {
         $retentionSetting = config('excubia.ai_conversation_retention_days');
+
+        if ($retentionSetting === null) {
+            $this->info('Assistant conversation retention is disabled.');
+
+            return self::SUCCESS;
+        }
+
         $retentionDays = (is_int($retentionSetting) || is_string($retentionSetting))
             ? filter_var($retentionSetting, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
             : false;
 
         if ($retentionDays === false) {
-            $this->error('EXCUBIA_AI_CONVERSATION_RETENTION_DAYS must be a positive integer.');
+            $this->error('EXCUBIA_AI_CONVERSATION_RETENTION_DAYS must be a positive integer or null.');
 
             return self::FAILURE;
         }
