@@ -242,7 +242,8 @@ jobs:
     needs: changes
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.timeout }}
+    # Both full Access-backed Pest suites need more than the original 20-minute limit.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -252,14 +253,11 @@ jobs:
             connection: mysql
             port: 3306
             health: mysqladmin ping -h 127.0.0.1
-            timeout: 20
           - name: PostgreSQL
             image: postgres:17
             connection: pgsql
             port: 5432
             health: pg_isready -U excubia
-            # The full Access-backed Pest suite exceeded the shared 20-minute limit.
-            timeout: 30
     services:
       database:
         image: ${{ matrix.image }}

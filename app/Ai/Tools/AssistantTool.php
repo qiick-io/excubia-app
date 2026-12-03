@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Ai\Tools;
 
 use App\Ai\Agents\ExcubiaAssistantAgent;
+use App\AiConversations\ConversationPolicy;
 use App\Enums\AiToolKindEnum;
 use App\Models\Project;
 use App\Models\User;
@@ -17,13 +18,17 @@ use Stringable;
 /**
  * Base of the assistant tools, served in the Assistant and over MCP (#17, #234): checks
  * `can-show-projects` for the user who asked, returns the tool's data as JSON, and writes every
- * call to the `ai` activity log (surface, tool, arguments, outcome; never the result). A missing
+ * call to the `ai` activity log (surface, tool, outcome). A missing
  * permission or project comes back as an `error` the model can explain to the user.
  *
  * Read tools implement read(); write tools (#320) extend AssistantWriteTool.
  */
 abstract class AssistantTool implements Tool
 {
+    private bool $isAssistantTurn = false;
+
+    private ?string $conversationId = null;
+
     /**
      * Over MCP the issuing key is attributed by qiick/laravel-audit (the bound credential).
      *
@@ -50,8 +55,21 @@ abstract class AssistantTool implements Tool
         return (string) array_search(static::class, ExcubiaAssistantAgent::TOOLS, true);
     }
 
+    /** Recheck the live perimeter at execution, including when a paused turn resumes. */
+    public function withinAssistantTurn(?string $conversationId): static
+    {
+        $this->isAssistantTurn = true;
+        $this->conversationId = $conversationId;
+
+        return $this;
+    }
+
     public function handle(Request $request): Stringable|string
     {
+        if ($this->isAssistantTurn) {
+            app(ConversationPolicy::class)->authorizeTurn($this->user, $this->conversationId);
+        }
+
         $result = $this->run($request);
         $isError = array_key_exists('error', $result);
 
@@ -59,7 +77,6 @@ abstract class AssistantTool implements Tool
             'surface' => $this->surface,
             'tool' => static::toolName(),
             'kind' => static::kind()->value,
-            'arguments' => $request->all(),
             'status' => $isError ? 'error' : 'ok',
         ];
 

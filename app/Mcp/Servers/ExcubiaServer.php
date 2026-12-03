@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Contracts\Transport;
  *
  * Its tools are the Assistant's (ExcubiaAssistantAgent::TOOLS) through AssistantMcpToolAdapter: the
  * read tools, and the write tools (#320) for a key that also has `mcp:write`. There are no
- * destructive tools, resources or prompts.
+ * destructive tools, resources or prompts. Assistant conversation history belongs to web sessions.
  */
 #[Name('Excubia')]
 #[Instructions(<<<'INSTRUCTIONS'

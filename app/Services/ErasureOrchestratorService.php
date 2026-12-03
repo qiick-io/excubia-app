@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\AiConversations\ConversationLifecycleService;
 use App\Enums\ActivityEventEnum;
 use App\Models\Activity;
 use App\Models\ErasureRequest;
@@ -77,6 +78,7 @@ class ErasureOrchestratorService
         private HttpBasicsEraser $httpBasicsEraser,
         private AuditEraser $auditEraser,
         private SettingsEraser $settingsEraser,
+        private ConversationLifecycleService $conversations,
     ) {}
 
     /**
@@ -339,13 +341,7 @@ class ErasureOrchestratorService
     private function eraseProductData(string $userId, string $userPublicId, ?string $email, array $identifiers): int
     {
         $morphClass = (new User)->getMorphClass();
-        $conversationIds = DB::table('agent_conversations')
-            ->where('participant_type', $morphClass)
-            ->where('participant_id', $userId)
-            ->pluck('id');
-
-        $changed = DB::table('agent_conversation_messages')->whereIn('conversation_id', $conversationIds)->delete()
-            + DB::table('agent_conversations')->whereIn('id', $conversationIds)->delete()
+        $changed = $this->conversations->erase($userId, $morphClass)
             + DB::table('deleted_project_activity_viewers')->where('user_id', $userId)->delete()
             + DB::table('passkeys')->where('user_id', $userId)->delete()
             // The subject's own email field, never the free-text identifiers: a name may equal

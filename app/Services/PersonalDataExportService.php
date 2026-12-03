@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\AiConversations\ConversationExportService;
 use App\Enums\ActivityEventEnum;
 use App\Models\Principal;
 use App\Models\Project;
@@ -51,6 +52,7 @@ class PersonalDataExportService
         private HttpBasicsExporter $httpBasicsExporter,
         private AuditExporter $auditExporter,
         private SettingsExporter $settingsExporter,
+        private ConversationExportService $conversationExport,
     ) {}
 
     /**
@@ -117,7 +119,6 @@ class PersonalDataExportService
     {
         $morphClass = $user->getMorphClass();
         $projects = Project::query()->visibleTo($user)->select('id', 'slug');
-        $conversationIds = DB::table('agent_conversations')->where('participant_type', $morphClass)->where('participant_id', $user->id)->pluck('id');
         $loginIdentifiers = array_map(mb_strtolower(...), array_filter([$user->email, $user->username], is_string(...)));
 
         return [
@@ -153,22 +154,7 @@ class PersonalDataExportService
                 ->where('user_project_pins.user_id', $user->id)->orderBy('user_project_pins.position')
                 ->get(['projects.slug', 'user_project_pins.position', 'user_project_pins.created_at'])
                 ->map(fn (object $pin): array => ['project' => $pin->slug, 'position' => (int) $pin->position, 'created_at' => $this->instant($pin->created_at)])->all()),
-            'agent_conversations' => $this->store(self::OBSERVED, DB::table('agent_conversations')->whereIn('id', $conversationIds)->orderBy('created_at')->get()
-                ->map(fn (object $conversation): array => [
-                    'id' => $conversation->id,
-                    'title' => $conversation->title,
-                    'created_at' => $this->instant($conversation->created_at),
-                    'updated_at' => $this->instant($conversation->updated_at),
-                ])->all()),
-            // What the person typed is theirs to take along; the assistant's replies are observed.
-            'agent_conversation_messages' => $this->store(self::OBSERVED, DB::table('agent_conversation_messages')->whereIn('conversation_id', $conversationIds)->orderBy('created_at')->orderBy('id')->get()
-                ->map(fn (object $message): array => [
-                    'basis' => $message->role === 'user' ? self::PROVIDED : self::OBSERVED,
-                    'conversation_id' => $message->conversation_id,
-                    'role' => $message->role,
-                    'content' => $message->content,
-                    'created_at' => $this->instant($message->created_at),
-                ])->all()),
+            ...$this->conversationExport->export($user),
             'notifications' => $this->store(self::OBSERVED, app(UserNotificationsService::class)->visibleTo($user)->get()
                 ->map(fn (object $notification): array => [
                     'type' => class_basename($notification->type),

@@ -5,8 +5,13 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Ai\Agents\ExcubiaAssistantAgent;
+use App\AiConversations\ConversationContext;
+use App\AiConversations\ConversationPolicy;
 use App\Models\User;
-use Illuminate\Support\Facades\Cache;
+use Carbon\CarbonInterface;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Laravel\Ai\Approvals\Decisions;
 use Laravel\Ai\Approvals\PendingApproval;
 use Laravel\Ai\Enums\MessageStatus;
@@ -25,7 +30,9 @@ use Laravel\Ai\Responses\AgentResponse;
  */
 class AssistantApprovalService
 {
-    private const ALWAYS_APPROVED_CACHE_PREFIX = 'assistant-always-approved:';
+    public const int APPROVAL_LIFETIME_MINUTES = 15;
+
+    public function __construct(private readonly ConversationPolicy $policy) {}
 
     /**
      * The calls the conversation's latest turn waits on, as externa-core's
@@ -33,11 +40,10 @@ class AssistantApprovalService
      *
      * @return list<array{id: string, tool: string, arguments: array<string, mixed>}>
      */
-    public function pendingApprovals(string $conversationId): array
+    private function pendingApprovals(User $user, string $conversationId): array
     {
-        $message = ConversationMessage::query()
-            ->where('conversation_id', $conversationId)
-            ->orderByDesc('created_at')
+        $message = ConversationMessage::query()->useWritePdo()
+            ->whereIn('conversation_id', $this->policy->visibleTo($user)->whereKey($conversationId)->select('id'))
             ->orderByDesc('id')
             ->first();
 
@@ -49,7 +55,10 @@ class AssistantApprovalService
      */
     public function fromMessage(ConversationMessage $message): array
     {
-        if ($message->getAttribute('role') !== 'assistant' || $message->getAttribute('status') !== MessageStatus::Paused) {
+        $createdAt = $message->getAttribute('created_at');
+
+        if ($message->getAttribute('role') !== 'assistant' || $message->getAttribute('status') !== MessageStatus::Paused
+            || ! $createdAt instanceof CarbonInterface || $createdAt->lte(now()->subMinutes(self::APPROVAL_LIFETIME_MINUTES))) {
             return [];
         }
 
@@ -73,16 +82,23 @@ class AssistantApprovalService
     /**
      * The TOOLS keys the user approved "always" in this conversation.
      *
-     * ponytail: kept in the cache (database by default), not in a table; a cleared cache only
-     * makes the Assistant ask again. A table would be the upgrade if this must survive a flush.
-     *
      * @return list<string>
      */
-    public function alwaysApprovedTools(string $conversationId): array
+    public function alwaysApprovedTools(User $user, string $conversationId): array
     {
-        $names = Cache::get(self::ALWAYS_APPROVED_CACHE_PREFIX.$conversationId, []);
+        $names = $this->context($user, $conversationId)->first()?->getAttribute('metadata')['always_approved_tools'] ?? [];
 
         return is_array($names) ? array_values(array_filter($names, is_string(...))) : [];
+    }
+
+    /** A replay can answer only explicitly selected calls on the latest unexpired paused turn. */
+    public function authorizeDecisions(User $user, ?string $conversationId, Decisions $decisions): void
+    {
+        $pending = $conversationId === null ? [] : $this->pendingApprovals($user, $conversationId);
+
+        if ($pending === [] || $decisions->all() === [] || array_diff(array_keys($decisions->all()), array_column($pending, 'id')) !== []) {
+            throw new AuthorizationException('The assistant approval is unavailable.');
+        }
     }
 
     /**
@@ -94,43 +110,48 @@ class AssistantApprovalService
      */
     public function resolve(User $user, string $conversationId, bool $isApproved, bool $isAlways): ?AgentResponse
     {
-        $pending = $this->pendingApprovals($conversationId);
+        $pending = $this->pendingApprovals($user, $conversationId);
 
         if ($pending === []) {
             return null;
         }
 
-        if ($isApproved && $isAlways) {
-            Cache::forever(self::ALWAYS_APPROVED_CACHE_PREFIX.$conversationId, array_values(array_unique([
-                ...$this->alwaysApprovedTools($conversationId),
-                ...array_column($pending, 'tool'),
-            ])));
-        }
-
-        foreach ($pending as $call) {
-            activity()
-                ->useLog('ai')
-                ->causedBy($user)
-                ->event('ai_tool_approval')
-                ->withProperties(['surface' => 'assistant', 'tool' => $call['tool'], 'arguments' => $call['arguments'], 'decision' => $isApproved ? 'approved' : 'rejected', 'isAlways' => $isApproved && $isAlways])
-                ->log(($isApproved ? 'Approved' : 'Rejected').' assistant tool '.$call['tool']);
-        }
-
-        return (new ExcubiaAssistantAgent($user, $this->alwaysApprovedTools($conversationId)))
-            ->continue($conversationId, as: $user)
+        $response = (new ExcubiaAssistantAgent($user))->continue($conversationId, as: $user)
             ->prompt(Decisions::from(array_fill_keys(array_column($pending, 'id'), $isApproved)));
+
+        DB::transaction(function () use ($user, $conversationId, $pending, $isApproved, $isAlways): void {
+            $context = $this->context($user, $conversationId)->lockForUpdate()->first();
+
+            if ($context === null) {
+                return;
+            }
+
+            if ($isApproved && $isAlways) {
+                $metadata = $context->getAttribute('metadata');
+                $metadata['always_approved_tools'] = array_values(array_unique([
+                    ...($metadata['always_approved_tools'] ?? []),
+                    ...array_column($pending, 'tool'),
+                ]));
+                $context->setAttribute('metadata', $metadata);
+                $context->setUpdatedAt(now()->utc());
+                $context->save();
+            }
+
+            foreach ($pending as $call) {
+                activity('ai')->performedOn($context)->causedBy($user)->event('ai_tool_approval')
+                    ->withProperties(['surface' => 'assistant', 'public_id' => $context->public_id, 'tool' => $call['tool'], 'decision' => $isApproved ? 'approved' : 'rejected', 'isAlways' => $isApproved && $isAlways])
+                    ->log('Assistant tool approval');
+            }
+        });
+
+        return $response;
     }
 
-    /**
-     * Drops the "always" approvals of deleted conversations.
-     *
-     * @param  list<string>  $conversationIds
-     */
-    public function forget(array $conversationIds): void
+    /** @return Builder<ConversationContext> */
+    private function context(User $user, string $conversationId): Builder
     {
-        foreach ($conversationIds as $conversationId) {
-            Cache::forget(self::ALWAYS_APPROVED_CACHE_PREFIX.$conversationId);
-        }
+        return ConversationContext::query()->useWritePdo()
+            ->whereIn('conversation_id', $this->policy->visibleTo($user)->whereKey($conversationId)->select('id'));
     }
 
     /**
@@ -144,6 +165,6 @@ class AssistantApprovalService
             }
         }
 
-        return $classBasename;
+        return 'unknown';
     }
 }

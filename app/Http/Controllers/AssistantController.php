@@ -13,6 +13,7 @@ use App\Http\Requests\StoreAssistantMessageRequest;
 use App\Models\User;
 use App\Services\AssistantApprovalService;
 use App\Services\AssistantConversationService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,15 +49,15 @@ class AssistantController extends Controller
         return $this->render($user, $conversation);
     }
 
-    public function store(StoreAssistantMessageRequest $request, AssistantApprovalService $approvals): RedirectResponse|JsonResponse
+    public function store(StoreAssistantMessageRequest $request): RedirectResponse|JsonResponse
     {
         /** @var User $user authorized by the request */
         $user = $request->user();
         $conversationId = $request->string('conversation_id')->toString();
-        $agent = new ExcubiaAssistantAgent($user, $conversationId === '' ? [] : $approvals->alwaysApprovedTools($conversationId));
+        $agent = new ExcubiaAssistantAgent($user);
         $conversationId === '' ? $agent->forUser($user) : $agent->continue($conversationId, as: $user);
 
-        return $this->respond($request, $conversationId, fn (): AgentResponse => $agent->prompt($request->string('message')->toString()));
+        return $this->respond($request, $user, $conversationId, fn (): AgentResponse => $agent->prompt($request->string('message')->toString()));
     }
 
     /**
@@ -68,7 +69,7 @@ class AssistantController extends Controller
         $user = $request->user();
         $conversationId = $request->conversationId();
 
-        return $this->respond($request, $conversationId, function () use ($approvals, $user, $conversationId, $request): AgentResponse {
+        return $this->respond($request, $user, $conversationId, function () use ($approvals, $user, $conversationId, $request): AgentResponse {
             $response = $approvals->resolve($user, $conversationId, $request->boolean('approved'), $request->boolean('always'));
             abort_if($response === null, 422, __('Nothing in this chat waits for an approval.'));
 
@@ -81,11 +82,11 @@ class AssistantController extends Controller
      *
      * @param  callable(): AgentResponse  $prompt
      */
-    private function respond(Request $request, string $conversationId, callable $prompt): RedirectResponse|JsonResponse
+    private function respond(Request $request, User $user, string $conversationId, callable $prompt): RedirectResponse|JsonResponse
     {
         try {
             $response = $prompt();
-        } catch (HttpException $exception) {
+        } catch (HttpException|AuthorizationException $exception) {
             throw $exception;
         } catch (Throwable $exception) {
             // The question itself is not logged: only that the provider failed.
@@ -105,7 +106,7 @@ class AssistantController extends Controller
         if ($request->wantsJson()) {
             return response()->json([
                 'conversationId' => $conversationId,
-                'messages' => $this->conversations->messages($conversationId),
+                'messages' => $this->conversations->messages($user, $conversationId),
             ]);
         }
 
@@ -141,7 +142,7 @@ class AssistantController extends Controller
         return Inertia::render('assistant/index', [
             'conversations' => $this->conversations->conversationsFor($user),
             'conversationId' => $conversationId,
-            'messages' => $conversationId === null ? [] : $this->conversations->messages($conversationId),
+            'messages' => $conversationId === null ? [] : $this->conversations->messages($user, $conversationId),
         ]);
     }
 }

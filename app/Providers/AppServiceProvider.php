@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Actions\RecordAlertDeliveryAction;
+use App\AiConversations\OrganisationConversationStoreService;
 use App\Contracts\FileScannerContract;
 use App\Enums\ActivityEventEnum;
 use App\Jobs\DeliverAlertJob;
@@ -65,6 +66,8 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Ai\Contracts\ConversationStore;
+use Laravel\Ai\Storage\DatabaseConversationStore;
 use Qiick\Access\Contracts\ActiveUsersContract;
 use Qiick\Access\Contracts\AuthorizationResponderContract;
 use Qiick\Access\Contracts\PerimeterActorResolverContract;
@@ -115,6 +118,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->extend(
+            ConversationStore::class,
+            fn (DatabaseConversationStore $store): OrganisationConversationStoreService => new OrganisationConversationStoreService($store),
+        );
+
         // Scoped, not a singleton: it reads through qiick/laravel-settings, whose memo lives for
         // one request or job, so a queue worker never keeps a stale value.
         $this->app->scoped(SettingsRepositoryService::class);

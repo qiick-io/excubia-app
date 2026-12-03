@@ -30,7 +30,9 @@ class StoreAssistantMessageRequest extends FormRequest
             'message' => ['required', 'string', 'max:4000'],
             'conversation_id' => [
                 'nullable',
+                'bail',
                 'string',
+                'max:36',
                 function (string $attribute, mixed $value, Closure $fail): void {
                     $user = $this->user();
 

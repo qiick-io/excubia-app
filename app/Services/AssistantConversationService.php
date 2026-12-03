@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\AiConversations\ConversationPolicy;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Laravel\Ai\Models\Conversation;
@@ -11,20 +12,21 @@ use Laravel\Ai\Models\ConversationMessage;
 
 /**
  * Reads a user's assistant conversations, stored by `laravel/ai` in `agent_conversations` and
- * `agent_conversation_messages`. A user only ever sees their own.
+ * `agent_conversation_messages`, within the owner's current organisation.
  */
 class AssistantConversationService
 {
-    public function __construct(private readonly AssistantApprovalService $approvals) {}
+    public function __construct(
+        private readonly AssistantApprovalService $approvals,
+        private readonly ConversationPolicy $policy,
+    ) {}
 
     /**
      * @return list<array{id: string, title: string, updated_at: string|null}>
      */
     public function conversationsFor(User $user): array
     {
-        return array_values(Conversation::query()
-            ->where('participant_type', Conversation::participantType($user))
-            ->where('participant_id', Conversation::participantKey($user))
+        return array_values($this->policy->visibleTo($user)
             ->orderByDesc('updated_at')
             ->limit(50)
             ->get(['id', 'title', 'updated_at'])
@@ -38,11 +40,7 @@ class AssistantConversationService
 
     public function belongsTo(string $conversationId, User $user): bool
     {
-        return Conversation::query()
-            ->whereKey($conversationId)
-            ->where('participant_type', Conversation::participantType($user))
-            ->where('participant_id', Conversation::participantKey($user))
-            ->exists();
+        return $this->policy->view($user, $conversationId);
     }
 
     /**
@@ -52,10 +50,10 @@ class AssistantConversationService
      *
      * @return list<array{id: string, role: string, content: string, is_failed: bool, created_at: string|null, pending_approvals: list<array{id: string, tool: string, arguments: array<string, mixed>}>}>
      */
-    public function messages(string $conversationId): array
+    public function messages(User $user, string $conversationId): array
     {
-        $messages = ConversationMessage::query()
-            ->where('conversation_id', $conversationId)
+        $messages = ConversationMessage::query()->useWritePdo()
+            ->whereIn('conversation_id', $this->policy->visibleTo($user)->whereKey($conversationId)->select('id'))
             ->whereIn('role', ['user', 'assistant'])
             ->orderBy('created_at')
             ->orderBy('id')

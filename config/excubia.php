@@ -139,6 +139,7 @@ return [
     */
 
     'ai_enabled' => (bool) env('EXCUBIA_AI_ENABLED', false),
+    'ai_conversation_retention_days' => env('EXCUBIA_AI_CONVERSATION_RETENTION_DAYS', 60),
 
     'ai_write_enabled' => (bool) env('EXCUBIA_AI_WRITE_ENABLED', true),
 
