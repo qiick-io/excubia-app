@@ -22,10 +22,10 @@ use App\Ai\Tools\RestoreFindingTool;
 use App\Ai\Tools\SearchFindingsTool;
 use App\Ai\Tools\UnmuteAlertTool;
 use App\Ai\Tools\UpdateExceptionStatusTool;
-use App\AiConversations\ConversationPolicy;
 use App\Enums\AiToolKindEnum;
 use App\Jobs\ReplyToAssistantConversationJob;
 use App\Models\User;
+use App\Policies\AssistantConversationPolicy;
 use App\Services\AiToolWriteGateService;
 use App\Services\AssistantApprovalService;
 use App\Services\AssistantTurnService;
@@ -47,6 +47,7 @@ use Laravel\Ai\QueuedAgentPrompt;
 use Laravel\Ai\Responses\AgentResponse;
 use Laravel\Ai\Responses\QueuedAgentResponse;
 use Laravel\Ai\Responses\StreamableAgentResponse;
+use Qiick\AiConversations\Services\ConversationTurnService;
 use Stringable;
 
 /**
@@ -78,14 +79,7 @@ class ExcubiaAssistantAgent implements Agent, Conversational, HasTools
     {
         $this->authorizeParticipant();
         $stepTimeout = $this->getTimeout($timeout);
-
-        if ($stepTimeout < 1) {
-            throw new InvalidArgumentException('Assistant turns require a positive HTTP timeout.');
-        }
-
-        $providerCount = max(1, count($this->getProvidersAndModels($provider, $model)));
-        // The SDK allows a second request per step and a Retry-After delay of up to ten seconds.
-        $providerBudgetSeconds = $providerCount * $this->maxSteps() * (2 * $stepTimeout + 10);
+        $providerBudgetSeconds = $this->providerBudgetSeconds($provider, $model, $stepTimeout);
 
         return app(AssistantTurnService::class)->run($this->user, $this->currentConversation(), $this->queuedOrganisationId, $providerBudgetSeconds,
             function () use ($prompt, $attachments, $provider, $model, $stepTimeout): AgentResponse {
@@ -106,7 +100,7 @@ class ExcubiaAssistantAgent implements Agent, Conversational, HasTools
         $this->authorizeParticipant();
         $this->authorizeDecisions($prompt);
         $queued = clone $this;
-        $queued->queuedOrganisationId = app(ConversationPolicy::class)->authorizeTurn($this->user, $this->currentConversation());
+        $queued->queuedOrganisationId = app(AssistantConversationPolicy::class)->authorizeTurn($this->user, $this->currentConversation());
 
         [$queuedPrompt, $queuedAttachments] = $this->queueablePrompt($prompt, $attachments);
 
@@ -126,10 +120,33 @@ class ExcubiaAssistantAgent implements Agent, Conversational, HasTools
     public function stream(AgentInput|UserMessage|Decisions|string $prompt, array $attachments = [], Lab|array|string|null $provider = null, ?string $model = null, ?int $timeout = null): StreamableAgentResponse
     {
         $this->authorizeParticipant();
-        app(ConversationPolicy::class)->authorizeTurn($this->user, $this->currentConversation());
+        app(AssistantConversationPolicy::class)->authorizeTurn($this->user, $this->currentConversation());
         $this->authorizeDecisions($prompt);
 
-        return $this->sdkStream($prompt, $attachments, $provider, $model, $timeout);
+        $stepTimeout = $this->getTimeout($timeout);
+        $budget = $this->providerBudgetSeconds($provider, $model, $stepTimeout);
+        $lease = app(AssistantTurnService::class)->leaseSeconds($budget);
+
+        return app(ConversationTurnService::class)->wrapStream(
+            $this->user,
+            $this->currentConversation(),
+            $lease,
+            $this->sdkStream($prompt, $attachments, $provider, $model, $stepTimeout),
+            fn () => $this->authorizeDecisions($prompt),
+        );
+    }
+
+    /** @param Lab|array<array-key, Lab|string>|string|null $provider */
+    private function providerBudgetSeconds(Lab|array|string|null $provider, ?string $model, int $stepTimeout): int
+    {
+        if ($stepTimeout < 1) {
+            throw new InvalidArgumentException('Assistant turns require a positive HTTP timeout.');
+        }
+
+        $providerCount = max(1, count($this->getProvidersAndModels($provider, $model)));
+
+        // The SDK allows a second request per step and a Retry-After delay of up to ten seconds.
+        return $providerCount * $this->maxSteps() * (2 * $stepTimeout + 10);
     }
 
     private function authorizeParticipant(): void

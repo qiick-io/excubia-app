@@ -69,9 +69,9 @@ Out of the box (Art. 25):
 - **Optional fields:** last name, username, passkeys and two-factor authentication.
 - **Retention:** the data retention setting governs the audit trail; revoked browser sessions,
   password resets and webhook payloads expire on their own (the table above). The operator can
-  set `EXCUBIA_AI_CONVERSATION_RETENTION_DAYS` to a positive integer (minimum one day), or
+  set `AI_CONVERSATIONS_RETENTION_DAYS` to a positive integer (minimum one day), or
   `null` to disable the assistant purge.
-  `php artisan excubia:prune-assistant-conversations --dry-run` counts expired records before
+  `php artisan ai-conversations:prune --dry-run` counts expired records before
   the daily purge. The purge runs while the assistant is disabled, too.
 - **Assistant history:** owners see conversations from their current organisation. Older
   conversations with no organisation attribution are hidden from the assistant and remain

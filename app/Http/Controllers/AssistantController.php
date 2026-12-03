@@ -54,6 +54,12 @@ class AssistantController extends Controller
         /** @var User $user authorized by the request */
         $user = $request->user();
         $conversationId = $request->string('conversation_id')->toString();
+
+        if ($conversationId !== '') {
+            $conversationId = $this->conversations->storageId($user, $conversationId);
+            abort_if($conversationId === null, 404);
+        }
+
         $agent = new ExcubiaAssistantAgent($user);
         $conversationId === '' ? $agent->forUser($user) : $agent->continue($conversationId, as: $user);
 
@@ -67,7 +73,8 @@ class AssistantController extends Controller
     {
         /** @var User $user authorized by the request */
         $user = $request->user();
-        $conversationId = $request->conversationId();
+        $conversationId = $this->conversations->storageId($user, $request->conversationId());
+        abort_if($conversationId === null, 404);
 
         return $this->respond($request, $user, $conversationId, function () use ($approvals, $user, $conversationId, $request): AgentResponse {
             $response = $approvals->resolve($user, $conversationId, $request->boolean('approved'), $request->boolean('always'));

@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Actions\CreateApiKeyAction;
 use App\Ai\Agents\ExcubiaAssistantAgent;
 use App\Ai\Tools\AssistantWriteTool;
-use App\AiConversations\ConversationContext;
 use App\Data\ApiKeyData;
 use App\Enums\AiToolKindEnum;
 use App\Enums\ApiKeyScopeEnum;
@@ -33,6 +32,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Ai\Models\Conversation;
 use Laravel\Ai\Responses\Data\ToolCall;
 use Laravel\Ai\Tools\Request;
+use Qiick\AiConversations\Models\ConversationContext;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
