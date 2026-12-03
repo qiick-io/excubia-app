@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\AiConversations\ConversationLifecycleService;
 use App\Enums\ActivityEventEnum;
 use App\Models\Activity;
 use App\Models\ErasureRequest;
@@ -17,6 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use LogicException;
 use Qiick\Access\Principals\PrincipalDirectory;
+use Qiick\AiConversations\Erasure\AiConversationsEraser;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
 use Qiick\Audit\Erasure\AuditEraser;
 use Qiick\HttpBasics\Erasure\HttpBasicsEraser;
@@ -78,7 +78,7 @@ class ErasureOrchestratorService
         private HttpBasicsEraser $httpBasicsEraser,
         private AuditEraser $auditEraser,
         private SettingsEraser $settingsEraser,
-        private ConversationLifecycleService $conversations,
+        private AiConversationsEraser $conversations,
     ) {}
 
     /**
@@ -341,7 +341,7 @@ class ErasureOrchestratorService
     private function eraseProductData(string $userId, string $userPublicId, ?string $email, array $identifiers): int
     {
         $morphClass = (new User)->getMorphClass();
-        $changed = $this->conversations->erase($userId, $morphClass)
+        $changed = $this->conversations->erase($userId, $userPublicId, AiConversationsEraser::DELETE)->changed()
             + DB::table('deleted_project_activity_viewers')->where('user_id', $userId)->delete()
             + DB::table('passkeys')->where('user_id', $userId)->delete()
             // The subject's own email field, never the free-text identifiers: a name may equal

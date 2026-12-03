@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Actions\CreateApiKeyAction;
 use App\Actions\DeleteUserAction;
 use App\Ai\Agents\ExcubiaAssistantAgent;
-use App\AiConversations\ConversationContext;
 use App\Data\ApiKeyData;
 use App\Enums\AiToolKindEnum;
 use App\Enums\ApiKeyScopeEnum;
@@ -34,6 +33,7 @@ use Laravel\Ai\Models\ConversationMessage;
 use Laravel\Ai\Storage\DatabaseConversationStore;
 use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\Laravel\AccessContext;
+use Qiick\AiConversations\Models\ConversationContext;
 use Qiick\Audit\Models\Activity;
 
 beforeEach(function (): void {
@@ -247,19 +247,21 @@ it('prunes inactive histories in dry-run and live modes even when the assistant 
     $expiredId = $this->actingAs($member)->postJson(route('ai.store'), ['message' => 'Expired'])->assertOk()->json('conversationId');
     $this->travelBack();
     $freshId = $this->postJson(route('ai.store'), ['message' => 'Fresh'])->assertOk()->json('conversationId');
-    config(['excubia.ai_enabled' => false, 'excubia.ai_conversation_retention_days' => null]);
-    $this->artisan('excubia:prune-assistant-conversations')->assertSuccessful();
+    cache()->forever('assistant-always-approved:'.$expiredId, ['mute_alert']);
+    config(['excubia.ai_enabled' => false, 'ai-conversations.retention_days' => null]);
+    $this->artisan('ai-conversations:prune')->assertSuccessful();
     expect(Conversation::query()->count())->toBe(2);
-    config(['excubia.ai_enabled' => false, 'excubia.ai_conversation_retention_days' => true]);
-    $this->artisan('excubia:prune-assistant-conversations')->assertFailed();
+    config(['excubia.ai_enabled' => false, 'ai-conversations.retention_days' => true]);
+    $this->artisan('ai-conversations:prune')->assertFailed();
     expect(Conversation::query()->count())->toBe(2);
-    config(['excubia.ai_conversation_retention_days' => 2]);
+    config(['ai-conversations.retention_days' => 2]);
 
-    $this->artisan('excubia:prune-assistant-conversations', ['--dry-run' => true])->expectsOutputToContain('Would prune 1')->assertSuccessful();
+    $this->artisan('ai-conversations:prune', ['--dry-run' => true])->expectsOutputToContain('Would prune 1')->assertSuccessful();
     expect(Conversation::query()->count())->toBe(2);
-    $this->artisan('excubia:prune-assistant-conversations')->expectsOutputToContain('Pruned 1')->assertSuccessful();
+    $this->artisan('ai-conversations:prune')->expectsOutputToContain('Pruned 1')->assertSuccessful();
     expect(ConversationContext::query()->pluck('conversation_id')->all())->toBe([$freshId])
-        ->and(ConversationMessage::query()->where('conversation_id', $expiredId)->exists())->toBeFalse();
+        ->and(ConversationMessage::query()->where('conversation_id', $expiredId)->exists())->toBeFalse()
+        ->and(cache()->has('assistant-always-approved:'.$expiredId))->toBeFalse();
 });
 
 it('exports messages only for the subject participant', function (): void {

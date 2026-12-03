@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Ai\Tools;
 
 use App\Ai\Agents\ExcubiaAssistantAgent;
-use App\AiConversations\ConversationPolicy;
 use App\Enums\AiToolKindEnum;
 use App\Models\Project;
 use App\Models\User;
+use App\Policies\AssistantConversationPolicy;
 use App\Services\AssistantQueryService;
 use Illuminate\Validation\ValidationException;
 use Laravel\Ai\Contracts\Tool;
@@ -67,7 +67,7 @@ abstract class AssistantTool implements Tool
     public function handle(Request $request): Stringable|string
     {
         if ($this->isAssistantTurn) {
-            app(ConversationPolicy::class)->authorizeTurn($this->user, $this->conversationId);
+            app(AssistantConversationPolicy::class)->authorizeTurn($this->user, $this->conversationId);
         }
 
         $result = $this->run($request);

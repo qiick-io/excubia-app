@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\AiConversations\ConversationExportService;
+use App\Ai\Agents\ExcubiaAssistantAgent;
 use App\Enums\ActivityEventEnum;
 use App\Models\Principal;
 use App\Models\Project;
@@ -13,6 +13,8 @@ use DateTimeInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Qiick\Access\Export\AccessExporter;
+use Qiick\AiConversations\Export\ConversationExporterService;
+use Qiick\AiConversations\Models\ConversationContext;
 use Qiick\ApiKeys\Export\ApiKeysExporter;
 use Qiick\Audit\Export\AuditExporter;
 use Qiick\HttpBasics\Export\HttpBasicsExporter;
@@ -52,7 +54,7 @@ class PersonalDataExportService
         private HttpBasicsExporter $httpBasicsExporter,
         private AuditExporter $auditExporter,
         private SettingsExporter $settingsExporter,
-        private ConversationExportService $conversationExport,
+        private ConversationExporterService $conversationExport,
     ) {}
 
     /**
@@ -154,7 +156,17 @@ class PersonalDataExportService
                 ->where('user_project_pins.user_id', $user->id)->orderBy('user_project_pins.position')
                 ->get(['projects.slug', 'user_project_pins.position', 'user_project_pins.created_at'])
                 ->map(fn (object $pin): array => ['project' => $pin->slug, 'position' => (int) $pin->position, 'created_at' => $this->instant($pin->created_at)])->all()),
-            ...$this->conversationExport->export($user),
+            ...$this->conversationExport->export($user, static fn (ConversationContext $context): array => [
+                'always_approved_tools' => json_encode(
+                    array_values(array_intersect(
+                        array_keys(ExcubiaAssistantAgent::TOOLS),
+                        is_array($context->metadata['always_approved_tools'] ?? null)
+                            ? array_filter($context->metadata['always_approved_tools'], is_string(...))
+                            : [],
+                    )),
+                    JSON_THROW_ON_ERROR,
+                ),
+            ]),
             'notifications' => $this->store(self::OBSERVED, app(UserNotificationsService::class)->visibleTo($user)->get()
                 ->map(fn (object $notification): array => [
                     'type' => class_basename($notification->type),

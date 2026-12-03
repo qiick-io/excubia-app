@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\AiConversations\ConversationPolicy;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Laravel\Ai\Models\Conversation;
 use Laravel\Ai\Models\ConversationMessage;
+use Qiick\AiConversations\Services\ConversationAccessService;
 
 /**
  * Reads a user's assistant conversations, stored by `laravel/ai` in `agent_conversations` and
@@ -18,7 +18,7 @@ class AssistantConversationService
 {
     public function __construct(
         private readonly AssistantApprovalService $approvals,
-        private readonly ConversationPolicy $policy,
+        private readonly ConversationAccessService $access,
     ) {}
 
     /**
@@ -26,7 +26,7 @@ class AssistantConversationService
      */
     public function conversationsFor(User $user): array
     {
-        return array_values($this->policy->visibleTo($user)
+        return array_values($this->access->visibleTo($user)
             ->orderByDesc('updated_at')
             ->limit(50)
             ->get(['id', 'title', 'updated_at'])
@@ -40,7 +40,14 @@ class AssistantConversationService
 
     public function belongsTo(string $conversationId, User $user): bool
     {
-        return $this->policy->view($user, $conversationId);
+        return $this->storageId($user, $conversationId) !== null;
+    }
+
+    public function storageId(User $user, string $conversationId): ?string
+    {
+        $key = $this->access->find($user, $conversationId)?->getKey();
+
+        return is_string($key) ? $key : null;
     }
 
     /**
@@ -52,8 +59,16 @@ class AssistantConversationService
      */
     public function messages(User $user, string $conversationId): array
     {
+        $storageId = $this->storageId($user, $conversationId);
+
+        if ($storageId === null) {
+            return [];
+        }
+
         $messages = ConversationMessage::query()->useWritePdo()
-            ->whereIn('conversation_id', $this->policy->visibleTo($user)->whereKey($conversationId)->select('id'))
+            ->whereIn('conversation_id', $this->access->visibleTo($user)->whereKey($storageId)->select('id'))
+            ->where('participant_type', $user->getMorphClass())
+            ->where('participant_id', $user->id)
             ->whereIn('role', ['user', 'assistant'])
             ->orderBy('created_at')
             ->orderBy('id')

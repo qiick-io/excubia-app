@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Ai\Agents\ExcubiaAssistantAgent;
-use App\AiConversations\ConversationContext;
-use App\AiConversations\ConversationPolicy;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -17,6 +15,8 @@ use Laravel\Ai\Approvals\PendingApproval;
 use Laravel\Ai\Enums\MessageStatus;
 use Laravel\Ai\Models\ConversationMessage;
 use Laravel\Ai\Responses\AgentResponse;
+use Qiick\AiConversations\Models\ConversationContext;
+use Qiick\AiConversations\Services\ConversationAccessService;
 
 /**
  * The approval of the Assistant's write calls (#320), with laravel/ai's own flow as externa-core's
@@ -32,7 +32,7 @@ class AssistantApprovalService
 {
     public const int APPROVAL_LIFETIME_MINUTES = 15;
 
-    public function __construct(private readonly ConversationPolicy $policy) {}
+    public function __construct(private readonly ConversationAccessService $access) {}
 
     /**
      * The calls the conversation's latest turn waits on, as externa-core's
@@ -43,7 +43,9 @@ class AssistantApprovalService
     private function pendingApprovals(User $user, string $conversationId): array
     {
         $message = ConversationMessage::query()->useWritePdo()
-            ->whereIn('conversation_id', $this->policy->visibleTo($user)->whereKey($conversationId)->select('id'))
+            ->whereIn('conversation_id', $this->access->visibleTo($user)->whereKey($conversationId)->select('id'))
+            ->where('participant_type', $user->getMorphClass())
+            ->where('participant_id', $user->id)
             ->orderByDesc('id')
             ->first();
 
@@ -127,7 +129,7 @@ class AssistantApprovalService
             }
 
             if ($isApproved && $isAlways) {
-                $metadata = $context->getAttribute('metadata');
+                $metadata = $context->metadata ?? [];
                 $metadata['always_approved_tools'] = array_values(array_unique([
                     ...($metadata['always_approved_tools'] ?? []),
                     ...array_column($pending, 'tool'),
@@ -151,7 +153,7 @@ class AssistantApprovalService
     private function context(User $user, string $conversationId): Builder
     {
         return ConversationContext::query()->useWritePdo()
-            ->whereIn('conversation_id', $this->policy->visibleTo($user)->whereKey($conversationId)->select('id'));
+            ->whereIn('conversation_id', $this->access->visibleTo($user)->whereKey($conversationId)->select('id'));
     }
 
     /**
