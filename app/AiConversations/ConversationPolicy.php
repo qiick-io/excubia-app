@@ -6,6 +6,7 @@ namespace App\AiConversations;
 
 use App\Enums\PermissionEnum;
 use App\Models\User;
+use App\Services\EffectivePermissionResolverService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
@@ -17,7 +18,10 @@ use Qiick\Access\Laravel\AccessContext;
 /** Applies the same live owner and organisation perimeter to assistant lists and individual chats. */
 final class ConversationPolicy
 {
-    public function __construct(private readonly TeamContextContract $teams) {}
+    public function __construct(
+        private readonly TeamContextContract $teams,
+        private readonly EffectivePermissionResolverService $permissions,
+    ) {}
 
     public function member(): ?User
     {
@@ -31,7 +35,7 @@ final class ConversationPolicy
         $organisationId = $this->teams->currentId();
 
         if (! is_string($organisationId) || ! $this->member()?->is($user)
-            || ! config('excubia.ai_enabled') || ! $user->can(PermissionEnum::CanUseAi->value)) {
+            || ! config('excubia.ai_enabled') || ! $this->permissions->hasPermission($user, PermissionEnum::CanUseAi->value)) {
             return null;
         }
 
