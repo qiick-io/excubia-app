@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
-use App\AiConversations\ConversationLifecycleService;
 use App\Models\User;
+use Qiick\AiConversations\Services\ConversationLifecycleService;
 
 /**
  * Deletes selected chats within the owner's current organisation.
