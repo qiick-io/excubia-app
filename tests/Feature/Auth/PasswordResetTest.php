@@ -1,14 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
 use App\Notifications\ResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
+/**
+ * Exercises Fortify's guest reset flow without a signed-in account.
+ */
 class PasswordResetTest extends TestCase
 {
     use RefreshDatabase;
@@ -60,6 +66,7 @@ class PasswordResetTest extends TestCase
         Notification::fake();
 
         $user = User::factory()->create();
+        $principal = $user->principal()->sole();
 
         $this->post(route('password.email'), ['email' => $user->email]);
 
@@ -67,8 +74,8 @@ class PasswordResetTest extends TestCase
             $response = $this->post(route('password.update'), [
                 'token' => $notification->token,
                 'email' => $user->email,
-                'password' => 'password',
-                'password_confirmation' => 'password',
+                'password' => 'changed-password',
+                'password_confirmation' => 'changed-password',
             ]);
 
             $response
@@ -77,6 +84,11 @@ class PasswordResetTest extends TestCase
 
             return true;
         });
+
+        $this->assertGuest();
+        $this->assertTrue(Hash::check('changed-password', $user->refresh()->password));
+        $this->assertSame($principal->id, $user->principal()->sole()->id);
+        $this->assertSame([], $user->getRoleNames()->all());
     }
 
     public function test_password_cannot_be_reset_with_invalid_token(): void

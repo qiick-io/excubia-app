@@ -13,6 +13,25 @@ it('sends guests to the login page', function (string $path) {
         ->assertInertia(fn (Assert $page) => $page->component('auth/login'));
 })->with(['/', '/dashboard']);
 
+it('requires a signed-in user for credential enrolment', function (string $routeName) {
+    $this->postJson(route($routeName))->assertUnauthorized();
+
+    $this->assertGuest();
+    $this->assertDatabaseCount('users', 0);
+    $this->assertDatabaseCount('passkeys', 0);
+    $this->assertDatabaseCount('api_keys', 0);
+})->with(['two-factor.enable', 'two-factor.confirm', 'passkey.store', 'api-keys.store']);
+
+it('requires recent password confirmation to start passkey enrolment', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->get(route('passkey.registration-options'))
+        ->assertRedirect(route('password.confirm'));
+    $this->post(route('password.confirm.store'), ['password' => 'password'])->assertSessionHasNoErrors();
+    $this->getJson(route('passkey.registration-options'))->assertOk()
+        ->assertJsonStructure(['options' => ['challenge', 'user' => ['id']]]);
+});
+
 it('creates a user from the CLI who can log in', function () {
     $this->artisan('excubia:create-user')
         ->expectsQuestion('First name', 'Ada')

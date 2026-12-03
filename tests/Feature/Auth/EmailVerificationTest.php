@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
@@ -10,6 +12,9 @@ use Illuminate\Support\Facades\URL;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
+/**
+ * Exercises Fortify's signed verification link and its session requirement.
+ */
 class EmailVerificationTest extends TestCase
 {
     use RefreshDatabase;
@@ -57,6 +62,21 @@ class EmailVerificationTest extends TestCase
 
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
         $response->assertRedirect(route('dashboard', absolute: false).'?verified=1');
+    }
+
+    public function test_a_guest_cannot_verify_an_email_with_a_valid_signed_link(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $principal = $user->principal()->sole();
+        $verificationUrl = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(60),
+            ['id' => $user->id, 'hash' => sha1($user->email)],
+        );
+
+        $this->get($verificationUrl)->assertRedirect(route('login'));
+        $this->assertFalse($user->refresh()->hasVerifiedEmail());
+        $this->assertSame($principal->id, $user->principal()->sole()->id);
     }
 
     public function test_email_is_not_verified_with_invalid_hash()
