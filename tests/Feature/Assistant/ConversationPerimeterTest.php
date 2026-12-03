@@ -246,7 +246,10 @@ it('prunes inactive histories in dry-run and live modes even when the assistant 
     $expiredId = $this->actingAs($member)->postJson(route('ai.store'), ['message' => 'Expired'])->assertOk()->json('conversationId');
     $this->travelBack();
     $freshId = $this->postJson(route('ai.store'), ['message' => 'Fresh'])->assertOk()->json('conversationId');
-    config(['excubia.ai_enabled' => false, 'excubia.ai_conversation_retention_days' => 2]);
+    config(['excubia.ai_enabled' => false, 'excubia.ai_conversation_retention_days' => true]);
+    $this->artisan('excubia:prune-assistant-conversations')->assertFailed();
+    expect(Conversation::query()->count())->toBe(2);
+    config(['excubia.ai_conversation_retention_days' => 2]);
 
     $this->artisan('excubia:prune-assistant-conversations', ['--dry-run' => true])->expectsOutputToContain('Would prune 1')->assertSuccessful();
     expect(Conversation::query()->count())->toBe(2);
