@@ -7,6 +7,7 @@ use App\Enums\SeverityEnum;
 use App\Models\HealthReport;
 use App\Models\Project;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -87,6 +88,8 @@ it('uses the generatedAt of an excubia-core 1.0 report and keeps its details', f
 it('stores a valid push with its summary and updates last_report_at', function () {
     [$project, $token] = pushingProject();
     $envelope = pushEnvelope();
+    $principalCount = DB::table('principals')->count();
+    $grantCount = DB::table('resource_grants')->count();
 
     $response = pushReport($token, $envelope)->assertCreated()->assertJson(['status' => 'stored']);
 
@@ -100,6 +103,8 @@ it('stores a valid push with its summary and updates last_report_at', function (
         ->and([$report->critical_count, $report->high_count, $report->medium_count, $report->low_count, $report->info_count])->toBe([0, 1, 0, 1, 0])
         ->and($report->report)->toBeSameJson($envelope['report'])
         ->and($project->fresh()->last_report_at)->not->toBeNull();
+    $this->assertDatabaseCount('principals', $principalCount);
+    $this->assertDatabaseCount('resource_grants', $grantCount);
 });
 
 it('stores a clean report without a worst severity', function () {

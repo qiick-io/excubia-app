@@ -113,9 +113,7 @@ it('redeems the Artisan setup link over HTTP after a fresh deployment', function
     expect(Artisan::call('excubia:setup-link'))->toBe(0);
     [$setupUrl, $token] = explode('#token=', strtok(Artisan::output(), "\n"), 2);
 
-    // PHPUnit runs as CLI, where Access allows unattended provisioning. Exercise the web policy.
-    (new ReflectionProperty($this->app, 'isRunningInConsole'))->setValue($this->app, false);
-
+    $this->withHeader('Sec-Fetch-Site', 'none');
     $csrfToken = Str::random(40);
     $this->withSession(['_token' => $csrfToken])->get($setupUrl)->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('auth/setup')->where('step', 'admin'));

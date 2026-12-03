@@ -12,4 +12,6 @@ it('has no public registration', function () {
     ])->assertNotFound();
 
     $this->assertGuest();
+    $this->assertDatabaseCount('users', 0);
+    $this->assertDatabaseMissing('principals', ['type' => 'user']);
 });

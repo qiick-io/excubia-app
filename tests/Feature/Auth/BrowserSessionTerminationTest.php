@@ -106,9 +106,11 @@ it('offers and applies termination after confirming a two-factor authenticator',
     $otherCookies = [$sessionName => $other->getCookie($sessionName, decrypt: false)->getValue()];
     $this->call('POST', route('password.confirm.store'), ['password' => 'password'], $currentCookies)->assertRedirect();
 
-    $user->forceFill(['two_factor_secret' => Fortify::currentEncrypter()->encrypt('test-secret')])->save();
-    $this->mock(TwoFactorAuthenticationProvider::class)->shouldReceive('verify')->once()->with('test-secret', '123456')->andReturn(true);
+    $this->call('POST', route('two-factor.enable'), cookies: $currentCookies)->assertSessionHasNoErrors();
+    $secret = Fortify::currentEncrypter()->decrypt($user->refresh()->two_factor_secret);
+    $this->mock(TwoFactorAuthenticationProvider::class)->shouldReceive('verify')->once()->with($secret, '123456')->andReturn(true);
     $this->call('POST', route('two-factor.confirm'), ['code' => '123456'], $currentCookies)->assertSessionHasNoErrors();
+    expect($user->refresh()->two_factor_confirmed_at)->not->toBeNull();
     $this->call('GET', route('security.edit'), cookies: $currentCookies)->assertInertia(
         fn (AssertableInertia $page) => $page->whereType('sessionTerminationOfferKey', 'integer'),
     );

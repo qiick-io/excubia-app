@@ -13,14 +13,16 @@ use Illuminate\Support\Facades\Session;
 beforeEach(function () {
     config(['session.driver' => 'database', 'session.lifetime' => 48 * 60]);
 
-    // Each request authenticates only from the persisted session or cookies it sends.
-    app()->terminating(function (): void {
+    // Drop any guard or store resolved before switching drivers, then reload them for each request.
+    $resetBrowser = function (): void {
         Auth::forgetGuards();
         Session::forgetDrivers();
         Cookie::flushQueuedCookies();
         app()->forgetInstance('auth.driver');
         app()->forgetInstance('session.store');
-    });
+    };
+    $resetBrowser();
+    app()->terminating($resetBrowser);
 });
 
 it('expires an active browser session exactly one day after authentication', function () {
