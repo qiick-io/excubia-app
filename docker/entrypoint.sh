@@ -43,6 +43,7 @@ if [ "${EXCUBIA_RUN_MIGRATIONS:-true}" != "false" ]; then
     php artisan http-basics:check --no-interaction
     php artisan audit:check --no-interaction
     php artisan settings:check --no-interaction
+    php artisan ai-conversations:check --no-interaction
 fi
 
 exec "$@"
