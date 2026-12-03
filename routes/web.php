@@ -29,6 +29,7 @@ use App\Http\Controllers\SystemHealthController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserGroupController;
 use App\Http\Controllers\UserPasswordResetController;
+use App\Http\Middleware\BindUserGroupWriteTeamMiddleware;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Support\Facades\Route;
 
@@ -116,7 +117,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // The roles the current user may grant, for the role picker of the user and group drawers.
     Route::get('users/assignable-roles', [UserController::class, 'assignableRoles'])->name('users.assignable-roles');
     Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
-    Route::resource('groups', UserGroupController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::resource('groups', UserGroupController::class)->only(['index', 'store', 'update', 'destroy'])
+        ->middlewareFor(['store', 'update', 'destroy'], BindUserGroupWriteTeamMiddleware::class);
     Route::post('users/{user}/password-reset', UserPasswordResetController::class)
         ->middleware('throttle:6,1')
         ->name('users.password-reset');

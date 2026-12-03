@@ -16,9 +16,9 @@ beforeEach(function () {
 });
 
 it('lets an administrator sign out a manageable account and records the scope', function () {
-    $administrator = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $administrator = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $target = User::factory()->create();
-    $unrelated = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $unrelated = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $register = app(RegisterBrowserSessionAction::class);
     $targetSession = $register->execute($target->id, Date::now(), null, null, true);
     $unrelatedSession = $register->execute($unrelated->id, Date::now(), null, null, false);
@@ -39,7 +39,7 @@ it('lets an administrator sign out a manageable account and records the scope', 
 });
 
 it('lets a super-admin end every browser session including their own', function () {
-    $administrator = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $administrator = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $target = User::factory()->create();
     $register = app(RegisterBrowserSessionAction::class);
     $register->execute($administrator->id, Date::now(), null, null, false);

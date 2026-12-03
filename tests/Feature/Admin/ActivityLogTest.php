@@ -24,7 +24,7 @@ beforeEach(function () {
 
 function activityActor(RoleEnum $role = RoleEnum::SuperAdmin): User
 {
-    return User::factory()->create()->assignRole($role->value);
+    return assignTestRole(User::factory()->create(), $role->value);
 }
 
 function latestActivity(string $event, ?string $subjectType = null): Activity
@@ -54,7 +54,7 @@ it('shows the activity log to admins and super-admins', function (RoleEnum $role
 it('shows the activity log to a custom role with activity.view', function () {
     Role::create(['name' => 'auditor'])->givePermissionTo(PermissionEnum::CanShowActivityLogs->value);
 
-    $this->actingAs(User::factory()->create()->assignRole('auditor'))
+    $this->actingAs(assignTestRole(User::factory()->create(), 'auditor'))
         ->get(route('activity-logs.index'))
         ->assertOk();
 });

@@ -18,6 +18,7 @@ use App\Models\Finding;
 use App\Models\MaintenanceWindow;
 use App\Models\Project;
 use App\Models\ProjectGroup;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use Database\Seeders\PermissionSeeder;
@@ -30,7 +31,6 @@ use Illuminate\Support\Facades\Route as RouteFacade;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use Laravel\Ai\Models\Conversation;
-use Spatie\Permission\Models\Role;
 
 /**
  * Security review (#51): walks every named route of the app as a low-privilege user and as a
@@ -55,7 +55,7 @@ beforeEach(function () {
     Date::setTestNow('2026-11-05 12:00:00');
     config(['excubia.ai_enabled' => true]);
 
-    $this->admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $this->admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->hidden = Project::factory()->create(['name' => HIDDEN_PROJECT_NAME, 'slug' => HIDDEN_PROJECT_SLUG, 'visibility' => ProjectVisibilityEnum::Admins]);
     $this->visible = Project::factory()->create(['name' => 'Public Shop', 'slug' => 'public-shop']);
     app(RotateProjectTokenAction::class)->execute($this->hidden);
@@ -191,7 +191,7 @@ function plausibleBody(?AlertLog $alert): array
 }
 
 it('walks every named route as a reader without reading the hidden project or changing anything', function () {
-    $reader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $failures = [];
 
     foreach (appRoutes() as $entry) {
@@ -236,7 +236,7 @@ it('walks every named route as a reader without reading the hidden project or ch
 });
 
 it('answers a hidden project like a slug that does not exist', function () {
-    $reader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $hidden = $this->actingAs($reader)->get(route('projects.show', HIDDEN_PROJECT_SLUG));
     $missing = $this->actingAs($reader)->get(route('projects.show', 'no-such-project'));
 
@@ -249,7 +249,7 @@ it('answers a hidden project like a slug that does not exist', function () {
 it('keeps the hidden project and its children out of reach of a non-admin holding every permission', function () {
     $role = Role::query()->create(['name' => 'operator', 'guard_name' => 'web']);
     $role->syncPermissions(PermissionEnum::values());
-    $operator = User::factory()->create()->assignRole('operator');
+    $operator = assignTestRole(User::factory()->create(), 'operator');
     $failures = [];
 
     foreach (appRoutes() as $entry) {
@@ -303,7 +303,7 @@ it('keeps the hidden project off the install-wide pages for a non-admin holding 
 
     $role = Role::query()->create(['name' => 'operator', 'guard_name' => 'web']);
     $role->syncPermissions(PermissionEnum::values());
-    $operator = User::factory()->create()->assignRole('operator');
+    $operator = assignTestRole(User::factory()->create(), 'operator');
 
     foreach (['system.index', 'activity-logs.index', 'jobs.index'] as $name) {
         $content = (string) $this->actingAs($operator)->get(route($name))->assertOk()->getContent();
@@ -321,7 +321,7 @@ it('keeps the hidden project off the install-wide pages for a non-admin holding 
 it('does not let a user continue or read another user\'s assistant conversation', function () {
     $role = Role::query()->create(['name' => 'ai-user', 'guard_name' => 'web']);
     $role->syncPermissions([PermissionEnum::CanUseAi->value, PermissionEnum::CanShowProjects->value]);
-    $user = User::factory()->create()->assignRole('ai-user');
+    $user = assignTestRole(User::factory()->create(), 'ai-user');
 
     $this->actingAs($user)->get(route('ai.show', $this->conversation->id))->assertNotFound();
     $this->actingAs($user)->postJson(route('ai.store'), ['message' => 'hi', 'conversation_id' => $this->conversation->id])

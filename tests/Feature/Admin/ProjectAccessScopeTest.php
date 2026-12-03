@@ -9,12 +9,12 @@ use App\Enums\RoleEnum;
 use App\Models\Activity;
 use App\Models\Project;
 use App\Models\ProjectGroup;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\AssistantQueryService;
 use Database\Seeders\PermissionSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
-use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
@@ -27,8 +27,8 @@ beforeEach(function () {
  */
 function scopedAccessFixture(): array
 {
-    $reader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
-    $outsider = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $outsider = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $scoped = Project::factory()->create(['name' => 'Client A', 'visibility' => ProjectVisibilityEnum::Admins]);
     $hidden = Project::factory()->create(['name' => 'Client B', 'visibility' => ProjectVisibilityEnum::Admins]);
     $shared = Project::factory()->create(['name' => 'Shared']);
@@ -36,8 +36,8 @@ function scopedAccessFixture(): array
     $projectGroup = ProjectGroup::query()->create(['name' => 'Client A']);
     $projectGroup->projects()->sync([$scoped->id]);
     $userGroup = UserGroup::query()->create(['name' => 'Client A team']);
-    $userGroup->users()->sync([$reader->id]);
-    $userGroup->projectGroups()->sync([$projectGroup->id]);
+    mutateTestGroupAssignment($userGroup->users(), 'sync', [$reader->id]);
+    syncTestGroupProjectGrants($userGroup, [$projectGroup->id]);
 
     return compact('reader', 'outsider', 'scoped', 'hidden', 'shared', 'userGroup', 'projectGroup');
 }
@@ -47,7 +47,7 @@ it('shows an admin-only project to the members of a user group scoped to its pro
 
     expect(Project::query()->visibleTo($reader)->orderBy('name')->pluck('name')->all())->toBe(['Client A', 'Shared'])
         ->and(Project::query()->visibleTo($outsider)->pluck('name')->all())->toBe(['Shared'])
-        ->and(Project::query()->visibleTo(null)->pluck('name')->all())->toBe(['Shared'])
+        ->and(Project::query()->visibleTo(null)->pluck('name')->all())->toBe([])
         ->and($reader->can('view', $scoped))->toBeTrue()
         ->and($reader->can('view', $hidden))->toBeFalse()
         ->and($outsider->can('view', $scoped))->toBeFalse();
@@ -79,14 +79,14 @@ it('drops the access when the member leaves, the scope is removed or the project
     expect($reader->can('view', $scoped))->toBeFalse();
 
     $projectGroup->projects()->attach($scoped->id);
-    $userGroup->projectGroups()->detach();
+    syncTestGroupProjectGrants($userGroup, []);
     expect($reader->can('view', $scoped))->toBeFalse();
 
-    $userGroup->projectGroups()->attach($projectGroup->id);
-    $userGroup->users()->detach();
+    syncTestGroupProjectGrants($userGroup, [$projectGroup->id]);
+    mutateTestGroupAssignment($userGroup->users(), 'detach');
     expect($reader->can('view', $scoped))->toBeFalse();
 
-    $userGroup->users()->attach($reader->id);
+    mutateTestGroupAssignment($userGroup->users(), 'attach', $reader->id);
     $projectGroup->delete();
     expect($reader->can('view', $scoped))->toBeFalse();
 });
@@ -98,15 +98,15 @@ it('keeps the permissions global: the scope grants where, not what', function ()
         ->and($reader->can('changeVisibility', $scoped))->toBeFalse();
 
     Role::findOrCreate('editor')->givePermissionTo([PermissionEnum::CanShowProjects->value, PermissionEnum::CanEditProjects->value]);
-    $reader->assignRole('editor');
+    assignTestRole($reader, 'editor');
 
     expect($reader->fresh()->can('update', $scoped))->toBeTrue()
         ->and($reader->fresh()->can('changeVisibility', $scoped))->toBeFalse();
 });
 
 it('lets an admin set the project scope of a user group from the form', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
-    $member = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $member = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $project = Project::factory()->create(['visibility' => ProjectVisibilityEnum::Admins]);
     $projectGroup = ProjectGroup::query()->create(['name' => 'Client A']);
     $projectGroup->projects()->sync([$project->id]);
@@ -149,7 +149,7 @@ it('lets only admins change the project scope, and keeps it when the field is le
         PermissionEnum::CanEditGroups->value,
         PermissionEnum::CanCreateGroups->value,
     ]);
-    $editor = User::factory()->create()->assignRole('group-editor');
+    $editor = assignTestRole(User::factory()->create(), 'group-editor');
     $other = ProjectGroup::query()->create(['name' => 'Client B']);
 
     $this->actingAs($editor)->get(route('groups.index'))
@@ -178,7 +178,7 @@ it('lets only admins change the project scope, and keeps it when the field is le
 it('stops a non-admin from joining a user group that carries a project scope', function () {
     ['userGroup' => $userGroup, 'reader' => $reader, 'projectGroup' => $projectGroup] = scopedAccessFixture();
     Role::findOrCreate('group-editor')->givePermissionTo([PermissionEnum::CanShowGroups->value, PermissionEnum::CanEditGroups->value]);
-    $editor = User::factory()->create()->assignRole('group-editor');
+    $editor = assignTestRole(User::factory()->create(), 'group-editor');
 
     $this->actingAs($editor)->put(route('groups.update', $userGroup), [
         'name' => 'Client A team', 'roles' => [], 'users' => [$reader->id, $editor->id], 'project_groups' => [$projectGroup->id],
@@ -196,13 +196,13 @@ it('drops the access when the user group is deleted or the membership has expire
     expect(Project::query()->visibleTo($reader)->pluck('name')->all())->toBe(['Shared'])
         ->and($reader->can('view', $scoped))->toBeFalse();
 
-    $userGroup->restore();
-    $userGroup->users()->updateExistingPivot($reader->id, ['expires_at' => now()->subMinute()]);
+    mutateTestGroupLifecycle($userGroup, 'restore');
+    mutateTestGroupAssignment($userGroup->users(), 'updateExistingPivot', $reader->id, ['expires_at' => now()->subMinute()]);
 
     expect(Project::query()->visibleTo($reader)->pluck('name')->all())->toBe(['Shared'])
         ->and($reader->can('view', $scoped))->toBeFalse();
 
-    $userGroup->users()->updateExistingPivot($reader->id, ['expires_at' => now()->addDay()]);
+    mutateTestGroupAssignment($userGroup->users(), 'updateExistingPivot', $reader->id, ['expires_at' => now()->addDay()]);
 
     expect($reader->can('view', $scoped))->toBeTrue();
 });

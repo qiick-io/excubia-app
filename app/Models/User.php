@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Notifications\ResetPasswordNotification;
+use App\Services\EffectivePermissionResolverService;
+use App\Traits\NormalisesUserEmailTrait;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -22,12 +26,13 @@ use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Qiick\Access\Principals\PrincipalDirectory;
+use Qiick\Access\Resources\GuardsResourceRoleWritesTrait;
 use Qiick\Audit\Concerns\LogsActivityTrait;
 use Qiick\Oidc\Models\UserIdentity;
-use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property int $id
+ * @property-read string|null $organisation_id
  * @property string $public_id fleet public UUID v7; never the primary key
  * @property string $first_name
  * @property string|null $last_name
@@ -57,7 +62,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, HasUuids, LogsActivityTrait, Notifiable, PasskeyAuthenticatable, SoftDeletes, TwoFactorAuthenticatable;
+    use GuardsResourceRoleWritesTrait, HasFactory, HasUuids, LogsActivityTrait, NormalisesUserEmailTrait, Notifiable, PasskeyAuthenticatable, SoftDeletes, TwoFactorAuthenticatable;
 
     /**
      * The full name travels with the user to the pages (avatar, menus).
@@ -67,12 +72,13 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected $appends = ['name'];
 
     /**
-     * Every user gets a fleet `user` principal (API-key owner) on create, at instance level.
+     * A new account starts with the organisation's approved member baseline.
      */
     protected static function booted(): void
     {
         static::created(function (User $user): void {
-            app(PrincipalDirectory::class)->forMember($user, null);
+            $team = getPermissionsTeamId();
+            app(PrincipalDirectory::class)->forMember($user, is_string($team) ? $team : Organisation::DEFAULT_ID, isProvisioning: true);
         });
     }
 
@@ -111,7 +117,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
      */
     public function groups(): BelongsToMany
     {
-        return $this->belongsToMany(UserGroup::class, 'user_group_user')->withTimestamps();
+        $groups = UserGroup::groupsFor($this);
+        $boundary = $this->exists ? $this->organisation_id : getPermissionsTeamId();
+        $groups->where(fn ($visible) => $visible->where('user_groups.organisation_id', $boundary)
+            ->orWhere(fn ($instance) => $instance->whereNull('user_groups.organisation_id')->where('user_groups.is_instance', true)));
+
+        return $groups;
     }
 
     /**
@@ -146,7 +157,45 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
      */
     public function principal(): HasOne
     {
-        return $this->hasOne(Principal::class);
+        return $this->hasOne(Principal::class)->where('type', 'user');
+    }
+
+    /**
+     * The principal is the membership record. A missing link supplies no
+     * organisation authority to a persisted user.
+     */
+    public function getOrganisationIdAttribute(): ?string
+    {
+        $organisationId = $this->principal()->useWritePdo()->value('organisation_id');
+
+        return is_string($organisationId) ? $organisationId : null;
+    }
+
+    /** @param Builder<self> $users */
+    #[Scope]
+    protected function inOrganisation(Builder $users, ?string $organisationId): void
+    {
+        $users->useWritePdo()->whereHas('principal', fn (Builder $principal) => $principal->where('organisation_id', $organisationId));
+    }
+
+    /** @param Builder<self> $users */
+    #[Scope]
+    protected function visibleTo(Builder $users, User $actor): void
+    {
+        if (! app(EffectivePermissionResolverService::class)->isActorSuperAdmin($actor)) {
+            // Route binding can run before the middleware selects the signed-in member's team.
+            $users->inOrganisation($actor->organisation_id);
+        }
+    }
+
+    /** Administrative routes bind only accounts listed in the caller's current team. */
+    public function resolveRouteBinding($value, $field = null): ?self
+    {
+        $actor = auth()->user();
+
+        return $actor instanceof self
+            ? $this->newQuery()->visibleTo($actor)->where($field ?? $this->getRouteKeyName(), $value)->first()
+            : null;
     }
 
     /**

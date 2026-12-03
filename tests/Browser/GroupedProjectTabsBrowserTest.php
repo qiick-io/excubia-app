@@ -18,7 +18,7 @@ beforeEach(function (): void {
 });
 
 it('opens a view from its group menu and keeps the group active', function (string $scheme) {
-    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->actingAs($admin);
     $project = seededA11yProject();
 
@@ -42,7 +42,7 @@ it('opens a view from its group menu and keeps the group active', function (stri
 })->with(['light', 'dark']);
 
 it('pages through the report history in the project tab', function (string $scheme) {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
 
     foreach (range(1, 21) as $number) {

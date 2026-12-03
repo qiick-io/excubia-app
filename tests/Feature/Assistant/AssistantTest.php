@@ -22,7 +22,7 @@ beforeEach(function () {
 
 function assistantUser(RoleEnum $role = RoleEnum::Admin): User
 {
-    return User::factory()->create()->assignRole($role->value);
+    return assignTestRole(User::factory()->create(), $role->value);
 }
 
 it('is disabled by default, with no page, no module and no outbound call', function () {

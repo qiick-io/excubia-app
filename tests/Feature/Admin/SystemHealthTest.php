@@ -10,6 +10,7 @@ use App\Models\AlertLog;
 use App\Models\IngestRejection;
 use App\Models\Project;
 use App\Models\PushedBatch;
+use App\Models\Role;
 use App\Models\RuntimeAggregate;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
@@ -20,7 +21,6 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Qiick\Excubia\Laravel\ExcubiaHeartbeatCommand;
-use Spatie\Permission\Models\Role;
 
 /**
  * The System page (#117) at `/settings/system`, behind `can-show-system`, and the push
@@ -34,7 +34,7 @@ beforeEach(function () {
 
 function systemPageUser(RoleEnum|string $role): User
 {
-    return User::factory()->create()->assignRole($role instanceof RoleEnum ? $role->value : $role);
+    return assignTestRole(User::factory()->create(), $role instanceof RoleEnum ? $role->value : $role);
 }
 
 it('is shown to super-admins and to roles with can-show-system only', function () {

@@ -28,6 +28,7 @@ final class CreateApiKeyAction
         private readonly LifetimePolicyContract $lifetimePolicy,
         private readonly ClockContract $clock,
         private readonly ErasureOrchestratorService $erasure,
+        private readonly IssueApiKeyPerimeterAction $perimeter,
     ) {}
 
     /**
@@ -57,12 +58,9 @@ final class CreateApiKeyAction
                 'rate_limit_per_minute' => $apiKeyData->rateLimitPerMinute,
                 'expires_at' => $apiKeyData->expiresAt,
             ]);
-            $ownerPrincipal = $owner->principal
-                ?? $owner->principal()->firstOrFail();
-
             $apiKey->forceFill([
+                ...$this->perimeter->execute($owner, $creator),
                 'owner_id' => $owner->id,
-                'owner_principal_id' => $ownerPrincipal->getKey(),
                 'created_by' => $creator->id,
                 'key_prefix' => $token->keyPrefix,
                 'key_hash' => $token->keyHash,

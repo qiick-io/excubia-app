@@ -44,7 +44,9 @@ class ApiKeyAuthorizerService implements KeyAuthorizerContract, ScopeVocabularyC
         // exact `user` type passes, so an unknown stored type denies (401). The directory then
         // checks the principal's whole owner chain (deactivated, expired, unlinked).
         $principal = $record->ownerPrincipal;
-        $isOwnersPrincipal = $principal->type === 'user' && $principal->user_id === $record->owner_id;
+        $isOwnersPrincipal = $principal->type === 'user'
+            && $principal->user_id === $record->owner_id
+            && $principal->organisation_id === $record->organisation_id;
 
         if ($owner === null || ! $owner->is_active || ! $isOwnersPrincipal || ! $this->principals->isActive($record->owner_principal_id)) {
             return AuthorizationDecision::deny('The API key owner is no longer active.');
@@ -59,6 +61,15 @@ class ApiKeyAuthorizerService implements KeyAuthorizerContract, ScopeVocabularyC
     public function authorizeScopes(ApiKeyRecordContract $record, ScopeSet $granted, ?Scope $required, KeyContext $context): AuthorizationDecision
     {
         return AuthorizationDecision::allow();
+    }
+
+    public function authorizeCredentialCeiling(ApiKeyRecordContract $record, ScopeSet $granted, ?Scope $required, KeyContext $context): AuthorizationDecision
+    {
+        $scope = $required === null ? null : ApiKeyScopeEnum::tryFrom($required->value());
+
+        return $record instanceof ApiKey && $scope !== null && app(ProjectPerimeterService::class)->allowsMcp($record, $scope)
+            ? AuthorizationDecision::allow()
+            : AuthorizationDecision::deny('The credential perimeter does not authorize this request.');
     }
 
     /**

@@ -192,7 +192,7 @@ it('screenshots the guest pages', function () {
     // The first-run wizard needs a fresh install without users (#116).
     screenshotEverywhere('setup-admin', '/setup#token='.app(SetupTokenService::class)->issue());
 
-    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     screenshotEverywhere('login', '/login');
 
     $this->actingAs($admin);
@@ -203,8 +203,8 @@ it('screenshots every authenticated page and project tab', function () {
     // The assistant page exists only with AI on; the Security page skips its password prompt.
     config(['excubia.ai_enabled' => true]);
     $this->withoutMiddleware(RequirePassword::class);
-    $this->actingAs(User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Admin'])->assignRole(RoleEnum::SuperAdmin->value));
-    User::factory()->count(3)->create()->each(fn (User $user) => $user->assignRole(RoleEnum::Reader->value));
+    $this->actingAs(assignTestRole(User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Admin']), RoleEnum::SuperAdmin->value));
+    User::factory()->count(3)->create()->each(fn (User $user) => assignTestRole($user, RoleEnum::Reader->value));
     $project = seededVisualProject();
 
     $openFirstRow = fn (string $text): Closure => fn (mixed $page): mixed => $page->click($text)->wait(0.4);

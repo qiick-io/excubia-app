@@ -41,7 +41,7 @@ it('has no critical or serious axe issues on the first-run wizard in light, dark
     }
 
     // Project step: the new admin, no project yet.
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     foreach (['light', 'dark'] as $mode) {
         $page = visitA11y('/setup', $mode)
@@ -53,7 +53,7 @@ it('has no critical or serious axe issues on the first-run wizard in light, dark
 });
 
 it('has no critical or serious axe issues on the main authenticated pages in light and dark', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
 
     $paths = [
@@ -99,7 +99,7 @@ it('has no critical or serious axe issues on the main authenticated pages in lig
 });
 
 it('has no critical or serious axe issues on the dashboard in high contrast', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     seededA11yProject();
 
     $page = visitA11y(route('dashboard', absolute: false), 'high-contrast')
@@ -110,7 +110,7 @@ it('has no critical or serious axe issues on the dashboard in high contrast', fu
 });
 
 it('exposes a primary heading and unique dashboard landmarks in every theme', function (string $mode) {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
     $paths = [route('dashboard', absolute: false), route('projects.show', $project, false), route('profile.edit', absolute: false)];
 
@@ -153,7 +153,7 @@ it('has no critical or serious axe issues on the error pages in light and dark',
         assertAxeCheckedColorContrast($page)->assertNoJavaScriptErrors();
     }
 
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::Reader->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value));
 
     foreach (['light', 'dark'] as $mode) {
         foreach (['/projects/no-such-project' => 'Page not found', '/users' => 'Access denied'] as $path => $title) {

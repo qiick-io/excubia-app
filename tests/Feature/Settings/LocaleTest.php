@@ -49,7 +49,7 @@ it('uses the locale cookie for guests', function () {
 
 it('shares the role names and the super-admin flag', function () {
     $this->seed(PermissionSeeder::class);
-    $user = User::factory()->create()->assignRole('super-admin');
+    $user = assignTestRole(User::factory()->create(), 'super-admin');
 
     $this->actingAs($user)
         ->get(route('dashboard'))

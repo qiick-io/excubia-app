@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
  */
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     $blocker = fn (string $package, string $version, string $status): array => [
         'checkId' => 'laravel-next-blocker',

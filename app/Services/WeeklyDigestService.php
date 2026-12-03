@@ -48,6 +48,14 @@ class WeeklyDigestService
      */
     public function forUser(User $user, ?CarbonInterface $now = null): ?array
     {
+        return app(ProjectPerimeterService::class)->asRecipient($user, fn (): ?array => $this->buildForUser($user, $now));
+    }
+
+    /**
+     * @return list<array{name: string, url: string, newFindings: list<array{severity: string, text: string}>, newFindingsCount: int, regressions: list<string>, eol: list<string>, exceptions: list<array{class: string, where: string, count: int}>, schedule: list<array{task: string, status: string}>, aiCost: AiCost|null}>|null
+     */
+    private function buildForUser(User $user, ?CarbonInterface $now): ?array
+    {
         if (! $user->can('viewAny', Project::class)) {
             return null;
         }

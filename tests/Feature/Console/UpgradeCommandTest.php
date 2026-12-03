@@ -220,7 +220,7 @@ it('wires handle() as clear-first then steps then queue:restart without a cache 
 it('stops when a qiick package check fails', function () {
     // A mixed super-admin is one of the states access:check refuses.
     $this->seed(PermissionSeeder::class);
-    User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value, RoleEnum::Reader->value);
+    assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value, RoleEnum::Reader->value);
 
     $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
         ->doesntExpectOutputToContain('Automated subset done')

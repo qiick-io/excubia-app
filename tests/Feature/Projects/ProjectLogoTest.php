@@ -27,7 +27,7 @@ beforeEach(function () {
 
 function logoActor(RoleEnum $role = RoleEnum::Admin): User
 {
-    return User::factory()->create()->assignRole($role->value);
+    return assignTestRole(User::factory()->create(), $role->value);
 }
 
 function svgLogo(string $markup = '<circle r="4"/>'): UploadedFile

@@ -5,24 +5,17 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Qiick\Access\EffectivePermissionResolver;
+use Qiick\Access\Groups\UserGroup as AccessUserGroup;
 use Qiick\Audit\Concerns\LogsActivityTrait;
-use Spatie\Permission\Models\Role;
 
 /**
  * Named group of users that carries roles. Every member inherits the group's roles, and also
  * sees the projects of the project groups linked to the group (#253), admin-only ones included.
- * Soft-deleted (fleet shape): the effective-permission resolver must ignore deleted groups.
- *
- * The table is qiick/laravel-access' (`user_groups`, `user_group_user`, `user_group_role`); the
- * product generates `public_id` (UUID v7). Excubia has no organisations, so every group is an
- * instance group (`is_instance`): the only kind whose super-admin role makes its members
- * super-admins (C30), as every Excubia group did before the package.
+ * Fleet Access owns the group identity, live memberships, role assignments and lifecycle.
  *
  * @property int $id
  * @property string $public_id
@@ -33,29 +26,30 @@ use Spatie\Permission\Models\Role;
  * @property Carbon|null $deleted_at
  */
 #[Fillable(['name', 'description'])]
-class UserGroup extends Model
+class UserGroup extends AccessUserGroup
 {
-    use HasUuids, LogsActivityTrait, SoftDeletes;
+    use LogsActivityTrait;
 
     /** @var array<string, mixed> */
-    protected $attributes = ['is_instance' => true];
+    protected $attributes = ['organisation_id' => Organisation::DEFAULT_ID, 'is_instance' => false];
 
     /**
-     * Deleting or restoring a group changes its members' roles without a Spatie event: drop the
-     * resolver's per-request cache so the very next check sees it.
+     * The team is selected by the authenticated application, never by the route value.
+     * Existing group drawer requests can still reference their numeric row identifier.
      */
-    protected static function booted(): void
+    public function resolveRouteBinding($value, $field = null): ?Model
     {
-        static::deleted(fn () => app(EffectivePermissionResolver::class)->flush());
-        static::restored(fn () => app(EffectivePermissionResolver::class)->flush());
-    }
+        $team = getPermissionsTeamId();
+        $actor = auth()->user();
+        $query = self::query()->where(function ($groups) use ($team, $actor): void {
+            $groups->forOrganisation(is_string($team) ? $team : null);
 
-    /**
-     * @return list<string>
-     */
-    public function uniqueIds(): array
-    {
-        return ['public_id'];
+            if ($actor instanceof User && app(EffectivePermissionResolver::class)->isActorSuperAdmin($actor)) {
+                $groups->orWhere(fn ($instance) => $instance->whereNull('organisation_id')->where('is_instance', true));
+            }
+        });
+
+        return $query->where($field ?? (ctype_digit((string) $value) ? 'id' : 'public_id'), $value)->first();
     }
 
     /**
@@ -63,25 +57,21 @@ class UserGroup extends Model
      */
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'user_group_user')->withTimestamps();
+        /** @var BelongsToMany<User, $this> $members */
+        $members = $this->members();
+
+        return $members;
     }
 
     /**
-     * @return BelongsToMany<Role, $this>
-     */
-    public function roles(): BelongsToMany
-    {
-        return $this->belongsToMany(Role::class, 'user_group_role')->withTimestamps();
-    }
-
-    /**
-     * Project groups whose projects the members see (#253). The pivot has its own id for a
-     * later per-scope role.
+     * Read projection for the group drawer. WriteResourceGrantAction owns changes.
      *
      * @return BelongsToMany<ProjectGroup, $this>
      */
     public function projectGroups(): BelongsToMany
     {
-        return $this->belongsToMany(ProjectGroup::class, 'user_group_project_group')->withTimestamps();
+        return $this->belongsToMany(ProjectGroup::class, 'resource_grants', 'user_group_id', 'scope_public_id', 'id', 'public_id')
+            ->wherePivot('source', 'excubia.project-group')->wherePivot('effect', 'allow')->wherePivotNull('revoked_at')
+            ->whereColumn('resource_grants.organisation_id', 'project_groups.organisation_id');
     }
 }

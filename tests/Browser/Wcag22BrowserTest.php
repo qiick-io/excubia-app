@@ -17,7 +17,7 @@ beforeEach(function (): void {
 });
 
 it('keeps the focused Groups controls visible above the desktop Save bar', function (string $mode) {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     $page = visitA11y(route('appearance.sidebar.edit', absolute: false), $mode)
         ->keys('[data-id=groups] .drag-handle', 'Shift+Tab')
@@ -49,7 +49,7 @@ it('keeps the focused Groups controls visible above the desktop Save bar', funct
 })->with(['light', 'dark']);
 
 it('keeps the Groups grip and switch above the Save bar while tabbing in both directions on mobile', function (string $mode) {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $page = visitA11y(route('appearance.sidebar.edit', absolute: false), $mode)
         ->resize(375, 812)
         ->click('[data-id=dashboard] .drag-handle');
@@ -138,7 +138,7 @@ it('reuses the recovery email on the reset form', function () {
 });
 
 it('opens keyboard help consistently across pages in the authenticated shell', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     seededA11yProject();
 
     foreach (['dashboard', 'profile.edit'] as $routeName) {

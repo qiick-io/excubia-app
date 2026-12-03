@@ -24,7 +24,7 @@ beforeEach(function () {
 
 function projectSettingsManager(): User
 {
-    return User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    return assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 }
 
 function generalSettingsPayload(array $overrides = []): array
@@ -82,13 +82,13 @@ it('shows every project settings page to can-manage-project-settings', function 
 })->with('project settings pages');
 
 it('keeps every project settings page behind can-manage-project-settings', function (string $route, string $component, RoleEnum $role) {
-    $this->actingAs(User::factory()->create()->assignRole($role->value))
+    $this->actingAs(assignTestRole(User::factory()->create(), $role->value))
         ->get(route($route))
         ->assertForbidden();
 })->with('project settings pages')->with([RoleEnum::Admin, RoleEnum::Reader]);
 
 it('keeps every project settings write behind can-manage-project-settings', function (string $method, string $route, RoleEnum $role) {
-    $this->actingAs(User::factory()->create()->assignRole($role->value))
+    $this->actingAs(assignTestRole(User::factory()->create(), $role->value))
         ->{$method}(route($route), [...generalSettingsPayload(), ...securitySettingsPayload()])
         ->assertForbidden();
 })->with('project settings writes')->with([RoleEnum::Admin, RoleEnum::Reader]);

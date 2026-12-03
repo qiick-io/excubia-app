@@ -49,7 +49,7 @@ function systemProject(): Project
 
 function systemActor(RoleEnum $role): User
 {
-    return User::factory()->create()->assignRole($role->value);
+    return assignTestRole(User::factory()->create(), $role->value);
 }
 
 it('seeds one system project, visible to everyone, idempotently', function () {
@@ -97,7 +97,7 @@ it('keeps the system project name but lets it be disabled', function () {
 it('lets only admins restrict a project to admins', function () {
     $project = systemProject();
     Role::create(['name' => 'project-manager'])->givePermissionTo(['can-show-projects', 'can-create-projects', 'can-edit-projects', 'can-delete-projects']);
-    $manager = User::factory()->create()->assignRole('project-manager');
+    $manager = assignTestRole(User::factory()->create(), 'project-manager');
 
     $this->actingAs($manager)
         ->put(route('projects.update', $project), ['is_enabled' => true, 'visibility' => 'admins'])

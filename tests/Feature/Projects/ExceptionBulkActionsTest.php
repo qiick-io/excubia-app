@@ -33,7 +33,7 @@ function bulkException(Project $project, string $fingerprint, string $status = '
 }
 
 it('resolves the selected groups and logs one entry per changed group', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $project = Project::factory()->create(['slug' => 'shop']);
     $first = bulkException($project, 'a');
     $second = bulkException($project, 'b');
@@ -73,8 +73,8 @@ it('records only transitions across the open-inbox boundary', function (string $
 ]);
 
 it('assigns the selected groups to a user who can see the project', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
-    $reader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $project = Project::factory()->create(['slug' => 'shop']);
     $groups = [bulkException($project, 'a'), bulkException($project, 'b')];
     $ids = array_map(fn (ExceptionGroup $group): int => $group->id, $groups);
@@ -94,8 +94,8 @@ it('assigns the selected groups to a user who can see the project', function () 
 });
 
 it('refuses groups of another project, users without the permission and empty selections', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
-    $reader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $project = Project::factory()->create(['slug' => 'shop']);
     $other = Project::factory()->create(['slug' => 'other']);
     $own = bulkException($project, 'a');

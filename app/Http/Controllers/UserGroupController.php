@@ -19,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Qiick\Access\EffectivePermissionResolver;
 
 /**
  * Admin pages for user groups and their members, behind `can-*-groups` (UserGroupPolicy).
@@ -43,7 +44,15 @@ class UserGroupController extends Controller
         $sort = $request->sortColumn(self::SORTABLE_COLUMNS, 'name');
         $direction = $request->sortDirection('asc');
 
-        $groups = $request->applySearch(UserGroup::query(), ['name', 'description'])
+        $boundary = $actor instanceof User ? $actor->organisation_id : null;
+        $query = UserGroup::query()->where(function ($groups) use ($boundary, $actor): void {
+            $groups->forOrganisation($boundary);
+
+            if ($actor instanceof User && app(EffectivePermissionResolver::class)->isActorSuperAdmin($actor)) {
+                $groups->orWhere(fn ($instance) => $instance->whereNull('organisation_id')->where('is_instance', true));
+            }
+        });
+        $groups = $request->applySearch($query, ['name', 'description'])
             ->with(['roles:id,name', 'users:id,first_name,last_name,email', 'projectGroups:id,name'])
             ->withCount('users')
             ->orderBy($sort, $direction)
@@ -56,7 +65,7 @@ class UserGroupController extends Controller
             'filters' => $request->filters($sort, $direction),
             'roles' => StoreUserRequest::assignableRoleOptionsFor($actor instanceof User ? $actor : null),
             // Only admins change a group's project scope (#253); others see it read-only.
-            'projectGroups' => ProjectGroup::query()->orderBy('name')->get(['id', 'name'])
+            'projectGroups' => ProjectGroup::query()->where('organisation_id', $boundary)->orderBy('name')->get(['id', 'name'])
                 ->map(fn (ProjectGroup $projectGroup): array => ['id' => $projectGroup->id, 'name' => $projectGroup->name])
                 ->all(),
             'canChangeProjectScope' => $actor instanceof User && app(EffectivePermissionResolverService::class)->isAdmin($actor),
@@ -65,7 +74,8 @@ class UserGroupController extends Controller
 
     public function store(UserGroupRequest $request, SaveUserGroupAction $saveGroup): RedirectResponse
     {
-        $this->save($request, new UserGroup, $saveGroup);
+        $boundary = getPermissionsTeamId();
+        $this->save($request, (new UserGroup)->forceFill(['organisation_id' => $boundary, 'is_instance' => $boundary === null]), $saveGroup);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Group created.')]);
 

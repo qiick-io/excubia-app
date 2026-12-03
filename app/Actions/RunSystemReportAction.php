@@ -6,10 +6,13 @@ namespace App\Actions;
 
 use App\Models\HealthReport;
 use App\Models\Project;
+use App\Models\User;
+use App\Services\ProjectPerimeterService;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
+use Qiick\Access\Contracts\ActorResolverContract;
 use Qiick\Excubia\Configuration\ExcubiaConfigurationLoader;
 use Qiick\Excubia\Contracts\HttpClientContract;
 use Qiick\Excubia\Laravel\LaravelPostureService;
@@ -34,7 +37,11 @@ class RunSystemReportAction
      */
     public function execute(): ?HealthReport
     {
-        $project = Project::query()->where('is_system', true)->where('is_enabled', true)->first();
+        $perimeter = app(ProjectPerimeterService::class);
+        $actor = app(ActorResolverContract::class)->current();
+        $projects = $actor->user instanceof User ? Project::query()->tap(fn ($query) => $perimeter->constrain($query, $actor->user, 'refresh'))
+            : $perimeter->scheduledProjects();
+        $project = $projects->where('is_system', true)->where('is_enabled', true)->first();
 
         if ($project === null) {
             return null;

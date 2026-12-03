@@ -255,7 +255,7 @@ it('shows the live health per check and server on the overview only', function (
         healthEntry('2026-11-07T08:30:00Z', 'fail', ['checkId' => 'laravel-storage']),
     ]);
 
-    $reader = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
 
     $this->actingAs($reader)->get(route('projects.show', 'shop'))
         ->assertInertia(fn (Assert $page) => $page
@@ -280,7 +280,7 @@ it('keeps projects without health samples on the daily report', function () {
     $this->seed(PermissionSeeder::class);
     Project::factory()->create(['slug' => 'shop']);
 
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::Reader->value))->get(route('projects.show', 'shop'))
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value))->get(route('projects.show', 'shop'))
         ->assertInertia(fn (Assert $page) => $page->where('liveHealth', []));
 
     expect(healthAlerts()->count())->toBe(0);
@@ -414,7 +414,7 @@ it('shows the live health of each project in the dashboard list and polls it alo
         healthEntry('2026-11-07T09:59:00Z', 'pass', ['checkId' => 'laravel-cache']),
         healthEntry('2026-11-07T09:50:00Z', 'pass', ['checkId' => 'laravel-cache', 'server' => 'worker-1']),
     ]);
-    $response = $this->actingAs(User::factory()->create()->assignRole(RoleEnum::Reader->value))->get(route('dashboard'));
+    $response = $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value))->get(route('dashboard'));
     $queries = [];
     DB::listen(function ($query) use (&$queries): void {
         $queries[] = $query->sql;
@@ -432,7 +432,7 @@ it('computes only the live health when the overview polls it', function () {
     $this->seed(PermissionSeeder::class);
     [$project, $headers] = healthProject();
     pushHealth($headers, [healthEntry('2026-11-07T09:59:00Z', 'pass')]);
-    $response = $this->actingAs(User::factory()->create()->assignRole(RoleEnum::Reader->value))->get(route('projects.show', 'shop'));
+    $response = $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value))->get(route('projects.show', 'shop'));
     $queries = [];
     DB::listen(function ($query) use (&$queries): void {
         $queries[] = $query->sql;

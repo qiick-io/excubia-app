@@ -18,7 +18,7 @@ beforeEach(function (): void {
 });
 
 it('saves the events of a channel from the grouped picker', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     visit(route('project.integrations.edit', absolute: false))
         ->assertDontSee('A finding of the previous report is gone.')

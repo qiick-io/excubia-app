@@ -120,7 +120,7 @@ it('lists the issues problems-first with their group, and summarises the details
     $project = Project::factory()->create(['slug' => 'shop']);
     pushEveryCheckReport($project, everyCheckReport());
 
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::Reader->value))
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value))
         ->get(route('projects.show', 'shop'))
         ->assertInertia(fn (Assert $page) => $page
             ->component('projects/show')
@@ -176,7 +176,7 @@ it('reads the license kind from the details (core #204) and infers it from statu
 
     pushEveryCheckReport($project, withCheck($report, $licenses));
 
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::Reader->value))
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value))
         ->get(route('projects.view', ['shop', 'licenses']))
         ->assertInertia(fn (Assert $page) => $page
             ->where('health.licenses.flagged.0.kind', 'denied')
@@ -194,7 +194,7 @@ it('renders a check id this app does not know under its own name, in the other g
     ]);
     pushEveryCheckReport($project, $report);
 
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::Reader->value))
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value))
         ->get(route('projects.show', 'shop'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('issues.9.checkId', 'laravel-octane-workers')
@@ -216,7 +216,7 @@ it('shows infrastructure health and the flagged licenses across the fleet', func
     pushEveryCheckReport($blog, $healthy);
     Project::factory()->create(['name' => 'New', 'slug' => 'new']);
 
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::Reader->value))
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value))
         ->get(route('dashboard'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('projects.0.name', 'Blog')

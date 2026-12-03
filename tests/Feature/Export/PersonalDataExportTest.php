@@ -24,7 +24,7 @@ use Spatie\Activitylog\Models\Activity;
 
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
-    User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 });
 
 function exportSubject(): User

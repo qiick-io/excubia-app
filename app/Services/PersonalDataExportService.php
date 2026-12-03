@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Enums\ActivityEventEnum;
 use App\Models\Principal;
+use App\Models\Project;
 use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Support\Carbon;
@@ -115,6 +116,7 @@ class PersonalDataExportService
     private function productData(User $user): array
     {
         $morphClass = $user->getMorphClass();
+        $projects = Project::query()->visibleTo($user)->select('id', 'slug');
         $conversationIds = DB::table('agent_conversations')->where('participant_type', $morphClass)->where('participant_id', $user->id)->pluck('id');
         $loginIdentifiers = array_map(mb_strtolower(...), array_filter([$user->email, $user->username], is_string(...)));
 
@@ -147,7 +149,7 @@ class PersonalDataExportService
                     'created_at' => $this->instant($passkey->created_at),
                     'last_used_at' => $this->instant($passkey->last_used_at),
                 ])->all()),
-            'user_project_pins' => $this->store(self::PROVIDED, DB::table('user_project_pins')->join('projects', 'projects.id', '=', 'user_project_pins.project_id')
+            'user_project_pins' => $this->store(self::PROVIDED, DB::table('user_project_pins')->useWritePdo()->joinSub($projects, 'projects', 'projects.id', '=', 'user_project_pins.project_id')
                 ->where('user_project_pins.user_id', $user->id)->orderBy('user_project_pins.position')
                 ->get(['projects.slug', 'user_project_pins.position', 'user_project_pins.created_at'])
                 ->map(fn (object $pin): array => ['project' => $pin->slug, 'position' => (int) $pin->position, 'created_at' => $this->instant($pin->created_at)])->all()),
@@ -167,32 +169,33 @@ class PersonalDataExportService
                     'content' => $message->content,
                     'created_at' => $this->instant($message->created_at),
                 ])->all()),
-            'notifications' => $this->store(self::OBSERVED, DB::table('notifications')->where('notifiable_type', $morphClass)->where('notifiable_id', $user->id)->orderBy('created_at')->get()
+            'notifications' => $this->store(self::OBSERVED, app(UserNotificationsService::class)->visibleTo($user)->get()
                 ->map(fn (object $notification): array => [
                     'type' => class_basename($notification->type),
-                    'data' => $notification->data,
+                    'data' => (string) $notification->getRawOriginal('data'),
                     'read_at' => $this->instant($notification->read_at),
                     'created_at' => $this->instant($notification->created_at),
                 ])->all()),
             // Alerts that name the person (an assignee), found by public id as the erasure does.
-            'alert_logs' => $this->store(self::OBSERVED, DB::table('alert_logs')->join('projects', 'projects.id', '=', 'alert_logs.project_id')
+            'alert_logs' => $this->store(self::OBSERVED, DB::table('alert_logs')->useWritePdo()->joinSub($projects, 'projects', 'projects.id', '=', 'alert_logs.project_id')
                 ->where('alert_logs.subject_public_id', $user->public_id)->orderBy('alert_logs.created_at')
                 ->get(['projects.slug', 'alert_logs.event', 'alert_logs.summary', 'alert_logs.created_at'])
                 ->map(fn (object $alert): array => ['project' => $alert->slug, 'event' => $alert->event, 'summary' => $alert->summary, 'created_at' => $this->instant($alert->created_at)])->all()),
             // Records the person acted on: references, never the project's data.
             'findings' => $this->store(self::OBSERVED, [
-                ...$this->references('findings', 'assigned_user_id', $user->id, 'assigned', 'updated_at'),
-                ...$this->references('findings', 'dismissed_by_user_id', $user->id, 'dismissed', 'dismissed_at', ['dismissed_reason']),
+                ...$this->references('findings', 'assigned_user_id', $user, 'assigned', 'updated_at'),
+                ...$this->references('findings', 'dismissed_by_user_id', $user, 'dismissed', 'dismissed_at', ['dismissed_reason']),
             ]),
-            'finding_events' => $this->store(self::OBSERVED, DB::table('finding_events')->where('user_id', $user->id)->orderBy('occurred_at')->get()
+            'finding_events' => $this->store(self::OBSERVED, DB::table('finding_events')->useWritePdo()->where('user_id', $user->id)
+                ->whereIn('finding_id', DB::table('findings')->whereIn('project_id', (clone $projects)->select('id'))->select('id'))->orderBy('occurred_at')->get()
                 ->map(fn (object $event): array => [
                     'finding_id' => (int) $event->finding_id,
                     'event' => $event->event,
                     'reason' => $event->reason,
                     'occurred_at' => $this->instant($event->occurred_at),
                 ])->all()),
-            'exception_groups' => $this->store(self::OBSERVED, $this->references('exception_groups', 'assigned_user_id', $user->id, 'assigned', 'updated_at')),
-            'alert_mutes' => $this->store(self::OBSERVED, $this->references('alert_mutes', 'user_id', $user->id, 'created', 'created_at')),
+            'exception_groups' => $this->store(self::OBSERVED, $this->references('exception_groups', 'assigned_user_id', $user, 'assigned', 'updated_at')),
+            'alert_mutes' => $this->store(self::OBSERVED, $this->references('alert_mutes', 'user_id', $user, 'created', 'created_at')),
             // Failed sign-ins under the person's email or username: anonymous rows whose typed
             // identifier is the only link, so only when and that it failed.
             'activity_log' => $this->store(self::OBSERVED, DB::table('activity_log')->where('event', 'failed')->whereNull('causer_id')->orderBy('created_at')->get(['properties', 'created_at'])
@@ -256,10 +259,12 @@ class PersonalDataExportService
      * @param  list<string>  $ownColumns  free text the person wrote on the record
      * @return list<ExportRow>
      */
-    private function references(string $table, string $userColumn, int $userId, string $action, string $atColumn, array $ownColumns = []): array
+    private function references(string $table, string $userColumn, User $user, string $action, string $atColumn, array $ownColumns = []): array
     {
-        return array_values(DB::table($table)->join('projects', 'projects.id', '=', $table.'.project_id')
-            ->where($table.'.'.$userColumn, $userId)->orderBy($table.'.id')
+        $projects = Project::query()->visibleTo($user)->select('id', 'slug');
+
+        return array_values(DB::table($table)->useWritePdo()->joinSub($projects, 'projects', 'projects.id', '=', $table.'.project_id')
+            ->where($table.'.'.$userColumn, $user->id)->orderBy($table.'.id')
             ->get([$table.'.id', 'projects.slug', $table.'.'.$atColumn.' as at', ...array_map(fn (string $column): string => $table.'.'.$column, $ownColumns)])
             ->map(fn (object $record): array => [
                 'type' => $table,

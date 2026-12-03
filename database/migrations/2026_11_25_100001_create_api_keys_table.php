@@ -43,11 +43,11 @@ return new class extends Migration
             $table->string('name');
             $table->text('description')->nullable();
             $caseExact($table->string('key_prefix', 32))->unique();
-            $caseExact($table->string('key_hash', 64))->unique();
+            $caseExact($table->string('key_hash', 96))->unique();
             $table->unsignedSmallInteger('token_version')->default(1);
             $table->string('hash_algorithm', 16)->default('sha256');
             $caseExact($table->string('previous_key_prefix', 32))->nullable()->index();
-            $caseExact($table->string('previous_key_hash', 64))->nullable();
+            $caseExact($table->string('previous_key_hash', 96))->nullable();
             $table->dateTime('previous_key_valid_until')->nullable();
             $table->string('credential_kind', 16)->default('api_key');
             $table->uuid('oauth_client_id')->nullable()->index();
@@ -55,6 +55,10 @@ return new class extends Migration
             $table->foreignId('owner_id')->constrained('users')->restrictOnDelete();
             // The owning principal outlives its user; removing it must never erase the key or its audit trail.
             $table->foreignUuid('owner_principal_id')->constrained('principals')->restrictOnDelete();
+            $table->foreignUuid('organisation_id')->nullable()->index()->constrained('organisations')->restrictOnDelete();
+            $table->foreignUuid('ceiling_principal_id')->nullable()->index()->constrained('principals')->restrictOnDelete();
+            $table->foreignUuid('actor_principal_id')->nullable()->index()->constrained('principals')->restrictOnDelete();
+            $table->unsignedInteger('ceiling_version')->default(1);
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->json('scopes');
             $table->json('ip_allowlist')->nullable();

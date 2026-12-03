@@ -10,6 +10,7 @@ use App\Actions\SaveUserGroupAction;
 use App\Actions\UpdateUserAction;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\EffectivePermissionResolverService;
@@ -18,7 +19,6 @@ use Database\Seeders\PermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 use Qiick\Access\ExclusiveSuperAdminException;
-use Spatie\Permission\Models\Role;
 
 /*
  * Every role and group write goes through qiick/laravel-access ExclusiveSuperAdmin::write()
@@ -28,11 +28,11 @@ use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
-    User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 });
 
 it('refuses an admin who creates a super-admin and leaves no user behind', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
 
     expect(fn () => app(CreateUserAction::class)->execute($admin, 'New', null, 'new@example.test', null, 'secret-password-123', [RoleEnum::SuperAdmin->value]))
         ->toThrow(ExclusiveSuperAdminException::class);
@@ -41,8 +41,8 @@ it('refuses an admin who creates a super-admin and leaves no user behind', funct
 });
 
 it('refuses an admin who promotes a user and keeps the user unchanged', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
-    $target = User::factory()->create(['first_name' => 'Before'])->assignRole(RoleEnum::Reader->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $target = assignTestRole(User::factory()->create(['first_name' => 'Before']), RoleEnum::Reader->value);
 
     expect(fn () => app(UpdateUserAction::class)->execute($admin, $target, 'After', $target->last_name, $target->email, $target->username, null, [RoleEnum::SuperAdmin->value], true))
         ->toThrow(ExclusiveSuperAdminException::class);
@@ -54,7 +54,7 @@ it('refuses an admin who promotes a user and keeps the user unchanged', function
 
 it('refuses a group that gives a member super-admin next to a direct role', function () {
     $superAdmin = User::query()->sole();
-    $member = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $member = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
 
     expect(fn () => app(SaveUserGroupAction::class)->execute($superAdmin, new UserGroup, 'mixed', null, [RoleEnum::SuperAdmin->value], [$member->id]))
         ->toThrow(ExclusiveSuperAdminException::class);
@@ -63,11 +63,11 @@ it('refuses a group that gives a member super-admin next to a direct role', func
 });
 
 it('refuses an admin who deletes the group that withheld a member\'s super-admin bypass', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
-    $mixedHolder = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $mixedHolder = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $group = UserGroup::query()->create(['name' => 'readers']);
-    $group->roles()->sync(Role::query()->where('name', RoleEnum::Reader->value)->pluck('id'));
-    $group->users()->sync([$mixedHolder->id]);
+    mutateTestGroupAssignment($group->roles(), 'sync', Role::query()->where('name', RoleEnum::Reader->value)->pluck('id'));
+    mutateTestGroupAssignment($group->users(), 'sync', [$mixedHolder->id]);
 
     expect(fn () => app(DeleteUserGroupAction::class)->execute($admin, $group))
         ->toThrow(ExclusiveSuperAdminException::class);
@@ -87,7 +87,7 @@ it('lets a trusted system write and a super-admin actor create a super-admin', f
 
 it('answers a refused role write over HTTP as a form error on roles', function () {
     $superAdmin = User::query()->sole();
-    $member = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $member = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
 
     // Past the form's own check: the group roles are valid alone, the member's direct role is not.
     $this->mock(SaveUserGroupAction::class)
@@ -104,9 +104,9 @@ it('refuses an admin who deletes the role that withheld a member\'s super-admin 
     // An operator who may delete roles but holds no authority over super-admins.
     Role::query()->create(['name' => 'role-managers', 'guard_name' => 'web'])
         ->givePermissionTo(PermissionEnum::CanShowRoles->value, PermissionEnum::CanDeleteRoles->value);
-    $operator = User::factory()->create()->assignRole('role-managers');
+    $operator = assignTestRole(User::factory()->create(), 'role-managers');
     $customRole = Role::query()->create(['name' => 'auditors', 'guard_name' => 'web']);
-    $mixedHolder = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value, 'auditors');
+    $mixedHolder = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value, 'auditors');
 
     $this->actingAs($operator)
         ->from(route('roles.index'))
@@ -120,7 +120,7 @@ it('refuses an admin who deletes the role that withheld a member\'s super-admin 
 it('lets a super-admin delete that role', function () {
     $superAdmin = User::query()->sole();
     $customRole = Role::query()->create(['name' => 'auditors', 'guard_name' => 'web']);
-    User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value, 'auditors');
+    assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value, 'auditors');
 
     app(DeleteRoleAction::class)->execute($superAdmin, $customRole);
 
@@ -129,7 +129,7 @@ it('lets a super-admin delete that role', function () {
 
 it('never counts a mixed holder as the remaining super-admin', function () {
     $lastEffective = User::query()->sole();
-    User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value, RoleEnum::Reader->value);
+    assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value, RoleEnum::Reader->value);
 
     expect(fn () => app(UpdateUserAction::class)->execute(null, $lastEffective, $lastEffective->first_name, $lastEffective->last_name, $lastEffective->email, $lastEffective->username, null, [RoleEnum::Reader->value], true))
         ->toThrow(ValidationException::class);
@@ -138,7 +138,7 @@ it('never counts a mixed holder as the remaining super-admin', function () {
 });
 
 it('withholds the super-admin ceiling and break-glass from a mixed holder with a key', function () {
-    $mixedHolder = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value, RoleEnum::Reader->value);
+    $mixedHolder = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value, RoleEnum::Reader->value);
     $superAdmin = User::query()->where('id', '!=', $mixedHolder->id)->sole();
     $permissions = app(EffectivePermissionResolverService::class);
 
@@ -148,9 +148,9 @@ it('withholds the super-admin ceiling and break-glass from a mixed holder with a
 });
 
 it('checks the actor\'s policy again on the locked target, not only in the request', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     // The request saw a reader; by the time the action holds the lock the target is a super-admin.
-    $target = User::factory()->create(['first_name' => 'Before'])->assignRole(RoleEnum::SuperAdmin->value);
+    $target = assignTestRole(User::factory()->create(['first_name' => 'Before']), RoleEnum::SuperAdmin->value);
 
     expect(fn () => app(UpdateUserAction::class)->execute($admin, $target, 'After', $target->last_name, $target->email, $target->username, null, [RoleEnum::Reader->value], true))
         ->toThrow(AuthorizationException::class)

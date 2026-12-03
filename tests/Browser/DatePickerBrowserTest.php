@@ -18,7 +18,7 @@ beforeEach(function (): void {
 });
 
 it('adds a one-off maintenance window typed in the date picker', function () {
-    $this->actingAs(User::factory()->create(['locale' => 'en'])->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(['locale' => 'en']), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
 
     visit(route('projects.view', [$project->slug, 'alerts'], false))
@@ -40,7 +40,7 @@ it('adds a one-off maintenance window typed in the date picker', function () {
 });
 
 it('filters the activity log by date and clears the filter again', function () {
-    $this->actingAs(User::factory()->create(['locale' => 'en'])->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(['locale' => 'en']), RoleEnum::SuperAdmin->value));
 
     // The date is a range field of the filter bar: today twice picks a one-day range.
     $today = now()->toDateString();

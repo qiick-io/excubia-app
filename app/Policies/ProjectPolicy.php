@@ -8,6 +8,7 @@ use App\Enums\PermissionEnum;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\EffectivePermissionResolverService;
+use App\Services\ProjectPerimeterService;
 
 /**
  * Projects are listed with `can-show-projects` and created, edited, deleted and given push tokens
@@ -19,7 +20,10 @@ use App\Services\EffectivePermissionResolverService;
  */
 class ProjectPolicy
 {
-    public function __construct(private EffectivePermissionResolverService $permissions) {}
+    public function __construct(
+        private EffectivePermissionResolverService $permissions,
+        private ProjectPerimeterService $perimeter,
+    ) {}
 
     public function viewAny(User $actor): bool
     {
@@ -39,14 +43,13 @@ class ProjectPolicy
 
     public function update(User $actor, Project $project): bool
     {
-        return $this->permissions->hasPermission($actor, PermissionEnum::CanEditProjects->value) && $this->view($actor, $project);
+        return $this->canAct($actor, $project, PermissionEnum::CanEditProjects, 'update');
     }
 
     public function delete(User $actor, Project $project): bool
     {
         return ! $project->is_system
-            && $this->permissions->hasPermission($actor, PermissionEnum::CanDeleteProjects->value)
-            && $this->view($actor, $project);
+            && $this->canAct($actor, $project, PermissionEnum::CanDeleteProjects, 'delete');
     }
 
     public function manageToken(User $actor, Project $project): bool
@@ -64,7 +67,7 @@ class ProjectPolicy
      */
     public function manageExceptions(User $actor, Project $project): bool
     {
-        return $this->permissions->hasPermission($actor, PermissionEnum::CanManageExceptions->value) && $this->view($actor, $project);
+        return $this->canAct($actor, $project, PermissionEnum::CanManageExceptions, 'manage-exceptions');
     }
 
     /**
@@ -72,7 +75,7 @@ class ProjectPolicy
      */
     public function manageFindings(User $actor, Project $project): bool
     {
-        return $this->permissions->hasPermission($actor, PermissionEnum::CanDismissFindings->value) && $this->view($actor, $project);
+        return $this->canAct($actor, $project, PermissionEnum::CanDismissFindings, 'manage-findings');
     }
 
     /**
@@ -80,13 +83,19 @@ class ProjectPolicy
      */
     public function manageAlerts(User $actor, Project $project): bool
     {
-        return $this->permissions->hasPermission($actor, PermissionEnum::CanManageAlerts->value) && $this->view($actor, $project);
+        return $this->canAct($actor, $project, PermissionEnum::CanManageAlerts, 'manage-alerts');
     }
 
     public function refreshReport(User $actor, Project $project): bool
     {
         return $project->is_system
-            && $this->permissions->hasPermission($actor, PermissionEnum::CanRunChecks->value)
-            && $this->view($actor, $project);
+            && $this->canAct($actor, $project, PermissionEnum::CanRunChecks, 'refresh');
+    }
+
+    private function canAct(User $actor, Project $project, PermissionEnum $permission, string $action): bool
+    {
+        return $this->viewAny($actor)
+            && $this->permissions->hasPermission($actor, $permission->value)
+            && $this->perimeter->canAccessProject($actor, $project, $action);
     }
 }

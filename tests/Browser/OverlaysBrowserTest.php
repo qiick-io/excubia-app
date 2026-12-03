@@ -16,7 +16,7 @@ beforeEach(function (): void {
 
 it('closes the assistant panel with a visible button on a phone and keeps focus on the page', function () {
     config(['excubia.ai_enabled' => true]);
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     $page = visit(route('dashboard', absolute: false))->resize(390, 844);
     // Nothing focused when the shortcut opens it: focus must land on the page, not <body>.

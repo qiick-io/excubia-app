@@ -20,7 +20,7 @@ beforeEach(function (): void {
 });
 
 it('shows the initials or the logo of a project everywhere it is named', function (string $scheme) {
-    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $billing = Project::factory()->create(['name' => 'Billing API', 'slug' => 'billing-api']);
     $shop = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
     app(SaveProjectLogoAction::class)->execute($shop, UploadedFile::fake()->image('logo.png', 64, 32));

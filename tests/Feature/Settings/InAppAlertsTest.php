@@ -34,7 +34,7 @@ beforeEach(function () {
 
 function inAppUser(RoleEnum $role = RoleEnum::Reader, array $attributes = []): User
 {
-    return User::factory()->create($attributes)->assignRole($role->value);
+    return assignTestRole(User::factory()->create($attributes), $role->value);
 }
 
 /**

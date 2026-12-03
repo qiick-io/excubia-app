@@ -20,6 +20,8 @@ use Qiick\Outbound\Ssrf\RemoteUrlGuard;
 use Qiick\Outbound\Testing\FakeOutboundHttpFactory;
 use Tests\TestCase;
 
+require_once __DIR__.'/Support/AccessFixtures.php';
+
 /*
 |--------------------------------------------------------------------------
 | Test Case

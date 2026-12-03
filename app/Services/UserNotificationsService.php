@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\AlertEventEnum;
+use App\Models\Project;
 use App\Models\User;
+use App\Notifications\AlertNotification;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Notifications\DatabaseNotification;
 
 /**
@@ -21,7 +25,7 @@ class UserNotificationsService
      */
     public function page(User $user): array
     {
-        $paginator = $user->notifications()->paginate(self::PER_PAGE);
+        $paginator = $this->visibleTo($user)->paginate(self::PER_PAGE);
 
         return [
             'data' => array_values($paginator->getCollection()->map(fn (DatabaseNotification $notification): array => [
@@ -40,6 +44,28 @@ class UserNotificationsService
 
     public function unreadCount(User $user): int
     {
-        return $user->unreadNotifications()->count();
+        return $this->visibleTo($user)->whereNull('read_at')->count();
+    }
+
+    /** @return MorphMany<DatabaseNotification, User> */
+    public function visibleTo(User $user): MorphMany
+    {
+        $projects = Project::query()->visibleTo($user);
+        // PostgreSQL compares JSON scalars as text, while the registered identity is UUID.
+        $identity = match ($projects->getModel()->getConnection()->getDriverName()) {
+            'mysql', 'mariadb' => 'CAST(public_id AS CHAR)',
+            default => 'CAST(public_id AS TEXT)',
+        };
+        $organisationId = $user->organisation_id;
+        $notifications = $user->notifications();
+        $notifications->useWritePdo()->where(fn ($visible) => $visible
+            ->where('type', '!=', AlertNotification::class)
+            ->orWhereNull('data->project')
+            ->orWhereIn('data->project_public_id', $projects->selectRaw($identity))
+            ->when($organisationId !== null, fn ($visible) => $visible->orWhere(fn ($deleted) => $deleted
+                ->where('data->event', AlertEventEnum::ProjectDeleted->value)
+                ->where('data->deletion_organisation_id', $organisationId))));
+
+        return $notifications;
     }
 }

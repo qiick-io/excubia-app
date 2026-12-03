@@ -18,7 +18,7 @@ beforeEach(function (): void {
 });
 
 it('pins a project from its header and lists troubled ones under Projects', function (string $scheme) {
-    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->actingAs($admin);
     $troubled = seededA11yProject();
     $billing = Project::factory()->create(['name' => 'Billing API', 'slug' => 'billing-api']);

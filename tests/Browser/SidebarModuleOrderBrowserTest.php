@@ -8,7 +8,7 @@ use Database\Seeders\PermissionSeeder;
 
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 });
 
 it('reorders and saves sidebar modules using single clicks', function (string $scheme): void {

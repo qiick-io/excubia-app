@@ -6,8 +6,8 @@ namespace App\Http\Middleware;
 
 use App\Actions\RecordIngestRejectionAction;
 use App\Enums\AlertEventEnum;
-use App\Models\Project;
 use App\Services\AlertDispatcherService;
+use App\Services\ProjectPerimeterService;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -65,10 +65,10 @@ class RecordIngestRejectionMiddleware
             return;
         }
 
-        $token = $request->bearerToken();
+        $perimeter = app(ProjectPerimeterService::class);
         $project = $isDisabled
-            ? ($token === null ? null : Project::query()->where('push_token_hash', hash('sha256', $token))->first())
-            : Project::query()->where('is_system', true)->first();
+            ? $perimeter->ingestProject($request->bearerToken())
+            : $perimeter->scheduledProjects()->where('is_system', true)->first();
 
         if ($project === null) {
             return;

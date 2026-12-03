@@ -32,7 +32,7 @@ class ActivityLogController extends Controller
                 ->paginate($request->perPage())
                 ->withQueryString()),
             // Labels for the selected users of the user filter; the picker searches the rest.
-            'users' => User::query()
+            'users' => User::query()->visibleTo($viewer)
                 ->whereIn('id', $filters['user_ids'])
                 ->orderBy('first_name')
                 ->orderBy('last_name')

@@ -412,6 +412,30 @@ database: re-enter SSO, Slack, Telegram and the alert webhook after the reset (n
 from the old `settings` shape). Once on the package schema, `settings:export` / `settings:import`
 cover later backups.
 
+### Resource grants and users cutover
+
+The users standard and Access perimeter share one pre-release database replacement. The
+new schema provisions the default organisation, Spatie's team assignments and the reviewed
+resource grants together. User membership is stored on the principal, leaving the users
+table on the fleet shape. The human super-admin role stays global. Its group assignments
+belong to instance groups, which require super-admin authority to enumerate or manage.
+
+The Access registry covers project reads and operations, the MCP endpoint, project pushes
+and scheduled work. Project queries compose the package's live SQL relation before search
+ranking, paging, exports, notification delivery and aggregate reads. User-group access to
+a project group is a group grant. The group-to-project relation resolves the current
+memberships in the grant's organisation.
+
+A personal API key has a delegated actor and an approved owner-equivalent ceiling.
+Project push credentials have separate ingest actors and ceilings limited to one project.
+Reactivating an offboarded user restores the member principal. Their old credential
+bindings stay retired, so the owner issues new keys.
+
+Use the fresh-database procedure below and the cutover checklist in the adoption PR.
+Keep the previous database and the previous deploy together for rollback. Recreate
+accounts, role and group assignments, projects and integration secrets through the
+new application. Existing API keys and push tokens need to be reissued.
+
 ### Group A reset checklist
 
 For the maintainer, after the group's last merge is deployed:

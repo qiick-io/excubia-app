@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use Database\Seeders\PermissionSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
-use Spatie\Permission\Models\Role;
 
 /*
  * #151: you can only grant what you hold. These cover the user, group and role endpoints for
@@ -28,7 +28,7 @@ function escalationActor(string $roleName, array $permissions): User
 {
     Role::create(['name' => $roleName])->givePermissionTo(array_map(fn (PermissionEnum $permission): string => $permission->value, $permissions));
 
-    return User::factory()->create()->assignRole($roleName);
+    return assignTestRole(User::factory()->create(), $roleName);
 }
 
 function userManager(): User
@@ -66,7 +66,7 @@ it('stops a can-edit-users holder from giving themselves the admin role', functi
 });
 
 it('stops anyone but a super-admin from changing their own roles, even to a role they hold', function () {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
 
     $this->actingAs($admin)
         ->put(route('users.update', $admin), escalationUserPayload($admin, [RoleEnum::Admin->value, RoleEnum::Reader->value]))
@@ -75,9 +75,9 @@ it('stops anyone but a super-admin from changing their own roles, even to a role
         ->put(route('users.update', $admin), escalationUserPayload($admin, [RoleEnum::Admin->value]))
         ->assertSessionHasNoErrors();
 
-    $superAdmin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $superAdmin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     // Another super-admin remains, so this one may step down.
-    User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 
     $this->actingAs($superAdmin)
         ->put(route('users.update', $superAdmin), escalationUserPayload($superAdmin, [RoleEnum::Admin->value, RoleEnum::Reader->value]))
@@ -91,7 +91,7 @@ it('lets a can-edit-users holder grant only roles whose permissions they hold', 
     $manager = userManager();
     Role::create(['name' => 'viewer'])->givePermissionTo(PermissionEnum::CanShowProjects->value);
     Role::create(['name' => 'operator'])->givePermissionTo([PermissionEnum::CanShowProjects->value, PermissionEnum::CanRunChecks->value]);
-    $target = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $target = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
 
     $this->actingAs($manager)->get(route('users.index'))
         ->assertInertia(fn (Assert $page) => $page
@@ -116,10 +116,10 @@ it('lets a can-edit-users holder grant only roles whose permissions they hold', 
 
 it('keeps users above the actor out of reach, so nobody strips or takes over a stronger account', function () {
     $manager = userManager();
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $groupAdmin = User::factory()->create();
-    UserGroup::query()->create(['name' => 'admins'])->roles()->sync([Role::findByName(RoleEnum::Admin->value)->id]);
-    UserGroup::query()->where('name', 'admins')->sole()->users()->sync([$groupAdmin->id]);
+    mutateTestGroupAssignment(UserGroup::query()->create(['name' => 'admins'])->roles(), 'sync', [Role::findByName(RoleEnum::Admin->value)->id]);
+    mutateTestGroupAssignment(UserGroup::query()->where('name', 'admins')->sole()->users(), 'sync', [$groupAdmin->id]);
 
     foreach ([$admin, $groupAdmin] as $target) {
         $this->actingAs($manager)
@@ -143,7 +143,7 @@ it('stops a can-edit-groups holder from escalating through a group', function ()
     $manager = groupManager();
     $other = User::factory()->create();
     $admins = UserGroup::query()->create(['name' => 'admins']);
-    $admins->roles()->sync([Role::findByName(RoleEnum::Admin->value)->id]);
+    mutateTestGroupAssignment($admins->roles(), 'sync', [Role::findByName(RoleEnum::Admin->value)->id]);
 
     // A role they do not hold, for themselves or anybody else.
     foreach ([[$manager->id], [$other->id]] as $users) {
@@ -203,9 +203,9 @@ it('lets a can-edit-groups holder grant roles they hold to others, but not chang
 });
 
 it('lets a group member who is super-admin change their own group', function () {
-    $superAdmin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $superAdmin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $team = UserGroup::query()->create(['name' => 'team']);
-    $team->users()->sync([$superAdmin->id]);
+    mutateTestGroupAssignment($team->users(), 'sync', [$superAdmin->id]);
 
     // Super-admin stands alone across direct and group roles (#474), so the change that stays
     // allowed for a super-admin member is one that keeps it alone.

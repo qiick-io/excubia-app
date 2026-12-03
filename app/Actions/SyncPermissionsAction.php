@@ -6,8 +6,8 @@ namespace App\Actions;
 
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Models\Role;
 use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
@@ -19,6 +19,8 @@ use Spatie\Permission\PermissionRegistrar;
  */
 class SyncPermissionsAction
 {
+    public function __construct(private readonly ProvisionOrganisationAccessAction $access) {}
+
     public function execute(): void
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -28,9 +30,18 @@ class SyncPermissionsAction
         }
 
         foreach (RoleEnum::cases() as $roleEnum) {
-            Role::findOrCreate($roleEnum->value)->syncPermissions(
+            $role = Role::query()->firstOrCreate([
+                'name' => $roleEnum->value,
+                'guard_name' => 'web',
+                'organisation_id' => $roleEnum === RoleEnum::SuperAdmin ? null : getPermissionsTeamId(),
+            ]);
+            $role->syncPermissions(
                 array_map(fn (PermissionEnum $permission): string => $permission->value, $roleEnum->defaultPermissions()),
             );
+
+            if ($roleEnum === RoleEnum::Admin) {
+                $this->access->grantAdminRole((string) getPermissionsTeamId(), $role);
+            }
         }
     }
 }

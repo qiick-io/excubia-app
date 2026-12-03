@@ -46,7 +46,7 @@ function historyStateHidesSecret(string $plainSecret): string
 
 it('creates a key, shows it once, rotates and revokes it', function (string $scheme) {
     // A super-admin alone can create keys (decision 2026-11-26).
-    $user = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $user = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->actingAs($user);
 
     $page = visitA11y(route('api-keys.index', absolute: false), $scheme)
@@ -119,7 +119,7 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
 })->with(['light', 'dark']);
 
 it('explains why an account without can-use-ai cannot create a key', function (string $scheme) {
-    $user = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $user = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $this->actingAs($user);
 
     visitA11y(route('api-keys.index', absolute: false), $scheme)
@@ -133,7 +133,7 @@ it('explains why an account without can-use-ai cannot create a key', function (s
 })->with(['light', 'dark']);
 
 it('does not reopen the secret dialog when navigating Back after acknowledge', function () {
-    $user = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $user = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $this->actingAs($user);
 
     $page = visit(route('api-keys.index', absolute: false))
@@ -165,7 +165,7 @@ it('does not reopen the secret dialog when navigating Back after acknowledge', f
 });
 
 it('returns focus to the create button when the create dialog closes', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     $page = visit(route('api-keys.index', absolute: false));
     $page->script("() => document.querySelector('[data-test=\"api-key-create-open\"]').focus()");

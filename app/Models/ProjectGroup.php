@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
@@ -16,6 +17,8 @@ use Qiick\Audit\Concerns\LogsActivityTrait;
  * Linked to user groups, it grants their members access to its projects (#253).
  *
  * @property int $id
+ * @property string $public_id
+ * @property string $organisation_id
  * @property string $name
  * @property string|null $description
  * @property Carbon|null $created_at
@@ -24,7 +27,15 @@ use Qiick\Audit\Concerns\LogsActivityTrait;
 #[Fillable(['name', 'description'])]
 class ProjectGroup extends Model
 {
-    use LogsActivityTrait;
+    use HasUuids, LogsActivityTrait;
+
+    protected $attributes = ['organisation_id' => Organisation::DEFAULT_ID];
+
+    /** @return list<string> */
+    public function uniqueIds(): array
+    {
+        return ['public_id'];
+    }
 
     /**
      * @return BelongsToMany<Project, $this>
@@ -34,13 +45,9 @@ class ProjectGroup extends Model
         return $this->belongsToMany(Project::class, 'project_group_project')->withTimestamps();
     }
 
-    /**
-     * User groups whose members see this group's projects (#253).
-     *
-     * @return BelongsToMany<UserGroup, $this>
-     */
-    public function userGroups(): BelongsToMany
+    public function resolveRouteBinding($value, $field = null): ?Model
     {
-        return $this->belongsToMany(UserGroup::class, 'user_group_project_group')->withTimestamps();
+        return self::query()->where('organisation_id', getPermissionsTeamId())
+            ->where($field ?? $this->getRouteKeyName(), $value)->first();
     }
 }

@@ -22,7 +22,7 @@ beforeEach(function (): void {
 });
 
 it('exposes list semantics only for populated notifications in every theme', function (string $mode) {
-    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->actingAs($admin);
     $path = route('dashboard', absolute: false);
 
@@ -45,7 +45,7 @@ it('exposes list semantics only for populated notifications in every theme', fun
 })->with(['light', 'dark', 'high-contrast']);
 
 it('opens the bell, follows a notification to the finding and marks it read', function (string $scheme) {
-    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->actingAs($admin);
     $project = Project::factory()->create(['name' => 'Billing API', 'slug' => 'billing-api']);
     // The queue runs synchronously in tests: the notification is stored at once.
@@ -85,7 +85,7 @@ it('opens the bell, follows a notification to the finding and marks it read', fu
 })->with(['light', 'dark']);
 
 it('keeps the bell in the sidebar footer above the user menu, also in the icon-only sidebar', function (string $scheme) {
-    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->actingAs($admin);
     $project = Project::factory()->create(['name' => 'Billing API', 'slug' => 'billing-api']);
     app(AlertDispatcherService::class)->dispatch(AlertEventEnum::FindingNew, $project, 'laravel/framework: CVE-2026-0001', [

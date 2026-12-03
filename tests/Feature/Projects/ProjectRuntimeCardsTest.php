@@ -23,7 +23,7 @@ beforeEach(function () {
     $this->seed(PermissionSeeder::class);
     Date::setTestNow('2026-11-05 12:30:00');
     $this->project = Project::factory()->create();
-    $this->viewer = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $this->viewer = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
 });
 
 /**

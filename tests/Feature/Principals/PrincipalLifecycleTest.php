@@ -34,7 +34,7 @@ test('creating a user creates a user principal', function (): void {
     $principal = Principal::query()->where('user_id', $user->getKey())->sole();
 
     expect($principal->type)->toBe('user')
-        ->and($principal->organisation_id)->toBeNull()
+        ->and($principal->organisation_id)->toBe($user->organisation_id)
         ->and($principal->name)->toBe('Ada Lovelace')
         ->and($principal->deactivated_at)->toBeNull()
         ->and($user->principal?->is($principal))->toBeTrue();
@@ -57,7 +57,7 @@ test('creating an api key writes owner_principal_id from the owner user', functi
 });
 
 test('deleting a user revokes its api keys and deactivates its principal without erasing them', function (): void {
-    User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $owner = User::factory()->create();
     $principal = $owner->principal()->firstOrFail();
 
@@ -80,8 +80,8 @@ test('deleting a user revokes its api keys and deactivates its principal without
 });
 
 test('deactivating a user stamps the principal deactivated_at', function (): void {
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
-    $target = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $target = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $principal = $target->principal()->firstOrFail();
 
     expect($principal->deactivated_at)->toBeNull();
@@ -117,7 +117,7 @@ test('deactivating a user stamps the principal deactivated_at', function (): voi
 });
 
 test('deleting a user whose principal was already deactivated leaves an erased tombstone', function (): void {
-    User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $owner = User::factory()->create();
     $principal = $owner->principal()->firstOrFail();
     app(PrincipalDirectory::class)->deactivate($principal, DeactivationReasonEnum::Admin);

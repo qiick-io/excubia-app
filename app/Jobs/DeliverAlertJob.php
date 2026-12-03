@@ -6,9 +6,11 @@ namespace App\Jobs;
 
 use App\Actions\RecordAlertDeliveryAction;
 use App\Mail\AlertMail;
+use App\Models\Project;
 use App\Models\User;
 use App\Notifications\AlertNotification;
 use App\Services\AlertWebhookService;
+use App\Services\ProjectPerimeterService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -62,6 +64,8 @@ class DeliverAlertJob implements ShouldQueue
      * @param  array<string, mixed>  $payload  see AlertDispatcherService
      * @param  list<array{id: string, event: string, severity: string, summary: string}>  $alerts  every alert of a grouped message, worst first; empty for one alert
      * @param  array<string, string>  $subjects  the people the texts name (an assignee): public id => the name as written
+     * @param  list<string>  $projectPublicIds  every project referenced by the message
+     * @param  string|null  $deletionOrganisationId  boundary of a standalone deletion authorized at dispatch
      */
     public function __construct(
         public readonly string $channel,
@@ -69,6 +73,8 @@ class DeliverAlertJob implements ShouldQueue
         public string $text = '',
         public array $alerts = [],
         public readonly array $subjects = [],
+        public readonly array $projectPublicIds = [],
+        public readonly ?string $deletionOrganisationId = null,
     ) {}
 
     /**
@@ -210,7 +216,7 @@ class DeliverAlertJob implements ShouldQueue
     {
         $user = User::query()->whereKey($userId)->where('is_active', true)->first();
 
-        if ($user === null) {
+        if ($user === null || ! $this->canReceive($user)) {
             $this->record($settings, false, 'Refused: the user is gone or disabled.');
 
             return;
@@ -228,14 +234,30 @@ class DeliverAlertJob implements ShouldQueue
     {
         $user = User::query()->whereKey($userId)->where('is_active', true)->first();
 
-        if ($user === null) {
+        if ($user === null || ! $this->canReceive($user)) {
             $this->record($settings, false, 'Refused: the user is gone or disabled.');
 
             return;
         }
 
-        $user->notifyNow(new AlertNotification($this->payload, $this->text, $this->alerts));
+        $user->notifyNow(new AlertNotification($this->payload, $this->text, $this->alerts, $this->projectPublicIds, $this->deletionOrganisationId ?? null));
         $this->record($settings, true, 'stored');
+    }
+
+    private function canReceive(User $user): bool
+    {
+        $deletionOrganisationId = $this->deletionOrganisationId ?? null;
+
+        if ($deletionOrganisationId !== null) {
+            return $user->organisation_id === $deletionOrganisationId;
+        }
+
+        if ($this->projectPublicIds === []) {
+            return ($this->payload['project'] ?? null) === null;
+        }
+
+        return app(ProjectPerimeterService::class)->asRecipient($user, fn (): bool => $user->can('viewAny', Project::class)
+            && Project::query()->visibleTo($user)->whereIn('public_id', $this->projectPublicIds)->count() === count($this->projectPublicIds));
     }
 
     public function failed(Throwable $exception): void

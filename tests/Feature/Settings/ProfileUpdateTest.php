@@ -217,7 +217,7 @@ class ProfileUpdateTest extends TestCase
     public function test_refusing_to_delete_the_last_super_admin_keeps_the_session(): void
     {
         $this->seed(PermissionSeeder::class);
-        $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+        $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 
         $this->actingAs($admin)
             ->from(route('profile.edit'))

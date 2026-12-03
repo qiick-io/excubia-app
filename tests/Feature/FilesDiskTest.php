@@ -29,7 +29,7 @@ beforeEach(function () {
 
 function filesDiskAdmin(): User
 {
-    return User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    return assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 }
 
 function saveProjectLogoThroughForm(User $actor, Project $project, array $payload): TestResponse

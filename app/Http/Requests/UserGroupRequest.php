@@ -10,9 +10,11 @@ use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\EffectivePermissionResolverService;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
+use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\Rules\ExclusiveSuperAdminRoleRule;
 
 /**
@@ -42,17 +44,20 @@ class UserGroupRequest extends FormRequest
     {
         $group = $this->route('group');
         $actor = $this->user();
+        $boundary = $actor instanceof User ? $actor->organisation_id : null;
 
         return [
-            'name' => ['required', 'string', 'max:100', Rule::unique(UserGroup::class)->ignore($group instanceof UserGroup ? $group->id : null)],
+            'name' => ['required', 'string', 'max:100', Rule::unique(UserGroup::class)->where('organisation_id', getPermissionsTeamId())
+                ->withoutTrashed()->ignore($group instanceof UserGroup ? $group->id : null)],
             'description' => ['nullable', 'string', 'max:1000'],
             // Super-admin stands alone here too (#474, decision 2026-11-26).
             'roles' => ['array', new ExclusiveSuperAdminRoleRule],
             'roles.*' => ['string', 'distinct', Rule::in(StoreUserRequest::assignableRolesFor($actor instanceof User ? $actor : null))],
             'users' => ['array'],
-            'users.*' => ['integer', 'distinct', Rule::exists(User::class, 'id')],
+            'users.*' => ['integer', 'distinct', Rule::exists(User::class, 'id')
+                ->where(fn (QueryBuilder $users) => $users->whereIn('id', User::query()->inOrganisation($boundary)->select('id')))],
             'project_groups' => ['array'],
-            'project_groups.*' => ['integer', 'distinct', Rule::exists(ProjectGroup::class, 'id')],
+            'project_groups.*' => ['integer', 'distinct', Rule::exists(ProjectGroup::class, 'id')->where('organisation_id', $boundary)],
         ];
     }
 
@@ -82,7 +87,7 @@ class UserGroupRequest extends FormRequest
             foreach ($this->userIds() as $index => $userId) {
                 $member = User::query()->find($userId);
 
-                if ($member instanceof User && self::breaksExclusiveSuperAdmin([...$member->getRoleNames()->all(), ...self::groupRoleNamesOf($member, $group instanceof UserGroup ? $group : null), ...$this->roles()])) {
+                if ($member instanceof User && self::breaksExclusiveSuperAdmin([...self::directRoleNamesOf($member), ...self::groupRoleNamesOf($member, $group instanceof UserGroup ? $group : null), ...$this->roles()])) {
                     $validator->errors()->add("users.{$index}", __('This member would hold the super-admin role together with other roles.'));
                 }
             }
@@ -108,6 +113,25 @@ class UserGroupRequest extends FormRequest
         }];
     }
 
+    /** @return list<string> */
+    private static function directRoleNamesOf(User $member): array
+    {
+        $teams = app(TeamContextContract::class);
+        $previousTeam = $teams->currentId();
+
+        if ($previousTeam === $member->organisation_id) {
+            return array_values($member->roles()->pluck('name')->map(strval(...))->all());
+        }
+
+        $teams->switchTo($member->organisation_id);
+
+        try {
+            return array_values($member->roles()->pluck('name')->map(strval(...))->all());
+        } finally {
+            $teams->switchTo($previousTeam);
+        }
+    }
+
     /**
      * The role names a user holds through their live groups, except `$except` (the group being
      * saved, whose requested roles replace its stored ones).
@@ -117,10 +141,12 @@ class UserGroupRequest extends FormRequest
     public static function groupRoleNamesOf(User $user, ?UserGroup $except = null): array
     {
         return array_values(UserGroup::query()
+            ->where(fn ($groups) => $groups->where('organisation_id', $user->organisation_id)
+                ->orWhere(fn ($instance) => $instance->whereNull('organisation_id')->where('is_instance', true)))
             // Expired memberships grant nothing, as in EffectivePermissionResolverService.
-            ->whereHas('users', fn ($users) => $users->whereKey($user->getKey())->where(
-                fn ($membership) => $membership->whereNull('user_group_user.expires_at')->orWhere('user_group_user.expires_at', '>', now()),
-            ))
+            ->whereHas('users', fn ($users) => $users->whereKey($user->getKey())
+                ->where(fn ($membership) => $membership->whereNull('user_group_user.expires_at')->orWhere('user_group_user.expires_at', '>', now()))
+                ->where(fn ($membership) => $membership->whereNull('user_group_user.starts_at')->orWhere('user_group_user.starts_at', '<=', now())))
             ->when($except !== null, fn ($groups) => $groups->whereKeyNot($except?->getKey()))
             ->with('roles')
             ->get()

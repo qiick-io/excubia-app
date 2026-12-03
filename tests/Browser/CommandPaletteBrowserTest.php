@@ -23,7 +23,7 @@ beforeEach(function (): void {
 });
 
 it('opens from the header, finds a project and navigates to it', function (string $scheme) {
-    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $project = Project::factory()->create(['name' => 'Billing API', 'slug' => 'billing-api']);
     $this->actingAs($admin);
 
@@ -48,7 +48,7 @@ it('opens from the header, finds a project and navigates to it', function (strin
 })->with(['light', 'dark']);
 
 it('lists the Settings sub-pages from the settings menu and opens one', function (string $scheme) {
-    $user = User::factory()->create()->assignRole(RoleEnum::Reader->value);
+    $user = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $this->actingAs($user);
 
     $path = route('dashboard', absolute: false);
@@ -74,9 +74,9 @@ it('keeps record results out of Recent and clears it on sign-out, so the next ac
         app()->forgetInstance('session.store');
     });
 
-    $superAdmin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $superAdmin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     // Admins may not list roles (RoleEnum::defaultPermissions()).
-    $admin = User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $role = Role::query()->create(['name' => 'release-managers', 'guard_name' => 'web']);
     $login = route('login', absolute: false);
     $dashboard = route('dashboard', absolute: false);
@@ -120,7 +120,7 @@ it('keeps record results out of Recent and clears it on sign-out, so the next ac
 })->with(['light', 'dark']);
 
 it('opens a found finding in its drawer, from a current report and from a legacy one without fingerprints', function (string $subject, bool $hasReportFingerprint, string $scheme) {
-    $admin = User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->actingAs($admin);
     $project = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
     $finding = ['checkId' => 'composer-audit', 'severity' => 'high', 'status' => 'fail', 'subject' => $subject, 'message' => 'Known vulnerability', 'fixHint' => "composer update {$subject}"];

@@ -17,7 +17,7 @@ beforeEach(function (): void {
 });
 
 it('assigns the selected findings to me and finds them under Assigned to me', function (string $scheme) {
-    $admin = User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Admin'])->assignRole(RoleEnum::SuperAdmin->value);
+    $admin = assignTestRole(User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Admin']), RoleEnum::SuperAdmin->value);
     $this->actingAs($admin);
     $project = seededA11yProject();
 

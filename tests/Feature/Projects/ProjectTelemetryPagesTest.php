@@ -24,7 +24,7 @@ beforeEach(function () {
 
 function telemetryViewer(RoleEnum $role = RoleEnum::Reader): User
 {
-    return User::factory()->create()->assignRole($role->value);
+    return assignTestRole(User::factory()->create(), $role->value);
 }
 
 function runtimeRow(Project $project, string $type, array $dimensions, array $values = []): RuntimeAggregate

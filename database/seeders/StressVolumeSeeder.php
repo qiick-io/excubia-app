@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Actions\StoreRuntimeRollupsAction;
+use App\Actions\SyncUserGroupProjectGrantsAction;
 use App\Enums\ProjectVisibilityEnum;
 use App\Enums\RoleEnum;
+use App\Models\Organisation;
 use App\Models\Project;
 use App\Models\ProjectGroup;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use Carbon\CarbonImmutable;
@@ -18,7 +21,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use LogicException;
-use Spatie\Permission\Models\Role;
+use Qiick\Access\Groups\WriteResourceGroupAction;
+use Qiick\Access\Principals\PrincipalDirectory;
 
 /**
  * Seed a local volume benchmark with `php artisan db:seed --class=StressVolumeSeeder`.
@@ -57,6 +61,7 @@ final class StressVolumeSeeder extends Seeder
 
             for ($projectNumber = 0; $projectNumber < self::PROJECT_COUNT; $projectNumber++) {
                 $projectId = DB::table('projects')->insertGetId([
+                    'public_id' => (string) Str::uuid7(),
                     'name' => sprintf('Stress Service %03d', $projectNumber + 1),
                     'slug' => sprintf('stress-service-%03d', $projectNumber + 1),
                     'environment' => $projectNumber % 5 === 4 ? 'staging' : 'production',
@@ -81,16 +86,16 @@ final class StressVolumeSeeder extends Seeder
         $projectGroups = [];
         $userIds = [];
         $passwordHash = Hash::make(Str::random(48));
-        $reader = Role::findByName(RoleEnum::Reader->value);
+        $reader = Role::query()->where('name', RoleEnum::Reader->value)->sole();
+        $groups = app(WriteResourceGroupAction::class);
+        $principals = app(PrincipalDirectory::class);
+        $projectGrants = app(SyncUserGroupProjectGrantsAction::class);
 
         for ($groupNumber = 1; $groupNumber <= 10; $groupNumber++) {
             $projectGroup = ProjectGroup::query()->createQuietly(['name' => "Stress Portfolio {$groupNumber}"]);
-            $userGroup = UserGroup::query()->createQuietly([
-                'name' => "Stress Team {$groupNumber}",
-                'public_id' => (string) Str::uuid7(),
-            ]);
-            $userGroup->projectGroups()->attach($projectGroup);
-            $userGroup->roles()->attach($reader);
+            $userGroup = UserGroup::query()->createQuietly(['name' => "Stress Team {$groupNumber}"]);
+            $projectGrants->execute($userGroup, [$projectGroup->id], isProvisioning: true);
+            $groups->syncRoles($userGroup, [(int) $reader->getKey()], isProvisioning: true);
             $projectGroups[] = $projectGroup;
 
             for ($memberNumber = 1; $memberNumber <= 5; $memberNumber++) {
@@ -100,7 +105,8 @@ final class StressVolumeSeeder extends Seeder
                     'email' => "stress-{$groupNumber}-{$memberNumber}@example.invalid",
                     'password' => $passwordHash,
                 ]);
-                $userGroup->users()->attach($user);
+                $principals->forMember($user, Organisation::DEFAULT_ID, isProvisioning: true);
+                $groups->addMember($userGroup, $user, isProvisioning: true);
                 $userIds[] = $user->id;
             }
         }

@@ -7,8 +7,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Fleet core schema: activity morph ids are string(64) and every row may name an
- * organisation (nullable; Excubia has none yet).
+ * Fleet core schema: activity morph ids are string(64). Instance activity can remain
+ * unscoped even though user activity is attributed to its organisation.
  */
 test('activity_log uses string morph ids and a nullable organisation_id', function (): void {
     expect(Schema::hasColumns('activity_log', [
@@ -31,5 +31,11 @@ test('activity_log uses string morph ids and a nullable organisation_id', functi
     expect($row)->not->toBeNull()
         ->and($row?->subject_id)->toBe((string) $user->getKey())
         ->and($row?->causer_id)->toBe((string) $user->getKey())
-        ->and($row?->organisation_id)->toBeNull();
+        ->and($row?->organisation_id)->toBe($user->organisation_id);
+
+    activity()->causedByAnonymous()->log('instance schema check');
+
+    $instanceRow = Activity::query()->latest('id')->firstOrFail();
+    expect($instanceRow->description)->toBe('instance schema check')
+        ->and($instanceRow->organisation_id)->toBeNull();
 });

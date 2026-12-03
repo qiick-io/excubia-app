@@ -18,7 +18,7 @@ beforeEach(function (): void {
 });
 
 it('picks a custom range with times and clears it', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
 
     // The one time range dropdown (app-ui filter bar): presets, then the custom range field.
@@ -45,7 +45,7 @@ it('picks a custom range with times and clears it', function () {
 });
 
 it('zooms into the span dragged across the requests chart (#248)', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
 
     // React listens to native mouse events. Recharts reads the hovered bucket on a throttled
@@ -80,7 +80,7 @@ it('zooms into the span dragged across the requests chart (#248)', function () {
 });
 
 it('narrows to a clicked bucket and scrolls to the routes behind it (#249)', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
 
     // A click on the last bucket of the requests chart, where the seeded requests are.
@@ -112,7 +112,7 @@ it('narrows to a clicked bucket and scrolls to the routes behind it (#249)', fun
 });
 
 it('links a chart card to the rows behind it with the range kept (#249)', function () {
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value));
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
 
     visit(route('projects.view', [$project, 'runtime', 'range' => '7d'], false))

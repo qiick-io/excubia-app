@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 
 /**
  * Read-only permissions page (`/settings/permissions`) with the enum re-sync, behind `roles.manage`.
@@ -19,7 +19,7 @@ beforeEach(function () {
 
 function permissionsPageUser(RoleEnum|string $role): User
 {
-    return User::factory()->create()->assignRole($role instanceof RoleEnum ? $role->value : $role);
+    return assignTestRole(User::factory()->create(), $role instanceof RoleEnum ? $role->value : $role);
 }
 
 it('serves the permissions page under settings', function () {

@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use App\Enums\AlertEventEnum;
 use App\Models\Project;
 use App\Services\AlertDispatcherService;
+use App\Services\ProjectPerimeterService;
 use App\Services\ProjectStalenessService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Date;
@@ -27,7 +28,7 @@ class AlertStaleProjectsCommand extends Command
     {
         $count = 0;
 
-        Project::query()
+        app(ProjectPerimeterService::class)->scheduledProjects()
             ->where('is_enabled', true)
             ->whereNotNull('last_report_at')
             ->whereNull('stale_alerted_at')

@@ -40,7 +40,8 @@ class ProjectAssigneeService
 
     public function canBeAssigned(User $user, Project $project): bool
     {
-        return $user->is_active && $user->can('view', $project);
+        return $user->is_active && $user->organisation_id === $project->organisation_id
+            && app(ProjectPerimeterService::class)->asRecipient($user, fn (): bool => $user->can('view', $project));
     }
 
     /**

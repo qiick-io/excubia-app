@@ -34,7 +34,7 @@ beforeEach(function () {
 
 function mcpUser(RoleEnum $role = RoleEnum::Reader): User
 {
-    $user = User::factory()->create()->assignRole($role->value);
+    $user = assignTestRole(User::factory()->create(), $role->value);
 
     // mcp scopes require can-use-ai; Reader does not hold it by default.
     if (! $user->hasPermissionTo(PermissionEnum::CanUseAi->value)) {

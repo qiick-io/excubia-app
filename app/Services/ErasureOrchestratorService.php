@@ -98,7 +98,7 @@ class ErasureOrchestratorService
 
         // Every column, whatever the caller loaded (the profile page loads a partial user).
         $user = User::query()->whereKey($user->getKey())->firstOrFail();
-        $principal = $this->principals->forMember($user, null);
+        $principal = $user->principal()->useWritePdo()->where('organisation_id', $user->organisation_id)->firstOrFail();
         /** @var array<string, int> $apiKeyIdsByPublicId */
         $apiKeyIdsByPublicId = $user->apiKeys()->pluck('id', 'public_id')->all();
 
@@ -346,6 +346,7 @@ class ErasureOrchestratorService
 
         $changed = DB::table('agent_conversation_messages')->whereIn('conversation_id', $conversationIds)->delete()
             + DB::table('agent_conversations')->whereIn('id', $conversationIds)->delete()
+            + DB::table('deleted_project_activity_viewers')->where('user_id', $userId)->delete()
             + DB::table('passkeys')->where('user_id', $userId)->delete()
             // The subject's own email field, never the free-text identifiers: a name may equal
             // another account's email.

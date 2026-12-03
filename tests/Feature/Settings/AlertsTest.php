@@ -17,7 +17,6 @@ use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -58,7 +57,7 @@ beforeEach(function () {
 
 function alertsManager(): User
 {
-    return User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    return assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 }
 
 /**
@@ -215,7 +214,7 @@ it('saves the integrations settings, keeps secrets write-only and validates them
         ...integrationChannels(),
     ])->assertSessionHasErrors(['notifier_slack_webhook_url']);
 
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::Reader->value))
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value))
         ->get(route('project.integrations.edit'))->assertForbidden();
 });
 
@@ -528,7 +527,7 @@ it('escapes Slack mrkdwn control sequences in the alert text', function () {
 
 it('names the assignee as the subject of a webhook delivery, and erasing them cancels it and drops its body', function () {
     configureAlertChannels(['webhook_url' => 'https://93.184.216.34/excubia']);
-    User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $assignee = User::factory()->create();
 
     app(AlertWebhookService::class)->send(['id' => (string) Str::uuid(), 'event' => 'finding.new', 'data' => ['assignee' => $assignee->name]], $assignee->public_id);
@@ -547,7 +546,7 @@ it('names the assignee as the subject of a webhook delivery, and erasing them ca
 
 it('leaves the name and id of an assignee who was erased in between out of a new delivery', function () {
     configureAlertChannels(['webhook_url' => 'https://93.184.216.34/excubia']);
-    User::factory()->create()->assignRole(RoleEnum::SuperAdmin->value);
+    assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $assignee = User::factory()->create();
     $name = $assignee->name;
     // The report read the assignee before the erasure; it stores its alert after.
@@ -557,6 +556,6 @@ it('leaves the name and id of an assignee who was erased in between out of a new
     $delivery = WebhookDelivery::query()->sole();
 
     expect($delivery->subject_public_id)->toBeNull()
-        ->and(Crypt::decryptString((string) $delivery->getRawOriginal('payload')))->not->toContain($name)
-        ->and(Crypt::decryptString((string) $delivery->getRawOriginal('payload')))->toContain('vendor/package');
+        ->and($delivery->payload)->not->toContain($name)
+        ->and($delivery->payload)->toContain('vendor/package');
 });

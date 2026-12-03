@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\SuperAdminGuardService;
 use Database\Seeders\PermissionSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
-use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
@@ -16,7 +16,7 @@ beforeEach(function () {
 
 function userWithRole(RoleEnum|string $role): User
 {
-    return User::factory()->create()->assignRole($role instanceof RoleEnum ? $role->value : $role);
+    return assignTestRole(User::factory()->create(), $role instanceof RoleEnum ? $role->value : $role);
 }
 
 it('gives a fresh migrate --seed a super-admin who can log in', function () {

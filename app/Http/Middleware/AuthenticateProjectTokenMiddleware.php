@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
-use App\Models\Project;
+use App\Services\ProjectPerimeterService;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -22,10 +22,7 @@ class AuthenticateProjectTokenMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $token = $request->bearerToken();
-        $project = $token === null
-            ? null
-            : Project::query()->where('push_token_hash', hash('sha256', $token))->first();
+        $project = app(ProjectPerimeterService::class)->ingestProject($request->bearerToken());
 
         if ($project === null) {
             return response()->json(['message' => 'Missing, unknown or revoked project token.'], Response::HTTP_UNAUTHORIZED);

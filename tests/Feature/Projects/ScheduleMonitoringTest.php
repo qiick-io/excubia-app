@@ -324,7 +324,7 @@ it('reads the reported environment over the one of the exception groups (core #2
 
     // The overview shows the reported environment.
     $this->seed(PermissionSeeder::class);
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::Reader->value))
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value))
         ->get(route('projects.show', $project->slug))
         ->assertInertia(fn (Assert $page) => $page->where('project.environment', 'staging'));
 });
@@ -370,7 +370,7 @@ it('shows each task with its last run, next due time and status on the Schedule 
     $this->seed(PermissionSeeder::class);
     scheduledProject('2026-11-05 09:10:00', [['artisan reports:send', '0 * * * *', '2026-11-05 09:01:00', 'finished']]);
 
-    $this->actingAs(User::factory()->create()->assignRole(RoleEnum::Reader->value))
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value))
         ->get(route('projects.view', ['shop', 'schedule']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page

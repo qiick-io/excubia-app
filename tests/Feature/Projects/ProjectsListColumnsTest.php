@@ -25,7 +25,7 @@ beforeEach(function () {
 
 function listAdmin(): User
 {
-    return User::factory()->create()->assignRole(RoleEnum::Admin->value);
+    return assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
 }
 
 /**
