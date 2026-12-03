@@ -92,6 +92,7 @@ it('runs the qiick package checks', function () {
         ->expectsOutputToContain('Running http-basics:check')
         ->expectsOutputToContain('Running audit:check')
         ->expectsOutputToContain('Running settings:check')
+        ->expectsOutputToContain('AI conversation tables are available.')
         ->assertSuccessful();
 });
 
