@@ -62,9 +62,15 @@ class UserPolicy
             && ! $this->superAdminGuard->isLastSuperAdmin($target);
     }
 
-    /** The target holds no role the actor could not grant (super-admins pass). */
+    /** Account changes apply in every team, so a team administrator can only alter an account confined to that team. */
     private function canTouch(User $actor, User $target): bool
     {
-        return $this->roleGrants->isAtOrBelow($actor, $target);
+        if ($this->permissions->isActorSuperAdmin($actor)) {
+            return true;
+        }
+
+        return User::query()->visibleTo($actor)->whereKey($target->id)
+            ->whereDoesntHave('principal', fn ($principal) => $principal->where('organisation_id', '!=', $actor->organisation_id))
+            ->exists() && $this->roleGrants->isAtOrBelow($actor, $target);
     }
 }

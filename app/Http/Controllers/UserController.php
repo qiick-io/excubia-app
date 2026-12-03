@@ -45,7 +45,8 @@ class UserController extends Controller
         $sort = $request->sortColumn(self::SORTABLE_COLUMNS, 'created_at');
         $direction = $request->sortDirection('desc');
 
-        $query = $request->applySearch(User::query()->withExists('identities'), ['first_name', 'last_name', 'email']);
+        abort_unless($actor instanceof User, 403);
+        $query = $request->applySearch(User::query()->visibleTo($actor)->withExists('identities'), ['first_name', 'last_name', 'email']);
 
         if (! $wantsJson) {
             $query->with(['roles:id,name', 'groups:id,name']);
@@ -70,7 +71,7 @@ class UserController extends Controller
         return Inertia::render('admin/users/index', [
             'users' => UserResource::collection($users),
             'filters' => $request->filters($sort, $direction),
-            'roles' => StoreUserRequest::assignableRoleOptionsFor($actor instanceof User ? $actor : null),
+            'roles' => StoreUserRequest::assignableRoleOptionsFor($actor),
             'timezones' => timezone_identifiers_list(),
         ]);
     }

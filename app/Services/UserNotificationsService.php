@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\AlertEventEnum;
 use App\Models\Project;
 use App\Models\User;
 use App\Notifications\AlertNotification;
@@ -55,11 +56,15 @@ class UserNotificationsService
             'mysql', 'mariadb' => 'CAST(public_id AS CHAR)',
             default => 'CAST(public_id AS TEXT)',
         };
+        $organisationId = $user->organisation_id;
         $notifications = $user->notifications();
         $notifications->useWritePdo()->where(fn ($visible) => $visible
             ->where('type', '!=', AlertNotification::class)
             ->orWhereNull('data->project')
-            ->orWhereIn('data->project_public_id', $projects->selectRaw($identity)));
+            ->orWhereIn('data->project_public_id', $projects->selectRaw($identity))
+            ->when($organisationId !== null, fn ($visible) => $visible->orWhere(fn ($deleted) => $deleted
+                ->where('data->event', AlertEventEnum::ProjectDeleted->value)
+                ->where('data->deletion_organisation_id', $organisationId))));
 
         return $notifications;
     }

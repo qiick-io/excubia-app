@@ -8,18 +8,21 @@ use App\Models\Activity;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
  * Builds the filtered, newest-first activity log query of the activity log page.
  *
- * The project perimeter applies to activity rows before filtering and pagination.
- * A deleted project no longer has a resource row that can authorize its entries.
+ * Organisation and project visibility apply before filtering and pagination. A deleted project's
+ * final activity links to the people entitled to see its history when it was deleted.
  *
  * Morph ids are `string(64)` (fleet): comparisons to bigint primary keys cast to text so
  * PostgreSQL accepts the join (MySQL and SQLite coerce silently).
  */
 class ActivityLogService
 {
+    public function __construct(private EffectivePermissionResolverService $permissions) {}
+
     /**
      * @param  array{search: string, user_ids: list<int>, event: string, log_name: string, date_from: string, date_to: string}  $filters
      * @return Builder<Activity>
@@ -30,15 +33,9 @@ class ActivityLogService
             ->with(['causer', 'subject'])
             ->latest('id');
 
-        $visibleProjects = Project::query()->visibleTo($viewer);
-        $visibleProjectIds = match ($this->connectionDriver($query)) {
-            'mysql', 'mariadb' => $visibleProjects->selectRaw('CAST(id AS CHAR)'),
-            default => $visibleProjects->selectRaw('CAST(id AS TEXT)'),
-        };
-
-        $query->where(fn (Builder $inner) => $inner->whereNull('subject_type')
-            ->orWhere('subject_type', '!=', (new Project)->getMorphClass())
-            ->orWhereIn('subject_id', $visibleProjectIds));
+        if (! $this->permissions->isActorSuperAdmin($viewer)) {
+            $this->restrictToOrganisation($query, $viewer);
+        }
 
         if ($filters['user_ids'] !== []) {
             $query->where('causer_type', (new User)->getMorphClass())
@@ -75,15 +72,36 @@ class ActivityLogService
         return $query;
     }
 
-    /**
-     * Database driver name for the activity connection.
-     *
-     * @param  Builder<Activity>  $query
-     */
-    private function connectionDriver(Builder $query): string
+    /** @param Builder<Activity> $query */
+    private function restrictToOrganisation(Builder $query, User $viewer): void
     {
-        $connection = $query->getModel()->getConnection();
+        $organisationId = $viewer->organisation_id;
 
-        return $connection->getDriverName();
+        if ($organisationId === null) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $visibleProjects = Project::query()->visibleTo($viewer);
+        $visibleProjectIds = match ($query->getModel()->getConnection()->getDriverName()) {
+            'mysql', 'mariadb' => $visibleProjects->selectRaw('CAST(id AS CHAR)'),
+            default => $visibleProjects->selectRaw('CAST(id AS TEXT)'),
+        };
+        $projectType = (new Project)->getMorphClass();
+        $deletionSubjects = Activity::query()->from('activity_log as deletion')
+            ->join('deleted_project_activity_viewers as snapshot', 'snapshot.activity_id', '=', 'deletion.id')
+            ->where('deletion.organisation_id', $organisationId)->where('deletion.event', 'deleted')
+            ->where('deletion.subject_type', $projectType)->where('snapshot.user_id', $viewer->id)
+            ->select('deletion.subject_id');
+
+        $query->where('organisation_id', $organisationId)
+            ->where(fn (Builder $visible) => $visible->whereNull('subject_type')
+                ->orWhere('subject_type', '!=', $projectType)
+                ->orWhereIn('subject_id', $visibleProjectIds)
+                ->orWhereIn('subject_id', $deletionSubjects))
+            ->with(['causer' => fn (MorphTo $relation) => $relation->constrain([
+                User::class => fn (Builder $users) => $users->whereIn('id', User::query()->inOrganisation($organisationId)->select('id')),
+            ])]);
     }
 }

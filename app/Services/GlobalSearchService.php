@@ -143,7 +143,7 @@ final class GlobalSearchService
     private function users(User $user, string $search, string $pattern): array
     {
         return array_values($this->relevance(User::query(), $search, 'first_name', 'last_name', 'email')
-            ->inOrganisation($user->organisation_id)
+            ->visibleTo($user)
             ->where(fn (Builder $query) => $query
                 ->whereLike('first_name', $pattern)
                 ->orWhereLike('last_name', $pattern)

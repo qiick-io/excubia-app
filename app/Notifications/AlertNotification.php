@@ -35,7 +35,13 @@ class AlertNotification extends Notification
      * @param  list<array{id: string, event: string, severity: string, summary: string}>  $alerts  every alert of a group, worst first; empty for one alert
      * @param  list<string>  $projectPublicIds
      */
-    public function __construct(public readonly array $alert, public readonly string $summary, public readonly array $alerts = [], public readonly array $projectPublicIds = []) {}
+    public function __construct(
+        public readonly array $alert,
+        public readonly string $summary,
+        public readonly array $alerts = [],
+        public readonly array $projectPublicIds = [],
+        public readonly ?string $deletionOrganisationId = null,
+    ) {}
 
     /**
      * @return list<string>
@@ -46,7 +52,7 @@ class AlertNotification extends Notification
     }
 
     /**
-     * @return array{type: string, alert_id: string, event: string, severity: string, project: array{name: string, slug: string}|null, project_public_id: string|null, count: int, events: list<string>, title: string, body: string, url: string}
+     * @return array{type: string, alert_id: string, event: string, severity: string, project: array{name: string, slug: string}|null, project_public_id: string|null, count: int, events: list<string>, title: string, body: string, url: string, deletion_organisation_id?: string}
      */
     public function toArray(object $notifiable): array
     {
@@ -61,6 +67,7 @@ class AlertNotification extends Notification
             'severity' => (string) $this->alert['severity'],
             'project' => $project === null ? null : ['name' => (string) $project['name'], 'slug' => (string) $project['slug']],
             'project_public_id' => $this->projectPublicIds[0] ?? null,
+            ...($this->deletionOrganisationId === null ? [] : ['deletion_organisation_id' => $this->deletionOrganisationId]),
             'count' => $count,
             'events' => $this->events(),
             // English fallback; the drawer builds a localised title from the fields above.

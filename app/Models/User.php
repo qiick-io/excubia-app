@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Notifications\ResetPasswordNotification;
+use App\Services\EffectivePermissionResolverService;
 use App\Traits\NormalisesUserEmailTrait;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -175,6 +176,26 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected function inOrganisation(Builder $users, ?string $organisationId): void
     {
         $users->useWritePdo()->whereHas('principal', fn (Builder $principal) => $principal->where('organisation_id', $organisationId));
+    }
+
+    /** @param Builder<self> $users */
+    #[Scope]
+    protected function visibleTo(Builder $users, User $actor): void
+    {
+        if (! app(EffectivePermissionResolverService::class)->isActorSuperAdmin($actor)) {
+            // Route binding can run before the middleware selects the signed-in member's team.
+            $users->inOrganisation($actor->organisation_id);
+        }
+    }
+
+    /** Administrative routes bind only accounts listed in the caller's current team. */
+    public function resolveRouteBinding($value, $field = null): ?self
+    {
+        $actor = auth()->user();
+
+        return $actor instanceof self
+            ? $this->newQuery()->visibleTo($actor)->where($field ?? $this->getRouteKeyName(), $value)->first()
+            : null;
     }
 
     /**

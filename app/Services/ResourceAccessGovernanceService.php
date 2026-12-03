@@ -21,6 +21,7 @@ use Qiick\Access\Contracts\ResourceRoleDelegationContract;
 use Qiick\Access\Data\ResourceGrantData;
 use Qiick\Access\Groups\UserGroup;
 use Qiick\Access\Principals\Principal;
+use Qiick\Audit\Audit;
 
 /**
  * Maps the package's guarded lifecycle to Excubia's management policies.
@@ -73,10 +74,11 @@ class ResourceAccessGovernanceService implements ResourceGrantGovernanceContract
             return null;
         }
 
-        $isInstanceGroupWrite = $organisationId === null && str_contains($operation, 'group-')
-            && $actor instanceof User && $this->permissions->isActorSuperAdmin($actor);
+        $isInstanceAdministration = $actor instanceof User && $this->permissions->isActorSuperAdmin($actor)
+            && (($organisationId === null && str_contains($operation, 'group-'))
+                || in_array($operation, ['provision-role-sync', 'provision-principal-activation'], true));
 
-        if (! $actor instanceof User || ! $actor->is_active || ($actor->organisation_id !== $organisationId && ! $isInstanceGroupWrite)) {
+        if (! $actor instanceof User || ! $actor->is_active || ($actor->organisation_id !== $organisationId && ! $isInstanceAdministration)) {
             throw new AuthorizationException;
         }
 
@@ -136,11 +138,18 @@ class ResourceAccessGovernanceService implements ResourceGrantGovernanceContract
     public function record(Connection $database, string $operation, ?array $before, ?array $after): void
     {
         // The audit stores stable references and avoids names, member identifiers and operands.
-        activity('access')->event($operation)->withProperties(array_filter([
-            'organisation_id' => $after['organisation_id'] ?? $before['organisation_id'] ?? null,
+        $organisationId = $after['organisation_id'] ?? $before['organisation_id'] ?? null;
+        $activity = activity('access')->event($operation)->withProperties(array_filter([
+            'organisation_id' => $organisationId,
             'public_id' => $after['public_id'] ?? $before['public_id'] ?? null,
             'reason' => $after['reason'] ?? null,
-        ]))->log('Resource access changed');
+        ]));
+
+        if (is_string($organisationId)) {
+            $activity->tap(Audit::inOrganisation($organisationId));
+        }
+
+        $activity->log('Resource access changed');
     }
 
     public function assertRoleChange(Model&Authenticatable $subject, array $roleIds, ?string $organisationId): void

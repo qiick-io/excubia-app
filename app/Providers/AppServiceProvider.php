@@ -25,6 +25,7 @@ use App\Services\ApiKeyAuthorizerService;
 use App\Services\ApiKeyErasureRepositoryService;
 use App\Services\ApiKeyExpiryRecipientService;
 use App\Services\ApiKeyRepositoryService;
+use App\Services\AuditOrganisationResolverService;
 use App\Services\ClamAvFileScannerService;
 use App\Services\EnvironmentMaintenanceModeService;
 use App\Services\ErasureOrchestratorService;
@@ -88,6 +89,7 @@ use Qiick\ApiKeys\FailedAttemptLimiter;
 use Qiick\ApiKeys\IpAllowlist;
 use Qiick\ApiKeys\TokenCodec;
 use Qiick\ApiKeys\UsageRecorder;
+use Qiick\Audit\Contracts\OrganisationResolverContract;
 use Qiick\Excubia\Contracts\HttpClientContract;
 use Qiick\Excubia\Services\SymfonyHttpClientService;
 use Qiick\HttpBasics\Contracts\DefaultLocaleResolverContract;
@@ -131,6 +133,7 @@ class AppServiceProvider extends ServiceProvider
         $this->registerOidcBindings();
         $this->registerApiKeyBindings();
         $this->registerAccessBindings();
+        $this->app->bind(OrganisationResolverContract::class, AuditOrganisationResolverService::class);
         $this->registerHttpBasicsBindings();
         $this->registerFileScannerBinding();
     }

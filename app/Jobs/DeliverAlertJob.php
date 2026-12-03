@@ -65,6 +65,7 @@ class DeliverAlertJob implements ShouldQueue
      * @param  list<array{id: string, event: string, severity: string, summary: string}>  $alerts  every alert of a grouped message, worst first; empty for one alert
      * @param  array<string, string>  $subjects  the people the texts name (an assignee): public id => the name as written
      * @param  list<string>  $projectPublicIds  every project referenced by the message
+     * @param  string|null  $deletionOrganisationId  boundary of a standalone deletion authorized at dispatch
      */
     public function __construct(
         public readonly string $channel,
@@ -73,6 +74,7 @@ class DeliverAlertJob implements ShouldQueue
         public array $alerts = [],
         public readonly array $subjects = [],
         public readonly array $projectPublicIds = [],
+        public readonly ?string $deletionOrganisationId = null,
     ) {}
 
     /**
@@ -238,12 +240,18 @@ class DeliverAlertJob implements ShouldQueue
             return;
         }
 
-        $user->notifyNow(new AlertNotification($this->payload, $this->text, $this->alerts, $this->projectPublicIds));
+        $user->notifyNow(new AlertNotification($this->payload, $this->text, $this->alerts, $this->projectPublicIds, $this->deletionOrganisationId ?? null));
         $this->record($settings, true, 'stored');
     }
 
     private function canReceive(User $user): bool
     {
+        $deletionOrganisationId = $this->deletionOrganisationId ?? null;
+
+        if ($deletionOrganisationId !== null) {
+            return $user->organisation_id === $deletionOrganisationId;
+        }
+
         if ($this->projectPublicIds === []) {
             return ($this->payload['project'] ?? null) === null;
         }

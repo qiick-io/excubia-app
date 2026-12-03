@@ -3,13 +3,17 @@
 declare(strict_types=1);
 
 use App\Actions\CreateApiKeyAction;
+use App\Actions\DeleteProjectAction;
 use App\Actions\ProvisionOrganisationAccessAction;
 use App\Actions\RotateProjectTokenAction;
 use App\Data\ApiKeyData;
+use App\Enums\AlertEventEnum;
 use App\Enums\ApiKeyScopeEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\ProjectVisibilityEnum;
 use App\Enums\RoleEnum;
+use App\Mail\AlertMail;
+use App\Models\Activity;
 use App\Models\ApiKey;
 use App\Models\Organisation;
 use App\Models\Project;
@@ -18,12 +22,18 @@ use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Notifications\AlertNotification;
+use App\Notifications\ResetPasswordNotification;
+use App\Services\AlertDispatcherService;
 use App\Services\ProjectPerimeterService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Qiick\Access\Contracts\TeamContextContract;
+use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\Groups\WriteResourceGroupAction;
 use Qiick\Access\Principals\PrincipalDirectory;
@@ -43,6 +53,18 @@ function perimeterOtherOrganisation(): Organisation
     app(ProvisionOrganisationAccessAction::class)->execute($organisation->id);
 
     return $organisation;
+}
+
+function perimeterOtherOrganisationAdmin(): User
+{
+    $organisation = perimeterOtherOrganisation();
+    $teams = app(TeamContextContract::class);
+    $teams->switchTo($organisation->id);
+    test()->seed(PermissionSeeder::class);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $teams->switchTo(Organisation::DEFAULT_ID);
+
+    return $admin;
 }
 
 function perimeterMcpRequest(string $plainKey): TestResponse
@@ -291,4 +313,194 @@ it('filters project activity before pagination for an organisation administrator
     $this->actingAs($administrator)->get(route('activity-logs.index', ['search' => 'Perimeter activity']))
         ->assertInertia(fn ($page) => $page->has('activityLogs.data', 1)
             ->where('activityLogs.data.0.description', 'Perimeter activity in own organisation'));
+});
+
+it('does not list users of another organisation on the admin users page', function (): void {
+    $member = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $otherAdmin = perimeterOtherOrganisationAdmin();
+    $root = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+
+    $this->actingAs($otherAdmin)->getJson(route('users.index'))->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.email', $otherAdmin->email);
+    $this->get(route('users.index'))->assertOk()->assertInertia(fn ($page) => $page->has('users.data', 1));
+    $this->actingAs($root)->getJson(route('users.index'))->assertOk()
+        ->assertJsonFragment(['email' => $member->email])->assertJsonFragment(['email' => $otherAdmin->email]);
+});
+
+it('does not let an admin of another organisation delete a user', function (): void {
+    $victim = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $otherAdmin = perimeterOtherOrganisationAdmin();
+
+    $this->actingAs($otherAdmin)->withSession(['auth.password_confirmed_at' => time()])
+        ->delete(route('users.destroy', $victim))->assertNotFound();
+
+    expect(User::query()->whereKey($victim->id)->exists())->toBeTrue();
+});
+
+it('does not show activity about another organisation users to an admin', function (): void {
+    $member = User::factory()->create();
+    $otherAdmin = perimeterOtherOrganisationAdmin();
+    $group = UserGroup::query()->create(['name' => 'Operations']);
+    activity()->performedOn($member)->causedBy($otherAdmin)->log('Perimeter user change in organisation A');
+    activity()->performedOn($group)->log('Perimeter group change in organisation A');
+    activity('settings')->causedBy($member)->log('Perimeter settings change in organisation A');
+    activity('settings')->causedBy($otherAdmin)->log('Perimeter settings change in organisation B');
+
+    $this->actingAs($otherAdmin)->get(route('activity-logs.index', ['search' => 'Perimeter']))->assertOk()
+        ->assertInertia(fn ($page) => $page->has('activityLogs.data', 1)
+            ->where('activityLogs.data.0.description', 'Perimeter settings change in organisation B'));
+    $this->get(route('activity-logs.index', ['user_ids' => [$member->id]]))->assertOk()
+        ->assertInertia(fn ($page) => $page->has('users', 0)->has('activityLogs.data', 0));
+});
+
+it('drops admin-only projects from a key once its owner is demoted', function (): void {
+    $owner = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $private = Project::factory()->create(['name' => 'Admins only', 'visibility' => ProjectVisibilityEnum::Admins]);
+    $plainKey = app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData('Demotion', [ApiKeyScopeEnum::McpRead], null));
+    $before = array_column(json_decode((string) perimeterMcpRequest($plainKey)->assertOk()->json('result.content.0.text'), true)['projects'], 'name');
+    expect($before)->toContain($private->name);
+    syncTestRoles($owner, RoleEnum::Reader->value);
+    app(EffectivePermissionResolver::class)->flush();
+
+    $response = perimeterMcpRequest($plainKey);
+    $names = $response->isSuccessful()
+        ? array_column(json_decode((string) $response->json('result.content.0.text'), true)['projects'] ?? [], 'name')
+        : [];
+
+    expect($names)->not->toContain($private->name);
+});
+
+it('does not let an admin of another organisation reset a user password', function (): void {
+    Notification::fake();
+    $victim = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $otherAdmin = perimeterOtherOrganisationAdmin();
+
+    $this->actingAs($otherAdmin)->withSession(['auth.password_confirmed_at' => time()])
+        ->post(route('users.password-reset', $victim))->assertNotFound();
+
+    Notification::assertNothingSentTo($victim);
+});
+
+it('does not let an admin of another organisation take over an admin account by setting its password', function (): void {
+    $victim = assignTestRole(User::factory()->create(['email' => 'admin-a@example.com', 'first_name' => 'Admin', 'timezone' => 'UTC']), RoleEnum::Admin->value);
+    $otherAdmin = perimeterOtherOrganisationAdmin();
+
+    $replacementPassword = 'Fixture-Password-9471!';
+    $this->actingAs($otherAdmin)->withSession(['auth.password_confirmed_at' => time()])
+        ->put(route('users.update', $victim), [
+            'first_name' => 'Admin', 'email' => 'admin-a@example.com', 'timezone' => 'UTC',
+            'password' => $replacementPassword, 'is_active' => true, 'roles' => [RoleEnum::Reader->value],
+        ])->assertNotFound();
+
+    expect(Hash::check($replacementPassword, $victim->fresh()->password))->toBeFalse();
+});
+
+it('does not let an admin of another organisation sign a user out everywhere', function (): void {
+    $victim = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $otherAdmin = perimeterOtherOrganisationAdmin();
+
+    $this->actingAs($otherAdmin)->withSession(['auth.password_confirmed_at' => time()])
+        ->post(route('users.revoke-browser-sessions', $victim))->assertNotFound();
+});
+
+it('reserves account-wide changes to shared users for an instance administrator', function (): void {
+    Notification::fake();
+    $member = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $root = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+    $other = perimeterOtherOrganisation();
+    $teams = app(TeamContextContract::class);
+    $teams->switchTo($other->id);
+
+    try {
+        app(PrincipalDirectory::class)->forMember($member, $other->id, isProvisioning: true);
+    } finally {
+        $teams->switchTo(Organisation::DEFAULT_ID);
+    }
+
+    $this->actingAs($admin)->getJson(route('users.index'))->assertOk()->assertJsonFragment(['email' => $member->email]);
+    $this->withSession(['auth.password_confirmed_at' => time()])->post(route('users.password-reset', $member))->assertForbidden();
+    Notification::assertNothingSentTo($member);
+
+    $this->actingAs($root)->withSession(['auth.password_confirmed_at' => time()])->post(route('users.password-reset', $member))->assertRedirect();
+    Notification::assertSentTo($member, ResetPasswordNotification::class);
+});
+
+it('lets the instance administrator update a user with roles from the target team', function (): void {
+    $otherAdmin = perimeterOtherOrganisationAdmin();
+    $root = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+
+    $this->actingAs($root)->withSession(['auth.password_confirmed_at' => time()])->put(route('users.update', $otherAdmin), [
+        'first_name' => 'Updated', 'email' => $otherAdmin->email, 'timezone' => 'UTC',
+        'is_active' => true, 'roles' => [RoleEnum::Reader->value],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($otherAdmin->fresh()->first_name)->toBe('Updated');
+    expect(Role::query()->where('organisation_id', $otherAdmin->organisation_id)->where('name', RoleEnum::Reader->value)
+        ->whereIn('id', DB::table('model_has_roles')->where('model_id', $otherAdmin->id)->select('role_id'))->exists())->toBeTrue();
+    expect(app(TeamContextContract::class)->currentId())->toBe(Organisation::DEFAULT_ID);
+});
+
+it('keeps the deletion of a project in the activity log for a super-admin', function (): void {
+    $root = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+    $project = Project::factory()->create(['name' => 'Perimeter doomed project']);
+    $this->actingAs($root)->withSession(['auth.password_confirmed_at' => time()])
+        ->delete(route('projects.destroy', $project))->assertRedirect();
+    expect(Project::query()->whereKey($project->id)->exists())->toBeFalse()
+        ->and(Activity::query()->where('event', 'deleted')
+            ->where('subject_type', $project->getMorphClass())->where('subject_id', (string) $project->id)->exists())->toBeTrue();
+
+    $this->actingAs($root)->get(route('activity-logs.index'))
+        ->assertInertia(fn ($page) => $page->where('activityLogs.data', fn ($rows) => collect($rows)
+            ->contains(fn ($row) => ($row['event'] ?? null) === 'deleted' && str_contains(json_encode($row), 'Perimeter doomed project'))));
+});
+
+it('keeps the history of a deleted private project visible to a grantee and hidden from other auditors', function (): void {
+    $grantee = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $otherAuditor = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $grantee->givePermissionTo(PermissionEnum::CanShowActivityLogs->value);
+    $otherAuditor->givePermissionTo(PermissionEnum::CanShowActivityLogs->value);
+    $project = Project::factory()->create(['visibility' => ProjectVisibilityEnum::Admins]);
+    $projectGroup = ProjectGroup::query()->create(['name' => 'Operations']);
+    $projectGroup->projects()->attach($project);
+    $userGroup = UserGroup::query()->create(['name' => 'On call']);
+    mutateTestGroupAssignment($userGroup->users(), 'attach', $grantee->id);
+    syncTestGroupProjectGrants($userGroup, [$projectGroup->id]);
+    app(RotateProjectTokenAction::class)->execute($project);
+
+    app(DeleteProjectAction::class)->execute($project);
+
+    $projectActivityIds = Activity::query()->where('subject_type', $project->getMorphClass())
+        ->where('subject_id', (string) $project->id)->pluck('public_id', 'event');
+    expect($projectActivityIds->keys()->all())->toContain('created', 'token_rotated', 'deleted');
+    $this->actingAs($grantee)->get(route('activity-logs.index'))->assertOk()
+        ->assertInertia(fn ($page) => $page->where('activityLogs.data', fn ($rows) => $projectActivityIds->diff(collect($rows)->pluck('public_id'))->isEmpty()));
+    $this->actingAs($otherAuditor)->get(route('activity-logs.index'))->assertOk()
+        ->assertInertia(fn ($page) => $page->where('activityLogs.data', fn ($rows) => $projectActivityIds->intersect(collect($rows)->pluck('public_id'))->isEmpty()));
+});
+
+it('delivers project deletion to authorized subscribers and keeps it visible in the notification centre', function (): void {
+    Mail::fake();
+    $admin = assignTestRole(User::factory()->create([
+        'has_alert_in_app' => true, 'has_alert_emails' => true, 'alert_email_filters' => ['minimum_severity' => 'info'],
+    ]), RoleEnum::Admin->value);
+    $reader = assignTestRole(User::factory()->create([
+        'has_alert_in_app' => true, 'has_alert_emails' => true, 'alert_email_filters' => ['minimum_severity' => 'info'],
+    ]), RoleEnum::Reader->value);
+    $project = Project::factory()->create(['name' => 'Perimeter deleted project', 'visibility' => ProjectVisibilityEnum::Admins]);
+    $control = Project::factory()->create(['name' => 'Perimeter control project']);
+
+    // Control: the same event about a live project reaches the same user in-app.
+    app(AlertDispatcherService::class)->dispatch(AlertEventEnum::ProjectDeleted, $control, 'project deleted');
+    expect($admin->notifications()->count())->toBe(1);
+
+    app(DeleteProjectAction::class)->execute($project);
+
+    expect($admin->notifications()->count())->toBe(2);
+    expect($reader->notifications()->count())->toBe(1);
+    Mail::assertSent(AlertMail::class, fn (AlertMail $mail): bool => $mail->hasTo($admin->email) && $mail->alert['project']['name'] === $project->name);
+    Mail::assertNotSent(AlertMail::class, fn (AlertMail $mail): bool => $mail->hasTo($reader->email) && $mail->alert['project']['name'] === $project->name);
+    $this->actingAs($admin)->getJson(route('notifications.index'))->assertOk()->assertJsonCount(2, 'data')
+        ->assertJsonFragment(['name' => $project->name]);
+    $this->getJson(route('notifications.unread-count'))->assertOk()->assertJsonPath('count', 2);
 });

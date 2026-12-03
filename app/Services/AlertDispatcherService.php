@@ -121,13 +121,14 @@ class AlertDispatcherService
             foreach ($channels as $channel) {
                 $alert = ['payload' => $payload, 'summary' => $summary, 'subjects' => $subjects, 'projectPublicId' => $project->public_id];
 
-                if ($this->group !== null && $channel !== DeliverAlertJob::WEBHOOK) {
+                if ($this->group !== null && $channel !== DeliverAlertJob::WEBHOOK && $event !== AlertEventEnum::ProjectDeleted) {
                     $this->group[$channel][$project->public_id][] = $alert;
 
                     continue;
                 }
 
-                $this->queue($channel, [$alert], $subjectPublicId);
+                // A deletion snapshots recipient authorization while the project still exists.
+                $this->queue($channel, [$alert], $subjectPublicId, $event === AlertEventEnum::ProjectDeleted ? $project->organisation_id : null);
             }
         });
     }
@@ -185,7 +186,7 @@ class AlertDispatcherService
      * @param  non-empty-list<array{payload: array<string, mixed>, summary: string, subjects: array<string, string>, projectPublicId: string}>  $alerts
      * @param  string|null  $subjectPublicId  the person a single webhook alert names
      */
-    private function queue(string $channel, array $alerts, ?string $subjectPublicId = null): void
+    private function queue(string $channel, array $alerts, ?string $subjectPublicId = null, ?string $deletionOrganisationId = null): void
     {
         // The per-user channels (mail, in-app) render the alerts themselves from the summaries.
         $isPerUser = DeliverAlertJob::emailUserId($channel) !== null || DeliverAlertJob::appUserId($channel) !== null;
@@ -201,7 +202,7 @@ class AlertDispatcherService
             ['payload' => $payload, 'summary' => $summary] = $alerts[0];
             $body = $isPerUser ? $summary : $this->line($payload, $summary, true).PHP_EOL.$payload['url'];
 
-            DeliverAlertJob::dispatch($channel, $payload, $body, [], $alerts[0]['subjects'], [$alerts[0]['projectPublicId']])->afterCommit();
+            DeliverAlertJob::dispatch($channel, $payload, $body, [], $alerts[0]['subjects'], [$alerts[0]['projectPublicId']], $deletionOrganisationId)->afterCommit();
 
             return;
         }
