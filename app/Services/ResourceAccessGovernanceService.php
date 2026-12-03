@@ -33,6 +33,8 @@ class ResourceAccessGovernanceService implements ResourceGrantGovernanceContract
 
     private ?Project $pushProject = null;
 
+    private bool $isSyncingSetupPermissions = false;
+
     public function __construct(
         private readonly ActorResolverContract $actors,
         private readonly EffectivePermissionResolverService $permissions,
@@ -58,6 +60,11 @@ class ResourceAccessGovernanceService implements ResourceGrantGovernanceContract
             && ($this->permissions->hasPermission($actor, PermissionEnum::CanCreateProjects->value)
                 || $this->permissions->hasPermission($actor, PermissionEnum::CanEditProjects->value))) {
             return $actor->id;
+        }
+
+        if ($this->isSyncingSetupPermissions && $actor === null && $operation === 'provision-create'
+            && $organisationId === Organisation::DEFAULT_ID) {
+            return null;
         }
 
         // Only fixed bootstrap and provisioning operations are available to unattended callers.
@@ -100,6 +107,24 @@ class ResourceAccessGovernanceService implements ResourceGrantGovernanceContract
         }
 
         throw new AuthorizationException;
+    }
+
+    /**
+     * Allows the built-in admin grant during permission sync, after the first-admin action
+     * has checked the one-time token and empty users table under the setup lock.
+     *
+     * @param  Closure(): void  $syncPermissions
+     */
+    public function withSetupPermissionSync(Closure $syncPermissions): void
+    {
+        $wasSyncingSetupPermissions = $this->isSyncingSetupPermissions;
+        $this->isSyncingSetupPermissions = true;
+
+        try {
+            $syncPermissions();
+        } finally {
+            $this->isSyncingSetupPermissions = $wasSyncingSetupPermissions;
+        }
     }
 
     /** @param Closure(): mixed $issue */
