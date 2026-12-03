@@ -113,8 +113,13 @@ it('keeps hidden projects unobservable across the production surfaces', function
         },
         'notifications.index' => function (): array {
             $notifications = $this->getJson(route('notifications.index'))->assertOk();
+            $unread = $this->getJson(route('notifications.unread-count'))->assertOk();
 
-            return ['titles' => array_column(array_column($notifications->json('data'), 'data'), 'body'), 'total' => $notifications->json('total')];
+            return [
+                'titles' => array_column(array_column($notifications->json('data'), 'data'), 'body'),
+                'total' => $notifications->json('total'),
+                'unread' => $unread->json('count'),
+            ];
         },
         'excubia:evaluate-schedules' => fn (): array => ['projects' => app(ProjectPerimeterService::class)->scheduledProjects()->orderBy('id')->pluck('public_id')->all()],
     ];
@@ -129,7 +134,7 @@ it('keeps hidden projects unobservable across the production surfaces', function
         'mcp' => ['names' => ['Perimeter Front']],
         'api.reports.store' => ['status' => 422],
         'profile.export' => ['projects' => ['perimeter-front']],
-        'notifications.index' => ['titles' => ['Visible alert'], 'total' => 1],
+        'notifications.index' => ['titles' => ['Visible alert'], 'total' => 1, 'unread' => 1],
         'excubia:evaluate-schedules' => ['projects' => [$visible->public_id, $hidden->public_id]],
     ], function () use ($reader, $sibling): void {
         $sibling->update(['name' => 'Perimeter']);
@@ -144,7 +149,8 @@ it('keeps hidden projects unobservable across the production surfaces', function
 it('passes the package ceiling probe through the live MCP authentication and project evaluator', function (): void {
     $other = perimeterOtherOrganisation();
     $owner = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
-    Project::factory()->create(['name' => 'Owned by this organisation']);
+    $project = Project::factory()->create(['name' => 'Owned by this organisation']);
+    Project::factory()->create(['name' => 'Owned by the other organisation', 'organisation_id' => $other->id]);
     $plainKey = app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData('Probe', [ApiKeyScopeEnum::McpRead], null));
     $key = ApiKey::query()->sole();
     $otherCeiling = app(PrincipalDirectory::class)->createService('ceiling', $other->id, 'Other ceiling');
@@ -155,12 +161,19 @@ it('passes the package ceiling probe through the live MCP authentication and pro
         DB::connection(),
         $key->public_id,
         $otherCeiling->id,
-        function (?string $requestedBoundary) use ($plainKey, $team): int {
+        function (?string $requestedBoundary) use ($plainKey, $project, $team): int {
             $previous = $team->currentId();
             $team->switchTo($requestedBoundary);
 
             try {
-                return perimeterMcpRequest($plainKey)->status();
+                $response = perimeterMcpRequest($plainKey);
+
+                if ($response->isSuccessful()) {
+                    $projects = json_decode((string) $response->json('result.content.0.text'), true, flags: JSON_THROW_ON_ERROR);
+                    expect(array_column($projects['projects'], 'name'))->toBe([$project->name]);
+                }
+
+                return $response->status();
             } finally {
                 $team->switchTo($previous);
             }

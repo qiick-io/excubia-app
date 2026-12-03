@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Laravel's database notifications (`make:notifications-table`), for the in-app alerts (#296):
- * the bell and drawer in the sidebar read them. A new table, so it applies on an install with
- * data; rows older than 30 days are pruned daily (PruneTelemetryAction).
+ * the sidebar bell and drawer filter alerts by project in the JSON payload before pagination.
+ * Rows older than 30 days are pruned daily (PruneTelemetryAction).
  */
 return new class extends Migration
 {
@@ -19,7 +19,7 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->string('type');
             $table->morphs('notifiable');
-            $table->text('data');
+            $table->json('data');
             $table->timestamp('read_at')->nullable();
             $table->timestamps();
 
