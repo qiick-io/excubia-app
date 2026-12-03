@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "09bcc6eb8aab878c0a46efa93256cece",
+    "content-hash": "8ad6036a1502bc3a1b125dfe8a1c38bf",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -4597,16 +4597,16 @@
         },
         {
             "name": "qiick/laravel-ai-conversations",
-            "version": "dev-LucaGiardi20/init-laravel-ai-conversations",
+            "version": "dev-develop",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-ai-conversations.git",
-                "reference": "a2e6f55d8424261b29e1109f442aa7394c7444e6"
+                "reference": "769e3f97f4c5c13077f8bb43361b6a66c1301d25"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-ai-conversations/zipball/a2e6f55d8424261b29e1109f442aa7394c7444e6",
-                "reference": "a2e6f55d8424261b29e1109f442aa7394c7444e6",
+                "url": "https://api.github.com/repos/qiick-io/laravel-ai-conversations/zipball/769e3f97f4c5c13077f8bb43361b6a66c1301d25",
+                "reference": "769e3f97f4c5c13077f8bb43361b6a66c1301d25",
                 "shasum": ""
             },
             "require": {
@@ -4630,6 +4630,7 @@
             "suggest": {
                 "qiick/laravel-access": "Resolves the verified actor and their active organisation."
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -4680,7 +4681,7 @@
                 "issues": "https://github.com/qiick-io/laravel-ai-conversations/issues",
                 "source": "https://github.com/qiick-io/laravel-ai-conversations"
             },
-            "time": "2026-12-03T18:31:56+00:00"
+            "time": "2026-12-03T18:41:54+00:00"
         },
         {
             "name": "qiick/laravel-api-keys",
@@ -14684,7 +14685,7 @@
         },
         {
             "package": "qiick/laravel-ai-conversations",
-            "version": "dev-LucaGiardi20/init-laravel-ai-conversations",
+            "version": "dev-develop",
             "alias": "0.1.0-beta",
             "alias_normalized": "0.1.0.0-beta"
         },
