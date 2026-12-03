@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\CreateFirstAdminAction;
 use App\Enums\RoleEnum;
+use App\Models\Organisation;
 use App\Models\Project;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
@@ -12,7 +13,9 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\SystemProjectSeeder;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
@@ -101,6 +104,40 @@ it('prints a setup link with the command, only while no user exists', function (
     User::factory()->create();
 
     $this->artisan('excubia:setup-link')->assertFailed();
+});
+
+it('redeems the Artisan setup link over HTTP after a fresh deployment', function () {
+    $this->seed([PermissionSeeder::class, SystemProjectSeeder::class]);
+    config(['cache.default' => 'database']);
+
+    expect(Artisan::call('excubia:setup-link'))->toBe(0);
+    [$setupUrl, $token] = explode('#token=', strtok(Artisan::output(), "\n"), 2);
+
+    // PHPUnit runs as CLI, where Access allows unattended provisioning. Exercise the web policy.
+    (new ReflectionProperty($this->app, 'isRunningInConsole'))->setValue($this->app, false);
+
+    $csrfToken = Str::random(40);
+    $this->withSession(['_token' => $csrfToken])->get($setupUrl)->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('auth/setup')->where('step', 'admin'));
+
+    $input = setupAdminInput(['setup_token' => $token, '_token' => $csrfToken]);
+    $this->post(route('setup.admin.store'), [...$input, 'setup_token' => 'invalid'])->assertForbidden();
+
+    $this->post(route('setup.admin.store'), $input)->assertRedirect(route('setup.show'));
+
+    $user = User::query()->sole();
+    $this->assertAuthenticatedAs($user);
+    expect($user->getRoleNames()->all())->toBe([RoleEnum::SuperAdmin->value])
+        ->and(app(SetupTokenService::class)->isValid($token))->toBeFalse();
+    $this->assertDatabaseHas('activity_log', ['event' => 'role-sync', 'organisation_id' => Organisation::DEFAULT_ID]);
+    $this->assertDatabaseHas('activity_log', [
+        'event' => 'roles_synced',
+        'subject_type' => $user->getMorphClass(),
+        'subject_id' => $user->getKey(),
+    ]);
+
+    auth()->logout();
+    $this->post(route('setup.admin.store'), [...$input, '_token' => session()->token()])->assertForbidden();
 });
 
 it('creates the first admin as super-admin, logs them in and moves to the project step', function () {
