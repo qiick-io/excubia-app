@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\CreateApiKeyAction;
 use App\Ai\Agents\ExcubiaAssistantAgent;
 use App\Ai\Tools\AssistantWriteTool;
+use App\AiConversations\ConversationContext;
 use App\Data\ApiKeyData;
 use App\Enums\AiToolKindEnum;
 use App\Enums\ApiKeyScopeEnum;
@@ -149,7 +150,7 @@ it('resolves and reopens exception groups of one project with the bulk action, a
 
     expect($activity->causer_id)->toBe((string) $admin->id)
         ->and($activity->properties->only(['surface', 'tool', 'kind', 'status'])->all())->toBeSameJson(['surface' => 'assistant', 'tool' => 'update-exception-status', 'kind' => 'write', 'status' => 'ok'])
-        ->and($activity->properties['arguments']['ids'])->toBe([$first->id, $second->id])
+        ->and($activity->properties->has('arguments'))->toBeFalse()
         ->and(Activity::query()->where('event', 'ai_tool')->where('properties->status', 'error')->count())->toBe(3);
 });
 
@@ -395,6 +396,27 @@ it('pauses an assistant turn on a write call until the user approves it', functi
     $this->actingAs($admin)->postJson(route('ai.approvals', $conversationId), ['approved' => true])->assertUnprocessable();
 });
 
+it('does not resume or expose an expired approval', function () {
+    config(['excubia.ai_enabled' => true]);
+    $project = Project::factory()->create(['slug' => 'shop']);
+    $group = writerException($project, 'a');
+    $member = writerUser();
+    ExcubiaAssistantAgent::fake([
+        new ToolCall('expired_call', 'UpdateExceptionStatusTool', ['project' => 'shop', 'ids' => [$group->id], 'status' => 'resolved']),
+    ])->preventStrayPrompts();
+
+    $conversationId = $this->actingAs($member)->postJson(route('ai.store'), ['message' => 'Resolve it'])
+        ->assertOk()
+        ->assertJsonPath('messages.1.pending_approvals.0.id', 'expired_call')
+        ->json('conversationId');
+    $this->travel(16)->minutes();
+
+    $this->get(route('ai.show', $conversationId))
+        ->assertInertia(fn (Assert $page) => $page->where('messages.1.pending_approvals', []));
+    $this->postJson(route('ai.approvals', $conversationId), ['approved' => true])->assertUnprocessable();
+    expect($group->fresh()->status)->toBe(ExceptionStatusEnum::Open);
+});
+
 it('skips a rejected write call and tells the model', function () {
     config(['excubia.ai_enabled' => true]);
     $group = writerException(Project::factory()->create(['slug' => 'shop']), 'a');
@@ -434,6 +456,8 @@ it('stops asking for a tool approved "always" in the same conversation only', fu
     $this->actingAs($admin)->postJson(route('ai.store'), ['message' => 'Resolve the first']);
     $conversationId = Conversation::query()->sole()->getKey();
     $this->actingAs($admin)->postJson(route('ai.approvals', $conversationId), ['approved' => true, 'always' => true])->assertOk();
+    expect(ConversationContext::query()->where('conversation_id', $conversationId)->sole()->getAttribute('metadata'))
+        ->toBe(['always_approved_tools' => ['update-exception-status']]);
 
     $this->actingAs($admin)->postJson(route('ai.store'), ['message' => 'And the second', 'conversation_id' => $conversationId])
         ->assertOk()
@@ -449,7 +473,8 @@ it('stops asking for a tool approved "always" in the same conversation only', fu
     expect($third->fresh()->status)->toBe(ExceptionStatusEnum::Open);
 
     $this->actingAs($admin)->delete(route('ai.conversations.destroy'), ['ids' => [$conversationId]]);
-    expect(cache()->has('assistant-always-approved:'.$conversationId))->toBeFalse();
+    expect(cache()->has('assistant-always-approved:'.$conversationId))->toBeFalse()
+        ->and(ConversationContext::query()->where('conversation_id', $conversationId)->exists())->toBeFalse();
 });
 
 it('keeps the write tools on after an upgrade that kept an older tool list, and lets Settings → AI switch one off', function () {

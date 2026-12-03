@@ -6,6 +6,7 @@ default**. A client connects with a personal API key and sees exactly what the k
 Excubia: the same projects (projects restricted to admins stay hidden from non-admins) and nothing
 else. A key with the `mcp:write` scope can also use the [write tools](#write-tools) (resolve or
 assign exceptions, dismiss findings, mute alerts…), with its owner's permissions.
+Assistant conversations and their pending approvals are available only in the signed-in web assistant.
 
 Nothing leaves your server unless a client that a user has given a key to asks for it. Excubia
 never calls the client, and it sends no data anywhere when the server is off.
