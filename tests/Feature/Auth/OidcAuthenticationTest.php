@@ -306,7 +306,22 @@ it('creates an active reader without a password for an unknown user when JIT is 
         ->and($user->is_active)->toBeTrue()
         ->and($user->first_name)->toBe('Maria Luisa')
         ->and($user->last_name)->toBe('Rossi')
+        ->and($user->principal()->sole()->organisation_id)->toBe($user->organisation_id)
         ->and($user->identities()->sole()->subject)->toBe('fake-subject-1');
+});
+
+it('does not provision an unverified JIT identity', function () {
+    $identityProvider = FakeIdentityProvider::fake();
+    enableOidc(['oidc_jit_provisioning' => true]);
+
+    signInThroughSso($this, $identityProvider, ['email_verified' => false])
+        ->assertRedirect('/login')
+        ->assertSessionHasErrors('email');
+
+    $this->assertGuest();
+    $this->assertDatabaseCount('users', 0);
+    $this->assertDatabaseCount('user_identities', 0);
+    $this->assertDatabaseMissing('principals', ['type' => 'user']);
 });
 
 it('re-provisions a deleted account by email when JIT is on', function () {

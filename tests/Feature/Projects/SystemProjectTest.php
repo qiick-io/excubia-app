@@ -155,6 +155,7 @@ it('refreshes the system report from its page for project managers only', functi
     $project = systemProject();
     $other = Project::factory()->create();
 
+    $this->postJson(route('projects.system-report', $project))->assertUnauthorized();
     $this->actingAs(systemActor(RoleEnum::Admin))->get(route('projects.show', $project->slug))
         ->assertInertia(fn (Assert $page) => $page->where('canRefreshReport', true));
     $this->actingAs(systemActor(RoleEnum::Admin))->post(route('projects.system-report', $project))
@@ -163,4 +164,14 @@ it('refreshes the system report from its page for project managers only', functi
     $this->actingAs(systemActor(RoleEnum::Admin))->post(route('projects.system-report', $other))->assertForbidden();
 
     Queue::assertPushed(RunSystemReportJob::class, 1);
+});
+
+it('runs a system report job synchronously during an authorised HTTP refresh', function () {
+    config(['queue.default' => 'sync']);
+    $project = systemProject();
+
+    $this->actingAs(systemActor(RoleEnum::Admin))->post(route('projects.system-report', $project))
+        ->assertRedirect(route('projects.show', $project->slug));
+
+    expect($project->healthReports()->count())->toBe(1);
 });

@@ -6,6 +6,7 @@ namespace App\Actions;
 
 use App\Enums\RoleEnum;
 use App\Models\User;
+use App\Services\ResourceAccessGovernanceService;
 use App\Services\SetupTokenService;
 use Illuminate\Support\Facades\Cache;
 
@@ -21,6 +22,7 @@ class CreateFirstAdminAction
         private SyncPermissionsAction $syncPermissions,
         private CreateUserAction $createUser,
         private SetupTokenService $setupTokens,
+        private ResourceAccessGovernanceService $accessGovernance,
     ) {}
 
     /**
@@ -36,7 +38,7 @@ class CreateFirstAdminAction
                 return null;
             }
 
-            $this->syncPermissions->execute();
+            $this->accessGovernance->withSetupPermissionSync($this->syncPermissions->execute(...));
             $user = $this->createUser->execute(null, $firstName, $lastName, $email, null, $password, [RoleEnum::SuperAdmin->value]);
             // The setup link works once.
             $this->setupTokens->consume();
