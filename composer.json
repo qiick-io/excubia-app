@@ -129,14 +129,5 @@
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true,
-        "repositories": [
-            {
-                "type": "vcs",
-                "url": "https://github.com/qiick-io/laravel-ai-conversations.git",
-                "only": [
-                    "qiick/laravel-ai-conversations"
-                ]
-            }
-        ]
+    "prefer-stable": true
 }

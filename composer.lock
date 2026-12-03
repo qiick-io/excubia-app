@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8ad6036a1502bc3a1b125dfe8a1c38bf",
+    "content-hash": "3ea7f537f8f1aaefc1f47b4c7a848d72",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -4644,22 +4644,7 @@
                     "Qiick\\AiConversations\\": "src/"
                 }
             },
-            "autoload-dev": {
-                "psr-4": {
-                    "Qiick\\AiConversations\\Tests\\": "tests/"
-                }
-            },
-            "scripts": {
-                "test": [
-                    "pest"
-                ],
-                "lint": [
-                    "pint --test"
-                ],
-                "analyse": [
-                    "phpstan analyse --memory-limit=1G"
-                ]
-            },
+            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "MIT"
             ],
@@ -4681,7 +4666,8 @@
                 "issues": "https://github.com/qiick-io/laravel-ai-conversations/issues",
                 "source": "https://github.com/qiick-io/laravel-ai-conversations"
             },
-            "time": "2026-12-03T18:41:54+00:00"
+            "time": "2026-12-03T18:41:54+00:00",
+            "published-time": "2026-12-03T19:08:00+00:00"
         },
         {
             "name": "qiick/laravel-api-keys",
