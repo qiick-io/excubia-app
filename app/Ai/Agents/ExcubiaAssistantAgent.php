@@ -23,15 +23,31 @@ use App\Ai\Tools\SearchFindingsTool;
 use App\Ai\Tools\UnmuteAlertTool;
 use App\Ai\Tools\UpdateExceptionStatusTool;
 use App\Enums\AiToolKindEnum;
+use App\Jobs\ReplyToAssistantConversationJob;
 use App\Models\User;
+use App\Policies\AssistantConversationPolicy;
 use App\Services\AiToolWriteGateService;
+use App\Services\AssistantApprovalService;
+use App\Services\AssistantTurnService;
 use App\Services\SettingsRepositoryService;
+use Illuminate\Auth\Access\AuthorizationException;
+use InvalidArgumentException;
+use Laravel\Ai\Ai;
+use Laravel\Ai\Approvals\Decisions;
 use Laravel\Ai\Concerns\RemembersConversations;
 use Laravel\Ai\Contracts\Agent;
+use Laravel\Ai\Contracts\AgentInput;
 use Laravel\Ai\Contracts\Conversational;
 use Laravel\Ai\Contracts\HasTools;
 use Laravel\Ai\Contracts\Tool;
+use Laravel\Ai\Enums\Lab;
+use Laravel\Ai\Messages\UserMessage;
 use Laravel\Ai\Promptable;
+use Laravel\Ai\QueuedAgentPrompt;
+use Laravel\Ai\Responses\AgentResponse;
+use Laravel\Ai\Responses\QueuedAgentResponse;
+use Laravel\Ai\Responses\StreamableAgentResponse;
+use Qiick\AiConversations\Services\ConversationTurnService;
 use Stringable;
 
 /**
@@ -43,13 +59,113 @@ use Stringable;
  */
 class ExcubiaAssistantAgent implements Agent, Conversational, HasTools
 {
-    use Promptable;
+    use Promptable {
+        prompt as private sdkPrompt;
+        stream as private sdkStream;
+    }
     use RemembersConversations;
 
+    private ?string $queuedOrganisationId = null;
+
+    public function __construct(private User $user) {}
+
     /**
-     * @param  list<string>  $alwaysApprovedTools  TOOLS keys the user approved "always" in this conversation
+     * Gate the turn before prompt construction, history loading or provider I/O.
+     *
+     * @param  array<mixed>  $attachments
+     * @param  Lab|array<array-key, Lab|string>|string|null  $provider
      */
-    public function __construct(private User $user, private array $alwaysApprovedTools = []) {}
+    public function prompt(AgentInput|UserMessage|Decisions|string $prompt, array $attachments = [], Lab|array|string|null $provider = null, ?string $model = null, ?int $timeout = null): AgentResponse
+    {
+        $this->authorizeParticipant();
+        $stepTimeout = $this->getTimeout($timeout);
+        $providerBudgetSeconds = $this->providerBudgetSeconds($provider, $model, $stepTimeout);
+
+        return app(AssistantTurnService::class)->run($this->user, $this->currentConversation(), $this->queuedOrganisationId, $providerBudgetSeconds,
+            function () use ($prompt, $attachments, $provider, $model, $stepTimeout): AgentResponse {
+                $this->authorizeDecisions($prompt);
+
+                return $this->sdkPrompt($prompt, $attachments, $provider, $model, $stepTimeout);
+            });
+    }
+
+    /**
+     * Capture the server-side perimeter and dispatch an encrypted SDK job.
+     *
+     * @param  array<mixed>  $attachments
+     * @param  Lab|array<array-key, Lab|string>|string|null  $provider
+     */
+    public function queue(AgentInput|UserMessage|Decisions|string $prompt, array $attachments = [], Lab|array|string|null $provider = null, ?string $model = null): QueuedAgentResponse
+    {
+        $this->authorizeParticipant();
+        $this->authorizeDecisions($prompt);
+        $queued = clone $this;
+        $queued->queuedOrganisationId = app(AssistantConversationPolicy::class)->authorizeTurn($this->user, $this->currentConversation());
+
+        [$queuedPrompt, $queuedAttachments] = $this->queueablePrompt($prompt, $attachments);
+
+        if (static::isFaked()) {
+            Ai::recordPrompt(new QueuedAgentPrompt($queued, $queuedPrompt, $queuedAttachments, $provider, $model));
+        }
+
+        return new QueuedAgentResponse(ReplyToAssistantConversationJob::dispatch($queued, $queuedPrompt, $queuedAttachments, $provider, $model));
+    }
+
+    /**
+     * SDK streaming and broadcast callers must also start with a live web perimeter.
+     *
+     * @param  array<mixed>  $attachments
+     * @param  Lab|array<array-key, Lab|string>|string|null  $provider
+     */
+    public function stream(AgentInput|UserMessage|Decisions|string $prompt, array $attachments = [], Lab|array|string|null $provider = null, ?string $model = null, ?int $timeout = null): StreamableAgentResponse
+    {
+        $this->authorizeParticipant();
+        app(AssistantConversationPolicy::class)->authorizeTurn($this->user, $this->currentConversation());
+        $this->authorizeDecisions($prompt);
+
+        $stepTimeout = $this->getTimeout($timeout);
+        $budget = $this->providerBudgetSeconds($provider, $model, $stepTimeout);
+        $lease = app(AssistantTurnService::class)->leaseSeconds($budget);
+
+        return app(ConversationTurnService::class)->wrapStream(
+            $this->user,
+            $this->currentConversation(),
+            $lease,
+            $this->sdkStream($prompt, $attachments, $provider, $model, $stepTimeout),
+            fn () => $this->authorizeDecisions($prompt),
+        );
+    }
+
+    /** @param Lab|array<array-key, Lab|string>|string|null $provider */
+    private function providerBudgetSeconds(Lab|array|string|null $provider, ?string $model, int $stepTimeout): int
+    {
+        if ($stepTimeout < 1) {
+            throw new InvalidArgumentException('Assistant turns require a positive HTTP timeout.');
+        }
+
+        $providerCount = max(1, count($this->getProvidersAndModels($provider, $model)));
+
+        // The SDK allows a second request per step and a Retry-After delay of up to ten seconds.
+        return $providerCount * $this->maxSteps() * (2 * $stepTimeout + 10);
+    }
+
+    private function authorizeParticipant(): void
+    {
+        $participant = $this->conversationParticipant();
+
+        if (! $participant instanceof User || ! $participant->is($this->user)) {
+            throw new AuthorizationException('The assistant participant does not match the member.');
+        }
+    }
+
+    private function authorizeDecisions(AgentInput|UserMessage|Decisions|string $prompt): void
+    {
+        $decisions = $prompt instanceof AgentInput ? $prompt->decisions() : $prompt;
+
+        if ($decisions instanceof Decisions) {
+            app(AssistantApprovalService::class)->authorizeDecisions($this->user, $this->currentConversation(), $decisions);
+        }
+    }
 
     public function maxSteps(): int
     {
@@ -116,17 +232,20 @@ class ExcubiaAssistantAgent implements Agent, Conversational, HasTools
     {
         $enabled = app(SettingsRepositoryService::class)->aiEnabledTools();
         $isWriteEnabled = app(AiToolWriteGateService::class)->isWriteEnabled();
+        $conversationId = $this->currentConversation();
+        $alwaysApprovedTools = $conversationId === null
+            ? [] : app(AssistantApprovalService::class)->alwaysApprovedTools($this->user, $conversationId);
         $tools = [];
 
         foreach (array_intersect_key(self::TOOLS, array_flip($enabled)) as $name => $class) {
-            $tool = new $class($this->user);
+            $tool = (new $class($this->user))->withinAssistantTurn($conversationId);
 
             if ($tool instanceof AssistantWriteTool) {
                 if (! $isWriteEnabled) {
                     continue;
                 }
 
-                if (in_array($name, $this->alwaysApprovedTools, true)) {
+                if (in_array($name, $alwaysApprovedTools, true)) {
                     $tool->withoutApproval();
                 }
             }

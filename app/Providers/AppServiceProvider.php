@@ -14,6 +14,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Policies\ActivityPolicy;
+use App\Policies\AssistantConversationPolicy;
 use App\Policies\JobPolicy;
 use App\Policies\PermissionPolicy;
 use App\Policies\RolePolicy;
@@ -25,6 +26,7 @@ use App\Services\ApiKeyAuthorizerService;
 use App\Services\ApiKeyErasureRepositoryService;
 use App\Services\ApiKeyExpiryRecipientService;
 use App\Services\ApiKeyRepositoryService;
+use App\Services\AssistantConversationArtifactService;
 use App\Services\AuditOrganisationResolverService;
 use App\Services\ClamAvFileScannerService;
 use App\Services\EnvironmentMaintenanceModeService;
@@ -74,8 +76,12 @@ use Qiick\Access\Contracts\RoleCatalogContract;
 use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\Contracts\TwoFactorPolicyContract;
 use Qiick\Access\Contracts\TwoFactorResponderContract;
+use Qiick\Access\Laravel\AccessContext;
 use Qiick\Access\Laravel\SpatieTeamContext;
 use Qiick\Access\Resources\ResourceRegistryService;
+use Qiick\AiConversations\Contracts\ConversationArtifactEraserContract;
+use Qiick\AiConversations\Contracts\ConversationPolicyContract;
+use Qiick\AiConversations\Events\ConversationChangedEvent;
 use Qiick\ApiKeys\ApiKeyAuthenticator;
 use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
 use Qiick\ApiKeys\Contracts\ApiKeyExportRepositoryContract;
@@ -115,6 +121,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(ConversationPolicyContract::class, AssistantConversationPolicy::class);
+        $this->app->bind(ConversationArtifactEraserContract::class, AssistantConversationArtifactService::class);
+
         // Scoped, not a singleton: it reads through qiick/laravel-settings, whose memo lives for
         // one request or job, so a queue worker never keeps a stale value.
         $this->app->scoped(SettingsRepositoryService::class);
@@ -350,6 +359,21 @@ class AppServiceProvider extends ServiceProvider
                 app(RecordAlertDeliveryAction::class)->execute($alertId, DeliverAlertJob::WEBHOOK, $isSent);
             }
         };
+
+        Event::listen(ConversationChangedEvent::class, static function (ConversationChangedEvent $event): void {
+            $activity = activity('ai');
+
+            if (($member = AccessContext::current()?->user) instanceof User) {
+                $activity->causedBy($member);
+            }
+
+            $activity->event('ai_conversation_'.$event->action)->withProperties([
+                'surface' => 'assistant',
+                'public_id' => $event->publicId,
+                'organisation_id' => $event->organisationId,
+                'status' => $event->status,
+            ])->log('Assistant conversation '.$event->action);
+        });
 
         Event::listen(WebhookDeliveredEvent::class, fn (WebhookDeliveredEvent $event) => $recordOutcome($event->deliveryPublicId, true));
         Event::listen(WebhookDeliveryFailedEvent::class, fn (WebhookDeliveryFailedEvent $event) => $recordOutcome($event->deliveryPublicId, false));

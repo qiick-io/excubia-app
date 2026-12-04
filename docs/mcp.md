@@ -6,6 +6,7 @@ default**. A client connects with a personal API key and sees exactly what the k
 Excubia: the same projects (projects restricted to admins stay hidden from non-admins) and nothing
 else. A key with the `mcp:write` scope can also use the [write tools](#write-tools) (resolve or
 assign exceptions, dismiss findings, mute alerts…), with its owner's permissions.
+Assistant conversations and their pending approvals are available only in the signed-in web assistant.
 
 Nothing leaves your server unless a client that a user has given a key to asks for it. Excubia
 never calls the client, and it sends no data anywhere when the server is off.
@@ -40,7 +41,8 @@ role that grants this permission, such as **Admin** or a dedicated role. A **Sup
 add that role to their own account. When your account has no MCP scope to grant, the selector
 and Create button are disabled.
 
-The key uses your assigned permissions. To see projects over MCP, you also need `can-show-projects`
+The key uses your assigned permissions within the organisation where it was issued. MCP selects
+that organisation from the verified key. To see projects over MCP, you also need `can-show-projects`
 from a role such as Reader or Admin. Revoke the key on the same page when you no longer use it.
 Deactivating or deleting your account stops all your keys at once. Creating, revoking and the first use of a key are in the
 activity log, and so is every MCP tool call (`ai` log, event "AI tool", with `surface: mcp`, the

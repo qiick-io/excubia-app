@@ -16,7 +16,7 @@ For the cookies, browser-storage keys and third-party origins the browser contac
 | `password_reset_tokens`: `email`                                                                                                                                       | A pending password reset                                       | 60 minutes, or erasure                                                                                                                                                                                                             |
 | `passkeys`                                                                                                                                                             | Passkey credentials and their names                            | Erasure                                                                                                                                                                                                                            |
 | `user_identities` (qiick/laravel-oidc)                                                                                                                                 | The SSO subject linked to the account                          | Erasure                                                                                                                                                                                                                            |
-| `agent_conversations`, `agent_conversation_messages`                                                                                                                   | Assistant chats (the assistant is off by default)              | Erasure, or the user deleting them                                                                                                                                                                                                 |
+| `agent_conversations`, `agent_conversation_messages`, `agent_conversation_contexts`                                                                                    | Assistant messages, owner, organisation and tool approvals     | 60 days of inactivity by default, individual deletion or user erasure                                                                                                                                                              |
 | `notifications`                                                                                                                                                        | In-app alert notifications                                     | Erasure                                                                                                                                                                                                                            |
 | `principals`: `name`                                                                                                                                                   | The user's principal (qiick/laravel-access), owner of API keys | Anonymised at erasure; the row stays as an erased tombstone                                                                                                                                                                        |
 | `api_keys`: `name`, `description`, `last_used_ip`, `last_used_user_agent`, `created_by`, `revoked_by`, `revocation_note`                                               | Personal API keys and who acted on them                        | Anonymised at erasure; the revoked row stays                                                                                                                                                                                       |
@@ -58,7 +58,7 @@ transfer outside the EEA that their hosting or alert channels cause.
 | Audit trail (`activity_log`)     | Accountability and security investigation            | Legitimate interest (Art. 6(1)(f))                  | Staff: actions, IP address, user agent                                                | The remote security log collector, only when the operator enables it         | Data retention setting (365 days by default)                                                  |
 | Assignments and alerts           | Route findings and exceptions to the person on them  | Legitimate interest                                 | Staff: name in alert text and webhook payloads                                        | The alert channels the operator configures (Slack, Telegram, email, webhook) | Alert history retention; webhook payloads 30 days at most                                     |
 | API keys                         | Machine access on the person's behalf                | Contract or legitimate interest                     | Staff: key names, scopes, last use IP and user agent                                  | None                                                                         | Until revoked and erased                                                                      |
-| AI assistant                     | Answer questions about the monitored projects        | Legitimate interest or consent (operator's choice)  | Staff: questions typed into the assistant                                             | The AI provider the operator configures                                      | Until the user deletes the chat, or erasure                                                   |
+| AI assistant                     | Answer questions about the monitored projects        | Legitimate interest or consent (operator's choice)  | Staff: questions, answers, conversation organisation and tool decisions               | The AI provider the operator configures                                      | 60 days of inactivity by default, individual deletion or user erasure                         |
 | Personal data export and erasure | Answer GDPR access, portability and erasure requests | Legal obligation (Art. 6(1)(c))                     | Staff: everything above                                                               | The person who asked                                                         | The `personal_data_exported` and `erasure_completed` audit entries follow the audit retention |
 
 ## Privacy by default
@@ -70,7 +70,16 @@ Out of the box (Art. 25):
   and the weekly digest for each person (each one opts in from Settings → Profile).
 - **Optional fields:** last name, username, passkeys and two-factor authentication.
 - **Retention:** the data retention setting governs the audit trail; revoked browser sessions,
-  password resets and webhook payloads expire on their own (the table above).
+  password resets and webhook payloads expire on their own (the table above). The operator can
+  set `AI_CONVERSATIONS_RETENTION_DAYS` to a positive integer (minimum one day), or
+  `null` to disable the assistant purge.
+  `php artisan ai-conversations:prune --dry-run` counts expired records before
+  the daily purge. The purge runs while the assistant is disabled, too.
+- **Assistant history:** owners see conversations from their current organisation. Older
+  conversations with no organisation attribution are hidden from the assistant and remain
+  subject to export, erasure and retention. The audit trail records actions, conversation
+  public IDs and outcomes, with message content and tool arguments excluded from new entries.
+  Existing AI audit entries may contain tool arguments until the audit retention period expires.
 - **Nothing leaves the server unless configured:** no telemetry; only package names and versions
   go out through `qiick/excubia-core`, and the Strong password policy's 5-character hash prefix.
 
@@ -114,6 +123,10 @@ Left out, and why:
   were assigned or dismissed, an alert mute they set, another owner's API key they created) is a
   reference: which record, what they did, when; never the project's or another person's data.
 - **Caches:** never read; their counters and markers are short-lived and listed empty.
+- **Raw assistant tool traces and provider metadata:** the export includes chat messages and
+  their organisation contexts. Raw traces and metadata may contain credentials or other people's
+  data. For cloud AI, the operator handles copies at the configured provider under its retention
+  and deletion terms.
 - **Internal ids** that mean nothing outside the database, except where Excubia's own pages use
   them (findings, exception groups).
 
@@ -141,7 +154,9 @@ qiick fleet erasure standard (`.qiick/standards/erasure.md`, `ErasureOrchestrato
    the subject's attributes stay, except where they hold the person's identifiers.
 6. Settings (`SettingsEraser`, `delete`, qiick/laravel-settings): every user-scoped settings row
    for the person. Excubia's product settings are instance-scoped today; the step stays ready.
-7. Excubia's own data: assistant chats, passkeys, their reset token and notifications deleted;
+7. Excubia's own data: assistant chats, messages, organisation contexts and approvals are
+   deleted across every organisation, including legacy history. Passkeys, the user's reset token
+   and notifications are deleted;
    `[erased]` replaces what only Excubia knows in the activity log (old values of their own model
    events, `last_login_ip` included, and failed logins under their email or username), and the
    alerts that name them, found by their public id (history, other users' notifications; a
