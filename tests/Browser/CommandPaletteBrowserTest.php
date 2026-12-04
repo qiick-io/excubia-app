@@ -47,6 +47,47 @@ it('opens from the header, finds a project and navigates to it', function (strin
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
 
+it('shows only the current header tooltip as keyboard focus moves', function (string $scheme) {
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value));
+
+    $path = route('dashboard', absolute: false);
+    $page = $scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode();
+    $sidebarTrigger = '[data-sidebar="trigger"]';
+    $searchTrigger = 'button[aria-label="Search"]';
+    $tooltip = '[data-slot="tooltip-content"]';
+
+    $page->script(<<<'JS'
+        () => {
+            // Record even brief overlaps that may disappear before the next browser assertion.
+            const observer = new MutationObserver(() => {
+                const visibleTooltips = [...document.querySelectorAll('[data-slot="tooltip-content"]')]
+                    .filter((tooltip) => tooltip.checkVisibility());
+                if (visibleTooltips.length > 1) {
+                    document.body.dataset.hasOverlappingTooltips = 'true';
+                    observer.disconnect();
+                }
+            });
+            observer.observe(document.body, {
+                subtree: true,
+                childList: true,
+                attributes: true,
+                attributeFilter: ['data-state'],
+            });
+            document.querySelector('[data-sidebar="trigger"]').focus();
+        }
+        JS);
+
+    $page->assertScript("() => document.activeElement?.getAttribute('data-sidebar') === 'trigger'")
+        ->assertSeeIn($tooltip, 'Collapse sidebar')
+        ->keys($sidebarTrigger, 'Tab')
+        ->assertScript("() => document.activeElement?.getAttribute('aria-label') === 'Search'")
+        ->assertSeeIn($tooltip.'[data-state="instant-open"]', 'Search')
+        ->keys($searchTrigger, 'Escape')
+        ->assertScript("() => document.activeElement?.getAttribute('aria-label') === 'Search'")
+        ->assertMissing($tooltip.':not([data-state="closed"])')
+        ->assertScript('() => document.body.dataset.hasOverlappingTooltips === undefined');
+})->with(['light', 'dark']);
+
 it('lists the Settings sub-pages from the settings menu and opens one', function (string $scheme) {
     $user = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $this->actingAs($user);

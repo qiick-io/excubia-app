@@ -14,9 +14,9 @@ use Throwable;
 
 /**
  * Replaces Laravel's default error pages with the qiick error page (app-ui `docs/error-pages.md`,
- * #423): 403, 404, 500 and 503 of a browser request render `errors/error-page` in the app shell
- * (or the auth layout for guests). JSON, API and MCP requests keep Laravel's JSON errors; a 500
- * with debug mode on keeps the framework's debug page.
+ * #423): 403, 404, 500, 503 and a throttled personal data export render `errors/error-page` in
+ * the app shell (or the auth layout for guests). JSON, API and MCP requests keep Laravel's JSON
+ * errors; a 500 with debug mode on keeps the framework's debug page.
  */
 final class ErrorPageResponse
 {
@@ -49,7 +49,7 @@ final class ErrorPageResponse
                 return self::backWithToast($request, __('Too many attempts. Please wait a minute and try again.'));
             }
 
-            if ($status === 429) {
+            if ($status === 429 && ! $request->routeIs('profile.export')) {
                 return $response;
             }
 
@@ -68,6 +68,12 @@ final class ErrorPageResponse
     private static function errorPage(Response $response, Request $request, int $status): Response
     {
         $props = ['status' => $status];
+
+        if ($status === 429) {
+            // Laravel's route throttle reports the remaining wait in seconds.
+            $props['retryAfterSeconds'] = (int) $response->headers->get('Retry-After');
+        }
+
         // Route model binding fails before HandleInertiaRequests runs, so share its props here: the
         // app shell needs `auth`. A 5xx may come from the database those props read, so it renders
         // the guest layout, as does a request without a session (maintenance mode, an unmatched URL).
@@ -94,8 +100,12 @@ final class ErrorPageResponse
             $page->headers->set('Content-Type', 'text/html; charset=UTF-8');
         }
 
-        // Maintenance mode's Retry-After and Refresh headers keep working.
-        foreach (['Retry-After', 'Refresh'] as $header) {
+        // Keep the retry metadata from the route throttle and maintenance mode.
+        $headers = $status === 429
+            ? ['Retry-After', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset']
+            : ['Retry-After', 'Refresh'];
+
+        foreach ($headers as $header) {
             if ($response->headers->has($header)) {
                 $page->headers->set($header, $response->headers->get($header));
             }

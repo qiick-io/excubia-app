@@ -695,7 +695,7 @@
             "create": "Create API key",
             "createTitle": "Create API key",
             "createDescription": "Name the key after the client that uses it, pick what it may do and, optionally, when it expires.",
-            "noGrantableScopes": "To create an MCP key, your account needs the Can use AI permission, for example through the Admin or Super Admin role.",
+            "noGrantableScopes": "Creating an MCP API key requires the Can use AI permission. Contact an administrator if you need access.",
             "empty": {
                 "title": "No API keys yet",
                 "description": "Create a key to connect an AI client to Excubia."
@@ -2591,6 +2591,13 @@
         "404": {
             "title": "Page not found",
             "description": "This page does not exist or is no longer available."
+        },
+        "429": {
+            "title": "Personal data export limit reached",
+            "description": "You can download your personal data again later.",
+            "retryAfter_one": "Try downloading your personal data again in about {{count}} minute.",
+            "retryAfter_other": "Try downloading your personal data again in about {{count}} minutes.",
+            "backToProfile": "Back to profile settings"
         },
         "500": {
             "title": "Something went wrong",

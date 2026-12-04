@@ -133,6 +133,28 @@ it('names the overflowing Licenses content and lets the keyboard scroll it', fun
             JS);
 })->with(['light', 'dark']);
 
+it('shows a throttled personal data export with retry guidance and a way back', function (string $mode) {
+    $this->freezeTime();
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value))
+        ->withSession(['auth.password_confirmed_at' => now()->timestamp]);
+    $exportUrl = route('profile.export');
+
+    foreach (range(1, 5) as $attempt) {
+        $this->get($exportUrl)->assertOk();
+    }
+
+    $this->travel(22)->minutes();
+
+    visitA11y(route('profile.export', absolute: false), $mode)
+        ->assertPresent('#main-content')
+        ->assertSee('Personal data export limit reached')
+        ->assertSee('Try downloading your personal data again in about 38 minutes.')
+        ->assertNoAccessibilityIssues(1)
+        ->assertNoJavaScriptErrors()
+        ->click('Back to profile settings')
+        ->assertPathIs(route('profile.edit', absolute: false));
+})->with(['light', 'dark']);
+
 it('exposes exact names for both project colour text fields and lets the keyboard edit them', function (string $mode) {
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $light = Selector::getByRoleSelector('textbox', ['name' => 'Project color', 'exact' => true]);

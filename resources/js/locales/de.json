@@ -695,7 +695,7 @@
             "create": "API-Schlüssel erstellen",
             "createTitle": "API-Schlüssel erstellen",
             "createDescription": "Benennen Sie den Schlüssel nach dem Client, der ihn nutzt, wählen Sie, was er darf, und optional, wann er abläuft.",
-            "noGrantableScopes": "Für einen MCP-Schlüssel braucht Ihr Konto die Berechtigung zur KI-Nutzung, zum Beispiel über die Rolle Admin oder Super Admin.",
+            "noGrantableScopes": "Zum Erstellen eines API-Schlüssels für MCP benötigen Sie die Berechtigung zur KI-Nutzung. Wenden Sie sich bei Bedarf an einen Administrator.",
             "empty": {
                 "title": "Noch keine API-Schlüssel",
                 "description": "Erstellen Sie einen Schlüssel, um einen KI-Client mit Excubia zu verbinden."
@@ -2591,6 +2591,13 @@
         "404": {
             "title": "Seite nicht gefunden",
             "description": "Diese Seite existiert nicht oder ist nicht mehr verfügbar."
+        },
+        "429": {
+            "title": "Limit für den Export personenbezogener Daten erreicht",
+            "description": "Sie können Ihre personenbezogenen Daten später erneut herunterladen.",
+            "retryAfter_one": "Versuchen Sie in etwa {{count}} Minute erneut, Ihre personenbezogenen Daten herunterzuladen.",
+            "retryAfter_other": "Versuchen Sie in etwa {{count}} Minuten erneut, Ihre personenbezogenen Daten herunterzuladen.",
+            "backToProfile": "Zurück zu den Profileinstellungen"
         },
         "500": {
             "title": "Etwas ist schiefgelaufen",
