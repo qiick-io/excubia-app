@@ -121,6 +121,7 @@
         "notifications": "Notifications",
         "notificationsUnread": "Notifications, {{count}} unread",
         "unreadCount": "{{count}} unread",
+        "scrollableContent": "Scrollable content",
         "scrollableTable": "Scrollable table",
         "openTableRow": "Press Enter or Space to open this row."
     },
@@ -404,6 +405,7 @@
             "description": "Update project branding and the default theme",
             "brandingTitle": "Branding",
             "brandingDescription": "Project color used in the app chrome and on login",
+            "pickColor": "Pick color: {{label}}",
             "projectColor": "Project color",
             "projectColorDark": "Project color (dark)",
             "projectLogo": "Project logo",
@@ -672,6 +674,7 @@
                 "regenerateHint": "Each recovery code can be used once to access your account and will be removed after use. If you need more, click <bold>Regenerate codes</bold> above."
             },
             "setup": {
+                "setupKey": "Authenticator setup key",
                 "manualEntry": "or, enter the code manually",
                 "enabledTitle": "Two-factor authentication enabled",
                 "enabledDescription": "Two-factor authentication is now enabled. Scan the QR code or enter the setup key in your authenticator app.",

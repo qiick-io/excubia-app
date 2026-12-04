@@ -87,7 +87,10 @@ export default function ManageTwoFactor(props: Props) {
 
                     <div>
                         {hasSetupData ? (
-                            <Button onClick={() => setShowSetupModal(true)}>
+                            <Button
+                                id="two-factor-setup-trigger"
+                                onClick={() => setShowSetupModal(true)}
+                            >
                                 <ShieldCheck />
                                 {t('settings.twoFactor.continueSetup')}
                             </Button>
@@ -97,7 +100,11 @@ export default function ManageTwoFactor(props: Props) {
                                 onSuccess={() => setShowSetupModal(true)}
                             >
                                 {({ processing }) => (
-                                    <Button type="submit" disabled={processing}>
+                                    <Button
+                                        id="two-factor-setup-trigger"
+                                        type="submit"
+                                        disabled={processing}
+                                    >
                                         {t('settings.twoFactor.enable')}
                                     </Button>
                                 )}

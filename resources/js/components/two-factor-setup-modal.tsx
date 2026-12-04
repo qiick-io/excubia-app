@@ -14,6 +14,12 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupButton,
+    InputGroupInput,
+} from '@/components/ui/input-group';
+import {
     InputOTP,
     InputOTPGroup,
     InputOTPSlot,
@@ -111,30 +117,31 @@ function TwoFactorSetupStep({
                         </span>
                     </div>
 
-                    <div className="flex w-full space-x-2">
-                        <div className="flex w-full items-stretch overflow-hidden rounded-xl border border-border">
-                            {!manualSetupKey ? (
-                                <div className="flex h-full w-full items-center justify-center bg-muted p-3">
-                                    <Spinner />
-                                </div>
-                            ) : (
-                                <>
-                                    <input
-                                        type="text"
-                                        readOnly
-                                        value={manualSetupKey}
-                                        className="h-full w-full bg-background p-3 text-foreground outline-none"
-                                    />
-                                    <button
-                                        onClick={() => copy(manualSetupKey)}
-                                        className="border-l border-border px-3 hover:bg-muted"
-                                    >
-                                        <IconComponent className="w-4" />
-                                    </button>
-                                </>
-                            )}
+                    {manualSetupKey ? (
+                        <InputGroup>
+                            <InputGroupInput
+                                aria-label={t(
+                                    'settings.twoFactor.setup.setupKey',
+                                )}
+                                readOnly
+                                value={manualSetupKey}
+                                className="font-mono"
+                            />
+                            <InputGroupAddon align="inline-end">
+                                <InputGroupButton
+                                    size="icon-xs"
+                                    aria-label={t('secretOnce.copy')}
+                                    onClick={() => void copy(manualSetupKey)}
+                                >
+                                    <IconComponent aria-hidden="true" />
+                                </InputGroupButton>
+                            </InputGroupAddon>
+                        </InputGroup>
+                    ) : (
+                        <div className="flex h-control w-full items-center justify-center">
+                            <Spinner />
                         </div>
-                    </div>
+                    )}
                 </>
             )}
         </>
@@ -181,6 +188,9 @@ function TwoFactorVerificationStep({
                             <InputOTP
                                 id="otp"
                                 name="code"
+                                aria-label={t(
+                                    'auth.twoFactorChallenge.authTitle',
+                                )}
                                 maxLength={OTP_MAX_LENGTH}
                                 onChange={setCode}
                                 disabled={processing}
@@ -257,7 +267,7 @@ export default function TwoFactorSetupModal({
     errors,
 }: Props) {
     const { t } = useTranslation();
-    const returnFocus = useReturnFocus();
+    const returnFocus = useReturnFocus('#two-factor-setup-trigger');
     const [showVerificationStep, setShowVerificationStep] =
         useState<boolean>(false);
 

@@ -121,6 +121,7 @@
         "notifications": "Benachrichtigungen",
         "notificationsUnread": "Benachrichtigungen, {{count}} ungelesen",
         "unreadCount": "{{count}} ungelesen",
+        "scrollableContent": "Scrollbarer Inhalt",
         "scrollableTable": "Scrollbare Tabelle",
         "openTableRow": "Drücken Sie die Eingabe- oder Leertaste, um diese Zeile zu öffnen."
     },
@@ -404,6 +405,7 @@
             "description": "Projekt-Branding und Standard-Theme aktualisieren",
             "brandingTitle": "Branding",
             "brandingDescription": "Projektfarbe für App-Oberfläche und Login",
+            "pickColor": "Farbe auswählen: {{label}}",
             "projectColor": "Projektfarbe",
             "projectColorDark": "Projektfarbe (dunkel)",
             "projectLogo": "Projektlogo",
@@ -672,6 +674,7 @@
                 "regenerateHint": "Jeder Wiederherstellungscode kann einmal für den Zugriff auf Ihr Konto verwendet werden und wird danach entfernt. Wenn Sie weitere benötigen, klicken Sie oben auf <bold>Codes neu erzeugen</bold>."
             },
             "setup": {
+                "setupKey": "Einrichtungsschlüssel für die Authenticator-App",
                 "manualEntry": "oder geben Sie den Code manuell ein",
                 "enabledTitle": "Zwei-Faktor-Authentifizierung aktiviert",
                 "enabledDescription": "Die Zwei-Faktor-Authentifizierung ist jetzt aktiviert. Scannen Sie den QR-Code oder geben Sie den Einrichtungsschlüssel in Ihrer Authenticator-App ein.",
