@@ -1,5 +1,11 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { FileQuestion, ServerCrash, ShieldX, Wrench } from 'lucide-react';
+import {
+    Clock,
+    FileQuestion,
+    ServerCrash,
+    ShieldX,
+    Wrench,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageLayout } from '@/components/layout/page-layout';
@@ -15,30 +21,49 @@ import {
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import { dashboard, login } from '@/routes';
+import { edit as editProfile } from '@/routes/profile';
 
-type ErrorStatus = 403 | 404 | 500 | 503;
+type ErrorStatus = 403 | 404 | 429 | 500 | 503;
 
 const statusIcons: Record<ErrorStatus, LucideIcon> = {
     403: ShieldX,
     404: FileQuestion,
+    429: Clock,
     500: ServerCrash,
     503: Wrench,
 };
 
 /**
- * The qiick error page (app-ui `docs/error-pages.md`) for 403, 404, 500 and 503: inside the app
- * shell when the user is signed in, the auth layout when not, with one way back. A 500 shows no
- * details; 500 and 503 offer "Try again" because the page itself may work on a reload.
+ * The qiick error page (app-ui `docs/error-pages.md`), shown in the app shell for signed-in users
+ * and in the auth layout for guests. A throttled data export returns the user to profile settings
+ * with the remaining wait rounded up to a whole minute.
  */
-export default function ErrorPage({ status }: { status: ErrorStatus }) {
+export default function ErrorPage({
+    status,
+    retryAfterSeconds = 0,
+}: {
+    status: ErrorStatus;
+    retryAfterSeconds?: number;
+}) {
     const { t } = useTranslation();
     const isSignedIn = Boolean(
         usePage<{ auth?: { user?: unknown } }>().props.auth?.user,
     );
     const StatusIcon = statusIcons[status];
     const title = t(`errors.${status}.title`);
-    const description = t(`errors.${status}.description`);
+    const isExportThrottled = status === 429;
+    const description =
+        isExportThrottled && retryAfterSeconds > 0
+            ? t('errors.429.retryAfter', {
+                  count: Math.ceil(retryAfterSeconds / 60),
+              })
+            : t(`errors.${status}.description`);
     const shouldRetry = status === 500 || status === 503;
+
+    const returnDestination = isExportThrottled ? editProfile() : dashboard();
+    const returnLabel = isExportThrottled
+        ? t('errors.429.backToProfile')
+        : t('errors.backToDashboard');
 
     const action = shouldRetry ? (
         <Button type="button" onClick={() => window.location.reload()}>
@@ -46,8 +71,8 @@ export default function ErrorPage({ status }: { status: ErrorStatus }) {
         </Button>
     ) : (
         <Button asChild>
-            <Link href={isSignedIn ? dashboard() : login()}>
-                {isSignedIn ? t('errors.backToDashboard') : t('errors.signIn')}
+            <Link href={isSignedIn ? returnDestination : login()}>
+                {isSignedIn ? returnLabel : t('errors.signIn')}
             </Link>
         </Button>
     );
@@ -64,7 +89,10 @@ export default function ErrorPage({ status }: { status: ErrorStatus }) {
     }
 
     return (
-        <AppLayout breadcrumbs={[{ title, href: dashboard() }]} hasPageHeading>
+        <AppLayout
+            breadcrumbs={[{ title, href: returnDestination }]}
+            hasPageHeading
+        >
             <Head title={title} />
             <PageLayout>
                 <Empty data-test="error-page">

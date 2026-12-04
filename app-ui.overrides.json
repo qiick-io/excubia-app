@@ -17,5 +17,6 @@
     "resources/js/components/notifications/notifications-bell.tsx": "Backports the shared accessibility fix from qiick-io/app-ui#358. Drop this entry when the registry pin includes it.",
     "resources/js/components/ui/command.tsx": "Backports the shared accessibility fix from qiick-io/app-ui#358. Drop this entry when the registry pin includes it.",
     "resources/js/components/ui/dialog.tsx": "Backports the shared accessibility fix from qiick-io/app-ui#358. Drop this entry when the registry pin includes it.",
-    "resources/js/components/ui/sheet.tsx": "Backports the shared accessibility fix from qiick-io/app-ui#358. Drop this entry when the registry pin includes it."
+    "resources/js/components/ui/sheet.tsx": "Backports the shared accessibility fix from qiick-io/app-ui#358. Drop this entry when the registry pin includes it.",
+    "resources/js/components/ui/tooltip.tsx": "Closes tooltips immediately so that moving keyboard focus between adjacent controls never shows two overlapping hints (#648). Drop this entry when the registry removes the exit animation."
 }

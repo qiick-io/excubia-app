@@ -123,14 +123,31 @@ it('explains why an account without can-use-ai cannot create a key', function (s
     $this->actingAs($user);
 
     visitA11y(route('api-keys.index', absolute: false), $scheme)
-        ->click('[data-test="api-key-create-open"]')
-        ->assertSee('your account needs the Can use AI permission')
-        ->assertValue(MCP_PERMISSION_SELECT, 'none')
-        ->assertDisabled(MCP_PERMISSION_SELECT)
-        ->assertDisabled('[data-test="api-key-create-submit"]')
+        ->assertSee('No API keys yet')
+        ->assertSee('Creating an MCP API key requires the Can use AI permission.')
+        ->assertDontSee('Create API key')
+        ->assertMissing('[data-test="api-key-create-open"]')
+        ->assertMissing('[data-test="api-key-create-dialog"]')
         ->assertNoJavaScriptErrors()
         ->assertNoAccessibilityIssues(1);
 })->with(['light', 'dark']);
+
+it('keeps revocation available after the owner loses the permission to issue keys', function () {
+    $user = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $apiKey = ApiKey::factory()->create(['owner_id' => $user->id, 'name' => 'Existing integration']);
+    $this->actingAs($user);
+
+    visit(route('api-keys.index', absolute: false))
+        ->assertSee('Creating an MCP API key requires the Can use AI permission.')
+        ->assertSee('Existing integration')
+        ->assertMissing('[data-test="api-key-create-open"]')
+        ->assertMissing('[data-test="api-key-rotate"]')
+        ->click('[data-test="api-key-revoke"]')
+        ->click('[data-test="confirm-destructive"]')
+        ->waitForText('API key revoked.');
+
+    expect($apiKey->fresh()->revoked_at)->not->toBeNull();
+});
 
 it('does not reopen the secret dialog when navigating Back after acknowledge', function () {
     $user = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);

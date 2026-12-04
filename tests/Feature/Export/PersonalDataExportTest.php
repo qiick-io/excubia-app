@@ -14,6 +14,7 @@ use App\Services\PersonalDataExportService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
 /*
@@ -145,15 +146,35 @@ it('lets only the signed-in person download their own data after confirming the 
         ->and($response->getContent())->not->toContain($other->email);
 });
 
-it('throttles the download', function () {
+it('explains when a throttled download can be retried', function () {
+    $this->freezeTime();
     $user = exportSubject();
-    $request = fn () => $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()])->get(route('profile.export'));
+    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
 
     foreach (range(1, 5) as $attempt) {
-        $request()->assertOk();
+        $this->get(route('profile.export'))->assertOk();
     }
 
-    $request()->assertTooManyRequests();
+    $this->travel(22)->minutes();
+
+    $this->get(route('profile.export'))
+        ->assertTooManyRequests()
+        ->assertHeader('Retry-After', '2280')
+        ->assertHeader('X-RateLimit-Limit', '5')
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('errors/error-page')
+            ->has('auth.user')
+            ->where('status', 429)
+            ->where('retryAfterSeconds', 2280));
+
+    $this->getJson(route('profile.export'))
+        ->assertTooManyRequests()
+        ->assertHeader('Retry-After', '2280')
+        ->assertJsonStructure(['message'])
+        ->assertJsonMissingPath('component');
+
+    $this->travel(38)->minutes();
+    $this->get(route('profile.export'))->assertOk();
 });
 
 it('exports one user from the command and refuses an unknown one', function () {

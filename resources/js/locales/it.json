@@ -695,7 +695,7 @@
             "create": "Crea chiave API",
             "createTitle": "Crea chiave API",
             "createDescription": "Dai alla chiave il nome del client che la usa, scegli cosa può fare e, se vuoi, quando scade.",
-            "noGrantableScopes": "Per creare una chiave MCP, al tuo account serve il permesso di usare l’IA, per esempio tramite il ruolo Admin o Super Admin.",
+            "noGrantableScopes": "Per creare una chiave API per MCP serve il permesso di usare l’IA. Se ti serve l’accesso, contatta un amministratore.",
             "empty": {
                 "title": "Nessuna chiave API",
                 "description": "Crea una chiave per collegare un client AI a Excubia."
@@ -2591,6 +2591,13 @@
         "404": {
             "title": "Pagina non trovata",
             "description": "Questa pagina non esiste o non è più disponibile."
+        },
+        "429": {
+            "title": "Limite di esportazione dei dati personali raggiunto",
+            "description": "Potrai scaricare nuovamente i tuoi dati personali più tardi.",
+            "retryAfter_one": "Riprova a scaricare i tuoi dati personali tra circa {{count}} minuto.",
+            "retryAfter_other": "Riprova a scaricare i tuoi dati personali tra circa {{count}} minuti.",
+            "backToProfile": "Torna alle impostazioni del profilo"
         },
         "500": {
             "title": "Qualcosa è andato storto",

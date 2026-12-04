@@ -166,7 +166,7 @@ function ApiKeysList({
     visitFilters: (params: Record<string, string | null>) => void;
     isFirstUse: boolean;
     isListEmpty: boolean;
-    openCreate: (event: MouseEvent<HTMLButtonElement>) => void;
+    openCreate?: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
     const { t } = useTranslation();
 
@@ -189,12 +189,18 @@ function ApiKeysList({
                 <PageEmptyState
                     icon={KeyRound}
                     title={t('settings.apiKeys.empty.title')}
-                    description={t('settings.apiKeys.empty.description')}
+                    description={t(
+                        openCreate
+                            ? 'settings.apiKeys.empty.description'
+                            : 'settings.apiKeys.noGrantableScopes',
+                    )}
                     action={
-                        <Button type="button" onClick={openCreate}>
-                            <KeyRound className="size-4" />
-                            {t('settings.apiKeys.create')}
-                        </Button>
+                        openCreate && (
+                            <Button type="button" onClick={openCreate}>
+                                <KeyRound className="size-4" />
+                                {t('settings.apiKeys.create')}
+                            </Button>
+                        )
                     }
                     compact
                 />
@@ -389,15 +395,17 @@ export default function ApiKeysSettingsPage({
         <AppLayout
             breadcrumbs={breadcrumbs}
             headerActions={
-                <Button
-                    ref={headerCreateRef}
-                    type="button"
-                    data-test="api-key-create-open"
-                    onClick={openCreate}
-                >
-                    <KeyRound className="mr-1 size-4" />
-                    {t('settings.apiKeys.create')}
-                </Button>
+                hasGrantableScopes && (
+                    <Button
+                        ref={headerCreateRef}
+                        type="button"
+                        data-test="api-key-create-open"
+                        onClick={openCreate}
+                    >
+                        <KeyRound className="mr-1 size-4" />
+                        {t('settings.apiKeys.create')}
+                    </Button>
+                )
             }
         >
             <Head title={t('settings.layout.apiKeys')} />
@@ -407,7 +415,11 @@ export default function ApiKeysSettingsPage({
                     <Heading
                         variant="small"
                         title={t('settings.layout.apiKeys')}
-                        description={t('settings.apiKeys.description')}
+                        description={t(
+                            !hasGrantableScopes && !isFirstUse
+                                ? 'settings.apiKeys.noGrantableScopes'
+                                : 'settings.apiKeys.description',
+                        )}
                     />
 
                     <ApiKeysList
@@ -421,13 +433,13 @@ export default function ApiKeysSettingsPage({
                         visitFilters={visitFilters}
                         isFirstUse={isFirstUse}
                         isListEmpty={isListEmpty}
-                        openCreate={openCreate}
+                        openCreate={hasGrantableScopes ? openCreate : undefined}
                     />
                 </div>
             </SettingsLayout>
 
             <Dialog
-                open={isCreateOpen}
+                open={isCreateOpen && hasGrantableScopes}
                 onOpenChange={(open) => {
                     if (!open && form.processing) {
                         return;
@@ -461,9 +473,7 @@ export default function ApiKeysSettingsPage({
                             {t('settings.apiKeys.createTitle')}
                         </DialogTitle>
                         <DialogDescription>
-                            {hasGrantableScopes
-                                ? t('settings.apiKeys.createDescription')
-                                : t('settings.apiKeys.noGrantableScopes')}
+                            {t('settings.apiKeys.createDescription')}
                         </DialogDescription>
                     </DialogHeader>
 
