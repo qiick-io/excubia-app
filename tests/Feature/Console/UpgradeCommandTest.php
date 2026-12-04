@@ -89,6 +89,7 @@ it('runs the qiick package checks', function () {
         ->expectsOutputToContain('Running access:check')
         ->expectsOutputToContain('Running api-keys:check')
         ->expectsOutputToContain('Running outbound:check')
+        ->expectsOutputToContain('Running oidc:check')
         ->expectsOutputToContain('Running http-basics:check')
         ->expectsOutputToContain('Running audit:check')
         ->expectsOutputToContain('Running settings:check')
