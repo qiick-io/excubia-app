@@ -43,11 +43,11 @@ return new class extends Migration
             $table->string('name');
             $table->text('description')->nullable();
             $caseExact($table->string('key_prefix', 32))->unique();
-            $caseExact($table->string('key_hash', 96))->unique();
+            $caseExact($table->string('key_hash', 255))->unique();
             $table->unsignedSmallInteger('token_version')->default(1);
             $table->string('hash_algorithm', 16)->default('sha256');
             $caseExact($table->string('previous_key_prefix', 32))->nullable()->index();
-            $caseExact($table->string('previous_key_hash', 96))->nullable();
+            $caseExact($table->string('previous_key_hash', 255))->nullable();
             $table->dateTime('previous_key_valid_until')->nullable();
             $table->string('credential_kind', 16)->default('api_key');
             $table->uuid('oauth_client_id')->nullable()->index();
