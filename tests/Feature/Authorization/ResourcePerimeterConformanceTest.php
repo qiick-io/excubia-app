@@ -67,15 +67,16 @@ function perimeterOtherOrganisationAdmin(): User
     return $admin;
 }
 
-function perimeterMcpRequest(string $plainKey): TestResponse
+/** @param array<string, mixed> $arguments */
+function perimeterMcpRequest(string $plainKey, string $toolName = 'list-projects', array $arguments = []): TestResponse
 {
     return test()->postJson('/mcp', [
         'jsonrpc' => '2.0',
         'id' => 1,
         'method' => 'tools/call',
         'params' => [
-            'name' => 'list-projects',
-            'arguments' => [],
+            'name' => $toolName,
+            'arguments' => $arguments,
             '_meta' => [
                 'io.modelcontextprotocol/protocolVersion' => '2026-07-28',
                 'io.modelcontextprotocol/clientCapabilities' => new stdClass,
@@ -87,9 +88,46 @@ function perimeterMcpRequest(string $plainKey): TestResponse
         'Accept' => 'application/json, text/event-stream',
         'MCP-Protocol-Version' => '2026-07-28',
         'Mcp-Method' => 'tools/call',
-        'Mcp-Name' => 'list-projects',
+        'Mcp-Name' => $toolName,
     ]);
 }
+
+it('uses the issuing organisation for MCP keys and refuses a foreign request boundary', function (): void {
+    $teams = app(TeamContextContract::class);
+    $primaryMember = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $secondaryMember = perimeterOtherOrganisationAdmin();
+    $primaryProject = Project::factory()->create(['name' => 'Primary', 'slug' => 'primary-project']);
+    $secondaryProject = Project::factory()->create([
+        'name' => 'Secondary', 'slug' => 'secondary-project', 'organisation_id' => $secondaryMember->organisation_id,
+    ]);
+    $primaryKey = app(CreateApiKeyAction::class)->execute($primaryMember, new ApiKeyData('Primary', [ApiKeyScopeEnum::McpRead], null));
+    $secondaryKey = app(CreateApiKeyAction::class)->execute($secondaryMember, new ApiKeyData('Secondary', [ApiKeyScopeEnum::McpRead], null));
+
+    $secondary = perimeterMcpRequest($secondaryKey)->assertOk();
+    expect(array_column(json_decode((string) $secondary->json('result.content.0.text'), true, flags: JSON_THROW_ON_ERROR)['projects'], 'slug'))
+        ->toBe([$secondaryProject->slug])
+        ->and($teams->currentId())->toBe(Organisation::DEFAULT_ID);
+
+    $primary = perimeterMcpRequest($primaryKey)->assertOk();
+    expect(array_column(json_decode((string) $primary->json('result.content.0.text'), true, flags: JSON_THROW_ON_ERROR)['projects'], 'slug'))
+        ->toBe([$primaryProject->slug])
+        ->and($teams->currentId())->toBe(Organisation::DEFAULT_ID);
+
+    perimeterMcpRequest($secondaryKey, 'get-latest-report', ['project' => $primaryProject->slug])
+        ->assertOk()->assertJsonPath('result.isError', true);
+    perimeterMcpRequest($primaryKey, 'get-latest-report', ['project' => $secondaryProject->slug])
+        ->assertOk()->assertJsonPath('result.isError', true);
+
+    $teams->switchTo($secondaryMember->organisation_id);
+    perimeterMcpRequest($secondaryKey)->assertOk();
+    perimeterMcpRequest($primaryKey)->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
+    expect($teams->currentId())->toBe($secondaryMember->organisation_id);
+
+    $teams->switchTo(Organisation::DEFAULT_ID);
+    ApiKey::query()->where('name', 'Primary')->sole()->forceFill(['organisation_id' => $secondaryMember->organisation_id])->saveQuietly();
+    perimeterMcpRequest($primaryKey)->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
+    expect($teams->currentId())->toBe(Organisation::DEFAULT_ID);
+});
 
 it('keeps hidden projects unobservable across the production surfaces', function (): void {
     $other = perimeterOtherOrganisation();

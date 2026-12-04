@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Actions\RecordApiKeyUseAction;
 use App\Models\ApiKey;
 use DateTimeImmutable;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -36,14 +37,26 @@ class ApiKeyRepositoryService implements ApiKeyRepositoryContract
      */
     public function findCandidatesByPrefix(#[\SensitiveParameter] string $keyPrefix): iterable
     {
-        return array_values(ApiKey::query()
-            ->with(['owner', 'ownerPrincipal'])
+        return array_values($this->candidatesByPrefix($keyPrefix)->with(['owner', 'ownerPrincipal'])->get()->all());
+    }
+
+    /** A public prefix can route authentication only when all candidates name the same organisation. */
+    public function organisationForPrefix(#[\SensitiveParameter] string $keyPrefix): ?string
+    {
+        $organisations = $this->candidatesByPrefix($keyPrefix)->distinct()->limit(2)->pluck('organisation_id');
+        $organisationId = $organisations->count() === 1 ? $organisations->first() : null;
+
+        return is_string($organisationId) ? $organisationId : null;
+    }
+
+    /** @return EloquentBuilder<ApiKey> */
+    private function candidatesByPrefix(#[\SensitiveParameter] string $keyPrefix): EloquentBuilder
+    {
+        return ApiKey::query()->useWritePdo()->where(fn (EloquentBuilder $candidates) => $candidates
             ->where('key_prefix', $keyPrefix)
-            ->orWhere(fn ($query) => $query
+            ->orWhere(fn (EloquentBuilder $previousCandidates) => $previousCandidates
                 ->where('previous_key_prefix', $keyPrefix)
-                ->where('previous_key_valid_until', '>', now()))
-            ->get()
-            ->all());
+                ->where('previous_key_valid_until', '>', now())));
     }
 
     public function findByPublicId(string $publicId): ?ApiKey

@@ -5,18 +5,25 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Models\ApiKey;
+use App\Models\Organisation;
 use App\Services\ApiKeyAuthorizerService;
+use App\Services\ApiKeyRepositoryService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\Data\ActorContextData;
 use Qiick\Access\Enums\ActorKindEnum;
 use Qiick\Access\Laravel\AccessContext;
 use Qiick\ApiKeys\ApiKeyAuthenticator;
+use Qiick\ApiKeys\AuthenticationResult;
+use Qiick\ApiKeys\Contracts\ClockContract;
+use Qiick\ApiKeys\Enums\KeyRejectionCodeEnum;
 use Qiick\ApiKeys\Exceptions\ApiKeyRejectionException;
 use Qiick\ApiKeys\Http\BearerTokenExtractor;
 use Qiick\ApiKeys\Http\KeyContextFactory;
 use Qiick\ApiKeys\Scope;
+use Qiick\ApiKeys\TokenCodec;
 use Qiick\Audit\AuditContext;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -36,6 +43,10 @@ class AuthenticateApiKeyMiddleware
     public function __construct(
         private readonly ApiKeyAuthenticator $authenticator,
         private readonly BearerTokenExtractor $bearerTokenExtractor,
+        private readonly ApiKeyRepositoryService $keys,
+        private readonly TokenCodec $codec,
+        private readonly ClockContract $clock,
+        private readonly TeamContextContract $teams,
     ) {}
 
     /**
@@ -50,13 +61,10 @@ class AuthenticateApiKeyMiddleware
             return ApiKeyRejectionException::noUsableScopes()->render();
         }
 
+        $previousTeam = $this->teams->currentId();
+
         try {
-            // A missing header goes through the authenticator too, so the brake counts it.
-            $authentication = $this->authenticator->authenticate(
-                $this->bearerTokenExtractor->fromRequest($request) ?? '',
-                KeyContextFactory::fromRequest($request, (string) getPermissionsTeamId()),
-                $requiredScope,
-            );
+            $authentication = $this->authenticate($request, $requiredScope, $previousTeam);
         } catch (ApiKeyRejectionException $rejection) {
             return $rejection->render();
         }
@@ -84,11 +92,54 @@ class AuthenticateApiKeyMiddleware
         AuditContext::bindCredential($apiKey->auditActor());
 
         try {
+            if ($apiKey->organisation_id !== $previousTeam) {
+                $this->teams->switchTo($apiKey->organisation_id);
+            }
+
             return $next($request);
         } finally {
+            if ($this->teams->currentId() !== $previousTeam) {
+                $this->teams->switchTo($previousTeam);
+            }
+
             AccessContext::clear();
             AuditContext::clear();
             Auth::shouldUse($previousGuard);
+        }
+    }
+
+    /** The unqualified MCP route may select the issuer after a verified binding refusal in the installation fallback. */
+    private function authenticate(Request $request, Scope $requiredScope, string|int|null $currentTeam): AuthenticationResult
+    {
+        // Empty and incorrect secrets go through the package's failed-attempt brake as usual.
+        $presentedToken = $this->bearerTokenExtractor->fromRequest($request) ?? '';
+
+        try {
+            return $this->authenticator->authenticate(
+                $presentedToken,
+                KeyContextFactory::fromRequest($request, is_string($currentTeam) ? $currentTeam : null),
+                $requiredScope,
+            );
+        } catch (ApiKeyRejectionException $rejection) {
+            // The package returns an uncharged invalid_token only after matching the full secret
+            // and finding an unusable binding. A selected non-default team stays binding.
+            if ($currentTeam !== Organisation::DEFAULT_ID || $rejection->errorCode() !== KeyRejectionCodeEnum::InvalidToken->value
+                || $rejection->shouldCountAsFailedGuess()) {
+                throw $rejection;
+            }
+
+            $keyPrefix = $this->codec->prefixOf($presentedToken, $this->clock->now());
+            $organisationId = $keyPrefix === null ? null : $this->keys->organisationForPrefix($keyPrefix);
+
+            if ($organisationId === null || $organisationId === $currentTeam) {
+                throw $rejection;
+            }
+
+            return $this->authenticator->authenticate(
+                $presentedToken,
+                KeyContextFactory::fromRequest($request, $organisationId),
+                $requiredScope,
+            );
         }
     }
 }

@@ -7,6 +7,8 @@ namespace App\Services;
 use App\Enums\ApiKeyScopeEnum;
 use App\Models\ApiKey;
 use App\Models\User;
+use Closure;
+use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\ApiKeys\AuthorizationDecision;
 use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
@@ -28,7 +30,10 @@ use Qiick\ApiKeys\ScopeSet;
  */
 class ApiKeyAuthorizerService implements KeyAuthorizerContract, ScopeVocabularyContract
 {
-    public function __construct(private readonly PrincipalDirectory $principals) {}
+    public function __construct(
+        private readonly PrincipalDirectory $principals,
+        private readonly TeamContextContract $teams,
+    ) {}
 
     public function authorizeActor(ApiKeyRecordContract $record, KeyContext $context): AuthorizationDecision
     {
@@ -67,7 +72,8 @@ class ApiKeyAuthorizerService implements KeyAuthorizerContract, ScopeVocabularyC
     {
         $scope = $required === null ? null : ApiKeyScopeEnum::tryFrom($required->value());
 
-        return $record instanceof ApiKey && $scope !== null && app(ProjectPerimeterService::class)->allowsMcp($record, $scope)
+        return $record instanceof ApiKey && $scope !== null
+            && $this->inCredentialOrganisation($record, fn (): bool => app(ProjectPerimeterService::class)->allowsMcp($record, $scope))
             ? AuthorizationDecision::allow()
             : AuthorizationDecision::deny('The credential perimeter does not authorize this request.');
     }
@@ -78,18 +84,44 @@ class ApiKeyAuthorizerService implements KeyAuthorizerContract, ScopeVocabularyC
      */
     public function scopesCreatorMayGrant(ApiKeyRecordContract $record, array $knownScopes, KeyContext $context): array
     {
-        $owner = $record instanceof ApiKey ? $record->owner : null;
-
-        if (! $owner instanceof User) {
+        if (! $record instanceof ApiKey || ! $record->owner instanceof User) {
             return [];
         }
 
+        $owner = $record->owner;
+
         // The owner's assigned permissions only, read fresh: a key never inherits the super-admin
         // grant (qiick/laravel-access design §6). The same rule issuance and rotation apply.
-        return array_values(array_filter(
+        return $this->inCredentialOrganisation($record, fn (): array => array_values(array_filter(
             $knownScopes,
             fn (string $scope): bool => ApiKeyScopeEnum::tryFrom($scope)?->isHeldBy($owner) === true,
-        ));
+        )));
+    }
+
+    /**
+     * The authenticator calls these permission checks after verifying the key and its owner.
+     * Owner roles and Access grants must be read in the issuing organisation.
+     *
+     * @template Result
+     *
+     * @param  Closure(): Result  $authorize
+     * @return Result
+     */
+    private function inCredentialOrganisation(ApiKey $key, Closure $authorize): mixed
+    {
+        $previousTeam = $this->teams->currentId();
+
+        if ($key->organisation_id === $previousTeam) {
+            return $authorize();
+        }
+
+        try {
+            $this->teams->switchTo($key->organisation_id);
+
+            return $authorize();
+        } finally {
+            $this->teams->switchTo($previousTeam);
+        }
     }
 
     /**
