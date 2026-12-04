@@ -121,6 +121,7 @@
         "notifications": "Notifiche",
         "notificationsUnread": "Notifiche, {{count}} non lette",
         "unreadCount": "{{count}} non lette",
+        "scrollableContent": "Contenuto scorrevole",
         "scrollableTable": "Tabella scorrevole",
         "openTableRow": "Premi Invio o Spazio per aprire questa riga."
     },
@@ -404,6 +405,7 @@
             "description": "Aggiorna il branding del progetto e il tema predefinito",
             "brandingTitle": "Branding",
             "brandingDescription": "Colore usato nell'interfaccia e al login",
+            "pickColor": "Scegli colore: {{label}}",
             "projectColor": "Colore progetto",
             "projectColorDark": "Colore progetto (scuro)",
             "projectLogo": "Logo progetto",
@@ -672,6 +674,7 @@
                 "regenerateHint": "Ogni codice di recupero può essere usato una sola volta per accedere al tuo account e viene poi rimosso. Se te ne servono altri, fai clic su <bold>Rigenera i codici</bold> qui sopra."
             },
             "setup": {
+                "setupKey": "Chiave di configurazione dell’app di autenticazione",
                 "manualEntry": "oppure inserisci il codice manualmente",
                 "enabledTitle": "Autenticazione a due fattori attivata",
                 "enabledDescription": "L'autenticazione a due fattori ora è attiva. Scansiona il codice QR o inserisci la chiave di configurazione nella tua app di autenticazione.",

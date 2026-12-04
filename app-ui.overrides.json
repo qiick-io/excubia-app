@@ -5,9 +5,17 @@
     "resources/js/components/charts/entity-bar-chart.tsx": "Uses the selected UI language as the fallback for chart values and preserves formatters supplied by callers (#493). Drop the override when the registry accepts the app locale.",
     "resources/js/components/charts/kpi-tile.tsx": "Passes the UI number formatter through to the trend calculation so KPI deltas follow the selected language (#493). Drop the override when the registry supports the locale.",
     "resources/js/components/stat-card.tsx": "Accepts the UI number formatter for absolute and percentage trend deltas so both follow the selected language (#207, #493). Grouped absolute deltas were proposed upstream in qiick-io/app-ui#123; drop this entry when the registry supports the locale.",
-    "resources/js/components/notifications/notifications-drawer.tsx": "Only mounts the list for actual notification items and keeps loading, empty and failure messages outside it (#495). Drop the override once the registry has the same semantics.",
+    "resources/js/components/notifications/notifications-drawer.tsx": "Keeps loading, empty and failure messages outside the list (#495) and backports the SheetTrigger integration from qiick-io/app-ui#358. Drop this entry when the registry includes both changes.",
     "resources/js/components/layout/card-table-scroll.tsx": "Optional `label` for distinct scroll landmarks when several tables share a view (#506). Drop when the registry accepts the prop (qiick-io/app-ui).",
     "resources/js/components/ui/sidebar.tsx": "Writes the sidebar preference through Excubia's host-bound cookie helper so HTTPS uses the __Host- prefix (#514). Drop when the registry supports host-bound cookie names.",
     "resources/js/lib/notifications-api.ts": "Reads the CSRF token through Excubia's host-bound cookie helper so HTTPS notifications use the active token (#514). Drop when the registry accepts the configured cookie name.",
-    "resources/js/components/api-keys/api-key-list-row.tsx": "Accepts a `timeZone` option and passes it to `Intl.DateTimeFormat` so API key timestamps render in the signed-in user's timezone instead of the browser's (#614). Drop when the registry accepts a timezone prop."
+    "resources/js/components/api-keys/api-key-list-row.tsx": "Accepts a `timeZone` option and passes it to `Intl.DateTimeFormat` so API key timestamps render in the signed-in user's timezone instead of the browser's (#614). Drop when the registry accepts a timezone prop.",
+    "resources/js/components/command-palette.tsx": "Backports the shared accessibility fix from qiick-io/app-ui#358. Drop this entry when the registry pin includes it.",
+    "resources/js/components/confirm-destructive-dialog.tsx": "Backports the shared accessibility fix from qiick-io/app-ui#358. Drop this entry when the registry pin includes it.",
+    "resources/js/components/keyboard-shortcuts.tsx": "Backports the shared accessibility fix from qiick-io/app-ui#358. Drop this entry when the registry pin includes it.",
+    "resources/js/components/layout/page-layout.tsx": "Backports the shared accessibility fix from qiick-io/app-ui#358. Drop this entry when the registry pin includes it.",
+    "resources/js/components/notifications/notifications-bell.tsx": "Backports the shared accessibility fix from qiick-io/app-ui#358. Drop this entry when the registry pin includes it.",
+    "resources/js/components/ui/command.tsx": "Backports the shared accessibility fix from qiick-io/app-ui#358. Drop this entry when the registry pin includes it.",
+    "resources/js/components/ui/dialog.tsx": "Backports the shared accessibility fix from qiick-io/app-ui#358. Drop this entry when the registry pin includes it.",
+    "resources/js/components/ui/sheet.tsx": "Backports the shared accessibility fix from qiick-io/app-ui#358. Drop this entry when the registry pin includes it."
 }

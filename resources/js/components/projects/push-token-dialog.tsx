@@ -21,7 +21,8 @@ import { useReturnFocus } from '@/hooks/use-return-focus';
  */
 export function PushTokenDialog() {
     const { t } = useTranslation();
-    const returnFocus = useReturnFocus();
+    // The creation drawer or rotation confirmation can have unmounted by now.
+    const returnFocus = useReturnFocus('#main-content');
     const { flash } = usePage();
     const [pushToken, setPushToken] = useState<PushTokenFlash | null>(null);
     const [copiedText, copy] = useClipboard();

@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Enums\RoleEnum;
+use App\Models\Project;
 use App\Models\User;
 use App\Services\SetupTokenService;
 use Database\Seeders\PermissionSeeder;
+use Pest\Browser\Support\Selector;
 
 require_once __DIR__.'/BrowserSeedHelpers.php';
 
@@ -61,6 +63,8 @@ it('has no critical or serious axe issues on the main authenticated pages in lig
         route('projects.index', absolute: false),
         route('projects.show', $project, false),
         route('projects.view', [$project, 'findings'], false).'?finding='.rawurlencode('laravel-backups|s3|'),
+        route('projects.view', [$project, 'history'], false),
+        route('projects.view', [$project, 'plan'], false),
         route('projects.view', [$project, 'licenses'], false),
         route('projects.view', [$project, 'runtime'], false),
         route('projects.view', [$project, 'ai'], false),
@@ -97,6 +101,161 @@ it('has no critical or serious axe issues on the main authenticated pages in lig
         }
     }
 });
+
+it('names the overflowing Licenses content and lets the keyboard scroll it', function (string $mode) {
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    $project = seededA11yProject();
+    $region = Selector::getByRoleSelector('region', ['name' => 'Scrollable content', 'exact' => true]);
+    $page = visitA11y(route('projects.view', [$project, 'licenses'], false), $mode)
+        ->resize(1024, 480)
+        ->assertVisible($region)
+        ->assertNoAccessibilityIssues(1);
+    assertAxeCheckedColorContrast($page)->assertNoJavaScriptErrors();
+
+    // Start at main and follow the real tab order through the project controls.
+    $hasRegionFocus = "() => document.activeElement.matches('[data-slot=page-layout-scroll]')";
+    $page->keys('#main-content', 'Tab');
+
+    for ($tab = 0; $tab < 20 && ! $page->script($hasRegionFocus); $tab++) {
+        $page->keys(':focus', 'Tab');
+    }
+
+    $page->assertScript($hasRegionFocus, true)
+        ->keys(':focus', 'PageDown')
+        ->assertScript(<<<'JS'
+            async () => {
+                const deadline = performance.now() + 1000;
+                while (document.activeElement.scrollTop === 0 && performance.now() < deadline) {
+                    await new Promise(requestAnimationFrame);
+                }
+                return document.activeElement.scrollTop > 0;
+            }
+            JS);
+})->with(['light', 'dark']);
+
+it('exposes exact names for both project colour text fields and lets the keyboard edit them', function (string $mode) {
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    $light = Selector::getByRoleSelector('textbox', ['name' => 'Project color', 'exact' => true]);
+    $dark = Selector::getByRoleSelector('textbox', ['name' => 'Project color (dark)', 'exact' => true]);
+    $page = visitA11y(route('appearance.edit', absolute: false), $mode)
+        ->assertVisible($light)
+        ->assertVisible($dark)
+        ->assertNoAccessibilityIssues(1);
+    assertAxeCheckedColorContrast($page)->assertNoJavaScriptErrors();
+
+    $page->keys('#project_color', 'Tab')
+        ->assertScript("() => document.activeElement.matches('input[name=project_color]')", true)
+        ->keys($light, ['Shift+Digit3', '1', '2', '3', '4', '5', '6'])
+        ->assertValue($light, '#123456')
+        ->keys('#project_color_dark', 'Tab')
+        ->assertScript("() => document.activeElement.matches('input[name=project_color_dark]')", true);
+})->with(['light', 'dark']);
+
+it('restores keyboard focus after closing named shell overlays', function (string $mode) {
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    seededA11yProject();
+    $page = visitA11y(route('dashboard', absolute: false), $mode);
+    $overlays = [
+        ['[data-slot=sidebar-trigger]', 'Shift+Slash', 'Keyboard shortcuts', 'button', 'Close'],
+        ['button[aria-label="Search"]', 'Enter', 'Command palette', 'combobox', 'Search or jump to…'],
+        ['[data-test=notifications-bell]', 'Enter', 'Notifications', 'button', 'Close'],
+    ];
+
+    foreach ($overlays as [$opener, $key, $dialogName, $controlRole, $controlName]) {
+        $dialog = Selector::getByRoleSelector('dialog', ['name' => $dialogName, 'exact' => true]);
+        $control = Selector::getByRoleSelector($controlRole, ['name' => $controlName, 'exact' => true]);
+        $page->keys($opener, $key)
+            ->assertVisible($dialog)
+            ->assertVisible($dialog.' >> '.$control)
+            ->assertScript("() => document.activeElement.closest('[role=dialog]') !== null", true)
+            ->keys(':focus', 'Tab')
+            ->assertScript("() => document.activeElement.closest('[role=dialog]') !== null", true);
+        assertA11yOverlay($page);
+
+        $page->keys(':focus', 'Escape')
+            ->wait(0.5)
+            ->assertNotPresent('[role=dialog]')
+            ->assertScript('() => document.activeElement.matches('.json_encode($opener, JSON_THROW_ON_ERROR).')', true);
+    }
+
+    $page->keys('#main-content', 'ControlOrMeta+k')
+        ->assertVisible(Selector::getByRoleSelector('dialog', ['name' => 'Command palette', 'exact' => true]))
+        ->keys(':focus', 'Escape')
+        ->wait(0.5)
+        ->assertScript("() => document.activeElement.matches('#main-content')", true);
+})->with(['light', 'dark']);
+
+it('restores focus after cancelling project confirmation and after closing a new push token', function (string $mode) {
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    $project = Project::factory()->create(['name' => 'Shop']);
+    $button = Selector::getByRoleSelector('button', ['name' => 'New push token', 'exact' => true]);
+    $confirm = Selector::getByRoleSelector('alertdialog', ['name' => 'New push token for “Shop”?', 'exact' => true]);
+    $token = Selector::getByRoleSelector('dialog', ['name' => 'Push token for “Shop”', 'exact' => true]);
+    $page = visitA11y(route('projects.index', absolute: false), $mode)
+        ->keys($button, 'Enter')
+        ->assertVisible($confirm)
+        ->assertScript("() => document.activeElement.textContent.trim() === 'Cancel'", true);
+    assertA11yOverlay($page);
+
+    $page->keys(':focus', 'Escape')
+        ->wait(0.5)
+        ->assertNotPresent('[role=alertdialog]')
+        ->assertScript("() => document.activeElement.getAttribute('aria-label') === 'New push token'", true);
+    expect($project->fresh()->push_token_hash)->toBeNull();
+
+    $page->keys($button, 'Enter')
+        ->keys(Selector::getByRoleSelector('button', ['name' => 'Issue new token', 'exact' => true]), 'Enter')
+        ->waitForText('Push token for “Shop”')
+        ->assertVisible($token);
+    assertA11yOverlay($page);
+
+    $page->keys(':focus', 'Escape')
+        ->wait(0.5)
+        ->assertNotPresent('[role=dialog]')
+        ->assertScript("() => document.activeElement.matches('#main-content')", true);
+})->with(['light', 'dark']);
+
+it('restores focus to two-factor setup after closing its dialog', function (string $mode) {
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    $page = visitA11y(route('security.edit', absolute: false), $mode)
+        ->type('password', 'password')
+        ->click('[data-test=confirm-password-button]')
+        ->assertPathIs(route('security.edit', absolute: false))
+        ->keys(Selector::getByRoleSelector('button', ['name' => 'Enable 2FA', 'exact' => true]), 'Enter')
+        ->waitForText('Enable two-factor authentication')
+        ->assertVisible(Selector::getByRoleSelector('dialog', ['name' => 'Enable two-factor authentication', 'exact' => true]));
+    assertA11yOverlay($page);
+
+    $page->assertVisible(Selector::getByRoleSelector('textbox', ['name' => 'Authenticator setup key', 'exact' => true]))
+        ->assertVisible(Selector::getByRoleSelector('button', ['name' => 'Copy the secret', 'exact' => true]))
+        ->keys(Selector::getByRoleSelector('button', ['name' => 'Continue', 'exact' => true]), 'Enter')
+        ->assertVisible(Selector::getByRoleSelector('dialog', ['name' => 'Verify authentication code', 'exact' => true]))
+        ->assertVisible(Selector::getByRoleSelector('textbox', ['name' => 'Authentication code', 'exact' => true]));
+    assertA11yOverlay($page);
+
+    $page->keys(':focus', 'Escape')
+        ->wait(0.5)
+        ->assertNotPresent('[role=dialog]')
+        ->assertScript("() => document.activeElement.matches('#two-factor-setup-trigger')", true);
+})->with(['light', 'dark']);
+
+/** Evaluates contrast at the overlay's settled opacity instead of mid-transition. */
+function assertA11yOverlay(mixed $page): void
+{
+    $page->script(<<<'JS'
+        async () => {
+            await new Promise(requestAnimationFrame);
+            const overlays = document.querySelectorAll(
+                '[role=dialog], [role=alertdialog], [data-slot$="-overlay"]',
+            );
+            await Promise.allSettled(Array.from(overlays).flatMap(
+                (overlay) => overlay.getAnimations().map((animation) => animation.finished),
+            ));
+        }
+        JS);
+
+    assertAxeCheckedColorContrast($page->assertNoAccessibilityIssues(1))->assertNoJavaScriptErrors();
+}
 
 it('has no critical or serious axe issues on the dashboard in high contrast', function () {
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
