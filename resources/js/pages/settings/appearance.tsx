@@ -186,7 +186,10 @@ export default function Appearance({
                                                 : undefined
                                         }
                                     >
-                                        <FieldLabel htmlFor="project_color">
+                                        <FieldLabel
+                                            id="project-color-label"
+                                            htmlFor="project_color"
+                                        >
                                             {t(
                                                 'settings.appearance.projectColor',
                                             )}
@@ -199,6 +202,14 @@ export default function Appearance({
                                                 <Input
                                                     id="project_color"
                                                     type="color"
+                                                    aria-label={t(
+                                                        'settings.appearance.pickColor',
+                                                        {
+                                                            label: t(
+                                                                'settings.appearance.projectColor',
+                                                            ),
+                                                        },
+                                                    )}
                                                     className="h-7 w-7 shrink-0 cursor-pointer border-0 p-0 shadow-none focus-visible:ring-0 dark:bg-transparent [&::-webkit-color-swatch]:rounded-[3px] [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
                                                     value={displayColor}
                                                     onChange={(event) =>
@@ -210,6 +221,7 @@ export default function Appearance({
                                             </InputGroupAddon>
                                             <InputGroupInput
                                                 name="project_color"
+                                                aria-labelledby="project-color-label"
                                                 value={projectColor ?? ''}
                                                 onChange={(event) =>
                                                     setProjectColor(
@@ -247,7 +259,10 @@ export default function Appearance({
                                                 : undefined
                                         }
                                     >
-                                        <FieldLabel htmlFor="project_color_dark">
+                                        <FieldLabel
+                                            id="project-color-dark-label"
+                                            htmlFor="project_color_dark"
+                                        >
                                             {t(
                                                 'settings.appearance.projectColorDark',
                                             )}
@@ -260,6 +275,14 @@ export default function Appearance({
                                                 <Input
                                                     id="project_color_dark"
                                                     type="color"
+                                                    aria-label={t(
+                                                        'settings.appearance.pickColor',
+                                                        {
+                                                            label: t(
+                                                                'settings.appearance.projectColorDark',
+                                                            ),
+                                                        },
+                                                    )}
                                                     className="h-7 w-7 shrink-0 cursor-pointer border-0 p-0 shadow-none focus-visible:ring-0 dark:bg-transparent [&::-webkit-color-swatch]:rounded-[3px] [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
                                                     value={displayColorDark}
                                                     onChange={(event) =>
@@ -271,6 +294,7 @@ export default function Appearance({
                                             </InputGroupAddon>
                                             <InputGroupInput
                                                 name="project_color_dark"
+                                                aria-labelledby="project-color-dark-label"
                                                 value={projectColorDark ?? ''}
                                                 onChange={(event) =>
                                                     setProjectColorDark(
@@ -278,9 +302,6 @@ export default function Appearance({
                                                             null,
                                                     )
                                                 }
-                                                aria-label={t(
-                                                    'settings.appearance.projectColorDark',
-                                                )}
                                                 className="font-mono"
                                                 placeholder={
                                                     selectedPreset.swatchDark

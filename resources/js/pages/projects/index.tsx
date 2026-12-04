@@ -391,6 +391,7 @@ export default function ProjectsIndex({
                             <HeaderIconButton
                                 type="button"
                                 size="icon-sm"
+                                id={`project-${project.id}-rotate`}
                                 label={t('projects.token.rotate')}
                                 onClick={() =>
                                     setPending({
@@ -408,6 +409,7 @@ export default function ProjectsIndex({
                             <HeaderIconButton
                                 type="button"
                                 size="icon-sm"
+                                id={`project-${project.id}-revoke`}
                                 label={t('projects.token.revoke')}
                                 onClick={() =>
                                     setPending({
@@ -424,6 +426,7 @@ export default function ProjectsIndex({
                                 type="button"
                                 size="icon-sm"
                                 className="text-destructive hover:text-destructive"
+                                id={`project-${project.id}-delete`}
                                 label={t('common.delete')}
                                 onClick={() =>
                                     setPending({
@@ -549,6 +552,11 @@ export default function ProjectsIndex({
                 confirmLabel={t(
                     `projects.confirm.${pending?.kind ?? 'delete'}Confirm`,
                 )}
+                returnFocusTargetSelector={
+                    pending
+                        ? `#project-${pending.project.id}-${pending.kind}`
+                        : undefined
+                }
                 confirming={confirming}
                 onConfirm={confirmPending}
             />
