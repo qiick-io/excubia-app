@@ -135,7 +135,7 @@ An export fails as a whole when any part of it fails: a partial document is neve
 ## Erasure
 
 Deleting a user (Users → Delete, or Profile → Delete account) runs the resumable erasure of the
-qiick fleet erasure standard (`.qiick/standards/erasure.md`, `ErasureOrchestratorService`):
+qiick fleet [erasure standard](agents/erasure.md) through `ErasureOrchestratorService`:
 
 0. In one transaction under the user's row lock, after the last-super-admin check: the
    `erasure_requests` row with the encrypted snapshot is written, and the person is locked out
