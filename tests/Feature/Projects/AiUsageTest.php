@@ -348,7 +348,7 @@ it('shows an empty state instead of the price link on Settings → AI until a pr
     $admin = aiUser(RoleEnum::Admin);
 
     $this->actingAs($admin)->get(route('ai-settings.edit'))->assertInertia(fn (Assert $page) => $page
-        ->component('settings/ai')
+        ->component('settings/models')
         ->where('canManagePrices', true)
         ->where('hasAiUsage', false));
 

@@ -160,7 +160,8 @@ it('records who revoked a key and why', function () {
     adoptedPlainKey($owner);
     $apiKey = ApiKey::query()->sole();
 
-    $this->actingAs($owner)->delete(route('api-keys.destroy', $apiKey))->assertRedirect(route('api-keys.index'));
+    $this->actingAs($owner)->delete(route('api-keys.destroy', $apiKey))
+        ->assertRedirect(route('api-keys.index', ['trashed' => 'all']));
     $apiKey->refresh();
 
     expect($apiKey->revoked_by)->toBe($owner->id)

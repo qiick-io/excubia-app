@@ -139,7 +139,7 @@ it('stores the client secret encrypted and never shares it', function () {
         ->get(route('project.security.edit'))
         ->assertDontSee('fake-client-secret')
         ->assertInertia(fn (Assert $page) => $page
-            ->component('settings/project/security')
+            ->component('settings/authentication-security')
             ->missing('project.oidc_client_secret')
             ->where('project.has_oidc_client_secret', true)
             ->where('oidcCallbackUrl', url('/auth/oidc/callback'))

@@ -23,7 +23,7 @@ class AppearanceSidebarSettingsController extends Controller
 
     public function edit(): Response
     {
-        return Inertia::render('settings/appearance/sidebar', [
+        return Inertia::render('settings/sidebar', [
             'project' => ['sidebar_modules' => $this->settings->sidebarModules()],
         ]);
     }

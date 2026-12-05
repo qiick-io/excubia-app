@@ -28,7 +28,7 @@ class BrowserSessionController extends Controller
         $sessions = BrowserSession::query()->usable()->where('user_id', $user->id)
             ->orderByDesc('last_activity_at')->orderByDesc('id')->paginate($request->perPage())->withQueryString();
 
-        return Inertia::render('settings/browser-sessions', [
+        return Inertia::render('settings/sessions', [
             'browserSessions' => BrowserSessionResource::collection($sessions),
             'isRecentlyConfirmed' => $verification->isRecentlyConfirmed($request),
             'canConfirmLocally' => $user->password !== null || $user->passkeys()->exists(),

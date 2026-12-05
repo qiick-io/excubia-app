@@ -24,7 +24,7 @@ class ProjectSecuritySettingsController extends Controller
 
     public function edit(): Response
     {
-        return Inertia::render('settings/project/security', [
+        return Inertia::render('settings/authentication-security', [
             'project' => $this->settings->forEditOnly([
                 'password_policy',
                 'login_max_attempts',

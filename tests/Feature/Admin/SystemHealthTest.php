@@ -56,7 +56,7 @@ it('reports a stopped scheduler and an unknown queue worker on a fresh install',
     $this->actingAs(systemPageUser(RoleEnum::SuperAdmin))
         ->get(route('system.index'))
         ->assertInertia(fn (Assert $page) => $page
-            ->component('admin/system/index')
+            ->component('settings/system')
             ->where('scheduler.status', 'error')
             ->where('scheduler.lastRunAt', null)
             ->where('scheduler.hint', 'scheduler-heartbeat')

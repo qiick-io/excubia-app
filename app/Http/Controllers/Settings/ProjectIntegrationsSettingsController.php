@@ -47,7 +47,7 @@ class ProjectIntegrationsSettingsController extends Controller
         $values = $this->settings->forEditOnly([
             'has_notifier_slack_webhook_url', 'has_notifier_telegram_bot_token', 'notifier_telegram_chat_id',
         ]);
-        $page = Inertia::render('settings/project/integrations', [
+        $page = Inertia::render('settings/integrations', [
             'project' => [
                 ...$values,
                 ...$this->webhookStatus(),
@@ -76,7 +76,7 @@ class ProjectIntegrationsSettingsController extends Controller
         ]);
 
         // Only a full page visit takes the one-time secret: a partial reload must not consume it.
-        $issuedSecret = $secretOnce->isShowingRequest($request, 'settings/project/integrations')
+        $issuedSecret = $secretOnce->isShowingRequest($request, 'settings/integrations')
             ? $secretOnce->pull($request->session(), ApiKeySecretOnceService::WEBHOOK_SESSION_KEY)
             : null;
 

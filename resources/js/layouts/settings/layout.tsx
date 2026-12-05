@@ -2,11 +2,17 @@ import { Link } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
 import { useTranslation } from 'react-i18next';
 import Heading from '@/components/heading';
-import { SettingsNavigation } from '@/components/settings-navigation';
+import {
+    SettingsNavigation,
+    settingsNavigationIcons,
+} from '@/components/settings-navigation';
 import { Separator } from '@/components/ui/separator';
 import { useSettingsNavLinks } from '@/hooks/use-settings-nav-groups';
 import { cn } from '@/lib/utils';
 import navigation from './settings-navigation.json';
+
+// Fleet icons live on the shared map; the hook reuses the same glyphs in `links`.
+void settingsNavigationIcons;
 
 type SettingsLayoutProps = PropsWithChildren<{
     /** Wider content pane for tables / matrices (Access pages). */

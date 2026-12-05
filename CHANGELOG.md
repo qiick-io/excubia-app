@@ -9,6 +9,10 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ## [Unreleased]
 
+### Changed
+
+- **One fleet settings map** (#660): Account adds Connected apps (empty until MCP OAuth, #589) and keeps API keys; Jobs and System move under a System group out of Access; Sessions lives at `/settings/sessions`; Instance adds Mail (env empty state); AI splits into Models and Tools. Once any user exists, GET `/setup` always renders `auth/setup-closed` (first-project creation is outside `/setup`). Revoking an API key switches the list to All so the revoked row stays visible. Passkey empty copy and required-expiry wording align with the fleet. Standards pin follows app-ui with Mail (`db58af6`).
+
 ### Fixed
 
 - **The filter bar never disappears on an empty list** (#606, qiick-io/app-ui#333): on the Exceptions page an empty "Last 24 hours" hid every control but the time range, and the bar jumped back with "Last 7 days". The bar now keeps the same row in every state. When the filters, the search or the time range match nothing, every control stays enabled and the table gives way to "No results for these filters" with **Clear all filters** and a hint to widen the time range (findings and fleet advisories too). Before the first record (no exception yet, no user or project yet, nothing exposed in the fleet) the bar stays in place with its controls disabled (`aria-disabled`) above the onboarding empty state. The `@qiick` registry pin moves to app-ui#333.

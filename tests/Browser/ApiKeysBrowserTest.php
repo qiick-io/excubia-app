@@ -59,7 +59,7 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
         ->assertSee('Manage your account and settings.')
         ->assertScript(
             "() => Array.from(document.querySelectorAll('nav[aria-label=Settings] a'), (link) => link.textContent.trim())",
-            ['Profile', 'Security', 'Sessions', 'API keys', 'General', 'Localization', 'Authentication & Security', 'Appearance', 'Sidebar', 'Performance', 'Integrations', 'Roles', 'Permissions', 'Jobs', 'System', 'General', 'Report a Bug'],
+            ['Profile', 'Security', 'Sessions', 'Connected apps', 'API keys', 'General', 'Localization', 'Authentication & Security', 'Mail', 'Appearance', 'Sidebar', 'Performance', 'Integrations', 'Roles', 'Permissions', 'Jobs', 'System', 'Models', 'Tools', 'Report a Bug'],
         )
         ->assertSeeIn('nav[aria-label=Settings] a[aria-current=page]', 'API keys')
         ->assertScript(<<<'JS'

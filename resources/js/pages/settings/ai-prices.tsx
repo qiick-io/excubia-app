@@ -97,7 +97,7 @@ export default function AiPricesSettings({
     const breadcrumbs: BreadcrumbItem[] = [
         { title: t('settingsNavigation.title'), href: editProfile() },
         {
-            title: t('settingsNavigation.items.ai-general'),
+            title: t('settingsNavigation.items.models'),
             href: aiSettings.edit.url(),
         },
         {

@@ -220,7 +220,7 @@ php artisan excubia:install -n --force \
   --db=pgsql --db-host=127.0.0.1 --db-port=5432 --db-database=excubia --db-username=excubia --db-password=secret
 ```
 
-The installer creates no user: run `php artisan excubia:setup-link` and open the one-time `APP_URL/setup#token=…` link it prints to create the admin and the first project ([First run](#first-run)). Then add the cron entry and the queue worker ([Scheduler and queue](#scheduler-and-queue)).
+The installer creates no user: run `php artisan excubia:setup-link` and open the one-time `APP_URL/setup#token=…` link it prints to create the first admin ([First run](#first-run)). Then add the cron entry and the queue worker ([Scheduler and queue](#scheduler-and-queue)).
 
 > **Install only, not the update channel.** Composer copies the app once and never updates it. To upgrade, follow [Upgrades](#upgrades).
 
@@ -264,9 +264,8 @@ Add the cron entry and a queue worker as in [Scheduler and queue](#scheduler-and
 
 Open the one-time setup link: `php artisan excubia:setup-link` prints it on the server. It works once and expires after an hour; a new one replaces the previous. Without it `/setup` only explains how to get one, so nobody who finds a fresh install first can claim its super-admin account.
 
-1. **Admin.** Create the first account. It becomes super-admin and is logged in. There is no public sign-up: add more users later under **Users**. Once an account exists, the step is locked.
-2. **First project.** Name the first Laravel app to watch (or skip and add projects later under **Projects**).
-3. **Connect it.** The page shows the project's push token **once**, with what the project needs: `composer require qiick/excubia-core:^1.0@beta`, the `EXCUBIA_APP_URL` / `EXCUBIA_APP_TOKEN` lines for its `.env`, an optional `excubia.json` that turns on runtime monitoring and exception capture, and the scheduler lines. Run `php artisan excubia:push` once in the project to send the first report.
+1. **Admin.** Create the first account. It becomes super-admin and is logged in. There is no public sign-up: add more users later under **Users**. Once any account exists, GET `/setup` always shows the closed page.
+2. **First project.** Under **Projects**, create the first Laravel app to watch. The create flow shows the push token **once**, with what the project needs: `composer require qiick/excubia-core:^1.0@beta`, the `EXCUBIA_APP_URL` / `EXCUBIA_APP_TOKEN` lines for its `.env`, an optional `excubia.json` that turns on runtime monitoring and exception capture, and the scheduler lines. Run `php artisan excubia:push` once in the project to send the first report.
 
 On a server without a browser at hand, `php artisan excubia:create-user` creates an account from the CLI instead (the first one becomes super-admin).
 

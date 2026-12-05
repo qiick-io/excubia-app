@@ -23,7 +23,7 @@ class ProjectLocalizationSettingsController extends Controller
 
     public function edit(): Response
     {
-        return Inertia::render('settings/project/localization', [
+        return Inertia::render('settings/localization', [
             'project' => ['default_language' => $this->settings->defaultLanguage()],
             'availableLocales' => config('i18n.available_locales', ['en' => 'English']),
         ]);

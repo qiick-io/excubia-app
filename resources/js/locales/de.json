@@ -217,7 +217,11 @@
                 "cron": "Server-Cron (hält den Scheduler am Laufen)",
                 "firstPush": "Führe dann einmal php artisan excubia:push aus, um den ersten Bericht zu senden.",
                 "submit": "Zum Dashboard"
-            }
+            },
+            "closedTitle": "Excubia ist bereits eingerichtet",
+            "goToDashboard": "Zur Übersicht",
+            "signIn": "Anmelden",
+            "closedDescription": "Diese Installation hat bereits einen Administrator. Melden Sie sich an oder öffnen Sie die Übersicht."
         }
     },
     "settings": {
@@ -272,7 +276,7 @@
             "terminateOtherSessions": "Andere Browser abmelden",
             "passkeysTitle": "Passkeys",
             "passkeysDescription": "Melden Sie sich ohne Passwort mit einem Geräte-Passkey an. Ein Passkey erfüllt auch die Zwei-Faktor-Anforderung des Projekts.",
-            "passkeysEmpty": "Noch keine Passkeys registriert.",
+            "passkeysEmpty": "Noch keine Passkeys",
             "passkeyName": "Passkey-Name",
             "passkeyNamePlaceholder": "z. B. MacBook Pro",
             "passkeyCreated": "Hinzugefügt {{date}}",
@@ -452,7 +456,8 @@
             "writesLabel": "Schreib-Tools",
             "writesOn": "An",
             "writesOff": "Aus (EXCUBIA_AI_WRITE_ENABLED=false)",
-            "mcpWritesOff": "Über MCP aus (EXCUBIA_MCP_WRITE_ENABLED=false)"
+            "mcpWritesOff": "Über MCP aus (EXCUBIA_MCP_WRITE_ENABLED=false)",
+            "toolsDescription": "Wähle, welche Werkzeuge der Assistent und der MCP-Server nutzen dürfen."
         },
         "integrations": {
             "webhookTitle": "Ausgehende Webhooks",
@@ -655,7 +660,7 @@
                 "searchPlaceholder": "Schlüssel suchen…"
             },
             "create": "API-Schlüssel erstellen",
-            "createDescription": "Benennen Sie den Schlüssel nach dem Client, der ihn nutzt, wählen Sie seine Berechtigungen und legen Sie einen Ablauf innerhalb von {{maximum}} Tagen fest.",
+            "createDescription": "Benennen Sie den Schlüssel nach dem Client, der ihn nutzt, wählen Sie die Rechte und setzen Sie ein Pflicht-Ablaufdatum innerhalb von {{maximum}} Tagen.",
             "noGrantableScopes": "Zum Erstellen eines API-Schlüssels für MCP benötigen Sie die Berechtigung zur KI-Nutzung. Wenden Sie sich bei Bedarf an einen Administrator.",
             "empty": {
                 "title": "Noch keine API-Schlüssel",
@@ -675,6 +680,17 @@
             "compactTablesDescription": "Dichtere Tabellenzeilen, damit mehr auf den Bildschirm passt.",
             "singleKeyShortcuts": "Einzeltasten-Kürzel",
             "singleKeyShortcutsDescription": "Tastenkürzel ohne Zusatztasten, etwa j / k in Listen. Schalten Sie sie aus, wenn sie Spracheingabe oder andere assistive Technik stören."
+        },
+        "connectedApps": {
+            "description": "Prüfen Sie die Apps, die Sie für den Zugriff auf Excubia freigegeben haben.",
+            "emptyTitle": "Keine verbundenen Apps",
+            "emptyDescription": "Apps, die Sie freigeben, erscheinen hier."
+        },
+        "mail": {
+            "description": "SMTP und Absender dieser Installation.",
+            "emptyTitle": "Über die Umgebung konfiguriert",
+            "emptyDescription": "E-Mail nutzt die Installations-.env (Mailer {{mailer}}). Von: {{from}}. Formular und Testmail folgen später.",
+            "notSet": "nicht gesetzt"
         }
     },
     "activityLog": {
@@ -2484,7 +2500,7 @@
             "restrictions": "Einschränkungen",
             "restrictionsDescription": "Optionale Einschränkungen für die Nutzung des Schlüssels.",
             "expiresAt": "Läuft ab",
-            "expiresAtDescription": "Der Schlüssel funktioniert ab diesem Zeitpunkt nicht mehr. Sie werden vorher benachrichtigt.",
+            "expiresAtDescription": "Erforderlich. Der Schlüssel endet zu diesem Zeitpunkt und muss innerhalb von 365 Tagen liegen. Sie werden vorher benachrichtigt.",
             "ipAllowlist": "Erlaubte IP-Adressen",
             "ipAllowlistDescription": "Adressen oder CIDR-Bereiche, durch Kommas getrennt. Anfragen von anderen Adressen werden abgelehnt.",
             "ipAllowlistPlaceholder": "203.0.113.4, 10.0.0.0/8",
@@ -2645,15 +2661,19 @@
             "account": "Konto",
             "instance": "Instanz",
             "access": "Zugriff",
-            "ai": "KI"
+            "ai": "KI",
+            "system": "System"
         },
         "items": {
             "profile": "Profil",
             "security": "Sicherheit",
+            "sessions": "Sitzungen",
+            "connected-apps": "Verbundene Apps",
             "api-keys": "API-Schlüssel",
             "general": "Allgemein",
             "localization": "Lokalisierung",
             "authentication-security": "Authentifizierung & Sicherheit",
+            "mail": "E-Mail",
             "appearance": "Darstellung",
             "sidebar": "Seitenleiste",
             "performance": "Leistung",
@@ -2662,9 +2682,13 @@
             "permissions": "Berechtigungen",
             "jobs": "Jobs",
             "system": "System",
-            "ai-general": "Allgemein",
-            "report-a-bug": "Bug melden",
-            "sessions": "Sitzungen"
+            "models": "Modelle",
+            "tools": "Werkzeuge",
+            "report-a-bug": "Bug melden"
         }
+    },
+    "setupClosed": {
+        "title": "Einrichtung geschlossen",
+        "signIn": "Anmelden"
     }
 }
