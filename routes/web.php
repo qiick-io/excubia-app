@@ -45,10 +45,9 @@ Route::get('branding/{asset}', [BrandingController::class, 'show'])
     ->whereIn('asset', array_keys(SettingsRepositoryService::BRANDING_ASSETS))
     ->name('branding.show');
 
-// First-run wizard (#116): the admin step only while no user exists, then the first project.
+// First-run wizard (#116): the admin step only while no user exists; then setup-closed.
 Route::get('setup', [SetupController::class, 'show'])->name('setup.show');
 Route::post('setup/admin', [SetupController::class, 'storeAdmin'])->middleware('throttle:6,1')->name('setup.admin.store');
-Route::post('setup/project', [SetupController::class, 'storeProject'])->middleware(['auth', 'verified'])->name('setup.project.store');
 
 // SSO (auth/oidc/redirect, callback and backchannel-logout) is registered by qiick/laravel-oidc
 // (#356), throttled in config/oidc.php.

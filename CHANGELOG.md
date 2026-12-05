@@ -11,7 +11,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
-- **One fleet settings map** (#660): Account adds Connected apps (empty until MCP OAuth, #589) and keeps API keys; Jobs and System move under a System group out of Access; Sessions lives at `/settings/sessions`; Instance adds Mail (env empty state); AI splits into Models and Tools. Closed setup renders `auth/setup-closed` instead of reopening the wizard. Revoking an API key switches the list to All so the revoked row stays visible. Passkey empty copy and required-expiry wording align with the fleet. Standards pin follows app-ui with Mail (`db58af6`).
+- **One fleet settings map** (#660): Account adds Connected apps (empty until MCP OAuth, #589) and keeps API keys; Jobs and System move under a System group out of Access; Sessions lives at `/settings/sessions`; Instance adds Mail (env empty state); AI splits into Models and Tools. Once any user exists, GET `/setup` always renders `auth/setup-closed` (first-project creation is outside `/setup`). Revoking an API key switches the list to All so the revoked row stays visible. Passkey empty copy and required-expiry wording align with the fleet. Standards pin follows app-ui with Mail (`db58af6`).
 
 ### Fixed
 

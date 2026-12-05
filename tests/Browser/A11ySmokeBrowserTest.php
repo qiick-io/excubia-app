@@ -42,18 +42,17 @@ it('has no critical or serious axe issues on the first-run wizard in light, dark
         assertAxeCheckedColorContrast($page)->assertNoJavaScriptErrors();
     }
 
-    // Project step: the new admin, no project yet.
+    // Once any user exists, /setup is the closed page — not the first-project wizard.
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     foreach (['light', 'dark'] as $mode) {
         $page = visitA11y('/setup', $mode)
-            ->assertSee('Project name')
+            ->assertPresent('#main-content')
             ->assertNoAccessibilityIssues(1);
 
         assertAxeCheckedColorContrast($page)->assertNoJavaScriptErrors();
     }
 });
-
 it('has no critical or serious axe issues on the main authenticated pages in light and dark', function () {
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
