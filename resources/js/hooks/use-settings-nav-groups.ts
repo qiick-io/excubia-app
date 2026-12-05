@@ -71,10 +71,7 @@ export function useSettingsNavLinks(): ComponentProps<
                 editProjectSecurity.url(),
                 settingsNavigationIcons['authentication-security'],
             ),
-            mail: link(
-                mailSettings.edit.url(),
-                settingsNavigationIcons.mail,
-            ),
+            mail: link(mailSettings.edit.url(), settingsNavigationIcons.mail),
             appearance: link(
                 editAppearance.url(),
                 settingsNavigationIcons.appearance,
@@ -138,9 +135,7 @@ export function useSettingsNavGroups() {
                 return itemLink
                     ? [
                           {
-                              title: t(
-                                  `settingsNavigation.items.${item.id}`,
-                              ),
+                              title: t(`settingsNavigation.items.${item.id}`),
                               href: itemLink.href,
                           },
                       ]

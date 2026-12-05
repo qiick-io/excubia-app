@@ -118,9 +118,7 @@ export default function AiToolsSettingsPage({
                                         {tool.name}
                                         <span className="text-xs font-normal text-muted-foreground">
                                             (
-                                            {t(
-                                                `settings.ai.kind.${tool.kind}`,
-                                            )}
+                                            {t(`settings.ai.kind.${tool.kind}`)}
                                             )
                                         </span>
                                     </FieldLabel>
