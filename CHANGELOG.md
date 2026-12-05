@@ -12,6 +12,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 ### Changed
 
 - **Sidebar projects shared prop is deferred** (#663): `sidebarProjects` uses `Inertia::defer`, so the first paint skips `Project::visibleTo()` plus findings severity aggregations and a follow-up request reauthorizes every time (revoked or expired grants disappear on the next evaluation, as #625 required). Findings and runtime page SQL stay as they are.
+- **One fleet settings map** (#660): Account adds Connected apps (empty until MCP OAuth, #589) and keeps API keys; Jobs and System move under a System group out of Access; Sessions lives at `/settings/sessions`; Instance adds Mail (env empty state); AI splits into Models and Tools. Once any user exists, GET `/setup` always renders `auth/setup-closed` (first-project creation is outside `/setup`). Revoking an API key switches the list to All so the revoked row stays visible. Passkey empty copy and required-expiry wording align with the fleet. Standards pin follows app-ui with Mail (`db58af6`).
 
 ### Fixed
 

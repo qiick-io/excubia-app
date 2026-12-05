@@ -144,6 +144,14 @@ class ApiKeyController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('API key revoked.')]);
 
-        return to_route('api-keys.index');
+        // Keep the revoked row visible: the Active filter would hide it after redirect.
+        $listQuery = ['trashed' => 'all'];
+        $search = request()->query('search');
+
+        if (is_string($search) && $search !== '') {
+            $listQuery['search'] = $search;
+        }
+
+        return to_route('api-keys.index', $listQuery);
     }
 }

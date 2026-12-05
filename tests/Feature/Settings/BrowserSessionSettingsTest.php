@@ -15,7 +15,13 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Session;
 use Inertia\Testing\AssertableInertia as Assert;
 
+beforeEach(function () {
+    $this->withoutVite();
+});
+
 it('lists usable sessions owned by the viewer and identifies the current browser', function () {
+    expect(route('browser-sessions.index', absolute: false))->toBe('/settings/sessions');
+
     $user = User::factory()->create();
     $register = app(RegisterBrowserSessionAction::class);
     $current = $register->execute($user->id, Date::now(), '2001:db8::1', 'Firefox/1 Linux', false);
@@ -24,13 +30,15 @@ it('lists usable sessions owned by the viewer and identifies the current browser
 
     $this->actingAs($user)->withSession([BrowserSession::SESSION_KEY => $current->public_id])
         ->get(route('browser-sessions.index'))->assertInertia(fn (Assert $page) => $page
-        ->component('settings/browser-sessions')
+        ->component('settings/sessions')
         ->where('isRecentlyConfirmed', false)
         ->has('browserSessions.data', 1)
         ->where('browserSessions.data.0.public_id', $current->public_id)
         ->where('browserSessions.data.0.is_current', true)
         ->where('browserSessions.data.0.ip_address', '2001:db8::1')
         ->where('browserSessions.data.0.device', 'Firefox · Linux'));
+
+    $this->actingAs($user)->get('/settings/browser-sessions')->assertRedirect('/settings/sessions');
 });
 
 it('requires recent confirmation and confines single and bulk termination to the viewer', function () {

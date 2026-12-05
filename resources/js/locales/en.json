@@ -197,6 +197,10 @@
                 "title": "Open the setup link",
                 "description": "This install has no account yet. On the server, run php artisan excubia:setup-link and open the link it prints: it creates the first admin, works once and expires after an hour."
             },
+            "closedTitle": "Excubia is already set up",
+            "closedDescription": "This install already has an admin. Sign in or open the dashboard.",
+            "goToDashboard": "Back to dashboard",
+            "signIn": "Sign in",
             "admin": {
                 "title": "Create the admin account",
                 "description": "This account becomes the super-admin of this install. There is no public sign-up: add more users later under Users.",
@@ -223,6 +227,11 @@
     "settings": {
         "layout": {
             "description": "Manage your account and settings."
+        },
+        "connectedApps": {
+            "description": "Review the apps you authorised to access Excubia.",
+            "emptyTitle": "No connected apps",
+            "emptyDescription": "Apps you authorise will appear here."
         },
         "profile": {
             "personalTheme": "Personal theme",
@@ -272,7 +281,7 @@
             "terminateOtherSessions": "Sign out other browsers",
             "passkeysTitle": "Passkeys",
             "passkeysDescription": "Sign in without a password using a device passkey. A passkey also satisfies the project two-factor requirement.",
-            "passkeysEmpty": "No passkeys registered yet.",
+            "passkeysEmpty": "No passkeys yet",
             "passkeyName": "Passkey name",
             "passkeyNamePlaceholder": "e.g. MacBook Pro",
             "passkeyCreated": "Added {{date}}",
@@ -452,7 +461,8 @@
             "writesLabel": "Write tools",
             "writesOn": "On",
             "writesOff": "Off (EXCUBIA_AI_WRITE_ENABLED=false)",
-            "mcpWritesOff": "Off over MCP (EXCUBIA_MCP_WRITE_ENABLED=false)"
+            "mcpWritesOff": "Off over MCP (EXCUBIA_MCP_WRITE_ENABLED=false)",
+            "toolsDescription": "Choose which tools the assistant and the MCP server may use."
         },
         "integrations": {
             "webhookTitle": "Outbound webhooks",
@@ -655,7 +665,7 @@
                 "searchPlaceholder": "Search keys…"
             },
             "create": "Create API key",
-            "createDescription": "Name the key after the client that uses it, pick what it may do, and choose an expiry within {{maximum}} days.",
+            "createDescription": "Name the key after the client that uses it, pick what it may do, and set a required expiry within {{maximum}} days.",
             "noGrantableScopes": "Creating an MCP API key requires the Can use AI permission. Contact an administrator if you need access.",
             "empty": {
                 "title": "No API keys yet",
@@ -675,6 +685,12 @@
             "compactTablesDescription": "Denser table rows, so more fit on the screen.",
             "singleKeyShortcuts": "Single-key shortcuts",
             "singleKeyShortcutsDescription": "Keyboard shortcuts without modifier keys, such as j / k in lists. Turn them off if they get in the way of speech input or other assistive technology."
+        },
+        "mail": {
+            "description": "SMTP and sender for this install.",
+            "emptyTitle": "Configured in the environment",
+            "emptyDescription": "Mail uses the install .env (mailer {{mailer}}). From: {{from}}. A settings form and test-email action will land here later.",
+            "notSet": "not set"
         }
     },
     "activityLog": {
@@ -2484,7 +2500,7 @@
             "restrictions": "Restrictions",
             "restrictionsDescription": "Optional limits on how the key can be used.",
             "expiresAt": "Expires",
-            "expiresAtDescription": "The key stops working at this time. You are notified before it does.",
+            "expiresAtDescription": "Required. The key stops working at this time and must be within 365 days. You are notified before it does.",
             "ipAllowlist": "Allowed IP addresses",
             "ipAllowlistDescription": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
             "ipAllowlistPlaceholder": "203.0.113.4, 10.0.0.0/8",
@@ -2645,15 +2661,19 @@
             "account": "Account",
             "instance": "Instance",
             "access": "Access",
+            "system": "System",
             "ai": "AI"
         },
         "items": {
             "profile": "Profile",
             "security": "Security",
+            "sessions": "Sessions",
+            "connected-apps": "Connected apps",
             "api-keys": "API keys",
             "general": "General",
             "localization": "Localization",
             "authentication-security": "Authentication & Security",
+            "mail": "Mail",
             "appearance": "Appearance",
             "sidebar": "Sidebar",
             "performance": "Performance",
@@ -2662,9 +2682,13 @@
             "permissions": "Permissions",
             "jobs": "Jobs",
             "system": "System",
-            "ai-general": "General",
-            "report-a-bug": "Report a Bug",
-            "sessions": "Sessions"
+            "models": "Models",
+            "tools": "Tools",
+            "report-a-bug": "Report a Bug"
         }
+    },
+    "setupClosed": {
+        "title": "Setup is closed",
+        "signIn": "Sign in"
     }
 }

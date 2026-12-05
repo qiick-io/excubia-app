@@ -171,7 +171,7 @@ it('saves the integrations settings, keeps secrets write-only and validates them
         ->and($settings->alertChannelFilter('slack')->eventTypes)->toBe(['finding.new', 'project.stale']);
 
     $this->actingAs($manager)->get(route('project.integrations.edit'))
-        ->assertInertia(fn (Assert $page) => $page->component('settings/project/integrations')
+        ->assertInertia(fn (Assert $page) => $page->component('settings/integrations')
             ->where('project.webhook_url', 'https://hooks.example.com/excubia')
             ->where('project.has_webhook_secret', false)
             ->where('project.has_notifier_telegram_bot_token', true)

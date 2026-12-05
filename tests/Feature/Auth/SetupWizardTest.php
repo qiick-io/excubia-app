@@ -17,10 +17,17 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use Symfony\Component\Routing\Exception\RouteNotFoundException;
 
 /**
- * First-run wizard (#116): admin, first project, push token with the core snippet; locked once done.
+ * First-run wizard (#116): create the first admin through the one-time setup link.
+ * Once any user exists, GET /setup always renders setup-closed; first projects belong
+ * to the normal Projects flow, not under /setup.
  */
+beforeEach(function () {
+    $this->withoutVite();
+});
+
 function setupAdminInput(array $overrides = []): array
 {
     return [
@@ -134,11 +141,15 @@ it('redeems the Artisan setup link over HTTP after a fresh deployment', function
         'subject_id' => $user->getKey(),
     ]);
 
+    $this->get(route('setup.show'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('auth/setup-closed'));
+
     auth()->logout();
     $this->post(route('setup.admin.store'), [...$input, '_token' => session()->token()])->assertForbidden();
 });
 
-it('creates the first admin as super-admin, logs them in and moves to the project step', function () {
+it('creates the first admin as super-admin, logs them in and shows setup-closed afterwards', function () {
     $this->post(route('setup.admin.store'), setupAdminInput())
         ->assertRedirect(route('setup.show'));
 
@@ -151,7 +162,7 @@ it('creates the first admin as super-admin, logs them in and moves to the projec
     $this->assertAuthenticatedAs($user);
 
     $this->get(route('setup.show'))
-        ->assertInertia(fn (Assert $page) => $page->component('auth/setup')->where('step', 'project'));
+        ->assertInertia(fn (Assert $page) => $page->component('auth/setup-closed'));
 });
 
 it('validates the admin step', function () {
@@ -174,50 +185,29 @@ it('rejects a context word in the first admin password', function () {
 it('locks the admin step once a user exists', function () {
     User::factory()->create();
 
-    $this->get(route('setup.show'))->assertRedirect(route('dashboard'));
+    $this->get(route('setup.show'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('auth/setup-closed'));
     $this->post(route('setup.admin.store'), setupAdminInput(['email' => 'mallory@example.com']))->assertForbidden();
 
     expect(User::query()->where('email', 'mallory@example.com')->exists())->toBeFalse();
 });
 
-it('creates the first project and shows its push token once with the install snippet', function () {
+it('shows setup-closed when a user exists even without a non-system project', function () {
     $this->seed(PermissionSeeder::class);
     $this->seed(SystemProjectSeeder::class);
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
-    $this->post(route('setup.project.store'), ['name' => 'Shop'])
-        ->assertRedirect(route('setup.show'));
-
-    $project = Project::query()->where('slug', 'shop')->sole();
-    $token = null;
+    expect(Project::query()->where('is_system', false)->exists())->toBeFalse();
 
     $this->get(route('setup.show'))
-        ->assertInertia(function (Assert $page) use (&$token) {
-            $page->component('auth/setup')
-                ->where('step', 'done')
-                ->where('pushToken.project', 'Shop')
-                ->where('pushToken.url', url('/'));
-            $token = $page->toArray()['props']['pushToken']['token'];
-        });
-
-    expect($project->push_token_hash)->toBe(hash('sha256', (string) $token));
-
-    // Shown once: the next visit is locked, since a project exists now.
-    $this->get(route('setup.show'))->assertRedirect(route('dashboard'));
-    $this->post(route('setup.project.store'), ['name' => 'Blog'])->assertForbidden();
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('auth/setup-closed'));
 });
 
-it('keeps the project step from users who cannot create projects and from guests', function () {
-    $this->seed(PermissionSeeder::class);
-    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value));
-
-    $this->get(route('setup.show'))->assertRedirect(route('dashboard'));
-    $this->post(route('setup.project.store'), ['name' => 'Shop'])->assertForbidden();
-
-    auth()->logout();
-
-    $this->post(route('setup.project.store'), ['name' => 'Shop'])->assertRedirect(route('login'));
-    expect(Project::query()->exists())->toBeFalse();
+it('has no setup project store route; first projects use the normal Projects flow', function () {
+    expect(fn (): string => route('setup.project.store'))
+        ->toThrow(RouteNotFoundException::class);
 });
 
 it('uses the forwarded scheme only behind a trusted proxy', function () {

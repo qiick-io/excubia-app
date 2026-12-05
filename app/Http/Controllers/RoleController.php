@@ -27,7 +27,7 @@ class RoleController extends Controller
     {
         Gate::authorize('viewAny', Role::class);
 
-        return Inertia::render('admin/roles/index', [
+        return Inertia::render('settings/roles', [
             'roles' => RoleResource::collection(Role::query()
                 ->withCount('permissions')
                 ->orderBy('name')
