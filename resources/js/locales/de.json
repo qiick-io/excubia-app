@@ -456,7 +456,8 @@
             "writesLabel": "Schreib-Tools",
             "writesOn": "An",
             "writesOff": "Aus (EXCUBIA_AI_WRITE_ENABLED=false)",
-            "mcpWritesOff": "Über MCP aus (EXCUBIA_MCP_WRITE_ENABLED=false)"
+            "mcpWritesOff": "Über MCP aus (EXCUBIA_MCP_WRITE_ENABLED=false)",
+            "toolsDescription": "Wähle, welche Werkzeuge der Assistent und der MCP-Server nutzen dürfen."
         },
         "integrations": {
             "webhookTitle": "Ausgehende Webhooks",
@@ -684,6 +685,12 @@
             "description": "Prüfen Sie die Apps, die Sie für den Zugriff auf Excubia freigegeben haben.",
             "emptyTitle": "Keine verbundenen Apps",
             "emptyDescription": "Apps, die Sie freigeben, erscheinen hier."
+        },
+        "mail": {
+            "description": "SMTP und Absender dieser Installation.",
+            "emptyTitle": "Über die Umgebung konfiguriert",
+            "emptyDescription": "E-Mail nutzt die Installations-.env (Mailer {{mailer}}). Von: {{from}}. Formular und Testmail folgen später.",
+            "notSet": "nicht gesetzt"
         }
     },
     "activityLog": {
@@ -2660,10 +2667,13 @@
         "items": {
             "profile": "Profil",
             "security": "Sicherheit",
+            "sessions": "Sitzungen",
+            "connected-apps": "Verbundene Apps",
             "api-keys": "API-Schlüssel",
             "general": "Allgemein",
             "localization": "Lokalisierung",
             "authentication-security": "Authentifizierung & Sicherheit",
+            "mail": "E-Mail",
             "appearance": "Darstellung",
             "sidebar": "Seitenleiste",
             "performance": "Leistung",
@@ -2672,10 +2682,13 @@
             "permissions": "Berechtigungen",
             "jobs": "Jobs",
             "system": "System",
-            "ai-general": "Allgemein",
-            "report-a-bug": "Bug melden",
-            "sessions": "Sitzungen",
-            "connected-apps": "Verbundene Apps"
+            "models": "Modelle",
+            "tools": "Werkzeuge",
+            "report-a-bug": "Bug melden"
         }
+    },
+    "setupClosed": {
+        "title": "Einrichtung geschlossen",
+        "signIn": "Anmelden"
     }
 }

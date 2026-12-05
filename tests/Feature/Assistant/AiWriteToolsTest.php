@@ -527,8 +527,8 @@ it('keeps the write tools on after an upgrade that kept an older tool list, and 
     expect(app(SettingsRepositoryService::class)->aiEnabledTools())->toBe(['list-projects', ...ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Write)]);
 
     $this->actingAs(writerUser(RoleEnum::SuperAdmin))
-        ->put(route('ai-settings.update'), ['tools' => ['list-projects', 'assign-items']])
-        ->assertRedirect(route('ai-settings.edit'));
+        ->put(route('ai-tools.update'), ['tools' => ['list-projects', 'assign-items']])
+        ->assertRedirect(route('ai-tools.edit'));
 
     expect(collect((new ExcubiaAssistantAgent(writerUser()))->tools())->map(fn (object $tool): string => $tool::class)->all())
         ->toBe([ExcubiaAssistantAgent::TOOLS['list-projects'], ExcubiaAssistantAgent::TOOLS['assign-items']]);
@@ -536,7 +536,10 @@ it('keeps the write tools on after an upgrade that kept an older tool list, and 
     $this->actingAs(writerUser(RoleEnum::SuperAdmin))->get(route('ai-settings.edit'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('isWriteEnabled', true)
-            ->where('isMcpWriteEnabled', true)
+            ->where('isMcpWriteEnabled', true));
+
+    $this->actingAs(writerUser(RoleEnum::SuperAdmin))->get(route('ai-tools.edit'))
+        ->assertInertia(fn (Assert $page) => $page
             ->where('tools.9.name', 'update-exception-status')
             ->where('tools.9.kind', 'write'));
 });

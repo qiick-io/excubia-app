@@ -21,6 +21,6 @@ class SystemHealthController extends Controller
     {
         Gate::authorize('viewAny', SystemHealthService::class);
 
-        return Inertia::render('admin/system/index', $systemHealth->snapshot($viewer));
+        return Inertia::render('settings/system', $systemHealth->snapshot($viewer));
     }
 }

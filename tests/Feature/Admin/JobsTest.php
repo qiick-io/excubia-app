@@ -95,7 +95,7 @@ it('lists queued and failed jobs', function () {
         ->get(route('jobs.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('admin/jobs/index')
+            ->component('settings/jobs')
             ->where('pending_count', 1)
             ->has('pending', 1)
             ->where('pending.0.display_name', 'App\Jobs\SyncProjectJob')

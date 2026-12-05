@@ -24,7 +24,7 @@ class PermissionController extends Controller
     {
         Gate::authorize('viewAny', Permission::class);
 
-        return Inertia::render('admin/permissions/index', [
+        return Inertia::render('settings/permissions', [
             'permissions' => PermissionResource::collection(Permission::query()
                 ->with('roles:id,name')
                 ->orderBy('name')

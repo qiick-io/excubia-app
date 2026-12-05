@@ -456,7 +456,8 @@
             "writesLabel": "Strumenti di scrittura",
             "writesOn": "Attivi",
             "writesOff": "Disattivati (EXCUBIA_AI_WRITE_ENABLED=false)",
-            "mcpWritesOff": "Disattivati via MCP (EXCUBIA_MCP_WRITE_ENABLED=false)"
+            "mcpWritesOff": "Disattivati via MCP (EXCUBIA_MCP_WRITE_ENABLED=false)",
+            "toolsDescription": "Scegli quali strumenti possono usare l’assistente e il server MCP."
         },
         "integrations": {
             "webhookTitle": "Webhook in uscita",
@@ -684,6 +685,12 @@
             "description": "Controlla le app autorizzate ad accedere a Excubia.",
             "emptyTitle": "Nessuna app collegata",
             "emptyDescription": "Le app che autorizzi compariranno qui."
+        },
+        "mail": {
+            "description": "SMTP e mittente di questa installazione.",
+            "emptyTitle": "Configurata nell’ambiente",
+            "emptyDescription": "La posta usa il file .env dell’installazione (mailer {{mailer}}). Mittente: {{from}}. Un modulo e l’invio di prova arriveranno qui.",
+            "notSet": "non impostato"
         }
     },
     "activityLog": {
@@ -2660,10 +2667,13 @@
         "items": {
             "profile": "Profilo",
             "security": "Sicurezza",
+            "sessions": "Sessioni",
+            "connected-apps": "App collegate",
             "api-keys": "Chiavi API",
             "general": "Generale",
             "localization": "Localizzazione",
             "authentication-security": "Autenticazione e sicurezza",
+            "mail": "Posta",
             "appearance": "Aspetto",
             "sidebar": "Barra laterale",
             "performance": "Performance",
@@ -2672,10 +2682,13 @@
             "permissions": "Permessi",
             "jobs": "Job",
             "system": "Sistema",
-            "ai-general": "Generale",
-            "report-a-bug": "Segnala un Bug",
-            "sessions": "Sessioni",
-            "connected-apps": "App collegate"
+            "models": "Modelli",
+            "tools": "Strumenti",
+            "report-a-bug": "Segnala un Bug"
         }
+    },
+    "setupClosed": {
+        "title": "Configurazione chiusa",
+        "signIn": "Accedi"
     }
 }

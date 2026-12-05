@@ -1,19 +1,10 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { ArrowUpRight, Coins } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import Heading from '@/components/heading';
 import { AI_GUIDE_URL } from '@/components/reports/ai-usage-view';
-import { SettingsFormActions } from '@/components/settings-form-actions';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import {
-    Field,
-    FieldContent,
-    FieldDescription,
-    FieldLabel,
-} from '@/components/ui/field';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import aiPricesRoutes from '@/routes/ai-prices';
@@ -21,20 +12,11 @@ import aiSettings from '@/routes/ai-settings';
 import type { BreadcrumbItem } from '@/types';
 import { edit as editProfile } from '@/routes/profile';
 
-type ToolRow = {
-    name: string;
-    kind: 'read' | 'write';
-    description: string;
-};
-
 /**
- * Settings → AI, laid out as externa-core's AI tools page: what the assistant runs on and
- * whether its write tools are on (from `.env`, #320), and the read and write tools it and the MCP
- * server may use, one checkbox each. Then the Prices section (#331): what the AI price table feeds
- * and a link to it, or, until a project sends AI usage, an empty state that still opens it. Each
- * part shows only to who may change it (`canManageTools`, `canManagePrices`).
+ * AI → Models: provider and model from `.env`, plus the prices section (#331).
+ * Tool checkboxes live on AI → Tools.
  */
-export default function AiSettingsPage({
+export default function AiModelsSettingsPage({
     canManageTools,
     canManagePrices,
     hasAiUsage,
@@ -43,8 +25,6 @@ export default function AiSettingsPage({
     isMcpWriteEnabled,
     provider,
     model,
-    enabledTools,
-    tools,
 }: {
     canManageTools: boolean;
     canManagePrices: boolean;
@@ -54,76 +34,22 @@ export default function AiSettingsPage({
     isMcpWriteEnabled: boolean;
     provider: string;
     model: string;
-    enabledTools: string[];
-    tools: ToolRow[];
 }) {
     const { t } = useTranslation();
-    const [selected, setSelected] = useState<string[]>(enabledTools);
-    const [saving, setSaving] = useState(false);
-    const [recentlySuccessful, setRecentlySuccessful] = useState(false);
-
-    useEffect(() => {
-        if (!recentlySuccessful) {
-            return;
-        }
-
-        const timeoutId = window.setTimeout(
-            () => setRecentlySuccessful(false),
-            2000,
-        );
-
-        return () => window.clearTimeout(timeoutId);
-    }, [recentlySuccessful]);
+    const title = t('settingsNavigation.items.models');
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: t('settingsNavigation.title'), href: editProfile() },
-        {
-            title: t('settingsNavigation.items.ai-general'),
-            href: aiSettings.edit.url(),
-        },
+        { title, href: aiSettings.edit.url() },
     ];
-
-    const selectedSet = useMemo(() => new Set(selected), [selected]);
-
-    const toggle = (name: string, isChecked: boolean): void => {
-        setSelected((previous) => {
-            if (isChecked) {
-                return previous.includes(name) ? previous : [...previous, name];
-            }
-
-            return previous.filter((item) => item !== name);
-        });
-    };
-
-    const save = (): void => {
-        setSaving(true);
-        router.put(
-            aiSettings.update.url(),
-            { tools: selected },
-            {
-                preserveScroll: true,
-                onSuccess: () => setRecentlySuccessful(true),
-                onFinish: () => setSaving(false),
-            },
-        );
-    };
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t('settingsNavigation.items.ai-general')} />
+            <Head title={title} />
             <SettingsLayout>
-                <Heading
-                    variant="small"
-                    title={t('settingsNavigation.items.ai-general')}
-                />
+                <Heading variant="small" title={title} />
                 {canManageTools ? (
-                    <form
-                        className="space-y-6"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            save();
-                        }}
-                    >
+                    <div className="space-y-6">
                         <Heading
                             variant="small"
                             title={t('settings.ai.title')}
@@ -168,49 +94,7 @@ export default function AiSettingsPage({
                                 {t('settings.ai.envHint')}
                             </p>
                         </div>
-
-                        <div className="space-y-3">
-                            {tools.map((tool) => (
-                                <Field
-                                    key={tool.name}
-                                    orientation="horizontal"
-                                    className="rounded-md border border-border p-3"
-                                    data-test={`ai-tool-${tool.name}`}
-                                >
-                                    <Checkbox
-                                        id={`tool-${tool.name}`}
-                                        checked={selectedSet.has(tool.name)}
-                                        onCheckedChange={(value) =>
-                                            toggle(tool.name, value === true)
-                                        }
-                                    />
-                                    <FieldContent>
-                                        <FieldLabel
-                                            htmlFor={`tool-${tool.name}`}
-                                        >
-                                            {tool.name}
-                                            <span className="text-xs font-normal text-muted-foreground">
-                                                (
-                                                {t(
-                                                    `settings.ai.kind.${tool.kind}`,
-                                                )}
-                                                )
-                                            </span>
-                                        </FieldLabel>
-                                        <FieldDescription>
-                                            {tool.description}
-                                        </FieldDescription>
-                                    </FieldContent>
-                                </Field>
-                            ))}
-                        </div>
-
-                        <SettingsFormActions
-                            processing={saving}
-                            recentlySuccessful={recentlySuccessful}
-                            data-test="ai-settings-save"
-                        />
-                    </form>
+                    </div>
                 ) : null}
 
                 {canManagePrices ? (

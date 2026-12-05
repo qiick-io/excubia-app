@@ -1,9 +1,11 @@
 {
-    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/7b508f81e9c12b4b1156dc11901090b7703e8b0f/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
-    "ref": "7b508f81e9c12b4b1156dc11901090b7703e8b0f",
+    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/db58af6e1e3d72ba825c19ff5f91a196c88b8210/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
+    "ref": "db58af6e1e3d72ba825c19ff5f91a196c88b8210",
     "uiPreset": "Genziana",
     "php": true,
-    "frontendRoots": ["resources/js"],
+    "frontendRoots": [
+        "resources/js"
+    ],
     "oxlint": true,
     "app": true,
     "conformance": {
@@ -65,7 +67,8 @@
             "reason": "Runner/package mismatch: C71's assertSpatiePermissionGateBeforeIsInactive() calls Gate::forUser() with an anonymous Authorizable that is not Authenticatable, and qiick/laravel-access 0.1.0-beta.2's GateBefore::__invoke(?Authenticatable $user) throws a TypeError before any assertion. The config checks and both proved hooks (assertRoleDetachClearsResolver, assertApiActorDeniedSuperAdmin) pass on their own; reported upstream.",
             "decision": "knowledge/decisions/2026-11-20-core-hardening",
             "review_by": "2026-12-20"
-        }
+        },
+        "roles-page": "Roles use the existing admin Roles screen under Settings \u2192 Access (settings/roles). The shared @qiick/roles-page item is not adopted yet."
     },
     "requiredItems": [
         "api-key-form",
@@ -78,18 +81,7 @@
         "settings-navigation"
     ],
     "settingsUi": {
-        "divergences": {
-            "api-key-expiry-required": {
-                "reason": "New personal API keys require expiry, default to 90 days and cannot exceed 365 days. Existing keys retain their expiry, and rotating a legacy key without expiry applies the default.",
-                "decision": "https://github.com/qiick-io/app-ui/pull/374",
-                "review_by": "2027-01-15"
-            },
-            "settings-navigation": {
-                "reason": "Excubia already follows Luca's one settings map (Connected apps under Account; Jobs and System under a System group between Access and AI). The pinned app-ui drift check still expects Account, Instance, Access, AI until app-ui#395 lands.",
-                "decision": "https://github.com/qiick-io/app-ui/pull/395",
-                "review_by": "2027-01-15"
-            }
-        }
+        "divergences": {}
     },
     "patterns": [
         "command-palette",
@@ -174,6 +166,16 @@
             "F29": {
                 "reason": "docs/privacy.md exists but still needs Processors, Export and erasure, and Telemetry section headings the checker looks for; content pass is separate.",
                 "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
+                "review_by": "2027-05-01"
+            },
+            "F48": {
+                "reason": "Native date/time inputs remain in Instance \u2192 Integrations until the shared picker covers that form; tracked separately from the settings-map pin bump (#660).",
+                "decision": "https://github.com/qiick-io/app-ui/pull/397",
+                "review_by": "2027-05-01"
+            },
+            "F49": {
+                "reason": "Dashboard, fleet and report tables still use the table primitive; migrating every screen to @qiick/data-table is out of scope for the settings-map pin bump (#660).",
+                "decision": "https://github.com/qiick-io/app-ui/pull/397",
                 "review_by": "2027-05-01"
             }
         }

@@ -13,6 +13,7 @@ use App\Http\Controllers\Settings\ConfirmBrowserSessionSsoController;
 use App\Http\Controllers\Settings\ConnectedAppsController;
 use App\Http\Controllers\Settings\DismissBrowserSessionTerminationOfferController;
 use App\Http\Controllers\Settings\LocaleController;
+use App\Http\Controllers\Settings\MailSettingsController;
 use App\Http\Controllers\Settings\PerformanceSettingsController;
 use App\Http\Controllers\Settings\PersonalDataExportController;
 use App\Http\Controllers\Settings\ProfileController;
@@ -96,11 +97,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // The price table's address before #331, kept working for bookmarks and older links.
     Route::permanentRedirect('settings/ai-prices', '/settings/ai/prices');
 
-    // Settings → AI: the assistant tools (`can-manage-project-settings`) and the AI prices
-    // section (`can-manage-alerts`), each shown to who may change it (SettingPolicy::viewAi).
-    Route::get('settings/ai', [AiSettingsController::class, 'edit'])
+    // Fleet AI map: Models (provider / prices) and Tools (toggles). Keep /settings/ai working.
+    Route::permanentRedirect('settings/ai', '/settings/models');
+    Route::get('settings/models', [AiSettingsController::class, 'edit'])
         ->middleware('can:viewAi,'.Setting::class)
         ->name('ai-settings.edit');
+    Route::get('settings/tools', [AiSettingsController::class, 'editTools'])
+        ->middleware('can:update,'.Setting::class)
+        ->name('ai-tools.edit');
 
     // Personal API keys of the signed-in user (#315, #351): web session only, see ApiKeyPolicy.
     Route::middleware('auth:web')->group(function () {
@@ -137,7 +141,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('settings/appearance/sidebar', [AppearanceSidebarSettingsController::class, 'edit'])->name('appearance.sidebar.edit');
         Route::put('settings/appearance/sidebar', [AppearanceSidebarSettingsController::class, 'update'])->name('appearance.sidebar.update');
 
-        Route::put('settings/ai', [AiSettingsController::class, 'update'])->name('ai-settings.update');
+        Route::put('settings/tools', [AiSettingsController::class, 'update'])->name('ai-tools.update');
+
+        Route::get('settings/mail', [MailSettingsController::class, 'edit'])->name('mail-settings.edit');
 
         Route::get('settings/performance', [PerformanceSettingsController::class, 'edit'])->name('performance.edit');
         Route::post('settings/performance/flush-spatie-permissions', [PerformanceSettingsController::class, 'flushSpatiePermissions'])

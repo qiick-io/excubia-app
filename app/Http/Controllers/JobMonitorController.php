@@ -22,7 +22,7 @@ class JobMonitorController extends Controller
     {
         Gate::authorize('viewAny', JobMonitorQueryService::class);
 
-        return Inertia::render('admin/jobs/index', $jobs->snapshot());
+        return Inertia::render('settings/jobs', $jobs->snapshot());
     }
 
     public function retry(string $uuid, RetryFailedJobAction $retryFailedJob): RedirectResponse

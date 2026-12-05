@@ -30,7 +30,7 @@ it('lists usable sessions owned by the viewer and identifies the current browser
 
     $this->actingAs($user)->withSession([BrowserSession::SESSION_KEY => $current->public_id])
         ->get(route('browser-sessions.index'))->assertInertia(fn (Assert $page) => $page
-        ->component('settings/browser-sessions')
+        ->component('settings/sessions')
         ->where('isRecentlyConfirmed', false)
         ->has('browserSessions.data', 1)
         ->where('browserSessions.data.0.public_id', $current->public_id)

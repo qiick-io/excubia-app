@@ -461,7 +461,8 @@
             "writesLabel": "Write tools",
             "writesOn": "On",
             "writesOff": "Off (EXCUBIA_AI_WRITE_ENABLED=false)",
-            "mcpWritesOff": "Off over MCP (EXCUBIA_MCP_WRITE_ENABLED=false)"
+            "mcpWritesOff": "Off over MCP (EXCUBIA_MCP_WRITE_ENABLED=false)",
+            "toolsDescription": "Choose which tools the assistant and the MCP server may use."
         },
         "integrations": {
             "webhookTitle": "Outbound webhooks",
@@ -684,6 +685,12 @@
             "compactTablesDescription": "Denser table rows, so more fit on the screen.",
             "singleKeyShortcuts": "Single-key shortcuts",
             "singleKeyShortcutsDescription": "Keyboard shortcuts without modifier keys, such as j / k in lists. Turn them off if they get in the way of speech input or other assistive technology."
+        },
+        "mail": {
+            "description": "SMTP and sender for this install.",
+            "emptyTitle": "Configured in the environment",
+            "emptyDescription": "Mail uses the install .env (mailer {{mailer}}). From: {{from}}. A settings form and test-email action will land here later.",
+            "notSet": "not set"
         }
     },
     "activityLog": {
@@ -2666,6 +2673,7 @@
             "general": "General",
             "localization": "Localization",
             "authentication-security": "Authentication & Security",
+            "mail": "Mail",
             "appearance": "Appearance",
             "sidebar": "Sidebar",
             "performance": "Performance",
@@ -2674,8 +2682,13 @@
             "permissions": "Permissions",
             "jobs": "Jobs",
             "system": "System",
-            "ai-general": "General",
+            "models": "Models",
+            "tools": "Tools",
             "report-a-bug": "Report a Bug"
         }
+    },
+    "setupClosed": {
+        "title": "Setup is closed",
+        "signIn": "Sign in"
     }
 }

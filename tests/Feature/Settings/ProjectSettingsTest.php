@@ -58,11 +58,11 @@ function securitySettingsPayload(array $overrides = []): array
 }
 
 dataset('project settings pages', [
-    'general' => ['project.edit', 'settings/project'],
-    'localization' => ['project.localization.edit', 'settings/project/localization'],
-    'authentication & security' => ['project.security.edit', 'settings/project/security'],
+    'general' => ['project.edit', 'settings/general'],
+    'localization' => ['project.localization.edit', 'settings/localization'],
+    'authentication & security' => ['project.security.edit', 'settings/authentication-security'],
     'appearance' => ['appearance.edit', 'settings/appearance'],
-    'sidebar' => ['appearance.sidebar.edit', 'settings/appearance/sidebar'],
+    'sidebar' => ['appearance.sidebar.edit', 'settings/sidebar'],
     'performance' => ['performance.edit', 'settings/performance'],
 ]);
 

@@ -16,5 +16,20 @@
     "resources/js/components/admin/date-range-picker.tsx": "Uses the shared date picker's time-only mode for its two bounds while preserving the calendar selection and Apply flow (#653). Drop when the registry replaces the native time inputs.",
     "resources/js/components/app-shell.tsx": "Excubia mounts FocusAfterNavigation at the Inertia root so focus is restored after public and authenticated visits. This keeps one listener across shell changes.",
     "resources/js/hooks/use-focus-after-navigation.ts": "Uses the same focusPageMain helper as Excubia's other focus recovery paths to centralize post-navigation focus behavior.",
-    "resources/js/components/ui/tooltip.tsx": "Closes tooltips immediately so that moving keyboard focus between adjacent controls never shows two overlapping hints (#648). Drop this entry when the registry removes the exit animation."
+    "resources/js/components/ui/tooltip.tsx": "Closes tooltips immediately so that moving keyboard focus between adjacent controls never shows two overlapping hints (#648). Drop this entry when the registry removes the exit animation.",
+    "resources/js/lib/format.ts": "Product-local formatters; drop when the registry format helpers cover Excubia display paths (#660 pin bump).",
+    "resources/js/lib/scalar-to-string.ts": "Installed with @qiick/format; keep until the registry file matches this pin without churn (#660).",
+    "resources/js/components/layout/page-layout.tsx": "Excubia page layout keeps its scroll and focus ring conventions; drop when the registry adopts them.",
+    "resources/js/components/admin/filter-bar.tsx": "Uses the @/ alias for filter-bar helpers instead of a relative path.",
+    "resources/js/components/admin/filter-bar-fields.tsx": "Uses the @/ alias for filter-bar helpers instead of a relative path.",
+    "resources/js/components/admin/filter-bar-menu.tsx": "Uses the @/ alias for filter-bar helpers instead of a relative path.",
+    "resources/js/components/admin/data-table.tsx": "Product table behaviour and columns; drop when the registry covers Excubia admin tables.",
+    "resources/js/components/admin/time-picker.tsx": "Time-only editing ships through the shared date-picker item; this registry file is unused here (#653).",
+    "resources/js/lib/route-progress.ts": "Installed for coverage; keep until the wired progress bar matches the registry pin (#660).",
+    "resources/js/components/nav-user.tsx": "Excubia nav-user keeps connection state and build metadata in the shell.",
+    "resources/js/components/user-menu-content.tsx": "Report-a-bug lives in Settings footer; the user menu omits the duplicate Bug entry.",
+    "resources/js/components/ui/progress.tsx": "Progress binding matches the Radix version Excubia ships.",
+    "resources/js/components/keyboard-shortcuts.tsx": "Doc comment names the optional pattern path under docs/optional.",
+    "resources/js/components/command-palette.tsx": "Doc comment names the optional pattern path under docs/optional.",
+    "resources/js/lib/command-palette-search.ts": "Doc comment names the optional pattern path under docs/optional."
 }
