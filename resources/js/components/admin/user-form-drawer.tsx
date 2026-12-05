@@ -431,8 +431,20 @@ export function UserFormDrawer({
                                 error={
                                     form.errors.role_ids ??
                                     form.errors['role_ids.0'] ??
-                                    form.errors.roles ??
-                                    form.errors['roles.0']
+                                    // Server ExclusiveSuperAdminRoleRule still keys
+                                    // errors on `roles` (name list) for API/MCP aliases.
+                                    (
+                                        form.errors as Record<
+                                            string,
+                                            string | undefined
+                                        >
+                                    ).roles ??
+                                    (
+                                        form.errors as Record<
+                                            string,
+                                            string | undefined
+                                        >
+                                    )['roles.0']
                                 }
                             />
                             {isRolesLocked && !readOnly && (
