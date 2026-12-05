@@ -10,6 +10,7 @@ use Database\Seeders\PermissionSeeder;
 require_once __DIR__.'/BrowserSeedHelpers.php';
 
 const MCP_PERMISSION_SELECT = '[data-test="api-key-create-dialog"] select';
+const API_KEY_EXPIRY_INPUT = '#api-key-create-form input[required]:not(#api-key-create-form-name)';
 
 /**
  * Settings → API keys (#315, #364), built from the app-ui api-key items: a user creates a key
@@ -77,7 +78,7 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
         ->assertValue(MCP_PERMISSION_SELECT, 'read')
         ->keys(MCP_PERMISSION_SELECT, 'w')
         ->assertValue(MCP_PERMISSION_SELECT, 'write')
-        ->fill('Expires', $expiryText)
+        ->fill(API_KEY_EXPIRY_INPUT, $expiryText)
         ->fill('#api-key-create-form-ip_allowlist', '203.0.113.4, 10.0.0.0/8')
         ->fill('#api-key-create-form-rate_limit_per_minute', '120')
         ->click('[data-test="api-key-create-submit"]')
@@ -164,21 +165,21 @@ it('defaults the localized expiry to 90 days and requires it within the maximum'
         ->click('[data-test="api-key-create-open"]')
         ->fill('#api-key-create-form-name', 'Required expiry');
 
-    $defaultExpiry = $page->value('Läuft ab');
+    $defaultExpiry = $page->value(API_KEY_EXPIRY_INPUT);
 
     $page
         ->click('[aria-label="Datum für Läuft ab auswählen"]')
         ->press('Leeren')
-        ->assertValue('Läuft ab', '')
+        ->assertValue(API_KEY_EXPIRY_INPUT, '')
         ->click('[data-test="api-key-create-submit"]')
         ->assertSee('Gib einen Wert ein.')
-        ->fill('Läuft ab', '31.12.2099 02:00')
+        ->fill(API_KEY_EXPIRY_INPUT, '31.12.2099 02:00')
         ->click('[data-test="api-key-create-submit"]')
-        ->assertScript("() => document.querySelector('[data-test=api-key-create-dialog] input[required]:not(#api-key-create-form-name)').validity.customError");
+        ->assertScript("() => document.querySelector('".API_KEY_EXPIRY_INPUT."').validity.customError");
 
     expect(ApiKey::query()->count())->toBe(0);
 
-    $page->fill('Läuft ab', $defaultExpiry)
+    $page->fill(API_KEY_EXPIRY_INPUT, $defaultExpiry)
         ->click('[data-test="api-key-create-submit"]')
         ->assertPresent('[data-test="api-key-secret-dialog"]');
 
