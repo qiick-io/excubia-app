@@ -83,6 +83,11 @@
                 "reason": "New personal API keys require expiry, default to 90 days and cannot exceed 365 days. Existing keys retain their expiry, and rotating a legacy key without expiry applies the default.",
                 "decision": "https://github.com/qiick-io/app-ui/pull/374",
                 "review_by": "2027-01-15"
+            },
+            "settings-navigation": {
+                "reason": "Excubia already follows Luca's one settings map (Connected apps under Account; Jobs and System under a System group between Access and AI). The pinned app-ui drift check still expects Account, Instance, Access, AI until app-ui#395 lands.",
+                "decision": "https://github.com/qiick-io/app-ui/pull/395",
+                "review_by": "2027-01-15"
             }
         }
     },
