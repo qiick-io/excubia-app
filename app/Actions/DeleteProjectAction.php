@@ -10,7 +10,6 @@ use App\Models\Project;
 use App\Models\User;
 use App\Services\AlertDispatcherService;
 use App\Services\ProjectPerimeterService;
-use App\Services\SidebarProjectsService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -43,8 +42,6 @@ class DeleteProjectAction
             $this->alerts->dispatch(AlertEventEnum::ProjectDeleted, $project, 'project deleted');
             $this->grants->execute($project->organisation_id, 'project', $project->public_id);
             $project->delete();
-            // No sidebar keeps listing it from its cache (#432, #663).
-            SidebarProjectsService::forgetAll($project->organisation_id);
             $this->storeActivityViewers($project, $viewerIds);
         });
 

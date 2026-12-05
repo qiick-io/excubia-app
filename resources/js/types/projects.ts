@@ -793,7 +793,7 @@ export type SidebarProject = {
     status: 'good' | 'warning' | 'critical';
 };
 
-/** The shared `sidebarProjects` prop: the user's pins, then up to five troubled projects. */
+/** The deferred shared `sidebarProjects` prop: pins, then up to five troubled projects (#663). */
 export type SidebarProjects = {
     pinned: SidebarProject[];
     needsAttention: SidebarProject[];

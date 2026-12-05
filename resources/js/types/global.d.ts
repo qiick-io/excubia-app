@@ -24,8 +24,8 @@ declare module '@inertiajs/core' {
             isAssistantEnabled: boolean;
             projectSettings: SharedProjectSettings;
             projectAppearance: ProjectAppearance;
-            /** Pinned and needs-attention projects under "Projects" in the sidebar (#273). */
-            sidebarProjects: SidebarProjects;
+            /** Pinned and needs-attention projects under "Projects" (#273); deferred until after first paint (#663). */
+            sidebarProjects?: SidebarProjects;
             /** The bell's unread badge (#296), read on every visit. */
             notifications: { unread_count: number };
             [key: string]: unknown;

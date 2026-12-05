@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Deferred, Link, usePage } from '@inertiajs/react';
 import { BookOpen, FolderGit2, ListTree, PanelRight } from 'lucide-react';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -39,6 +39,7 @@ import { useCurrentUrl } from '@/hooks/use-current-url';
 import { toggleAiAssistant } from '@/lib/ai-open';
 import { notificationsSource } from '@/lib/notifications';
 import { toggleProjectPin } from '@/lib/project-pins';
+import { resolveSidebarProjects } from '@/lib/sidebar-projects';
 import { toUrl } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import ai from '@/routes/ai';
@@ -58,8 +59,13 @@ const AI_PANEL_SHORTCUT =
 export function AppSidebar() {
     const { t } = useTranslation();
     const { isCurrentUrl } = useCurrentUrl();
-    const { appVersion, appBuild, sidebarProjects, notifications } =
-        usePage().props;
+    const {
+        appVersion,
+        appBuild,
+        sidebarProjects: deferredSidebarProjects,
+        notifications,
+    } = usePage().props;
+    const sidebarProjects = resolveSidebarProjects(deferredSidebarProjects);
     const { state: sidebarState, isMobile } = useSidebar();
     const isIconOnly = sidebarState === 'collapsed' && !isMobile;
     const toSidebarEntity = (project: SidebarProject): SidebarEntity => {
@@ -150,12 +156,15 @@ export function AppSidebar() {
             <SidebarMenuItem>
                 {renderModuleButton(item)}
                 {item.id === 'projects' && !isIconOnly ? (
+                    // Deferred: first paint skips the access query; empty until the follow-up (#663).
                     // The pin hint lives on the projects list instead (#294), so an empty
                     // Pinned block takes no sidebar space.
-                    <SidebarEntityList
-                        {...projectEntities(item)}
-                        shouldShowPinHint={false}
-                    />
+                    <Deferred data="sidebarProjects" fallback={null}>
+                        <SidebarEntityList
+                            {...projectEntities(item)}
+                            shouldShowPinHint={false}
+                        />
+                    </Deferred>
                 ) : null}
                 {/* The item goes to /assistant; this hover action opens the side panel in place
                     (the shortcut hint gives way to it on hover). */}
@@ -177,24 +186,28 @@ export function AppSidebar() {
                     </Tooltip>
                 ) : null}
             </SidebarMenuItem>
-            {item.id === 'projects' &&
-            isIconOnly &&
-            (sidebarProjects.pinned.length > 0 ||
-                sidebarProjects.needsAttention.length > 0) ? (
-                // The shortcuts get their own trigger so Projects remains a link.
-                <SidebarMenuItem>
-                    <SidebarEntityFlyout
-                        label={t('projects.sidebarShortcuts')}
-                        {...projectEntities(item)}
-                    >
-                        <SidebarMenuButton
-                            tooltip={t('projects.sidebarShortcuts')}
-                        >
-                            <ListTree />
-                            <span>{t('projects.sidebarShortcuts')}</span>
-                        </SidebarMenuButton>
-                    </SidebarEntityFlyout>
-                </SidebarMenuItem>
+            {item.id === 'projects' && isIconOnly ? (
+                <Deferred data="sidebarProjects" fallback={null}>
+                    {sidebarProjects.pinned.length > 0 ||
+                    sidebarProjects.needsAttention.length > 0 ? (
+                        // The shortcuts get their own trigger so Projects remains a link.
+                        <SidebarMenuItem>
+                            <SidebarEntityFlyout
+                                label={t('projects.sidebarShortcuts')}
+                                {...projectEntities(item)}
+                            >
+                                <SidebarMenuButton
+                                    tooltip={t('projects.sidebarShortcuts')}
+                                >
+                                    <ListTree />
+                                    <span>
+                                        {t('projects.sidebarShortcuts')}
+                                    </span>
+                                </SidebarMenuButton>
+                            </SidebarEntityFlyout>
+                        </SidebarMenuItem>
+                    ) : null}
+                </Deferred>
             ) : null}
         </Fragment>
     );

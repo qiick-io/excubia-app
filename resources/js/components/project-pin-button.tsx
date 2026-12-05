@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { PinToggleButton } from '@/components/sidebar-entity-list';
 import { toggleProjectPin } from '@/lib/project-pins';
+import { resolveSidebarProjects } from '@/lib/sidebar-projects';
 import type { ProjectRow } from '@/types';
 
 /**
@@ -14,7 +15,9 @@ export function ProjectPinButton({
 }: {
     project: Pick<ProjectRow, 'slug' | 'name'>;
 }) {
-    const { sidebarProjects } = usePage().props;
+    const sidebarProjects = resolveSidebarProjects(
+        usePage().props.sidebarProjects,
+    );
     const [isSaving, setIsSaving] = useState(false);
     const isPinned = sidebarProjects.pinned.some(
         (pinned) => pinned.slug === project.slug,

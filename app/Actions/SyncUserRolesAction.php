@@ -6,7 +6,6 @@ namespace App\Actions;
 
 use App\Models\Role;
 use App\Models\User;
-use App\Services\SidebarProjectsService;
 use Qiick\Access\Contracts\ActorResolverContract;
 use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\EffectivePermissionResolver;
@@ -55,8 +54,5 @@ class SyncUserRolesAction
             ->event('roles_synced')
             ->withProperties(['role_names' => $synced->pluck('name')->values()->all()])
             ->log('User roles synced');
-
-        // Roles change project visibility in the sidebar (#663).
-        SidebarProjectsService::forget($user);
     }
 }

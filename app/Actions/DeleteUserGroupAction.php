@@ -6,7 +6,6 @@ namespace App\Actions;
 
 use App\Models\User;
 use App\Models\UserGroup;
-use App\Services\SidebarProjectsService;
 use App\Services\SuperAdminGuardService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -35,14 +34,10 @@ class DeleteUserGroupAction
     public function execute(?User $actor, UserGroup $group): void
     {
         try {
-            $organisationId = $group->organisation_id;
             $this->superAdminGuard->guardRoleWrite(
                 $actor,
                 fn (): array => $this->superAdminGuard->lockGroupMemberIds($group),
-                function () use ($group, $organisationId): void {
-                    $this->groups->delete($group);
-                    SidebarProjectsService::forgetAll($organisationId);
-                },
+                fn () => $this->groups->delete($group),
                 $actor === null ? null : fn () => Gate::forUser($actor)->authorize('delete', $group),
                 'group',
             );

@@ -35,6 +35,7 @@ import { listPerPageQuery } from '@/lib/list-per-page';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
 import { relativeTime } from '@/lib/report-format';
+import { resolveSidebarProjects } from '@/lib/sidebar-projects';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import projectsRoutes from '@/routes/projects';
@@ -213,7 +214,9 @@ export default function ProjectsIndex({
     const isFirstUse = isListEmpty && !hasActiveFilters;
     // How to pin, once, while nothing is pinned (#294): the empty Pinned block in the sidebar
     // no longer explains it.
-    const { sidebarProjects } = usePage().props;
+    const sidebarProjects = resolveSidebarProjects(
+        usePage().props.sidebarProjects,
+    );
     const shouldShowPinHint =
         !isListEmpty && sidebarProjects.pinned.length === 0;
 

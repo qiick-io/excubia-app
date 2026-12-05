@@ -10,6 +10,7 @@ use App\Services\SystemHealthService;
 use App\Services\ThemePresetService;
 use App\Services\UserNotificationsService;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -71,10 +72,11 @@ class HandleInertiaRequests extends Middleware
                     'themeCss' => array_intersect_key($theme, array_flip(['light', 'dark', 'brandPrimary', 'brandPrimaryDark', 'brandPrimaryForeground', 'brandPrimaryDarkForeground'])),
                 ];
             },
-            // Pinned and needs-attention projects under "Projects" (#273), cached per user and organisation (#663).
-            'sidebarProjects' => fn (): array => $user instanceof User
+            // Pinned and needs-attention projects under "Projects" (#273): deferred so the first
+            // paint skips visibleTo + findings aggregations, then a follow-up request reauthorizes (#663).
+            'sidebarProjects' => Inertia::defer(fn (): array => $user instanceof User
                 ? app(SidebarProjectsService::class)->forUser($user)
-                : ['pinned' => [], 'needsAttention' => []],
+                : ['pinned' => [], 'needsAttention' => []]),
             // The bell's unread badge (#296): read on every visit, so it updates on navigation
             // without broadcasting.
             'notifications' => fn (): array => [

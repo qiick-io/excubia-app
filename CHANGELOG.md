@@ -11,7 +11,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
-- **Sidebar projects shared prop is cached again** (#663): `sidebarProjects` is remembered for 30 seconds per user and organisation so every navigation no longer re-runs `Project::visibleTo()` plus findings severity aggregations. Pin/unpin forgets that user; project create/update/delete and membership or project-group changes bump the organisation generation. Findings and runtime page SQL stay as they are.
+- **Sidebar projects shared prop is deferred** (#663): `sidebarProjects` uses `Inertia::defer`, so the first paint skips `Project::visibleTo()` plus findings severity aggregations and a follow-up request reauthorizes every time (revoked or expired grants disappear on the next evaluation, as #625 required). Findings and runtime page SQL stay as they are.
 
 ### Fixed
 
