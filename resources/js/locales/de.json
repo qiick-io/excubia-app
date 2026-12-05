@@ -9,6 +9,8 @@
         "emailAddress": "E-Mail-Adresse",
         "password": "Passwort",
         "confirmPassword": "Passwort bestätigen",
+        "showPassword": "Passwort anzeigen",
+        "hidePassword": "Passwort ausblenden",
         "hide": "Ausblenden",
         "view": "Anzeigen",
         "created": "Erstellt",
@@ -906,6 +908,8 @@
         "title": "Projekte",
         "pinHint": "Hefte ein Projekt mit dem Stern an, um es in der Seitenleiste zu behalten.",
         "newProject": "Neues Projekt",
+        "sidebarShortcuts": "Projektschnellzugriff",
+        "rowActions": "Aktionen für {{name}}",
         "editProject": "Projekt bearbeiten",
         "create": "Erstellen",
         "formDescription": "Ein Projekt sendet seine Berichte mit excubia push an diese App, authentifiziert durch sein Push-Token.",
@@ -1025,8 +1029,8 @@
         "configuration": {
             "title": "Konfiguration",
             "description": "Debug-Modus, Caches, Migrationen, fehlgeschlagene Jobs, Scheduler und Wartungsmodus.",
-            "emptyTitle": "Konfiguration in Ordnung",
-            "emptyDescription": "Keine Konfigurationsprüfung warnt oder schlägt fehl, oder die Projekte nutzen einen Core vor 1.0."
+            "emptyTitle": "Keine Konfigurationsbefunde",
+            "emptyDescription": "Befunde erscheinen, wenn ein Projekt Konfigurationswarnungen oder -fehler meldet."
         },
         "projects": {
             "title": "Projekte"

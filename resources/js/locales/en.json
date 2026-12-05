@@ -9,6 +9,8 @@
         "emailAddress": "Email address",
         "password": "Password",
         "confirmPassword": "Confirm password",
+        "showPassword": "Show password",
+        "hidePassword": "Hide password",
         "hide": "Hide",
         "view": "View",
         "created": "Created",
@@ -906,6 +908,8 @@
         "title": "Projects",
         "pinHint": "Pin a project with the star to keep it in the sidebar.",
         "newProject": "New project",
+        "sidebarShortcuts": "Project shortcuts",
+        "rowActions": "Actions for {{name}}",
         "editProject": "Edit project",
         "create": "Create",
         "formDescription": "A project pushes its reports to this app with excubia push, authenticated by its push token.",
@@ -1025,8 +1029,8 @@
         "configuration": {
             "title": "Configuration",
             "description": "Debug mode, caches, migrations, failed jobs, scheduler and maintenance checks.",
-            "emptyTitle": "Configuration is fine",
-            "emptyDescription": "No configuration check warns or fails, or the projects run a core before 1.0."
+            "emptyTitle": "No configuration findings",
+            "emptyDescription": "Findings appear when a project reports configuration warnings or failures."
         },
         "projects": {
             "title": "Projects"

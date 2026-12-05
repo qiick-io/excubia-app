@@ -1,5 +1,6 @@
 import { Link, usePoll } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
+import { TruncatedText } from '@/components/admin/truncated-text';
 import { CardTableScroll } from '@/components/layout/card-table-scroll';
 import { MAX_PROJECTS_IN_CHART } from '@/components/dashboard/fleet-findings';
 import { CHECK_STATUS_VARIANTS } from '@/components/reports/check-details';
@@ -60,7 +61,7 @@ export function ProjectsCard({
     });
 
     return (
-        <Card className="xl:col-span-7">
+        <Card className="min-w-0 xl:col-span-7">
             <CardHeader className="pb-3">
                 <CardTitle>{t('dashboard.projects.title')}</CardTitle>
             </CardHeader>
@@ -101,9 +102,11 @@ export function ProjectsCard({
                                                 href={projectsRoutes.show.url(
                                                     project.slug,
                                                 )}
-                                                className="block truncate font-medium underline-offset-4 hover:underline"
+                                                className="block font-medium underline-offset-4 hover:underline"
                                             >
-                                                {project.name}
+                                                <TruncatedText
+                                                    text={project.name}
+                                                />
                                             </Link>
                                             <div className="flex items-center gap-1">
                                                 {report ? (

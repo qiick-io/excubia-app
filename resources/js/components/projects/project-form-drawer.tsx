@@ -25,6 +25,7 @@ import {
     NativeSelectOption,
 } from '@/components/ui/native-select';
 import { ProjectAvatar } from '@/components/projects/project-avatar';
+import { useReturnFocus } from '@/hooks/use-return-focus';
 import { STRING_LIMITS } from '@/lib/string-limits';
 import projects from '@/routes/projects';
 import type { ProjectRow, ProjectVisibility } from '@/types';
@@ -56,6 +57,7 @@ export type ProjectFormDrawerProps = {
     /** Admins may restrict a project to admins (#70). */
     canChangeVisibility?: boolean;
     open?: boolean;
+    returnFocusTargetSelector?: string;
     onCancel?: () => void;
     onSuccess?: () => void;
 };
@@ -70,11 +72,13 @@ export function ProjectFormDrawer({
     readOnly = false,
     canChangeVisibility = false,
     open = true,
+    returnFocusTargetSelector,
     onCancel,
     onSuccess,
 }: ProjectFormDrawerProps) {
     const { t } = useTranslation();
     const form = useForm<ProjectFormData>({ ...EMPTY_PROJECT_FORM });
+    const returnFocus = useReturnFocus(returnFocusTargetSelector);
 
     useEffect(() => {
         if (!open) {
@@ -129,7 +133,10 @@ export function ProjectFormDrawer({
         form.errors.name ?? (form.errors as Record<string, string>).slug;
 
     return (
-        <DrawerContent>
+        <DrawerContent
+            onOpenAutoFocus={returnFocus.onOpenAutoFocus}
+            onCloseAutoFocus={returnFocus.onCloseAutoFocus}
+        >
             <DrawerHeader>
                 <DrawerTitle>
                     {editing

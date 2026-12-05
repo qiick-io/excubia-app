@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, FolderGit2, PanelRight } from 'lucide-react';
+import { BookOpen, FolderGit2, ListTree, PanelRight } from 'lucide-react';
+import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import AppLogo from '@/components/app-logo';
 import { NotificationsBell } from '@/components/notifications/notifications-bell';
@@ -145,56 +146,57 @@ export function AppSidebar() {
     });
 
     const renderModuleItem = (item: ModuleDef) => (
-        <SidebarMenuItem key={item.id}>
-            {item.id === 'projects' ? (
-                // Pinned and needs-attention projects (#273): under the item when the sidebar
-                // is open, as a menu from the item in the icon-only sidebar.
-                <SidebarEntityFlyout
-                    label={t(item.titleKey)}
-                    {...projectEntities(item)}
-                >
-                    {isIconOnly ? (
+        <Fragment key={item.id}>
+            <SidebarMenuItem>
+                {renderModuleButton(item)}
+                {item.id === 'projects' && !isIconOnly ? (
+                    // The pin hint lives on the projects list instead (#294), so an empty
+                    // Pinned block takes no sidebar space.
+                    <SidebarEntityList
+                        {...projectEntities(item)}
+                        shouldShowPinHint={false}
+                    />
+                ) : null}
+                {/* The item goes to /assistant; this hover action opens the side panel in place
+                    (the shortcut hint gives way to it on hover). */}
+                {item.id === 'assistant' && !isOnAssistantPage ? (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <SidebarMenuAction
+                                showOnHover
+                                onClick={toggleAiAssistant}
+                                aria-label={t('assistant.openPanel')}
+                                data-test="sidebar-ai-panel"
+                            >
+                                <PanelRight />
+                            </SidebarMenuAction>
+                        </TooltipTrigger>
+                        <TooltipContent side="right">
+                            {t('assistant.openPanel')} ({AI_PANEL_SHORTCUT})
+                        </TooltipContent>
+                    </Tooltip>
+                ) : null}
+            </SidebarMenuItem>
+            {item.id === 'projects' &&
+            isIconOnly &&
+            (sidebarProjects.pinned.length > 0 ||
+                sidebarProjects.needsAttention.length > 0) ? (
+                // The shortcuts get their own trigger so Projects remains a link.
+                <SidebarMenuItem>
+                    <SidebarEntityFlyout
+                        label={t('projects.sidebarShortcuts')}
+                        {...projectEntities(item)}
+                    >
                         <SidebarMenuButton
-                            isActive={isCurrentUrl(item.href, undefined, true)}
+                            tooltip={t('projects.sidebarShortcuts')}
                         >
-                            <item.icon />
-                            <span>{t(item.titleKey)}</span>
+                            <ListTree />
+                            <span>{t('projects.sidebarShortcuts')}</span>
                         </SidebarMenuButton>
-                    ) : (
-                        renderModuleButton(item)
-                    )}
-                </SidebarEntityFlyout>
-            ) : (
-                renderModuleButton(item)
-            )}
-            {item.id === 'projects' && !isIconOnly ? (
-                // The pin hint lives on the projects list instead (#294), so an empty
-                // Pinned block takes no sidebar space.
-                <SidebarEntityList
-                    {...projectEntities(item)}
-                    shouldShowPinHint={false}
-                />
+                    </SidebarEntityFlyout>
+                </SidebarMenuItem>
             ) : null}
-            {/* The item goes to /assistant; this hover action opens the side panel in place
-                (the shortcut hint gives way to it on hover). */}
-            {item.id === 'assistant' && !isOnAssistantPage ? (
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <SidebarMenuAction
-                            showOnHover
-                            onClick={toggleAiAssistant}
-                            aria-label={t('assistant.openPanel')}
-                            data-test="sidebar-ai-panel"
-                        >
-                            <PanelRight />
-                        </SidebarMenuAction>
-                    </TooltipTrigger>
-                    <TooltipContent side="right">
-                        {t('assistant.openPanel')} ({AI_PANEL_SHORTCUT})
-                    </TooltipContent>
-                </Tooltip>
-            ) : null}
-        </SidebarMenuItem>
+        </Fragment>
     );
 
     return (
