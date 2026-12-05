@@ -819,7 +819,9 @@
             "newPasswordOptional": "Nuova password (facoltativa)",
             "passwordRequired": "Password *",
             "rolesLocked": "Non puoi cambiare i tuoi ruoli.",
-            "timezone": "Fuso orario"
+            "timezone": "Fuso orario",
+            "groups": "Gruppi",
+            "groupsHint": "Facoltativo. I membri ereditano anche i ruoli di ciascun gruppo. Preferisci la pagina Gruppi quando molti utenti condividono lo stesso insieme."
         }
     },
     "groups": {

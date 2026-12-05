@@ -37,13 +37,22 @@ const EMPTY_USER_FORM = {
     timezone: 'UTC',
     password: '',
     is_active: true,
-    roles: [] as string[],
+    /** Fleet wire shape (Externa); ExclusiveSuperAdminRoleRule still resolves names server-side. */
+    role_ids: [] as number[],
+    group_ids: [] as number[],
+};
+
+type AssignableGroupRef = {
+    id: number;
+    name: string;
 };
 
 export type UserFormDrawerProps = {
     editing: AdminUserRow | null;
     /** Roles the current user may assign. */
     roles: AdminRoleRef[];
+    /** Groups the current user may assign on this drawer. */
+    groups?: AssignableGroupRef[];
     /** IANA timezone identifiers for the timezone select. */
     timezones: string[];
     readOnly?: boolean;
@@ -60,6 +69,7 @@ export type UserFormDrawerProps = {
 export function UserFormDrawer({
     editing,
     roles,
+    groups = [],
     timezones,
     readOnly = false,
     open = true,
@@ -72,6 +82,15 @@ export function UserFormDrawer({
     // Only a super-admin changes their own access (#151); the server enforces it too.
     const isRolesLocked = editing !== null && !editing.can_change_roles;
     const roleOptions = withSelectedRoles(roles, editing?.roles ?? []);
+    const groupOptions = [
+        ...groups,
+        ...(editing?.groups ?? []).filter(
+            (group) => !groups.some((option) => option.id === group.id),
+        ),
+    ];
+    const selectedRoleNames = roleOptions
+        .filter((role) => form.data.role_ids.includes(role.id))
+        .map((role) => role.name);
 
     useEffect(() => {
         if (!open) {
@@ -88,7 +107,8 @@ export function UserFormDrawer({
                 timezone: editing.timezone ?? 'UTC',
                 password: '',
                 is_active: editing.is_active,
-                roles: editing.roles.map((role) => role.name),
+                role_ids: editing.roles.map((role) => role.id),
+                group_ids: editing.groups.map((group) => group.id),
             };
             form.setData(payload);
             form.setDefaults({ ...payload });
@@ -392,15 +412,39 @@ export function UserFormDrawer({
 
                         <div className="flex flex-col gap-2">
                             <RolePicker
-                                value={form.data.roles}
+                                value={selectedRoleNames}
                                 onChange={(selectedRoles) =>
-                                    form.setData('roles', selectedRoles)
+                                    form.setData(
+                                        'role_ids',
+                                        roleOptions
+                                            .filter((role) =>
+                                                selectedRoles.includes(
+                                                    role.name,
+                                                ),
+                                            )
+                                            .map((role) => role.id),
+                                    )
                                 }
                                 roles={roleOptions}
                                 isDisabled={readOnly || isRolesLocked}
                                 isRequired
                                 error={
-                                    form.errors.roles ?? form.errors['roles.0']
+                                    form.errors.role_ids ??
+                                    form.errors['role_ids.0'] ??
+                                    // Server ExclusiveSuperAdminRoleRule still keys
+                                    // errors on `roles` (name list) for API/MCP aliases.
+                                    (
+                                        form.errors as Record<
+                                            string,
+                                            string | undefined
+                                        >
+                                    ).roles ??
+                                    (
+                                        form.errors as Record<
+                                            string,
+                                            string | undefined
+                                        >
+                                    )['roles.0']
                                 }
                             />
                             {isRolesLocked && !readOnly && (
@@ -409,6 +453,78 @@ export function UserFormDrawer({
                                 </FieldDescription>
                             )}
                         </div>
+
+                        {groupOptions.length > 0 && (
+                            <Field
+                                data-invalid={
+                                    form.errors.group_ids ||
+                                    form.errors['group_ids.0']
+                                        ? true
+                                        : undefined
+                                }
+                            >
+                                <FieldLabel htmlFor="user_group_ids">
+                                    {t('users.form.groups')}
+                                </FieldLabel>
+                                <FieldDescription id="user_groups_hint">
+                                    {t('users.form.groupsHint')}
+                                </FieldDescription>
+                                <div
+                                    id="user_group_ids"
+                                    className="flex flex-col gap-2"
+                                    role="group"
+                                    aria-describedby="user_groups_hint"
+                                >
+                                    {groupOptions.map((group) => {
+                                        const isChecked =
+                                            form.data.group_ids.includes(
+                                                group.id,
+                                            );
+
+                                        return (
+                                            <label
+                                                key={group.id}
+                                                className="flex items-center gap-2 text-sm"
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    className="size-4 rounded border"
+                                                    checked={isChecked}
+                                                    disabled={
+                                                        readOnly ||
+                                                        isRolesLocked
+                                                    }
+                                                    onChange={(event) => {
+                                                        form.setData(
+                                                            'group_ids',
+                                                            event.target.checked
+                                                                ? [
+                                                                      ...form
+                                                                          .data
+                                                                          .group_ids,
+                                                                      group.id,
+                                                                  ]
+                                                                : form.data.group_ids.filter(
+                                                                      (
+                                                                          selectedId,
+                                                                      ) =>
+                                                                          selectedId !==
+                                                                          group.id,
+                                                                  ),
+                                                        );
+                                                    }}
+                                                />
+                                                <span>{group.name}</span>
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                                <FieldError id="user-group-ids-error">
+                                    {form.errors.group_ids ??
+                                        form.errors['group_ids.0']}
+                                </FieldError>
+                            </Field>
+                        )}
                     </FieldGroup>
                 </DrawerBody>
 

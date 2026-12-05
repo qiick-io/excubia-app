@@ -39,9 +39,13 @@ class UpdateUserRequest extends StoreUserRequest
             'password' => ['nullable', 'string', Password::default()],
             'is_active' => ['boolean'],
             ...$this->roleRules(),
+            ...$this->groupRules(),
             // A super-admin through a group holds no direct role, and needs none to be saved (#474).
             ...(in_array(RoleEnum::SuperAdmin->value, UserGroupRequest::groupRoleNamesOf($this->target()), true)
-                ? ['roles' => ['present', 'array', new ExclusiveSuperAdminRoleRule]]
+                ? [
+                    'roles' => ['present', 'array', new ExclusiveSuperAdminRoleRule],
+                    'role_ids' => ['sometimes', 'array'],
+                ]
                 : []),
         ];
     }
@@ -70,6 +74,11 @@ class UpdateUserRequest extends StoreUserRequest
 
             if ($this->hasChangedOwnRoles($target) && ! app(EffectivePermissionResolverService::class)->isSuperAdmin($target)) {
                 $validator->errors()->add('roles', __('You cannot change your own roles.'));
+                $validator->errors()->add('role_ids', __('You cannot change your own roles.'));
+            }
+
+            if ($this->shouldSyncGroups() && $this->hasChangedOwnGroups($target) && ! app(EffectivePermissionResolverService::class)->isSuperAdmin($target)) {
+                $validator->errors()->add('group_ids', __('You cannot change your own roles.'));
             }
         }];
     }
@@ -78,6 +87,14 @@ class UpdateUserRequest extends StoreUserRequest
     {
         $current = $target->getRoleNames()->sort()->values()->all();
         $requested = collect($this->roles())->unique()->sort()->values()->all();
+
+        return $current !== $requested;
+    }
+
+    private function hasChangedOwnGroups(User $target): bool
+    {
+        $current = $target->groups()->pluck('user_groups.id')->map(intval(...))->sort()->values()->all();
+        $requested = collect($this->groupIds())->unique()->sort()->values()->all();
 
         return $current !== $requested;
     }
