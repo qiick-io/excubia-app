@@ -1,8 +1,6 @@
-import { Link } from '@inertiajs/react';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { useBrandLogoUrl } from '@/hooks/use-brand-logo-url';
 import { SkipToContent } from '@/components/skip-to-content';
-import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
 
 /**
@@ -26,23 +24,17 @@ export default function AuthSimpleLayout({
             <main id="main-content" tabIndex={-1} className="w-full max-w-sm">
                 <div className="flex flex-col gap-8">
                     <div className="flex flex-col items-center gap-4">
-                        <Link
-                            href={home()}
-                            className="flex flex-col items-center gap-2 font-medium"
-                        >
-                            <div className="mb-1 flex h-9 w-9 items-center justify-center rounded-md">
-                                {logoUrl ? (
-                                    <img
-                                        src={logoUrl}
-                                        alt={title}
-                                        className="size-9 object-contain"
-                                    />
-                                ) : (
-                                    <AppLogoIcon className="size-9" />
-                                )}
-                            </div>
-                            <span className="sr-only">{title}</span>
-                        </Link>
+                        <div className="mb-1 flex h-9 w-9 items-center justify-center rounded-md">
+                            {logoUrl ? (
+                                <img
+                                    src={logoUrl}
+                                    alt=""
+                                    className="size-9 object-contain"
+                                />
+                            ) : (
+                                <AppLogoIcon className="size-9" />
+                            )}
+                        </div>
 
                         <div className="space-y-2 text-center">
                             <h1 className="text-xl font-medium">{title}</h1>

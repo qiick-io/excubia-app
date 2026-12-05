@@ -1,27 +1,20 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import {
-    FolderKanban,
-    KeyRound,
-    Pencil,
-    Plus,
-    ShieldOff,
-    Trash2,
-} from 'lucide-react';
+import { FolderKanban, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
+import { DataTable } from '@/components/admin/data-table';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
-import { ProjectPinButton } from '@/components/project-pin-button';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
-import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { NameSlugCell } from '@/components/admin/name-slug-cell';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
 import { PageLayout } from '@/components/layout/page-layout';
 import { ProjectAvatar } from '@/components/projects/project-avatar';
 import { ProjectFormDrawer } from '@/components/projects/project-form-drawer';
+import { ProjectRowActions } from '@/components/projects/project-row-actions';
+import type { ProjectRowAction } from '@/components/projects/project-row-actions';
 import { PushTokenDialog } from '@/components/projects/push-token-dialog';
 import { CHECK_STATUS_VARIANTS } from '@/components/reports/check-details';
 import { SeverityCounts } from '@/components/reports/severity-badge';
@@ -36,6 +29,7 @@ import {
 import { PermissionEnum } from '@/enums/permission-enum';
 import { useCan } from '@/hooks/use-can';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
+import { useIsMobile } from '@/hooks/use-mobile';
 import AppLayout from '@/layouts/app-layout';
 import { listPerPageQuery } from '@/lib/list-per-page';
 import { normalizePaginated } from '@/lib/pagination';
@@ -70,7 +64,7 @@ function isProjectSortField(value: string): value is ProjectSortField {
 }
 
 type PendingAction = {
-    kind: 'delete' | 'rotate' | 'revoke';
+    kind: Exclude<ProjectRowAction, 'edit'>;
     project: ProjectRow;
 };
 
@@ -84,15 +78,18 @@ export default function ProjectsIndex({
     projects: projectsProp,
     filters = {},
     canChangeVisibility = false,
+    shouldOpenCreateDrawer = false,
 }: {
     projects: LaravelPaginated<ProjectRow> | Paginated<ProjectRow>;
     filters?: Filters;
     canChangeVisibility?: boolean;
+    shouldOpenCreateDrawer?: boolean;
 }) {
     const projects = normalizePaginated(projectsProp);
     const { t, i18n } = useTranslation();
     const dates = useDateFormat();
     const { can } = useCan();
+    const isMobile = useIsMobile();
     const canCreate = can(PermissionEnum.CanCreateProjects);
     const canEdit = can(PermissionEnum.CanEditProjects);
     const canDelete = can(PermissionEnum.CanDeleteProjects);
@@ -102,7 +99,9 @@ export default function ProjectsIndex({
             ? filters.sort
             : 'name';
     const direction: SortDirection = filters.direction ?? 'asc';
-    const [drawerOpen, setDrawerOpen] = useState(false);
+    const [drawerOpen, setDrawerOpen] = useState(
+        canCreate && shouldOpenCreateDrawer,
+    );
     const [editing, setEditing] = useState<ProjectRow | null>(null);
     const [pending, setPending] = useState<PendingAction | null>(null);
     const [confirming, setConfirming] = useState(false);
@@ -249,7 +248,11 @@ export default function ProjectsIndex({
                             <NameSlugCell
                                 name={project.name}
                                 slug={project.environment ?? project.slug}
-                                badge={<ProjectStateBadges project={project} />}
+                                badge={
+                                    isMobile ? undefined : (
+                                        <ProjectStateBadges project={project} />
+                                    )
+                                }
                             />
                         </div>
                     </Link>
@@ -265,14 +268,25 @@ export default function ProjectsIndex({
                     title={t('projects.columns.health')}
                 />
             ),
-            cell: ({ row }) =>
-                row.original.health ? (
+            cell: ({ row }) => {
+                const health = row.original.health ? (
                     <Badge variant={CHECK_STATUS_VARIANTS[row.original.health]}>
                         {t(`report.status.${row.original.health}`)}
                     </Badge>
                 ) : (
                     <span className="text-sm text-muted-foreground">—</span>
-                ),
+                );
+
+                // Keep the project name readable in the pinned column on phones.
+                return isMobile ? (
+                    <div className="flex items-center gap-1">
+                        {health}
+                        <ProjectStateBadges project={row.original} />
+                    </div>
+                ) : (
+                    health
+                );
+            },
         },
         {
             accessorKey: 'open_findings',
@@ -362,7 +376,7 @@ export default function ProjectsIndex({
             },
         },
         {
-            size: 72,
+            size: isMobile ? 76 : 152,
             id: 'actions',
             header: t('projects.actions'),
             meta: {
@@ -370,77 +384,21 @@ export default function ProjectsIndex({
                 cellClassName: 'text-right',
                 isRowClickIgnored: true,
             },
-            cell: ({ row }) => {
-                const project = row.original;
-
-                return (
-                    <DataTableRowActions label={t('projects.actions')}>
-                        {/* Everyone may pin a project they see (#273). */}
-                        <ProjectPinButton project={project} />
-                        {canEdit ? (
-                            <HeaderIconButton
-                                type="button"
-                                size="icon-sm"
-                                label={t('projects.editProject')}
-                                onClick={() => openDrawer(project)}
-                            >
-                                <Pencil className="size-3.5" />
-                            </HeaderIconButton>
-                        ) : null}
-                        {canEdit && !project.is_system ? (
-                            <HeaderIconButton
-                                type="button"
-                                size="icon-sm"
-                                id={`project-${project.id}-rotate`}
-                                label={t('projects.token.rotate')}
-                                onClick={() =>
-                                    setPending({
-                                        kind: 'rotate',
-                                        project,
-                                    })
-                                }
-                            >
-                                <KeyRound className="size-3.5" />
-                            </HeaderIconButton>
-                        ) : null}
-                        {canEdit &&
-                        !project.is_system &&
-                        project.has_push_token ? (
-                            <HeaderIconButton
-                                type="button"
-                                size="icon-sm"
-                                id={`project-${project.id}-revoke`}
-                                label={t('projects.token.revoke')}
-                                onClick={() =>
-                                    setPending({
-                                        kind: 'revoke',
-                                        project,
-                                    })
-                                }
-                            >
-                                <ShieldOff className="size-3.5" />
-                            </HeaderIconButton>
-                        ) : null}
-                        {canDelete && !project.is_system ? (
-                            <HeaderIconButton
-                                type="button"
-                                size="icon-sm"
-                                className="text-destructive hover:text-destructive"
-                                id={`project-${project.id}-delete`}
-                                label={t('common.delete')}
-                                onClick={() =>
-                                    setPending({
-                                        kind: 'delete',
-                                        project,
-                                    })
-                                }
-                            >
-                                <Trash2 className="size-3.5" />
-                            </HeaderIconButton>
-                        ) : null}
-                    </DataTableRowActions>
-                );
-            },
+            cell: ({ row }) => (
+                <ProjectRowActions
+                    project={row.original}
+                    canEdit={canEdit}
+                    canDelete={canDelete}
+                    isMobile={isMobile}
+                    onAction={(action) => {
+                        if (action === 'edit') {
+                            openDrawer(row.original);
+                        } else {
+                            setPending({ kind: action, project: row.original });
+                        }
+                    }}
+                />
+            ),
         } satisfies ColumnDef<ProjectRow>,
     ];
 
@@ -531,6 +489,11 @@ export default function ProjectsIndex({
                     open={drawerOpen}
                     readOnly={editing ? !canEdit : !canCreate}
                     canChangeVisibility={canChangeVisibility}
+                    returnFocusTargetSelector={
+                        isMobile && editing
+                            ? `#project-${editing.id}-actions`
+                            : undefined
+                    }
                     onCancel={closeDrawer}
                     onSuccess={closeDrawer}
                 />
@@ -554,7 +517,7 @@ export default function ProjectsIndex({
                 )}
                 returnFocusTargetSelector={
                     pending
-                        ? `#project-${pending.project.id}-${pending.kind}`
+                        ? `#project-${pending.project.id}-${pending.kind}, #project-${pending.project.id}-actions`
                         : undefined
                 }
                 confirming={confirming}
