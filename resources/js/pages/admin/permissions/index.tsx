@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTable } from '@/components/admin/data-table';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
+import { TruncatedText } from '@/components/admin/truncated-text';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
 import { PermissionEnum } from '@/enums/permission-enum';
@@ -37,11 +38,11 @@ export default function AdminPermissionsIndex({
     const breadcrumbs: BreadcrumbItem[] = useMemo(
         () => [
             {
-                title: t('settings.layout.title'),
+                title: t('settingsNavigation.title'),
                 href: editProfile(),
             },
             {
-                title: t('settings.layout.permissions'),
+                title: t('settingsNavigation.items.permissions'),
                 href: permissionsRoutes.index.url(),
             },
         ],
@@ -57,7 +58,7 @@ export default function AdminPermissionsIndex({
             id: 'name',
             header: t('permissions.columns.name'),
             meta: { cellClassName: 'font-mono text-sm' },
-            cell: ({ row }) => row.original.name,
+            cell: ({ row }) => <TruncatedText text={row.original.name} />,
         },
         {
             id: 'roles',
@@ -96,7 +97,7 @@ export default function AdminPermissionsIndex({
                 ) : undefined
             }
         >
-            <Head title={t('settings.layout.permissions')} />
+            <Head title={t('settingsNavigation.items.permissions')} />
 
             <SettingsLayout wide>
                 <PageLayout className="p-0">
@@ -105,6 +106,7 @@ export default function AdminPermissionsIndex({
                         data={permissions.data ?? []}
                         getRowId={(permission) => String(permission.id)}
                         pagination={permissions}
+                        columnPinning={{ left: ['name'] }}
                         emptyState={
                             <span className="text-muted-foreground">
                                 {t('permissions.empty')}

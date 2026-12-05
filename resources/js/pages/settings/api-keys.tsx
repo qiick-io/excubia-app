@@ -56,7 +56,7 @@ const EMPTY_FORM: ApiKeyFormValues = {
 };
 
 /**
- * Expiry input uses the browser timezone: `datetime-local` has no IANA zone control.
+ * The expiry picker returns wall time in the browser's timezone.
  * Displayed times (rotation grace) use the profile timezone (`auth.user.timezone`).
  * Send ISO 8601 with the browser's offset so a 09:30 pick stays 09:30 in that zone.
  */
@@ -221,6 +221,7 @@ function ApiKeysList({
                     data={rows}
                     getRowId={(key) => String(key.id)}
                     pagination={apiKeys}
+                    columnPinning={{ left: ['name'], right: ['actions'] }}
                 />
             )}
         </>
@@ -310,9 +311,9 @@ export default function ApiKeysSettingsPage({
 
     const breadcrumbs: BreadcrumbItem[] = useMemo(
         () => [
-            { title: t('settings.layout.title'), href: editProfile() },
+            { title: t('settingsNavigation.title'), href: editProfile() },
             {
-                title: t('settings.layout.apiKeys'),
+                title: t('settingsNavigation.items.api-keys'),
                 href: apiKeysRoutes.index.url(),
             },
         ],
@@ -408,13 +409,13 @@ export default function ApiKeysSettingsPage({
                 )
             }
         >
-            <Head title={t('settings.layout.apiKeys')} />
+            <Head title={t('settingsNavigation.items.api-keys')} />
 
             <SettingsLayout wide>
                 <div className="flex w-full flex-col gap-6">
                     <Heading
                         variant="small"
-                        title={t('settings.layout.apiKeys')}
+                        title={t('settingsNavigation.items.api-keys')}
                         description={t(
                             !hasGrantableScopes && !isFirstUse
                                 ? 'settings.apiKeys.noGrantableScopes'
@@ -470,7 +471,7 @@ export default function ApiKeysSettingsPage({
                 >
                     <DialogHeader>
                         <DialogTitle>
-                            {t('settings.apiKeys.createTitle')}
+                            {t('settings.apiKeys.create')}
                         </DialogTitle>
                         <DialogDescription>
                             {t('settings.apiKeys.createDescription')}

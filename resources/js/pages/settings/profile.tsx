@@ -62,9 +62,9 @@ export default function Profile({
     const user = auth.user;
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: t('settings.layout.title'), href: edit() },
+        { title: t('settingsNavigation.title'), href: edit() },
         {
-            title: t('settings.layout.profile'),
+            title: t('settingsNavigation.items.profile'),
             href: edit(),
         },
     ];
@@ -75,14 +75,14 @@ export default function Profile({
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t('settings.profile.head')} />
+            <Head title={t('settingsNavigation.items.profile')} />
 
             <SettingsLayout>
                 <div className="space-y-12">
                     <div className="space-y-6">
                         <Heading
                             variant="small"
-                            title={t('settings.profile.title')}
+                            title={t('settingsNavigation.items.profile')}
                             description={t('settings.profile.description')}
                         />
 

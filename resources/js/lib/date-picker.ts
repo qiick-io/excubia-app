@@ -1,6 +1,11 @@
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
+/** A time of day that can be stored and edited independently of a calendar date. */
+export function isDatePickerTime(value: string): boolean {
+    return TIME_PATTERN.test(value);
+}
+
 /** A Gregorian calendar day carried in UTC for DayPicker and Intl formatting. */
 export function dateFromWire(wire: string): Date | undefined {
     const match = DATE_PATTERN.exec(wire);

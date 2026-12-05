@@ -125,7 +125,8 @@
         "unreadCount": "{{count}} non lette",
         "scrollableContent": "Contenuto scorrevole",
         "scrollableTable": "Tabella scorrevole",
-        "openTableRow": "Premi Invio o Spazio per aprire questa riga."
+        "openTableRow": "Premi Invio o Spazio per aprire questa riga.",
+        "pageActions": "Azioni della pagina"
     },
     "auth": {
         "login": {
@@ -221,32 +222,9 @@
     },
     "settings": {
         "layout": {
-            "title": "Impostazioni",
-            "description": "Gestisci il tuo account e il funzionamento di questo Excubia",
-            "navAria": "Impostazioni",
-            "sectionAccount": "Account",
-            "sectionProject": "Progetto",
-            "sectionAccess": "Accesso",
-            "profile": "Profilo",
-            "security": "Sicurezza",
-            "appearance": "Aspetto",
-            "performance": "Performance",
-            "roles": "Ruoli",
-            "permissions": "Permessi",
-            "jobs": "Job",
-            "system": "Sistema",
-            "reportBug": "Segnala un Bug",
-            "general": "Generale",
-            "localization": "Localizzazione",
-            "authSecurity": "Autenticazione e sicurezza",
-            "sidebar": "Barra laterale",
-            "sectionAi": "AI",
-            "integrations": "Integrazioni",
-            "apiKeys": "Chiavi API"
+            "description": "Gestisci il tuo account e le impostazioni."
         },
         "profile": {
-            "head": "Impostazioni profilo",
-            "title": "Informazioni profilo",
             "description": "Aggiorna i dettagli del profilo, la lingua e il fuso orario",
             "unverified": "Il tuo indirizzo email non è verificato.",
             "resend": "Clicca qui per reinviare l'email di verifica.",
@@ -262,7 +240,6 @@
             "timezone": "Fuso orario"
         },
         "browserSessions": {
-            "title": "Sessioni del browser",
             "description": "Controlla dove hai effettuato l’accesso e chiudi le sessioni del browser.",
             "browser": "Browser",
             "unknownDevice": "Browser sconosciuto",
@@ -283,7 +260,6 @@
             "otherDescription": "Questo browser dovrà accedere di nuovo."
         },
         "security": {
-            "head": "Impostazioni sicurezza",
             "passwordTitle": "Aggiorna password",
             "passwordDescription": "Usa una password lunga e casuale per mantenere l'account al sicuro",
             "currentPassword": "Password attuale",
@@ -305,17 +281,13 @@
             "passkeysNeedHttps": "Le passkey richiedono HTTPS."
         },
         "project": {
-            "head": "Impostazioni progetto",
-            "generalTitle": "Generale",
             "generalDescription": "Identità del progetto e link di supporto",
             "name": "Nome progetto",
             "defaultLanguage": "Lingua predefinita",
-            "sidebarTitle": "Moduli sidebar",
             "sidebarDescription": "Riordina i moduli e scegli quali mostrare. Gli elementi bloccati restano sempre attivi.",
             "moveModuleUp": "Sposta {{module}} in alto",
             "moveModuleDown": "Sposta {{module}} in basso",
             "moduleMoved": "{{module}} è ora in posizione {{position}} di {{total}}.",
-            "securityTitle": "Sicurezza",
             "securityDescription": "Sicurezza password, limite tentativi di login e policy 2FA",
             "passwordPolicy": "Sicurezza password",
             "passwordPolicies": {
@@ -375,12 +347,7 @@
                 "settings": "Impostazioni"
             },
             "localization": {
-                "head": "Impostazioni di localizzazione",
-                "title": "Lingua admin",
                 "description": "Lingua predefinita dell’interfaccia admin"
-            },
-            "securityNav": {
-                "head": "Autenticazione e sicurezza"
             },
             "checksTitle": "Controlli",
             "checksDescription": "Progetti non aggiornati e feature flag",
@@ -402,7 +369,6 @@
             "exceptionsRetentionDaysHint": "I gruppi di eccezioni non visti da questo numero di giorni vengono eliminati."
         },
         "appearance": {
-            "head": "Impostazioni aspetto",
             "title": "Impostazioni aspetto",
             "description": "Aggiorna il branding del progetto e il tema predefinito",
             "brandingTitle": "Branding",
@@ -423,9 +389,6 @@
             "light": "Chiaro",
             "dark": "Scuro",
             "system": "Sistema",
-            "sidebar": {
-                "head": "Impostazioni barra laterale"
-            },
             "themePresetTitle": "Preset tema",
             "themePresetDescription": "Scegli una palette integrata per l’admin. Un colore brand personalizzato ha comunque priorità sul primary.",
             "themePresetGenziana": "Genziana",
@@ -441,7 +404,6 @@
             "presetPreviewDark": "Scuro"
         },
         "performance": {
-            "head": "Impostazioni performance",
             "statusTitle": "Stato runtime",
             "statusDescription": "Vista in sola lettura della configurazione runtime",
             "cacheStore": "CACHE_STORE",
@@ -467,8 +429,6 @@
             "flushing": "Svuotamento…"
         },
         "ai": {
-            "breadcrumb": "Impostazioni AI",
-            "head": "Impostazioni AI",
             "title": "Strumenti dell'assistente",
             "description": "Gli strumenti che l'assistente e il server MCP possono usare. Gli strumenti di lettura non cambiano nulla; quelli di scrittura cambiano i dati con i tuoi permessi, dopo la tua approvazione nell'assistente e, via MCP, solo per chiavi API con mcp:write.",
             "statusLabel": "Assistente",
@@ -494,7 +454,6 @@
             "mcpWritesOff": "Disattivati via MCP (EXCUBIA_MCP_WRITE_ENABLED=false)"
         },
         "integrations": {
-            "head": "Integrazioni",
             "webhookTitle": "Webhook in uscita",
             "webhookDescription": "Invia avvisi firmati al tuo endpoint quando un progetto cambia",
             "webhookUrl": "URL del webhook",
@@ -695,7 +654,6 @@
                 "searchPlaceholder": "Cerca chiavi…"
             },
             "create": "Crea chiave API",
-            "createTitle": "Crea chiave API",
             "createDescription": "Dai alla chiave il nome del client che la usa, scegli cosa può fare e, se vuoi, quando scade.",
             "noGrantableScopes": "Per creare una chiave API per MCP serve il permesso di usare l’IA. Se ti serve l’accesso, contatta un amministratore.",
             "empty": {
@@ -2520,16 +2478,19 @@
         "form": {
             "requiredHint": "I campi contrassegnati da * sono obbligatori.",
             "name": "Nome",
+            "nameRequired": "Inserisci un nome.",
             "nameDescription": "Indica cosa usa la chiave, così la ritrovi quando va ruotata o revocata.",
             "restrictions": "Restrizioni",
-            "restrictionsDescription": "Facoltative. Lascia un campo vuoto per non porre limiti.",
+            "restrictionsDescription": "Limiti facoltativi all’uso della chiave.",
             "expiresAt": "Scadenza",
-            "expiresAtDescription": "La chiave smette di funzionare a questo orario (fuso del browser). Ricevi un avviso prima.",
+            "expiresAtDescription": "La chiave smette di funzionare a quest’ora. Ricevi un avviso prima che accada.",
             "ipAllowlist": "Indirizzi IP consentiti",
             "ipAllowlistDescription": "Indirizzi o intervalli CIDR, separati da virgole. Le richieste da qualsiasi altro indirizzo vengono rifiutate.",
             "ipAllowlistPlaceholder": "203.0.113.4, 10.0.0.0/8",
             "rateLimit": "Richieste al minuto",
-            "rateLimitDescription": "Le richieste oltre questo limite vengono rifiutate con 429 fino alla fine del minuto."
+            "rateLimitDescription": "Le richieste oltre questo limite vengono rifiutate con 429 fino alla fine del minuto.",
+            "role": "Ruolo",
+            "selectRole": "Seleziona un ruolo"
         },
         "scopes": {
             "legend": "Permessi",
@@ -2616,6 +2577,8 @@
         "tryAgain": "Riprova"
     },
     "datePicker": {
+        "timeFormat": "Formato a 24 ore: {{example}}.",
+        "timeFormatError": "Inserisci un orario in questo formato: {{example}}.",
         "boundsError": "L’intervallo di date disponibile è configurato in modo errato.",
         "chooseDate": "Scegli la data per {{label}}",
         "clear": "Cancella",
@@ -2674,5 +2637,33 @@
         "sheetDescription": "Scegli un campo, poi i suoi valori. Le modifiche si applicano subito.",
         "timeRange": "Periodo",
         "to": "A"
+    },
+    "settingsNavigation": {
+        "title": "Impostazioni",
+        "groups": {
+            "account": "Account",
+            "instance": "Istanza",
+            "access": "Accesso",
+            "ai": "AI"
+        },
+        "items": {
+            "profile": "Profilo",
+            "security": "Sicurezza",
+            "api-keys": "Chiavi API",
+            "general": "Generale",
+            "localization": "Localizzazione",
+            "authentication-security": "Autenticazione e sicurezza",
+            "appearance": "Aspetto",
+            "sidebar": "Barra laterale",
+            "performance": "Performance",
+            "integrations": "Integrazioni",
+            "roles": "Ruoli",
+            "permissions": "Permessi",
+            "jobs": "Job",
+            "system": "Sistema",
+            "ai-general": "Generale",
+            "report-a-bug": "Segnala un Bug",
+            "sessions": "Sessioni"
+        }
     }
 }

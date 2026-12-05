@@ -49,8 +49,11 @@ export default function JobsIndex({
 
     const breadcrumbs: BreadcrumbItem[] = useMemo(
         () => [
-            { title: t('settings.layout.title'), href: editProfile() },
-            { title: t('settings.layout.jobs'), href: jobsRoutes.index.url() },
+            { title: t('settingsNavigation.title'), href: editProfile() },
+            {
+                title: t('settingsNavigation.items.jobs'),
+                href: jobsRoutes.index.url(),
+            },
         ],
         [t],
     );
@@ -161,7 +164,7 @@ export default function JobsIndex({
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t('settings.layout.jobs')} />
+            <Head title={t('settingsNavigation.items.jobs')} />
             <SettingsLayout wide>
                 <PageLayout
                     description={t('jobs.pendingCount', {
@@ -176,6 +179,7 @@ export default function JobsIndex({
                             columns={pendingColumns}
                             data={pending}
                             getRowId={(job) => String(job.id)}
+                            columnPinning={{ left: ['job'] }}
                             emptyState={
                                 <span className="text-muted-foreground">
                                     {t('jobs.pendingEmpty')}
@@ -192,6 +196,10 @@ export default function JobsIndex({
                             columns={failedColumns}
                             data={failed}
                             getRowId={(job) => job.uuid}
+                            columnPinning={{
+                                left: ['job'],
+                                right: ['actions'],
+                            }}
                             getRowProps={() => ({ className: 'align-top' })}
                             emptyState={
                                 <span className="text-muted-foreground">

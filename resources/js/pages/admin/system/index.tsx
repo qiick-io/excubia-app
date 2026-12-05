@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTable } from '@/components/admin/data-table';
+import { TruncatedText } from '@/components/admin/truncated-text';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
 import AppLayout from '@/layouts/app-layout';
@@ -155,9 +156,9 @@ export default function SystemIndex(props: SystemHealthProps) {
 
     const breadcrumbs: BreadcrumbItem[] = useMemo(
         () => [
-            { title: t('settings.layout.title'), href: editProfile() },
+            { title: t('settingsNavigation.title'), href: editProfile() },
             {
-                title: t('settings.layout.system'),
+                title: t('settingsNavigation.items.system'),
                 href: systemRoutes.index.url(),
             },
         ],
@@ -184,7 +185,7 @@ export default function SystemIndex(props: SystemHealthProps) {
                     href={projectsRoutes.show.url(row.original.slug)}
                     className="underline underline-offset-4"
                 >
-                    {row.original.name}
+                    <TruncatedText text={row.original.name} />
                 </Link>
             ),
         },
@@ -217,7 +218,7 @@ export default function SystemIndex(props: SystemHealthProps) {
             cell: ({ row }) => {
                 const failure = row.original;
 
-                return <>{failure.project}</>;
+                return <TruncatedText text={failure.project} />;
             },
         },
         {
@@ -262,7 +263,7 @@ export default function SystemIndex(props: SystemHealthProps) {
             cell: ({ row: tableRow }) => {
                 const row = tableRow.original;
 
-                return <>{`/api/${row.endpoint}`}</>;
+                return <TruncatedText text={`/api/${row.endpoint}`} />;
             },
         },
         {
@@ -305,7 +306,7 @@ export default function SystemIndex(props: SystemHealthProps) {
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t('settings.layout.system')} />
+            <Head title={t('settingsNavigation.items.system')} />
             <SettingsLayout wide>
                 <PageLayout>
                     <div className="space-y-10">
@@ -382,6 +383,7 @@ export default function SystemIndex(props: SystemHealthProps) {
                                 columns={pushColumns}
                                 data={pushes.projects}
                                 getRowId={(project) => project.slug}
+                                columnPinning={{ left: ['project'] }}
                                 emptyState={
                                     <span className="text-muted-foreground">
                                         {t('system.pushes.empty')}
@@ -399,6 +401,7 @@ export default function SystemIndex(props: SystemHealthProps) {
                             <DataTable
                                 columns={rejectionColumns}
                                 data={rejections.rows}
+                                columnPinning={{ left: ['endpoint'] }}
                                 getRowId={(row) =>
                                     String(
                                         `${row.endpoint}-${row.status}-${row.reason}`,
@@ -456,6 +459,7 @@ export default function SystemIndex(props: SystemHealthProps) {
                                     <DataTable
                                         columns={failureColumns}
                                         data={alertFailures.latest}
+                                        columnPinning={{ left: ['project'] }}
                                         getRowId={(failure) =>
                                             `${failure.at}-${failure.project}-${failure.event}`
                                         }

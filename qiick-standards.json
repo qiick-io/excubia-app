@@ -73,7 +73,9 @@
         "api-key-scope-picker",
         "api-key-scopes",
         "api-key-secret-dialog",
-        "record-id"
+        "date-picker",
+        "record-id",
+        "settings-navigation"
     ],
     "patterns": [
         "command-palette",

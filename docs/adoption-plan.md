@@ -108,6 +108,19 @@ reference schema (`docs/reference-schema.md`).
 list row does not show. New fields (description, day / month quotas, restrictions) stay out of the
 form until the registry form has them.
 
+### Settings UI divergences
+
+Excubia uses the fleet settings manifest and key components. These records describe the product
+differences that the registry's structural checks allow. File-level differences are listed in
+`app-ui.overrides.json`.
+
+| Divergence                    | reason                                                                                                                                                                                                                                    | decision                                                                                                                                                                                                           | review_by  |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| Account and key ownership     | Sessions is available for browser session management. Personal MCP keys live in Account, inherit the holder's role, and grant only the holder's available MCP scopes. Excubia has no Connected apps settings or delegated API key domain. | [Excubia rollout](https://github.com/qiick-io/app-ui/blob/f2dce6f537b0d425c96fcf2318dfdab96104e53c/docs/settings-adoption.md#excubia)                                                                              | 2027-01-15 |
+| Instance, Access and AI pages | Instance includes sidebar, performance and alert integrations. Access includes Jobs and System for operators. AI General contains assistant tools and links to the product's model prices. Each page keeps its existing permission gate.  | [Excubia rollout](https://github.com/qiick-io/app-ui/blob/f2dce6f537b0d425c96fcf2318dfdab96104e53c/docs/settings-adoption.md#excubia)                                                                              | 2027-01-15 |
+| API key list and expiry       | The Active filter hides revoked keys by default. Trashed and All include those rows. The expiry picker interprets the device's time zone, while timestamps use the holder's profile time zone.                                            | [Excubia rollout](https://github.com/qiick-io/app-ui/blob/f2dce6f537b0d425c96fcf2318dfdab96104e53c/docs/settings-adoption.md#excubia) and [timestamp decision](https://github.com/qiick-io/excubia-app/issues/614) | 2027-01-15 |
+| Time-only input               | Recurring maintenance windows store a time of day independently of any date. The picker also edits time beside the shared range calendar. The product extends the registry picker with a 24-hour time-only mode until app-ui provides it. | [Fleet adoption](https://github.com/qiick-io/excubia-app/issues/653)                                                                                                                                               | 2027-01-15 |
+
 **Tests**
 
 - Red first: unique `key_prefix`; NOT NULL restrict owner; a 0.3 v2 token authenticates; an

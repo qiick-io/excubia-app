@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { DataTableRowActions } from '@/components/admin/data-table';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
+import { TruncatedText } from '@/components/admin/truncated-text';
 import { Badge } from '@/components/ui/badge';
 import {
     Tooltip,
@@ -136,7 +137,7 @@ export function useApiKeyColumns<Row extends ApiKeyListRow>({
                 id: 'name',
                 header: t('apiKeys.list.name'),
                 meta: { cellClassName: 'font-medium' },
-                cell: ({ row }) => row.original.name,
+                cell: ({ row }) => <TruncatedText text={row.original.name} />,
             },
             {
                 id: 'key_prefix',
@@ -203,6 +204,7 @@ export function useApiKeyColumns<Row extends ApiKeyListRow>({
             },
             {
                 id: 'actions',
+                size: 72,
                 header: t('apiKeys.list.actions'),
                 meta: {
                     headerClassName: 'w-[1%] text-right',

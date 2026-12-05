@@ -678,26 +678,44 @@ function MaintenanceWindowDrawer({
                                         {form.errors.weekdays}
                                     </FieldError>
                                 </Field>
-                                <DateTimeField
+                                <DatePicker
+                                    isTimeOnly
                                     id="window_start_time"
                                     label={t('alerts.startTime')}
-                                    type="time"
+                                    required
                                     value={form.data.start_time}
                                     error={form.errors.start_time}
                                     onChange={(value) =>
                                         form.setData('start_time', value)
                                     }
                                 />
-                                <DateTimeField
-                                    id="window_duration"
-                                    label={t('alerts.durationMinutes')}
-                                    type="number"
-                                    value={form.data.duration_minutes}
-                                    error={form.errors.duration_minutes}
-                                    onChange={(value) =>
-                                        form.setData('duration_minutes', value)
-                                    }
-                                />
+                                <Field
+                                    data-invalid={Boolean(
+                                        form.errors.duration_minutes,
+                                    )}
+                                >
+                                    <FieldLabel htmlFor="window_duration">
+                                        {t('alerts.durationMinutes')}
+                                    </FieldLabel>
+                                    <Input
+                                        id="window_duration"
+                                        type="number"
+                                        min={1}
+                                        value={form.data.duration_minutes}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'duration_minutes',
+                                                event.target.value,
+                                            )
+                                        }
+                                        aria-invalid={Boolean(
+                                            form.errors.duration_minutes,
+                                        )}
+                                    />
+                                    <FieldError>
+                                        {form.errors.duration_minutes}
+                                    </FieldError>
+                                </Field>
                             </>
                         )}
 
@@ -739,37 +757,5 @@ function MaintenanceWindowDrawer({
                 </DrawerFooter>
             </form>
         </DrawerContent>
-    );
-}
-
-/** A labelled date, time or number input with its error. */
-function DateTimeField({
-    id,
-    label,
-    type,
-    value,
-    error,
-    onChange,
-}: {
-    id: string;
-    label: string;
-    type: 'time' | 'number';
-    value: string;
-    error?: string;
-    onChange: (value: string) => void;
-}) {
-    return (
-        <Field data-invalid={error ? true : undefined}>
-            <FieldLabel htmlFor={id}>{label}</FieldLabel>
-            <Input
-                id={id}
-                type={type}
-                value={value}
-                min={type === 'number' ? 1 : undefined}
-                onChange={(event) => onChange(event.target.value)}
-                aria-invalid={error ? true : undefined}
-            />
-            <FieldError>{error}</FieldError>
-        </Field>
     );
 }

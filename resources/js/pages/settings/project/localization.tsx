@@ -46,16 +46,16 @@ export default function ProjectLocalizationSettingsPage({
     );
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: t('settings.layout.title'), href: editProfile() },
+        { title: t('settingsNavigation.title'), href: editProfile() },
         {
-            title: t('settings.layout.localization'),
+            title: t('settingsNavigation.items.localization'),
             href: editLocalization(),
         },
     ];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t('settings.project.localization.head')} />
+            <Head title={t('settingsNavigation.items.localization')} />
 
             <SettingsLayout>
                 <Form
@@ -76,7 +76,7 @@ export default function ProjectLocalizationSettingsPage({
                                 <Heading
                                     variant="small"
                                     title={t(
-                                        'settings.project.localization.title',
+                                        'settingsNavigation.items.localization',
                                     )}
                                     description={t(
                                         'settings.project.localization.description',

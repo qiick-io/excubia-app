@@ -3,15 +3,15 @@ import { useState } from 'react';
 import type { DateRange } from 'react-day-picker';
 import { de, enUS, it } from 'react-day-picker/locale';
 import { useTranslation } from 'react-i18next';
+import { DatePicker } from '@/components/admin/date-picker';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
     Popover,
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/popover';
+import { isDatePickerTime } from '@/lib/date-picker';
 import { cn } from '@/lib/utils';
 
 /**
@@ -143,7 +143,13 @@ export function DateRangePicker({
         ...(min ? [{ before: min }] : []),
         ...(max ? [{ after: max }] : []),
     ];
-    const canApply = draft?.from !== undefined && draft.to !== undefined;
+    const fromTime = startTime || DEFAULT_START_TIME;
+    const toTime = endTime || DEFAULT_END_TIME;
+    const canApply =
+        draft?.from !== undefined &&
+        draft.to !== undefined &&
+        isDatePickerTime(fromTime) &&
+        isDatePickerTime(toTime);
 
     const resetPending = (): void => {
         setPendingStart(undefined);
@@ -185,14 +191,14 @@ export function DateRangePicker({
     };
 
     const apply = (): void => {
-        if (!draft?.from || !draft.to) {
+        if (!canApply || !draft?.from || !draft.to) {
             return;
         }
 
         setIsOpen(false);
         onChange({
-            from: `${toWireDate(draft.from)}T${startTime}`,
-            to: `${toWireDate(draft.to)}T${endTime}`,
+            from: `${toWireDate(draft.from)}T${fromTime}`,
+            to: `${toWireDate(draft.to)}T${toTime}`,
         });
     };
 
@@ -241,37 +247,20 @@ export function DateRangePicker({
                 />
                 {withTime ? (
                     <div className="grid grid-cols-2 gap-3 border-t p-3">
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="date-range-picker-start-time">
-                                {t('dateRangePicker.startTime')}
-                            </Label>
-                            <Input
-                                id="date-range-picker-start-time"
-                                type="time"
-                                value={startTime}
-                                onChange={(event) =>
-                                    setStartTime(
-                                        event.target.value ||
-                                            DEFAULT_START_TIME,
-                                    )
-                                }
-                            />
-                        </div>
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="date-range-picker-end-time">
-                                {t('dateRangePicker.endTime')}
-                            </Label>
-                            <Input
-                                id="date-range-picker-end-time"
-                                type="time"
-                                value={endTime}
-                                onChange={(event) =>
-                                    setEndTime(
-                                        event.target.value || DEFAULT_END_TIME,
-                                    )
-                                }
-                            />
-                        </div>
+                        <DatePicker
+                            isTimeOnly
+                            id="date-range-picker-start-time"
+                            label={t('dateRangePicker.startTime')}
+                            value={startTime}
+                            onChange={setStartTime}
+                        />
+                        <DatePicker
+                            isTimeOnly
+                            id="date-range-picker-end-time"
+                            label={t('dateRangePicker.endTime')}
+                            value={endTime}
+                            onChange={setEndTime}
+                        />
                     </div>
                 ) : null}
                 {hasValue || withTime ? (
