@@ -2570,11 +2570,11 @@
     "errors": {
         "403": {
             "title": "Access denied",
-            "description": "You do not have permission to open this page."
+            "description": "You do not have permission to view this page."
         },
         "404": {
             "title": "Page not found",
-            "description": "This page does not exist or is no longer available."
+            "description": "This page may have moved or been removed."
         },
         "429": {
             "title": "Personal data export limit reached",
@@ -2585,15 +2585,17 @@
         },
         "500": {
             "title": "Something went wrong",
-            "description": "The server could not complete the request. Try again in a moment."
+            "description": "The server could not complete this request."
         },
         "503": {
-            "title": "Back soon",
-            "description": "Excubia is under maintenance or a service it needs is down. Try again in a few minutes."
+            "title": "Service unavailable",
+            "description": "The service will be back soon."
         },
         "backToDashboard": "Back to dashboard",
         "signIn": "Sign in",
-        "tryAgain": "Try again"
+        "tryAgain": "Try again",
+        "dashboard": "Back to dashboard",
+        "requestId": "Request ID: {{id}}"
     },
     "datePicker": {
         "timeFormat": "24-hour format: {{example}}.",
