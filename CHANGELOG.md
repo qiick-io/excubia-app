@@ -9,6 +9,10 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ## [Unreleased]
 
+### Changed
+
+- **Sidebar projects shared prop is cached again** (#663): `sidebarProjects` is remembered for 30 seconds per user and organisation so every navigation no longer re-runs `Project::visibleTo()` plus findings severity aggregations. Pin/unpin forgets that user; project create/update/delete and membership or project-group changes bump the organisation generation. Findings and runtime page SQL stay as they are.
+
 ### Fixed
 
 - **The filter bar never disappears on an empty list** (#606, qiick-io/app-ui#333): on the Exceptions page an empty "Last 24 hours" hid every control but the time range, and the bar jumped back with "Last 7 days". The bar now keeps the same row in every state. When the filters, the search or the time range match nothing, every control stays enabled and the table gives way to "No results for these filters" with **Clear all filters** and a hint to widen the time range (findings and fleet advisories too). Before the first record (no exception yet, no user or project yet, nothing exposed in the fleet) the bar stays in place with its controls disabled (`aria-disabled`) above the onboarding empty state. The `@qiick` registry pin moves to app-ui#333.

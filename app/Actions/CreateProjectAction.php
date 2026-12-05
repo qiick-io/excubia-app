@@ -8,6 +8,7 @@ use App\Enums\AlertEventEnum;
 use App\Models\Organisation;
 use App\Models\Project;
 use App\Services\AlertDispatcherService;
+use App\Services\SidebarProjectsService;
 
 /**
  * Registers a project and raises `project.created` (#22). The push token is issued separately
@@ -21,6 +22,7 @@ class CreateProjectAction
     {
         $project = new Project(['name' => $name, 'slug' => $slug, 'is_enabled' => $isEnabled]);
         $project->forceFill(['organisation_id' => getPermissionsTeamId() ?? Organisation::DEFAULT_ID])->save();
+        SidebarProjectsService::forgetAll($project->organisation_id);
         $this->alerts->dispatch(AlertEventEnum::ProjectCreated, $project, 'project created');
 
         return $project;

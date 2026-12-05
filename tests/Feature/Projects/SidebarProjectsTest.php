@@ -5,10 +5,12 @@ declare(strict_types=1);
 use App\Enums\ProjectVisibilityEnum;
 use App\Enums\RoleEnum;
 use App\Models\ExceptionGroup;
+use App\Models\Organisation;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\SidebarProjectsService;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -84,6 +86,7 @@ it('refuses to pin a project the user cannot see, and drops a pin that became hi
     $this->actingAs($reader)->post(route('projects.pin.store', $open->slug))->assertRedirect();
 
     $open->update(['visibility' => ProjectVisibilityEnum::Admins]);
+    SidebarProjectsService::forget($reader);
 
     expect(app(SidebarProjectsService::class)->forUser($reader)['pinned'])->toBe([]);
 });
@@ -110,6 +113,8 @@ it('lists troubled projects that are not pinned, critical first, capped at five'
     foreach (range(1, 6) as $index) {
         sidebarOpenException(Project::factory()->create(), (string) $index);
     }
+
+    SidebarProjectsService::forget($admin);
 
     expect(app(SidebarProjectsService::class)->forUser($admin)['needsAttention'])->toHaveCount(SidebarProjectsService::ATTENTION_LIMIT);
 });
@@ -139,4 +144,46 @@ it('drops a project from every user\'s cached sidebar when it becomes hidden', f
     $this->actingAs($admin)->put(route('projects.update', $shop), ['name' => $shop->name, 'visibility' => ProjectVisibilityEnum::Admins->value])->assertSessionHasNoErrors();
 
     expect(app(SidebarProjectsService::class)->forUser($reader)['needsAttention'])->toBe([]);
+});
+
+it('keeps each user\'s sidebar cache isolated from the other', function () {
+    $alice = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $bob = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $aliceOnly = Project::factory()->create(['name' => 'Alice only', 'slug' => 'alice-only']);
+    $bobOnly = Project::factory()->create(['name' => 'Bob only', 'slug' => 'bob-only']);
+
+    $this->actingAs($alice)->post(route('projects.pin.store', $aliceOnly->slug))->assertRedirect();
+    $this->actingAs($bob)->post(route('projects.pin.store', $bobOnly->slug))->assertRedirect();
+
+    expect(app(SidebarProjectsService::class)->forUser($alice)['pinned'])
+        ->toBe([['slug' => 'alice-only', 'name' => 'Alice only', 'logo_url' => null, 'status' => 'good']])
+        ->and(app(SidebarProjectsService::class)->forUser($bob)['pinned'])
+        ->toBe([['slug' => 'bob-only', 'name' => 'Bob only', 'logo_url' => null, 'status' => 'good']]);
+
+    // Alice's pin change must not rewrite Bob's still-cached sidebar.
+    $this->actingAs($alice)->delete(route('projects.pin.destroy', $aliceOnly->slug))->assertRedirect();
+
+    expect(app(SidebarProjectsService::class)->forUser($alice)['pinned'])->toBe([])
+        ->and(app(SidebarProjectsService::class)->forUser($bob)['pinned'])
+        ->toBe([['slug' => 'bob-only', 'name' => 'Bob only', 'logo_url' => null, 'status' => 'good']]);
+});
+
+it('keys and invalidates the sidebar cache per organisation', function () {
+    $member = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $shop = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
+    $this->actingAs($member)->post(route('projects.pin.store', $shop->slug))->assertRedirect();
+
+    expect(app(SidebarProjectsService::class)->forUser($member)['pinned'][0]['slug'])->toBe('shop');
+
+    $otherOrganisationId = '019a0000-0000-7000-8000-000000000099';
+    $forged = [
+        'pinned' => [['slug' => 'forged', 'name' => 'Forged', 'logo_url' => null, 'status' => 'good']],
+        'needsAttention' => [],
+    ];
+    Cache::put('sidebar-projects:0:'.$otherOrganisationId.':'.$member->id, $forged, 30);
+
+    SidebarProjectsService::forgetAll(Organisation::DEFAULT_ID);
+
+    expect(app(SidebarProjectsService::class)->forUser($member)['pinned'][0]['slug'])->toBe('shop')
+        ->and(Cache::get('sidebar-projects:0:'.$otherOrganisationId.':'.$member->id))->toBe($forged);
 });

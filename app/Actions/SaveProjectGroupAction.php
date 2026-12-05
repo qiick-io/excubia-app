@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\ProjectGroup;
 use App\Models\User;
 use App\Services\EffectivePermissionResolverService;
+use App\Services\SidebarProjectsService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Qiick\Access\SuperAdminMutex;
@@ -57,6 +58,8 @@ class SaveProjectGroupAction
                 ->withProperties(['project_ids' => $eligibleIds])
                 ->log('Project group projects synced');
 
+            SidebarProjectsService::forgetAll($projectGroup->organisation_id);
+
             return $projectGroup;
         });
     }
@@ -84,8 +87,10 @@ class SaveProjectGroupAction
     public function delete(ProjectGroup $projectGroup): void
     {
         DB::transaction(function () use ($projectGroup): void {
-            $this->grants->execute($projectGroup->organisation_id, 'project-group', $projectGroup->public_id);
+            $organisationId = $projectGroup->organisation_id;
+            $this->grants->execute($organisationId, 'project-group', $projectGroup->public_id);
             $projectGroup->delete();
+            SidebarProjectsService::forgetAll($organisationId);
         });
     }
 }

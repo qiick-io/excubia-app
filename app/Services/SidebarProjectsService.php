@@ -8,9 +8,11 @@ use App\Enums\ExceptionStatusEnum;
 use App\Enums\SeverityEnum;
 use App\Models\ExceptionGroup;
 use App\Models\Finding;
+use App\Models\Organisation;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * The projects under "Projects" in the sidebar (#273, app-ui optional pattern
@@ -18,13 +20,17 @@ use Illuminate\Support\Collection;
  * problems, worst first, each with its logo URL for the avatar (#287). Only projects the user may view (`Project::visibleTo()`, #253 scope
  * included), so a pin the user can no longer see simply drops out.
  *
- * The shared prop reauthorizes projects on each page so grants can be revoked immediately.
+ * Shared on every Inertia page, so `visibleTo` plus findings aggregations would otherwise run
+ * on every navigation. Cached per user and organisation for a few seconds; pin/unpin forgets
+ * that user, and project or membership changes bump the organisation generation (#663).
  */
 final class SidebarProjectsService
 {
     public const int PINNED_LIMIT = 8;
 
     public const int ATTENTION_LIMIT = 5;
+
+    private const int CACHE_SECONDS = 30;
 
     /** Findings of these severities make a project critical; any other open one a warning. */
     private const array CRITICAL_SEVERITIES = [SeverityEnum::Critical, SeverityEnum::High];
@@ -38,7 +44,49 @@ final class SidebarProjectsService
             return ['pinned' => [], 'needsAttention' => []];
         }
 
-        return $this->build($user);
+        return Cache::remember(self::cacheKey($user), self::CACHE_SECONDS, fn (): array => $this->build($user));
+    }
+
+    /** Called after a pin changes, so the sidebar shows it on the next page. */
+    public static function forget(User $user): void
+    {
+        Cache::forget(self::cacheKey($user));
+    }
+
+    /**
+     * Called after a project is deleted or changed (#432), or after membership / grant changes
+     * that alter who may see projects (#663): every cached entry for the organisation is keyed
+     * by a generation this bumps.
+     */
+    public static function forgetAll(?string $organisationId = null): void
+    {
+        $boundary = self::organisationKey($organisationId);
+
+        Cache::forever(self::generationKey($boundary), self::generation($boundary) + 1);
+    }
+
+    private static function cacheKey(User $user): string
+    {
+        $boundary = self::organisationKey($user->organisation_id);
+
+        return 'sidebar-projects:'.self::generation($boundary).":{$boundary}:{$user->id}";
+    }
+
+    private static function generationKey(string $organisationId): string
+    {
+        return "sidebar-projects:generation:{$organisationId}";
+    }
+
+    private static function generation(string $organisationId): int
+    {
+        return (int) Cache::get(self::generationKey($organisationId), 0);
+    }
+
+    private static function organisationKey(?string $organisationId): string
+    {
+        return is_string($organisationId) && $organisationId !== ''
+            ? $organisationId
+            : Organisation::DEFAULT_ID;
     }
 
     /**

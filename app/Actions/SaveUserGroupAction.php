@@ -9,6 +9,7 @@ use App\Models\Organisation;
 use App\Models\ProjectGroup;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Services\SidebarProjectsService;
 use App\Services\SuperAdminGuardService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -146,6 +147,9 @@ class SaveUserGroupAction
                 ->withProperties(['project_group_names' => ProjectGroup::query()->whereKey($projectGroupIds)->orderBy('name')->pluck('name')->all()])
                 ->log('Group project scope synced');
         }
+
+        // Members, roles and project scope all change who sees which projects in the sidebar (#663).
+        SidebarProjectsService::forgetAll($group->organisation_id);
 
         return $group;
     }

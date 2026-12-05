@@ -6,6 +6,7 @@ namespace App\Actions;
 
 use App\Models\Project;
 use App\Models\User;
+use App\Services\SidebarProjectsService;
 
 /**
  * Pins a project to the user's sidebar (#273), after their existing pins. Pinning twice keeps
@@ -20,5 +21,6 @@ final class PinProjectAction
             $user->pinnedProjects()->attach($project->id, ['position' => $nextPosition]);
         }
 
+        SidebarProjectsService::forget($user);
     }
 }

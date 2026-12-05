@@ -71,7 +71,7 @@ class HandleInertiaRequests extends Middleware
                     'themeCss' => array_intersect_key($theme, array_flip(['light', 'dark', 'brandPrimary', 'brandPrimaryDark', 'brandPrimaryForeground', 'brandPrimaryDarkForeground'])),
                 ];
             },
-            // Pinned and needs-attention projects under "Projects" (#273), cached per user.
+            // Pinned and needs-attention projects under "Projects" (#273), cached per user and organisation (#663).
             'sidebarProjects' => fn (): array => $user instanceof User
                 ? app(SidebarProjectsService::class)->forUser($user)
                 : ['pinned' => [], 'needsAttention' => []],
