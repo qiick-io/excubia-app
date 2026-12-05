@@ -22,6 +22,7 @@ class CreateUserAction
 {
     public function __construct(
         private SyncUserRolesAction $syncRoles,
+        private SyncUserGroupMembershipsAction $syncGroups,
         private SuperAdminGuardService $superAdminGuard,
         private ExclusiveSuperAdmin $exclusiveSuperAdmin,
     ) {}
@@ -29,15 +30,16 @@ class CreateUserAction
     /**
      * @param  ?User  $actor  the acting user; null only for trusted system writes (CLI, first admin)
      * @param  list<string>  $roles
+     * @param  list<int>  $groupIds
      *
      * @throws ExclusiveSuperAdminException after rolling the creation back
      * @throws ValidationException when the change would leave no active super-admin
      */
-    public function execute(?User $actor, string $firstName, ?string $lastName, string $email, ?string $username, string $password, array $roles, bool $isActive = true, string $timezone = 'UTC'): User
+    public function execute(?User $actor, string $firstName, ?string $lastName, string $email, ?string $username, string $password, array $roles, bool $isActive = true, string $timezone = 'UTC', array $groupIds = []): User
     {
         // The row is inserted only after the guard holds every lock (a retried attempt builds a
         // fresh model), then the roles go through ExclusiveSuperAdmin::write() over it.
-        return $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [], function () use ($actor, $firstName, $lastName, $email, $username, $password, $roles, $isActive, $timezone): User {
+        return $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [], function () use ($actor, $firstName, $lastName, $email, $username, $password, $roles, $isActive, $timezone, $groupIds): User {
             $user = (new User)->forceFill([
                 'first_name' => $firstName,
                 'last_name' => $lastName,
@@ -50,8 +52,9 @@ class CreateUserAction
             ]);
             $user->save();
 
-            return $this->exclusiveSuperAdmin->write($user, function () use ($user, $roles): User {
+            return $this->exclusiveSuperAdmin->write($user, function () use ($user, $roles, $groupIds): User {
                 $this->syncRoles->execute($user, $roles);
+                $this->syncGroups->execute($user, $groupIds);
 
                 return $user;
             }, $actor);

@@ -26,6 +26,7 @@ class UpdateUserAction
     public function __construct(
         private SuperAdminGuardService $superAdminGuard,
         private SyncUserRolesAction $syncRoles,
+        private SyncUserGroupMembershipsAction $syncGroups,
         private PrincipalDirectory $principals,
         private ErasureOrchestratorService $erasure,
     ) {}
@@ -37,12 +38,13 @@ class UpdateUserAction
      *
      * @param  ?User  $actor  the acting user; null only for trusted system writes
      * @param  list<string>  $roles
+     * @param  list<int>|null  $groupIds  null keeps current memberships; a list replaces them
      *
      * @throws ValidationException when the change would leave no active super-admin
      * @throws ExclusiveSuperAdminException after rolling back a mixed or unauthorised super-admin
      * @throws AuthorizationException when the actor may no longer update the locked user
      */
-    public function execute(?User $actor, User $user, string $firstName, ?string $lastName, string $email, ?string $username, ?string $password, array $roles, bool $isActive, string $timezone = 'UTC'): User
+    public function execute(?User $actor, User $user, string $firstName, ?string $lastName, string $email, ?string $username, ?string $password, array $roles, bool $isActive, string $timezone = 'UTC', ?array $groupIds = null): User
     {
         $authorize = function () use ($actor, $user): void {
             // Never reactivate or rewrite an account whose erasure began.
@@ -55,7 +57,7 @@ class UpdateUserAction
             }
         };
 
-        return $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [$user->id], function () use ($user, $firstName, $lastName, $email, $username, $password, $roles, $isActive, $timezone): User {
+        return $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [$user->id], function () use ($user, $firstName, $lastName, $email, $username, $password, $roles, $isActive, $timezone, $groupIds): User {
             $user->forceFill([
                 'first_name' => $firstName,
                 'last_name' => $lastName,
@@ -71,6 +73,10 @@ class UpdateUserAction
 
             $user->save();
             $this->syncRoles->execute($user, $roles);
+
+            if ($groupIds !== null) {
+                $this->syncGroups->execute($user, $groupIds);
+            }
 
             // Offboarded, not admin: reactivating the user brings their principal (and keys) back.
             $principal = $this->principals->forMember($user, $user->organisation_id, isProvisioning: true);

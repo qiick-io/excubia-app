@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Http\Requests\StoreUserRequest;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\UserGroup;
 use App\Notifications\ResetPasswordNotification;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +16,7 @@ use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
+    $this->withoutVite();
     $this->seed(PermissionSeeder::class);
 });
 
@@ -172,6 +175,91 @@ it('creates a verified user with roles', function () {
     expect($user->hasRole(RoleEnum::Reader->value))->toBeTrue()
         ->and($user->hasVerifiedEmail())->toBeTrue()
         ->and($user->is_active)->toBeTrue();
+});
+
+it('creates and updates users from role_ids and keeps the roles name alias', function () {
+    $admin = managedUser(RoleEnum::Admin);
+    $readerRoleId = (int) Role::query()->where('name', RoleEnum::Reader->value)->value('id');
+    $adminRoleId = (int) Role::query()->where('name', RoleEnum::Admin->value)->value('id');
+
+    $this->actingAs($admin)
+        ->post(route('users.store'), userPayload([
+            'role_ids' => [$readerRoleId],
+            'timezone' => 'Europe/Rome',
+            'username' => 'grace_hopper',
+            'first_name' => 'Grace',
+            'last_name' => 'Hopper',
+            'email' => 'grace-ids@example.com',
+        ]))
+        ->assertRedirect(route('users.index'))
+        ->assertSessionHasNoErrors();
+
+    $user = User::query()->where('email', 'grace-ids@example.com')->sole();
+
+    expect($user->hasRole(RoleEnum::Reader->value))->toBeTrue()
+        ->and($user->timezone)->toBe('Europe/Rome')
+        ->and($user->username)->toBe('grace_hopper')
+        ->and($user->first_name)->toBe('Grace')
+        ->and($user->last_name)->toBe('Hopper');
+
+    $this->actingAs($admin)
+        ->put(route('users.update', $user), userPayload([
+            'email' => $user->email,
+            'username' => $user->username,
+            'password' => '',
+            'roles' => [RoleEnum::Reader->value],
+            'role_ids' => [$adminRoleId],
+            'timezone' => 'America/New_York',
+        ]))
+        ->assertRedirect(route('users.index'))
+        ->assertSessionHasNoErrors();
+
+    expect($user->fresh()->hasRole(RoleEnum::Admin->value))->toBeTrue()
+        ->and($user->fresh()->hasRole(RoleEnum::Reader->value))->toBeFalse()
+        ->and($user->fresh()->timezone)->toBe('America/New_York');
+});
+
+it('assigns group_ids on the user drawer and keeps every create field', function () {
+    $admin = managedUser(RoleEnum::Admin);
+    $group = new UserGroup(['name' => 'viewers']);
+    $group->save();
+    mutateTestGroupAssignment($group->roles(), 'sync', Role::query()->where('name', RoleEnum::Reader->value)->pluck('id'));
+
+    $assignableGroups = StoreUserRequest::assignableGroupOptionsFor($admin);
+    expect(collect($assignableGroups)->pluck('id')->all())->toContain($group->id);
+
+    $this->actingAs($admin)
+        ->post(route('users.store'), userPayload([
+            'email' => 'grouped@example.com',
+            'group_ids' => [$group->id],
+            'roles' => [RoleEnum::Admin->value],
+            'timezone' => 'UTC',
+            'username' => 'grouped_user',
+            'is_active' => true,
+        ]))
+        ->assertRedirect(route('users.index'))
+        ->assertSessionHasNoErrors();
+
+    $user = User::query()->where('email', 'grouped@example.com')->sole();
+
+    expect($user->groups()->pluck('user_groups.id')->all())->toBe([$group->id])
+        ->and($user->hasRole(RoleEnum::Admin->value))->toBeTrue()
+        ->and($user->username)->toBe('grouped_user')
+        ->and($user->timezone)->toBe('UTC')
+        ->and($user->is_active)->toBeTrue();
+});
+
+it('lists assignable groups on the users index for the drawer', function () {
+    $admin = managedUser(RoleEnum::Admin);
+    $group = new UserGroup(['name' => 'ops']);
+    $group->save();
+
+    $this->actingAs($admin)->get(route('users.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/users/index')
+            ->has('groups')
+            ->where('groups', fn ($groups) => collect($groups)->contains(fn ($row) => (int) $row['id'] === $group->id)));
 });
 
 it('keeps super-admin exclusive and lets other roles combine', function () {
