@@ -21,7 +21,7 @@
         "laravel/mcp": "^1.1.2",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
-        "qiick/excubia-core": "dev-develop#e070e081737f0e8220e3e27f6048b9d1c9fb8780 as 1.0.0-rc.2",
+        "qiick/excubia-core": "dev-develop#09786e60a241e69fe4cd46b15e3e2844df6af182 as 1.0.0-rc.2",
         "qiick/laravel-access": "dev-develop#b55818cfab75b0cb1507b4fb798db9ec56054b04 as 0.1.0-beta.4",
         "qiick/laravel-ai-conversations": "dev-develop#769e3f97f4c5c13077f8bb43361b6a66c1301d25 as 0.1.0-beta",
         "qiick/laravel-api-keys": "dev-develop#0de8e49aa5d3788682baf6fe34af9c12f5f6fa63 as 0.3.0-beta.5",
