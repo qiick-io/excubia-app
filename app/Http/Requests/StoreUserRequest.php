@@ -27,7 +27,9 @@ use Spatie\Permission\Models\Role;
  */
 class StoreUserRequest extends FormRequest
 {
-    use ValidatesUsernameTrait;
+    use ValidatesUsernameTrait {
+        prepareForValidation as prepareUsernameForValidation;
+    }
 
     public function authorize(): bool
     {
@@ -35,11 +37,14 @@ class StoreUserRequest extends FormRequest
     }
 
     /**
-     * Resolve `role_ids` onto `roles` names before validation. When both are sent, `role_ids`
-     * win so a fleet-shaped client cannot be overridden by a stale names list.
+     * Normalize the username (ValidatesUsernameTrait) and resolve `role_ids` onto `roles`
+     * names before validation. When both role lists are sent, `role_ids` win so a
+     * fleet-shaped client cannot be overridden by a stale names list.
      */
     protected function prepareForValidation(): void
     {
+        $this->prepareUsernameForValidation();
+
         if (! $this->exists('role_ids')) {
             return;
         }
