@@ -247,6 +247,20 @@ it('assigns group_ids on the user drawer and keeps every create field', function
         ->and($user->username)->toBe('grouped_user')
         ->and($user->timezone)->toBe('UTC')
         ->and($user->is_active)->toBeTrue();
+
+    $this->actingAs($admin)
+        ->put(route('users.update', $user), userPayload([
+            'email' => $user->email,
+            'username' => $user->username,
+            'password' => '',
+            'roles' => [RoleEnum::Admin->value],
+            'group_ids' => [],
+            'timezone' => 'UTC',
+        ]))
+        ->assertRedirect(route('users.index'))
+        ->assertSessionHasNoErrors();
+
+    expect($user->fresh()->groups()->pluck('user_groups.id')->all())->toBe([]);
 });
 
 it('lists assignable groups on the users index for the drawer', function () {

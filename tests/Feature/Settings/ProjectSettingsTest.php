@@ -228,8 +228,9 @@ it('saves the authentication and security settings and the app uses them', funct
 it('maps discrete password flags onto the shared password_policy enum', function () {
     $payload = securitySettingsPayload();
     unset($payload['password_policy']);
+    $manager = projectSettingsManager();
 
-    $this->actingAs(projectSettingsManager())
+    $this->actingAs($manager)
         ->put(route('project.security.update'), [
             ...$payload,
             'password_min_length' => 15,
@@ -246,6 +247,44 @@ it('maps discrete password flags onto the shared password_policy enum', function
     expect($settings['password_policy'])->toBe('strong')
         ->and($settings)->not->toHaveKey('password_min_length')
         ->and($settings)->not->toHaveKey('password_reject_compromised');
+
+    $this->actingAs($manager)
+        ->put(route('project.security.update'), [
+            ...$payload,
+            'password_min_length' => 12,
+            'password_require_mixed_case' => '0',
+            'password_require_numbers' => '0',
+            'password_require_symbols' => '0',
+            'password_reject_compromised' => '0',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect(app(SettingsRepositoryService::class)->all()['password_policy'])->toBe('medium');
+
+    $this->actingAs($manager)
+        ->put(route('project.security.update'), [
+            ...$payload,
+            'password_min_length' => 8,
+            'password_require_mixed_case' => '0',
+            'password_require_numbers' => '0',
+            'password_require_symbols' => '0',
+            'password_reject_compromised' => '0',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect(app(SettingsRepositoryService::class)->all()['password_policy'])->toBe('weak');
+
+    $this->actingAs($manager)
+        ->put(route('project.security.update'), [
+            ...$payload,
+            'password_policy' => 'strong',
+            'password_min_length' => 8,
+            'password_require_mixed_case' => '0',
+            'password_reject_compromised' => '0',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect(app(SettingsRepositoryService::class)->all()['password_policy'])->toBe('strong');
 });
 
 it('validates the authentication and security settings', function () {

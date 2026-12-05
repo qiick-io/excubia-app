@@ -485,8 +485,7 @@ export function UserFormDrawer({
                                                     onChange={(event) => {
                                                         form.setData(
                                                             'group_ids',
-                                                            event.target
-                                                                .checked
+                                                            event.target.checked
                                                                 ? [
                                                                       ...form
                                                                           .data
