@@ -16,6 +16,21 @@ void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     strictMode: true,
     http: { xsrfCookieName: browserCookieName('XSRF-TOKEN') },
+    defaults: {
+        // Deferred follow-ups start on the pre-hash URL; without preserveUrl their
+        // response would replace history and drop a fragment set while they were in
+        // flight (TimeRange #249, and focus races on dialogs) (#663).
+        visitOptions: (_href, options) => {
+            if (
+                'deferredProps' in options &&
+                (options as { deferredProps?: boolean }).deferredProps === true
+            ) {
+                return { preserveUrl: true };
+            }
+
+            return {};
+        },
+    },
     withApp(app, { page }) {
         const locale =
             typeof page.props.locale === 'string' ? page.props.locale : 'en';
