@@ -225,6 +225,7 @@
             "description": "Manage your account and settings."
         },
         "profile": {
+            "personalTheme": "Personal theme",
             "description": "Update your profile details, language and timezone",
             "unverified": "Your email address is unverified.",
             "resend": "Click here to resend the verification email.",
@@ -654,7 +655,7 @@
                 "searchPlaceholder": "Search keys…"
             },
             "create": "Create API key",
-            "createDescription": "Name the key after the client that uses it, pick what it may do and, optionally, when it expires.",
+            "createDescription": "Name the key after the client that uses it, pick what it may do, and choose an expiry within {{maximum}} days.",
             "noGrantableScopes": "Creating an MCP API key requires the Can use AI permission. Contact an administrator if you need access.",
             "empty": {
                 "title": "No API keys yet",

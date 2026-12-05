@@ -48,6 +48,9 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
     // A super-admin alone can create keys (decision 2026-11-26).
     $user = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->actingAs($user);
+    $expiryDay = now()->addDays(30);
+    $expiryText = $expiryDay->format('m/d/Y').' 14:30';
+    $expiryWallTime = $expiryDay->toDateString().'T14:30';
 
     $page = visitA11y(route('api-keys.index', absolute: false), $scheme)
         ->resize(1280, 720)
@@ -74,7 +77,7 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
         ->assertValue(MCP_PERMISSION_SELECT, 'read')
         ->keys(MCP_PERMISSION_SELECT, 'w')
         ->assertValue(MCP_PERMISSION_SELECT, 'write')
-        ->fill('Expires', '12/31/2099 02:00')
+        ->fill('Expires', $expiryText)
         ->fill('#api-key-create-form-ip_allowlist', '203.0.113.4, 10.0.0.0/8')
         ->fill('#api-key-create-form-rate_limit_per_minute', '120')
         ->click('[data-test="api-key-create-submit"]')
@@ -90,7 +93,7 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
     expect($secret)->toStartWith($apiKey->key_prefix)
         ->and($secret)->toMatch(EXCUBIA_TOKEN_PATTERN)
         ->and($apiKey->scopes)->toBe(['mcp:write'])
-        ->and($apiKey->expires_at?->toIso8601ZuluString())->toBe($page->script("() => new Date('2099-12-31T02:00').toISOString().replace('.000Z', 'Z')"))
+        ->and($apiKey->expires_at?->toIso8601ZuluString())->toBe($page->script("() => new Date('{$expiryWallTime}').toISOString().replace('.000Z', 'Z')"))
         ->and($apiKey->ip_allowlist)->toBe(['203.0.113.4', '10.0.0.0/8'])
         ->and($apiKey->rate_limit_per_minute)->toBe(120);
 
@@ -153,21 +156,35 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
 
-it('clears a localized expiry before creating a key', function () {
+it('defaults the localized expiry to 90 days and requires it within the maximum', function () {
     $user = assignTestRole(User::factory()->create(['locale' => 'de']), RoleEnum::SuperAdmin->value);
     $this->actingAs($user);
 
-    visit(route('api-keys.index', absolute: false))
+    $page = visit(route('api-keys.index', absolute: false))
         ->click('[data-test="api-key-create-open"]')
-        ->fill('#api-key-create-form-name', 'Optional expiry')
-        ->fill('Läuft ab', '31.12.2099 02:00')
+        ->fill('#api-key-create-form-name', 'Required expiry');
+
+    $defaultExpiry = $page->value('Läuft ab');
+
+    $page
         ->click('[aria-label="Datum für Läuft ab auswählen"]')
         ->press('Leeren')
         ->assertValue('Läuft ab', '')
         ->click('[data-test="api-key-create-submit"]')
+        ->assertSee('Gib einen Wert ein.')
+        ->fill('Läuft ab', '31.12.2099 02:00')
+        ->click('[data-test="api-key-create-submit"]')
+        ->assertScript("() => document.querySelector('[data-test=api-key-create-dialog] input[required]:not(#api-key-create-form-name)').validity.customError");
+
+    expect(ApiKey::query()->count())->toBe(0);
+
+    $page->fill('Läuft ab', $defaultExpiry)
+        ->click('[data-test="api-key-create-submit"]')
         ->assertPresent('[data-test="api-key-secret-dialog"]');
 
-    expect(ApiKey::query()->sole()->expires_at)->toBeNull();
+    $expiresAt = ApiKey::query()->sole()->expires_at;
+    expect($expiresAt)->not->toBeNull();
+    expect(abs($expiresAt->getTimestamp() - now()->addDays(90)->getTimestamp()))->toBeLessThan(120);
 });
 
 it('explains why an account without can-use-ai cannot create a key', function (string $scheme) {

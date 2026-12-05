@@ -287,7 +287,7 @@ it('denies a key whose stored IP allowlist is corrupted instead of reading it as
 
 it('refuses IPv4-mapped IPv6 allowlist entries, which the matcher turns into IPv4', function (string $entry) {
     $this->actingAs(adoptedKeyOwner())
-        ->post(route('api-keys.store'), ['name' => 'Mapped', 'scopes' => ['mcp:read'], 'ip_allowlist' => [$entry]])
+        ->post(route('api-keys.store'), ['name' => 'Mapped', 'scopes' => ['mcp:read'], 'ip_allowlist' => [$entry], 'expires_at' => now()->addDays(30)->toIso8601String()])
         ->assertSessionHasErrors('ip_allowlist.0');
 
     expect(ApiKey::query()->count())->toBe(0);

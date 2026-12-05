@@ -569,7 +569,7 @@ it('offers a super-admin alone every scope, so they can create a key without ano
     expect(ApiKeyScopeEnum::scopesCreatorMayGrant($superAdmin))->toBe(ApiKeyScopeEnum::cases());
 
     $this->actingAs($superAdmin)
-        ->post(route('api-keys.store'), ['name' => 'Agent', 'scopes' => ['mcp:read']])
+        ->post(route('api-keys.store'), ['name' => 'Agent', 'scopes' => ['mcp:read'], 'expires_at' => now()->addDays(30)->toIso8601String()])
         ->assertSessionHasNoErrors();
 });
 

@@ -16,6 +16,16 @@ beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
 });
 
+it('applies the personal theme from Account profile', function () {
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value));
+
+    visit(route('profile.edit', absolute: false))
+        ->select('#personal-theme', 'dark')
+        ->assertScript("() => document.documentElement.classList.contains('dark')")
+        ->select('#personal-theme', 'light')
+        ->assertScript("() => !document.documentElement.classList.contains('dark')");
+});
+
 it('keeps the focused Groups controls visible above the desktop Save bar', function (string $mode) {
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 

@@ -225,6 +225,7 @@
             "description": "Verwalten Sie Ihr Konto und Ihre Einstellungen."
         },
         "profile": {
+            "personalTheme": "Persönliches Design",
             "description": "Aktualisieren Sie Profildetails, Sprache und Zeitzone",
             "unverified": "Ihre E-Mail-Adresse ist nicht bestätigt.",
             "resend": "Hier klicken, um die Bestätigungs-E-Mail erneut zu senden.",
@@ -654,7 +655,7 @@
                 "searchPlaceholder": "Schlüssel suchen…"
             },
             "create": "API-Schlüssel erstellen",
-            "createDescription": "Benennen Sie den Schlüssel nach dem Client, der ihn nutzt, wählen Sie, was er darf, und optional, wann er abläuft.",
+            "createDescription": "Benennen Sie den Schlüssel nach dem Client, der ihn nutzt, wählen Sie seine Berechtigungen und legen Sie einen Ablauf innerhalb von {{maximum}} Tagen fest.",
             "noGrantableScopes": "Zum Erstellen eines API-Schlüssels für MCP benötigen Sie die Berechtigung zur KI-Nutzung. Wenden Sie sich bei Bedarf an einen Administrator.",
             "empty": {
                 "title": "Noch keine API-Schlüssel",

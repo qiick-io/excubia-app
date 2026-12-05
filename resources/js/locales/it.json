@@ -225,6 +225,7 @@
             "description": "Gestisci il tuo account e le impostazioni."
         },
         "profile": {
+            "personalTheme": "Tema personale",
             "description": "Aggiorna i dettagli del profilo, la lingua e il fuso orario",
             "unverified": "Il tuo indirizzo email non è verificato.",
             "resend": "Clicca qui per reinviare l'email di verifica.",
@@ -654,7 +655,7 @@
                 "searchPlaceholder": "Cerca chiavi…"
             },
             "create": "Crea chiave API",
-            "createDescription": "Dai alla chiave il nome del client che la usa, scegli cosa può fare e, se vuoi, quando scade.",
+            "createDescription": "Dai alla chiave il nome del client che la usa, scegli cosa può fare e imposta una scadenza entro {{maximum}} giorni.",
             "noGrantableScopes": "Per creare una chiave API per MCP serve il permesso di usare l’IA. Se ti serve l’accesso, contatta un amministratore.",
             "empty": {
                 "title": "Nessuna chiave API",

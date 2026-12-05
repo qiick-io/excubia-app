@@ -44,6 +44,8 @@ type ApiKeyRow = ApiKeyListRow & {
     previous_key_valid_until: string | null;
 };
 
+type ApiKeyExpiryDays = { default: number; maximum: number };
+
 /** A new key reads by default; writing is an explicit choice (#320). */
 const DEFAULT_SCOPE = 'mcp:read';
 
@@ -54,6 +56,27 @@ const EMPTY_FORM: ApiKeyFormValues = {
     ip_allowlist: '',
     rate_limit_per_minute: '',
 };
+
+/** Convert an expiry instant to a minute-precision value in the device's timezone. */
+function expiryWallTime(timestamp: number): string {
+    const expiresAt = new Date(timestamp);
+    const offsetMilliseconds = expiresAt.getTimezoneOffset() * 60_000;
+
+    return new Date(timestamp - offsetMilliseconds).toISOString().slice(0, 16);
+}
+
+/** Base the form's default and bounds on the instant the dialog opens. */
+function expiryWindow(expiryDays: ApiKeyExpiryDays) {
+    const now = Date.now();
+    const dayMilliseconds = 24 * 60 * 60 * 1_000;
+    const defaultDays = Math.min(expiryDays.default, expiryDays.maximum);
+
+    return {
+        defaultExpiry: expiryWallTime(now + defaultDays * dayMilliseconds),
+        min: expiryWallTime(now + 60_000),
+        max: expiryWallTime(now + expiryDays.maximum * dayMilliseconds),
+    };
+}
 
 /**
  * The expiry picker returns wall time in the browser's timezone.
@@ -135,6 +158,23 @@ function apiKeyTrashedFilters({
                 },
                 { value: 'all', label: t('settings.apiKeys.filters.all') },
             ],
+        },
+    ];
+}
+
+/** Limit the MCP permission picker to the actions the signed-in user can grant. */
+function apiKeyResources(
+    scopes: string[],
+    t: ReturnType<typeof useTranslation>['t'],
+): ApiKeyScopeResource[] {
+    return [
+        {
+            resource: 'mcp',
+            label: t('settings.apiKeys.resources.mcp.label'),
+            description: t('settings.apiKeys.resources.mcp.description'),
+            availableActions: (['read', 'write'] as const).filter((action) =>
+                scopes.includes(`mcp:${action}`),
+            ),
         },
     ];
 }
@@ -237,11 +277,13 @@ function ApiKeysList({
 export default function ApiKeysSettingsPage({
     apiKeys: apiKeysProp,
     scopes,
+    expiryDays,
     filters = {},
 }: {
     apiKeys: LaravelPaginated<ApiKeyRow> | Paginated<ApiKeyRow>;
     /** The scopes the signed-in user may grant (`ApiKeyScopeEnum::scopesCreatorMayGrant`). */
     scopes: string[];
+    expiryDays: ApiKeyExpiryDays;
     /** Normalized list filters from the server (`trashed`, `search`, `totalKeys`). */
     filters?: {
         search?: string;
@@ -256,6 +298,10 @@ export default function ApiKeysSettingsPage({
     const apiKeys = normalizePaginated(apiKeysProp);
     const rows = apiKeys.data;
     const [isCreateOpen, setCreateOpen] = useState(false);
+    const [expiryBounds, setExpiryBounds] = useState<{
+        min?: string;
+        max?: string;
+    }>({});
     const [issuedApiKey, setIssuedApiKey] = useState<IssuedApiKey | null>(null);
     const [pendingRevokeKey, setPendingRevokeKey] = useState<ApiKeyRow | null>(
         null,
@@ -295,19 +341,7 @@ export default function ApiKeysSettingsPage({
     const canRotateRow = (row: ApiKeyRow): boolean =>
         row.scopes.every((scope) => scopes.includes(scope));
 
-    const resources: ApiKeyScopeResource[] = useMemo(
-        () => [
-            {
-                resource: 'mcp',
-                label: t('settings.apiKeys.resources.mcp.label'),
-                description: t('settings.apiKeys.resources.mcp.description'),
-                availableActions: (['read', 'write'] as const).filter(
-                    (action) => scopes.includes(`mcp:${action}`),
-                ),
-            },
-        ],
-        [t, scopes],
-    );
+    const resources = useMemo(() => apiKeyResources(scopes, t), [t, scopes]);
 
     const breadcrumbs: BreadcrumbItem[] = useMemo(
         () => [
@@ -329,9 +363,12 @@ export default function ApiKeysSettingsPage({
 
     const openCreate = (event: MouseEvent<HTMLButtonElement>): void => {
         returnFocusRef.current = event.currentTarget;
+        const { defaultExpiry, ...bounds } = expiryWindow(expiryDays);
+        setExpiryBounds(bounds);
         form.setData({
             ...EMPTY_FORM,
             scopes: scopes.includes(DEFAULT_SCOPE) ? [DEFAULT_SCOPE] : [],
+            expires_at: defaultExpiry,
         });
         form.clearErrors();
         setCreateOpen(true);
@@ -474,7 +511,9 @@ export default function ApiKeysSettingsPage({
                             {t('settings.apiKeys.create')}
                         </DialogTitle>
                         <DialogDescription>
-                            {t('settings.apiKeys.createDescription')}
+                            {t('settings.apiKeys.createDescription', {
+                                maximum: expiryDays.maximum,
+                            })}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -487,6 +526,7 @@ export default function ApiKeysSettingsPage({
                             ip_allowlist: ipAllowlistError,
                         }}
                         resources={resources}
+                        expiry={{ isRequired: true, ...expiryBounds }}
                         isProcessing={form.processing}
                         onSubmit={submit}
                     />
