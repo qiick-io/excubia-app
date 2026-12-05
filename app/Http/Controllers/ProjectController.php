@@ -53,12 +53,14 @@ class ProjectController extends Controller
             return ProjectResource::collection($projects)->response($request);
         }
 
+        $canCreate = $request->user()?->can('create', Project::class) === true;
+
         return Inertia::render('projects/index', [
             'projects' => ProjectResource::collection($projects),
             'filters' => $request->filters($sort, $direction),
             // Only admins restrict a project to admins (ProjectPolicy::changeVisibility).
-            'canChangeVisibility' => $request->user()?->can('create', Project::class) === true
-                && $permissions->isAdmin($request->user()),
+            'canChangeVisibility' => $canCreate && $permissions->isAdmin($request->user()),
+            'shouldOpenCreateDrawer' => $canCreate && $request->boolean('create'),
         ]);
     }
 

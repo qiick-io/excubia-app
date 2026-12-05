@@ -30,7 +30,11 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserGroupController;
 use App\Http\Controllers\UserPasswordResetController;
 use App\Http\Middleware\BindUserGroupWriteTeamMiddleware;
+use App\Models\Project;
 use App\Services\SettingsRepositoryService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 
 // No public welcome page: guests land on the login page through the `auth` middleware.
@@ -69,7 +73,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('projects/{project:slug}/pin', [ProjectPinController::class, 'destroy'])->name('projects.pin.destroy');
     // The uploaded project logo (#287), for the people who may see the project.
     Route::get('projects/{project:slug}/logo', [ProjectLogoController::class, 'show'])->name('projects.logo');
-    Route::get('projects/{project:slug}', [ProjectReportController::class, 'show'])->name('projects.show');
+    Route::get('projects/{project:slug}', [ProjectReportController::class, 'show'])
+        ->name('projects.show')
+        ->missing(static function (Request $request): RedirectResponse {
+            // Keep existing project URLs, including a project whose slug is "create".
+            abort_unless($request->route('project') === 'create', 404);
+            Gate::authorize('create', Project::class);
+
+            return to_route('projects.index', ['create' => 1]);
+        });
     // The project's tabs as their own URLs, so links, back and bookmarks work.
     Route::get('projects/{project:slug}/{view}', [ProjectReportController::class, 'show'])
         ->whereIn('view', ProjectReportController::VIEWS)

@@ -123,7 +123,9 @@ export default function PasswordInput({
                     onClick={() => setShowPassword((prev) => !prev)}
                     className="absolute inset-y-0 right-0 flex items-center rounded-r-md px-3 text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
                     aria-label={
-                        showPassword ? t('common.hide') : t('common.view')
+                        showPassword
+                            ? t('common.hidePassword')
+                            : t('common.showPassword')
                     }
                 >
                     {showPassword ? (

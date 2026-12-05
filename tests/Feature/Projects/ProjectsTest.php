@@ -69,6 +69,23 @@ it('keeps project changes behind projects.manage', function () {
     $this->actingAs($reader)->delete(route('projects.token.revoke', $project))->assertForbidden();
 });
 
+it('offers the create deep link only to project creators and preserves existing slugs', function () {
+    $createPath = '/projects/create';
+
+    $this->get($createPath)->assertRedirect(route('login'));
+    $this->actingAs(projectActor(RoleEnum::Reader))->get($createPath)->assertForbidden();
+    $this->get(route('projects.index', ['create' => 1]))
+        ->assertInertia(fn (Assert $page) => $page->where('shouldOpenCreateDrawer', false));
+
+    $this->actingAs(projectActor())->get($createPath)
+        ->assertRedirect(route('projects.index', ['create' => 1]));
+    $this->get('/projects/missing-project')->assertNotFound();
+
+    Project::factory()->create(['name' => 'Create', 'slug' => 'create']);
+    $this->get($createPath)
+        ->assertInertia(fn (Assert $page) => $page->component('projects/show')->where('project.slug', 'create'));
+});
+
 it('creates a project and shows its push token once', function () {
     $admin = projectActor();
 
