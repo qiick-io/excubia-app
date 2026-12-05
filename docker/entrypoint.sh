@@ -34,6 +34,10 @@ fi
 
 php artisan optimize --no-interaction > /dev/null
 
+if [ "${1:-}" = "frankenphp" ]; then
+    php artisan excubia:check-trusted-proxies --no-interaction || true
+fi
+
 if [ "${EXCUBIA_RUN_MIGRATIONS:-true}" != "false" ]; then
     # The qiick packages' deploy checks (UpgradeCommand::PACKAGE_CHECKS), against the config just
     # cached and the migrated schema: a broken config or schema stops the container before it serves.

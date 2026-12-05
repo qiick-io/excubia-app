@@ -4,7 +4,8 @@
 #   open http://localhost:8080/setup
 #
 # Put a TLS reverse proxy in front for production (projects push over HTTPS only), set APP_URL
-# to its public URL and TRUSTED_PROXIES to the proxy address (or "*"). See docs/self-hosting.md.
+# to its public URL and TRUSTED_PROXIES to the proxy IP addresses or dedicated CIDRs.
+# Keep the app port private behind the proxy. See docs/self-hosting.md.
 x-excubia: &excubia
     build: .
     image: ${EXCUBIA_IMAGE:-excubia-app:local}

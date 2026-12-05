@@ -49,13 +49,13 @@ Only the `app` container migrates (`EXCUBIA_RUN_MIGRATIONS=false` on the others)
 
 `docker compose` reads a `.env` file next to `docker-compose.yml`. The values it passes to the containers:
 
-| Variable                                                                                       | Default                 | Purpose                                                                                   |
-| ---------------------------------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------- |
-| `APP_URL`                                                                                      | `http://localhost:8080` | Public URL of the app (links in mails and digests).                                       |
-| `APP_KEY`                                                                                      | generated in the volume | Set it to manage the key yourself (`base64:…`, 32 bytes).                                 |
-| `TRUSTED_PROXIES`                                                                              | empty                   | Reverse proxies trusted for `X-Forwarded-*`: IPs or CIDR ranges, comma-separated, or `*`. |
-| `EXCUBIA_PORT`                                                                                 | `8080`                  | Host port of the web server.                                                              |
-| `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | `log`                   | Mail for password resets, alerts and digests.                                             |
+| Variable                                                                                       | Default                 | Purpose                                                                                    |
+| ---------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------ |
+| `APP_URL`                                                                                      | `http://localhost:8080` | Public URL of the app (links in mails and digests).                                        |
+| `APP_KEY`                                                                                      | generated in the volume | Set it to manage the key yourself (`base64:…`, 32 bytes).                                  |
+| `TRUSTED_PROXIES`                                                                              | empty                   | Reverse proxies trusted for `X-Forwarded-*`: comma-separated proxy IPs or dedicated CIDRs. |
+| `EXCUBIA_PORT`                                                                                 | `8080`                  | Host port of the web server.                                                               |
+| `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | `log`                   | Mail for password resets, alerts and digests.                                              |
 
 Any other setting of `.env.example` (another database, `EXCUBIA_AI_ENABLED`, retention days…) can be added under `environment:` in `docker-compose.yml`. To use MySQL or PostgreSQL, set `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`.
 
@@ -82,7 +82,11 @@ Configure an independent log shipper and remote collector using the [security au
 
 See [HTTP framing at the proxy boundary](http-framing.md) for verification of each protocol hop when choosing or upgrading the edge proxy.
 
-Put a TLS reverse proxy (Caddy, Traefik, nginx) in front of port 8080, set `APP_URL` to the public `https://` URL and `TRUSTED_PROXIES` to the address of the proxy (`*` when only the proxy can reach the container). Without `TRUSTED_PROXIES`, the app ignores the forwarded headers: it would build `http://` links and see the proxy's IP for every visitor, which also breaks the login rate limit. The app sends `X-Frame-Options`, `nosniff`, `Referrer-Policy` and `Permissions-Policy` itself; in production with an `https://` `APP_URL` the app also sends `Strict-Transport-Security` (one year) by default on requests it sees as https, which behind a proxy needs `TRUSTED_PROXIES` (Laravel Cloud's load balancer is trusted automatically); set `HTTP_BASICS_HSTS_MAX_AGE_SECONDS=0` if your proxy sends its own, or another number of seconds (it was `EXCUBIA_HSTS_MAX_AGE` before 1.0). `excubia:upgrade` warns when `APP_URL` is https and no proxy is trusted.
+Put a TLS reverse proxy (Caddy, Traefik, nginx) in front of port 8080 and set `APP_URL` to the public `https://` URL. For self-hosted deployments, set `TRUSTED_PROXIES` to the proxy addresses seen by Excubia or CIDRs dedicated to trusted proxies. Use commas to list multiple entries. Configure the edge proxy to discard client-supplied forwarding headers before setting its own. Without a trusted proxy, the app ignores the forwarded headers, so it sees the proxy's IP for every visitor and cannot use the visitor's IP for login rate limiting.
+
+Check the published origin with `docker compose port app 8080`, including your usual Compose files. A binding on `0.0.0.0` or `[::]` listens on every interface. Restrict it using the [private origin configuration below](#reject-cleartext-machine-requests-at-the-edge). Production Docker startup warns about catch-all trust such as `*`, `0.0.0.0/0` and `::/0`. Run `docker compose exec app php artisan excubia:check-trusted-proxies` to check a running container.
+
+The app sends `X-Frame-Options`, `nosniff`, `Referrer-Policy` and `Permissions-Policy` itself; in production with an `https://` `APP_URL` the app also sends `Strict-Transport-Security` (one year) by default on requests it sees as https, which behind a proxy needs `TRUSTED_PROXIES` (Laravel Cloud's load balancer is trusted automatically); set `HTTP_BASICS_HSTS_MAX_AGE_SECONDS=0` if your proxy sends its own, or another number of seconds (it was `EXCUBIA_HSTS_MAX_AGE` before 1.0). `excubia:upgrade` warns when `APP_URL` is https and no proxy is trusted.
 
 #### Content Security Policy at the edge
 
@@ -94,7 +98,7 @@ Before upgrading an installation with `HTTP_BASICS_CSP` or `HTTP_BASICS_CSP_REPO
 
 The [reference Caddy edge configuration](../docker/Caddyfile.edge) redirects cleartext `GET` and `HEAD` requests for browser pages to HTTPS. Cleartext requests to `/api`, `/mcp`, health endpoints and the OIDC back-channel logout endpoint receive a `400` at the edge. HTTPS requests continue to the application's private origin address.
 
-Set `EXCUBIA_HOST` to the public DNS name and `EXCUBIA_UPSTREAM` to the private origin address. For a proxy on the Docker host, publish `127.0.0.1:${EXCUBIA_PORT:-8080}:8080` in Compose and point the proxy at that local port. For a proxy on the same private Docker network, remove the origin's published host port and point the proxy at `app:8080`. On a managed platform or a different proxy, configure the same rejection at the first public listener ahead of any protocol redirect. Use HTTPS URLs for API clients, push jobs, MCP and public health monitoring. Internal readiness probes can reach the private origin directly.
+Set `EXCUBIA_HOST` to the public DNS name and `EXCUBIA_UPSTREAM` to the private origin address. For a proxy on the Docker host, publish `127.0.0.1:${EXCUBIA_PORT:-8080}:8080` in Compose and point the proxy at that local port. Excubia usually sees connections from a host proxy as coming from the Docker bridge gateway. Verify the peer address seen by the app and trust that address. For a proxy on the same private Docker network, remove the origin's published host port and point the proxy at `app:8080`. On a managed platform or a different proxy, configure the same rejection at the first public listener ahead of any protocol redirect. Use HTTPS URLs for API clients, push jobs, MCP and public health monitoring. Internal readiness probes can reach the private origin directly.
 
 After applying the edge configuration in a deployment you operate, set `excubia_host` to its public DNS name and verify the first response to each request. These probes use empty requests without credentials.
 
@@ -180,7 +184,7 @@ In a staging stack, use `docker compose config` with both files to confirm that 
 ### Image without compose
 
 ```bash
-docker run -d -p 8080:8080 -v excubia-storage:/app/storage --name excubia ghcr.io/qiick-io/excubia-app:1.0.0
+docker run -d -p 127.0.0.1:8080:8080 -v excubia-storage:/app/storage --name excubia ghcr.io/qiick-io/excubia-app:1.0.0
 ```
 
 Every release tag publishes `ghcr.io/qiick-io/excubia-app` (amd64 and arm64) with its exact version (`1.0.0`, `1.0.0-beta.2`), `MAJOR.MINOR` for stable releases, and `latest` for the newest stable one. Pin an exact version in production. To build the image yourself instead: `docker build -t excubia-app .` from the tag you want.
