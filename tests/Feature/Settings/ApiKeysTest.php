@@ -278,6 +278,27 @@ it('shows every key when the trashed filter is All', function () {
             ->where('filters.trashed', 'all'));
 });
 
+it('keeps the revoked key visible after revoke by switching to the All filter', function () {
+    $user = apiKeyOwner();
+    $active = ApiKey::factory()->for($user, 'owner')->create(['name' => 'Keep']);
+    $toRevoke = ApiKey::factory()->for($user, 'owner')->create(['name' => 'Drop']);
+
+    $this->actingAs($user)
+        ->delete(route('api-keys.destroy', $toRevoke))
+        ->assertRedirect(route('api-keys.index', ['trashed' => 'all']));
+
+    $this->actingAs($user)->get(route('api-keys.index', ['trashed' => 'all']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('apiKeys.data', 2)
+            ->where('filters.trashed', 'all')
+            ->where('apiKeys.data', fn ($rows): bool => collect($rows)->contains('name', 'Drop')
+                && collect($rows)->contains('name', 'Keep')
+                && collect($rows)->firstWhere('name', 'Drop')['revoked_at'] !== null));
+
+    expect($active->fresh()->revoked_at)->toBeNull()
+        ->and($toRevoke->fresh()->revoked_at)->not->toBeNull();
+});
+
 it('searches keys by name and prefix server-side', function () {
     $user = apiKeyOwner();
     $owned = ApiKey::factory()->for($user, 'owner')->create(['name' => 'Claude Code']);
@@ -333,7 +354,8 @@ it('rejects a missing, unknown, expired or revoked key with invalid_token', func
     $revokedKey = plainApiKey($user);
     $revoked = ApiKey::query()->latest('id')->first();
 
-    $this->actingAs($user)->delete(route('api-keys.destroy', $revoked))->assertRedirect(route('api-keys.index'));
+    $this->actingAs($user)->delete(route('api-keys.destroy', $revoked))
+        ->assertRedirect(route('api-keys.index', ['trashed' => 'all']));
     Date::setTestNow('2026-11-21 00:00:01');
 
     callWithApiKey(null)->assertUnauthorized()->assertJsonPath('error', 'invalid_token');

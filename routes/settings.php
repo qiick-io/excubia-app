@@ -10,6 +10,7 @@ use App\Http\Controllers\Settings\AppearanceSettingsController;
 use App\Http\Controllers\Settings\AppearanceSidebarSettingsController;
 use App\Http\Controllers\Settings\BrowserSessionController;
 use App\Http\Controllers\Settings\ConfirmBrowserSessionSsoController;
+use App\Http\Controllers\Settings\ConnectedAppsController;
 use App\Http\Controllers\Settings\DismissBrowserSessionTerminationOfferController;
 use App\Http\Controllers\Settings\LocaleController;
 use App\Http\Controllers\Settings\PerformanceSettingsController;
@@ -56,7 +57,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:6,1')
         ->name('user-password.update');
 
-    Route::prefix('settings/browser-sessions')->name('browser-sessions.')->group(function () {
+    // Fleet label is Sessions; keep browser-sessions.* names and redirect the old path.
+    Route::permanentRedirect('settings/browser-sessions', '/settings/sessions');
+    Route::permanentRedirect('settings/browser-sessions/{path}', '/settings/sessions/{path}')
+        ->where('path', '.*');
+    Route::prefix('settings/sessions')->name('browser-sessions.')->group(function () {
         Route::get('/', [BrowserSessionController::class, 'index'])->name('index');
         Route::get('confirm', fn () => redirect()->route('browser-sessions.index'))
             ->middleware(RequirePassword::using('password.confirm', BrowserSessionVerificationService::CONFIRMATION_SECONDS))
@@ -65,6 +70,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('{publicId?}', [BrowserSessionController::class, 'destroy'])->whereUuid('publicId')
             ->middleware('throttle:6,1,browser-session-revocation')->name('destroy');
     });
+
+    Route::get('settings/connected-apps', [ConnectedAppsController::class, 'index'])
+        ->name('connected-apps.index');
 
     // Alert channels and default severities (#22), behind `can-manage-alerts` (SettingPolicy).
     Route::middleware('can:manageAlerts,'.Setting::class)->group(function () {

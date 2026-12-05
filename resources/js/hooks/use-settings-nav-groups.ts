@@ -1,5 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import {
+    AppWindow,
     Bot,
     Bug,
     Gauge,
@@ -29,6 +30,7 @@ import apiKeysRoutes from '@/routes/api-keys';
 import { edit as editAppearance } from '@/routes/appearance';
 import { edit as editSidebar } from '@/routes/appearance/sidebar';
 import browserSessions from '@/routes/browser-sessions';
+import connectedApps from '@/routes/connected-apps';
 import jobs from '@/routes/jobs';
 import { edit as editPerformance } from '@/routes/performance';
 import permissions from '@/routes/permissions';
@@ -64,6 +66,8 @@ export function useSettingsNavLinks(): ComponentProps<
         profile: link(editProfile.url(), User),
         security: link(editSecurity.url(), Shield),
         sessions: link(browserSessions.index.url(), History),
+        // AppWindow for apps with account access; Plug stays on Integrations (outgoing).
+        'connected-apps': link(connectedApps.index.url(), AppWindow),
         'api-keys': link(apiKeysRoutes.index.url(), KeyRound),
         ...(canManageInstance && {
             general: link(editProject.url(), Info),

@@ -21,6 +21,10 @@ use Inertia\Testing\AssertableInertia as Assert;
 /**
  * First-run wizard (#116): admin, first project, push token with the core snippet; locked once done.
  */
+beforeEach(function () {
+    $this->withoutVite();
+});
+
 function setupAdminInput(array $overrides = []): array
 {
     return [
@@ -174,7 +178,9 @@ it('rejects a context word in the first admin password', function () {
 it('locks the admin step once a user exists', function () {
     User::factory()->create();
 
-    $this->get(route('setup.show'))->assertRedirect(route('dashboard'));
+    $this->get(route('setup.show'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('auth/setup-closed'));
     $this->post(route('setup.admin.store'), setupAdminInput(['email' => 'mallory@example.com']))->assertForbidden();
 
     expect(User::query()->where('email', 'mallory@example.com')->exists())->toBeFalse();
@@ -203,7 +209,9 @@ it('creates the first project and shows its push token once with the install sni
     expect($project->push_token_hash)->toBe(hash('sha256', (string) $token));
 
     // Shown once: the next visit is locked, since a project exists now.
-    $this->get(route('setup.show'))->assertRedirect(route('dashboard'));
+    $this->get(route('setup.show'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('auth/setup-closed'));
     $this->post(route('setup.project.store'), ['name' => 'Blog'])->assertForbidden();
 });
 
@@ -211,7 +219,9 @@ it('keeps the project step from users who cannot create projects and from guests
     $this->seed(PermissionSeeder::class);
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value));
 
-    $this->get(route('setup.show'))->assertRedirect(route('dashboard'));
+    $this->get(route('setup.show'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('auth/setup-closed'));
     $this->post(route('setup.project.store'), ['name' => 'Shop'])->assertForbidden();
 
     auth()->logout();

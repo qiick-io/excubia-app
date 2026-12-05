@@ -217,7 +217,11 @@
                 "cron": "Cron del server (tiene attivo lo scheduler)",
                 "firstPush": "Poi esegui una volta php artisan excubia:push per inviare il primo report.",
                 "submit": "Vai alla dashboard"
-            }
+            },
+            "closedTitle": "Excubia è già configurato",
+            "goToDashboard": "Torna alla dashboard",
+            "signIn": "Accedi",
+            "closedDescription": "Questa installazione ha già un amministratore. Accedi o apri la dashboard."
         }
     },
     "settings": {
@@ -272,7 +276,7 @@
             "terminateOtherSessions": "Disconnetti gli altri browser",
             "passkeysTitle": "Passkey",
             "passkeysDescription": "Accedi senza password con una passkey del dispositivo. Una passkey soddisfa anche il requisito di autenticazione a due fattori del progetto.",
-            "passkeysEmpty": "Nessuna passkey registrata.",
+            "passkeysEmpty": "Nessuna passkey",
             "passkeyName": "Nome passkey",
             "passkeyNamePlaceholder": "es. MacBook Pro",
             "passkeyCreated": "Aggiunta {{date}}",
@@ -655,7 +659,7 @@
                 "searchPlaceholder": "Cerca chiavi…"
             },
             "create": "Crea chiave API",
-            "createDescription": "Dai alla chiave il nome del client che la usa, scegli cosa può fare e imposta una scadenza entro {{maximum}} giorni.",
+            "createDescription": "Dai un nome alla chiave in base al client che la usa, scegli cosa può fare e imposta una scadenza obbligatoria entro {{maximum}} giorni.",
             "noGrantableScopes": "Per creare una chiave API per MCP serve il permesso di usare l’IA. Se ti serve l’accesso, contatta un amministratore.",
             "empty": {
                 "title": "Nessuna chiave API",
@@ -675,6 +679,11 @@
             "compactTablesDescription": "Righe delle tabelle più fitte, per vederne di più sullo schermo.",
             "singleKeyShortcuts": "Scorciatoie a tasto singolo",
             "singleKeyShortcutsDescription": "Scorciatoie da tastiera senza tasti modificatori, come j / k negli elenchi. Disattivale se interferiscono con l’input vocale o altre tecnologie assistive."
+        },
+        "connectedApps": {
+            "description": "Controlla le app autorizzate ad accedere a Excubia.",
+            "emptyTitle": "Nessuna app collegata",
+            "emptyDescription": "Le app che autorizzi compariranno qui."
         }
     },
     "activityLog": {
@@ -2484,7 +2493,7 @@
             "restrictions": "Restrizioni",
             "restrictionsDescription": "Limiti facoltativi all’uso della chiave.",
             "expiresAt": "Scadenza",
-            "expiresAtDescription": "La chiave smette di funzionare a quest’ora. Ricevi un avviso prima che accada.",
+            "expiresAtDescription": "Obbligatoria. La chiave smette di funzionare a questo orario e deve essere entro 365 giorni. Ricevi un avviso prima.",
             "ipAllowlist": "Indirizzi IP consentiti",
             "ipAllowlistDescription": "Indirizzi o intervalli CIDR, separati da virgole. Le richieste da qualsiasi altro indirizzo vengono rifiutate.",
             "ipAllowlistPlaceholder": "203.0.113.4, 10.0.0.0/8",
@@ -2645,7 +2654,8 @@
             "account": "Account",
             "instance": "Istanza",
             "access": "Accesso",
-            "ai": "AI"
+            "ai": "AI",
+            "system": "Sistema"
         },
         "items": {
             "profile": "Profilo",
@@ -2664,7 +2674,8 @@
             "system": "Sistema",
             "ai-general": "Generale",
             "report-a-bug": "Segnala un Bug",
-            "sessions": "Sessioni"
+            "sessions": "Sessioni",
+            "connected-apps": "App collegate"
         }
     }
 }

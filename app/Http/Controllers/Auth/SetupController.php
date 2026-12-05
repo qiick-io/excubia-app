@@ -51,7 +51,8 @@ class SetupController extends Controller
             return Inertia::render('auth/setup', ['step' => 'project']);
         }
 
-        return to_route('dashboard');
+        // Closed setup is its own page: never a 403 and never reopen the wizard.
+        return Inertia::render('auth/setup-closed');
     }
 
     public function storeAdmin(StoreFirstAdminRequest $request, CreateFirstAdminAction $createFirstAdmin): RedirectResponse
