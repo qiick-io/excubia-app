@@ -11,15 +11,18 @@ import { update as updateLocale } from '@/routes/locale';
 import { edit } from '@/routes/profile';
 import type { User } from '@/types';
 
+const DEFAULT_REPORT_BUG_URL =
+    'https://github.com/qiick-io/excubia-app/issues/new?template=bug_report.yml';
+
 /**
  * Excubia's user menu on the registry `nav-user` item (app-ui): profile settings, language
- * (saved on the server, then applied to i18next and `<html lang>`), appearance, accessibility
- * and logout. The list preferences (#277) are in Settings → Profile (#433). The registry components are generic; this wires them to Excubia's routes, hooks
- * and shared props.
+ * (saved on the server, then applied to i18next and `<html lang>`), appearance, accessibility,
+ * Report a Bug, and logout. The list preferences (#277) are in Settings → Profile (#433).
+ * The registry components are generic; this wires them to Excubia's routes, hooks and shared props.
  */
 function AppUserMenuContent({ user }: { user: User }) {
     const cleanup = useMobileNavigation();
-    const { locale, availableLocales } = usePage().props;
+    const { locale, availableLocales, projectSettings } = usePage().props;
     const { appearance, updateAppearance } = useAppearance();
     const {
         highContrastEnabled,
@@ -52,6 +55,9 @@ function AppUserMenuContent({ user }: { user: User }) {
             user={user}
             settingsHref={edit()}
             logoutHref={logout()}
+            reportBugHref={
+                projectSettings.reportBugUrl?.trim() || DEFAULT_REPORT_BUG_URL
+            }
             onNavigate={cleanup}
             // Drop the Inertia page cache so the next user never sees this one's pages.
             onLogout={() => {
@@ -76,17 +82,28 @@ function AppUserMenuContent({ user }: { user: User }) {
 
 /**
  * The sidebar user menu for the signed-in user. Excubia has no realtime connection, so the
- * avatar shows no connection dot.
+ * avatar shows no connection dot. Version and build come from the shared Inertia props.
  */
 export function AppNavUser() {
-    const { auth } = usePage().props;
+    const { auth, appVersion, appBuild } = usePage().props;
 
     if (!auth.user) {
         return null;
     }
 
     return (
-        <NavUser user={auth.user}>
+        <NavUser
+            user={auth.user}
+            version={appVersion || 'dev'}
+            build={
+                appBuild
+                    ? {
+                          id: appBuild.id,
+                          ...(appBuild.url ? { url: appBuild.url } : {}),
+                      }
+                    : undefined
+            }
+        >
             <AppUserMenuContent user={auth.user} />
         </NavUser>
     );

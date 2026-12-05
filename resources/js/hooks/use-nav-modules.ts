@@ -34,8 +34,11 @@ export type ModuleDef = {
     accent?: boolean;
 };
 
-/** Always first in the nav, regardless of persisted module order. */
-export const PINNED_SIDEBAR_MODULE_IDS = ['assistant'] as const;
+/**
+ * Always first in the nav, regardless of persisted module order: Dashboard
+ * leads (app-ui shell), then the Assistant when the product offers it.
+ */
+export const PINNED_SIDEBAR_MODULE_IDS = ['dashboard', 'assistant'] as const;
 
 /**
  * The app's modules the current user sees, in the order the sidebar shows them: enabled in

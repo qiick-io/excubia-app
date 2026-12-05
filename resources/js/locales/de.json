@@ -102,7 +102,9 @@
         "accessibilityOnCount": "{{count}} an",
         "highContrast": "Hoher Kontrast",
         "reduceMotion": "Bewegung reduzieren",
-        "logOut": "Abmelden"
+        "logOut": "Abmelden",
+        "reportBug": "Fehler melden",
+        "buildCommit": "Build {{id}}: Commit öffnen"
     },
     "a11y": {
         "skipToContent": "Zum Inhalt springen",
@@ -2568,11 +2570,11 @@
     "errors": {
         "403": {
             "title": "Zugriff verweigert",
-            "description": "Sie haben keine Berechtigung, diese Seite zu öffnen."
+            "description": "Sie haben keine Berechtigung für diese Seite."
         },
         "404": {
             "title": "Seite nicht gefunden",
-            "description": "Diese Seite existiert nicht oder ist nicht mehr verfügbar."
+            "description": "Diese Seite wurde möglicherweise verschoben oder entfernt."
         },
         "429": {
             "title": "Limit für den Export personenbezogener Daten erreicht",
@@ -2582,16 +2584,18 @@
             "backToProfile": "Zurück zu den Profileinstellungen"
         },
         "500": {
-            "title": "Etwas ist schiefgelaufen",
-            "description": "Der Server konnte die Anfrage nicht abschließen. Versuchen Sie es gleich noch einmal."
+            "title": "Ein Fehler ist aufgetreten",
+            "description": "Der Server konnte diese Anfrage nicht abschließen."
         },
         "503": {
-            "title": "Bald wieder da",
-            "description": "Excubia wird gewartet oder ein benötigter Dienst ist nicht erreichbar. Versuchen Sie es in ein paar Minuten noch einmal."
+            "title": "Dienst nicht verfügbar",
+            "description": "Der Dienst ist bald wieder verfügbar."
         },
         "backToDashboard": "Zurück zum Dashboard",
         "signIn": "Anmelden",
-        "tryAgain": "Erneut versuchen"
+        "tryAgain": "Erneut versuchen",
+        "dashboard": "Zurück zum Dashboard",
+        "requestId": "Anfrage-ID: {{id}}"
     },
     "datePicker": {
         "timeFormat": "24-Stunden-Format: {{example}}.",
@@ -2688,7 +2692,19 @@
         }
     },
     "setupClosed": {
-        "title": "Einrichtung geschlossen",
+        "title": "Bereits eingerichtet",
         "signIn": "Anmelden"
+    },
+    "rolesPage": {
+        "name": "Name",
+        "permissions": "Berechtigungen",
+        "actions": "Aktionen",
+        "system": "System"
+    },
+    "unsavedChanges": {
+        "title": "Ungespeicherte Änderungen",
+        "description": "Möchten Sie das Formular verlassen und Ihre Änderungen verwerfen?",
+        "discard": "Änderungen verwerfen",
+        "keepEditing": "Weiter bearbeiten"
     }
 }

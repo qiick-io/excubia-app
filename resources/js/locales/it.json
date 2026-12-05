@@ -102,7 +102,9 @@
         "accessibilityOnCount": "{{count}} attive",
         "highContrast": "Alto contrasto",
         "reduceMotion": "Riduci movimento",
-        "logOut": "Esci"
+        "logOut": "Esci",
+        "reportBug": "Segnala un problema",
+        "buildCommit": "Build {{id}}: apri il commit"
     },
     "a11y": {
         "skipToContent": "Vai al contenuto",
@@ -2568,11 +2570,11 @@
     "errors": {
         "403": {
             "title": "Accesso negato",
-            "description": "Non hai il permesso di aprire questa pagina."
+            "description": "Non hai i permessi per visualizzare questa pagina."
         },
         "404": {
             "title": "Pagina non trovata",
-            "description": "Questa pagina non esiste o non è più disponibile."
+            "description": "Questa pagina potrebbe essere stata spostata o rimossa."
         },
         "429": {
             "title": "Limite di esportazione dei dati personali raggiunto",
@@ -2582,16 +2584,18 @@
             "backToProfile": "Torna alle impostazioni del profilo"
         },
         "500": {
-            "title": "Qualcosa è andato storto",
-            "description": "Il server non è riuscito a completare la richiesta. Riprova tra un momento."
+            "title": "Si è verificato un problema",
+            "description": "Il server non ha potuto completare la richiesta."
         },
         "503": {
-            "title": "Torniamo presto",
-            "description": "Excubia è in manutenzione o un servizio necessario non è disponibile. Riprova tra qualche minuto."
+            "title": "Servizio non disponibile",
+            "description": "Il servizio tornerà disponibile a breve."
         },
         "backToDashboard": "Torna alla dashboard",
         "signIn": "Accedi",
-        "tryAgain": "Riprova"
+        "tryAgain": "Riprova",
+        "dashboard": "Torna alla dashboard",
+        "requestId": "ID richiesta: {{id}}"
     },
     "datePicker": {
         "timeFormat": "Formato a 24 ore: {{example}}.",
@@ -2688,7 +2692,19 @@
         }
     },
     "setupClosed": {
-        "title": "Configurazione chiusa",
+        "title": "Configurazione già completata",
         "signIn": "Accedi"
+    },
+    "rolesPage": {
+        "name": "Nome",
+        "permissions": "Permessi",
+        "actions": "Azioni",
+        "system": "Sistema"
+    },
+    "unsavedChanges": {
+        "title": "Modifiche non salvate",
+        "description": "Vuoi lasciare il modulo e scartare le modifiche?",
+        "discard": "Scarta modifiche",
+        "keepEditing": "Continua a modificare"
     }
 }
