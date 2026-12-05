@@ -231,8 +231,9 @@ it('sends the logo URL to the projects list, the sidebar and the search', functi
         ->assertInertia(fn (Assert $page) => $page
             ->where('projects.data.0.logo_url', $logoUrl)
             ->where('projects.data.1.logo_url', null)
-            ->where('sidebarProjects.pinned.0.logo_url', $logoUrl)
-            ->where('sidebarProjects.pinned.1.logo_url', null));
+            ->loadDeferredProps(fn (Assert $deferred) => $deferred
+                ->where('sidebarProjects.pinned.0.logo_url', $logoUrl)
+                ->where('sidebarProjects.pinned.1.logo_url', null)));
 
     $projects = collect($this->actingAs($admin)->getJson(route('search', ['query' => 'billing']))->json('groups'))->firstWhere('type', 'projects');
 
