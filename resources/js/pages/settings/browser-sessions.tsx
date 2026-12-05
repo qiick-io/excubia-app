@@ -55,7 +55,7 @@ export default function BrowserSessions({
     >(null);
     const termination = useForm({});
     const isTerminatingAll = terminationTarget === 'all';
-    const title = t('settings.browserSessions.title');
+    const title = t('settingsNavigation.items.sessions');
 
     const columns: ColumnDef<BrowserSessionRow>[] = [
         {
@@ -130,7 +130,7 @@ export default function BrowserSessions({
     return (
         <AppLayout
             breadcrumbs={[
-                { title: t('settings.layout.title'), href: editProfile() },
+                { title: t('settingsNavigation.title'), href: editProfile() },
                 { title, href: sessions.index() },
             ]}
         >

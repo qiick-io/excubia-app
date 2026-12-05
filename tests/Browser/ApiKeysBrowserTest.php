@@ -10,6 +10,7 @@ use Database\Seeders\PermissionSeeder;
 require_once __DIR__.'/BrowserSeedHelpers.php';
 
 const MCP_PERMISSION_SELECT = '[data-test="api-key-create-dialog"] select';
+const API_KEY_EXPIRY_INPUT = '#api-key-create-form input[required]:not(#api-key-create-form-name)';
 
 /**
  * Settings → API keys (#315, #364), built from the app-ui api-key items: a user creates a key
@@ -48,15 +49,36 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
     // A super-admin alone can create keys (decision 2026-11-26).
     $user = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->actingAs($user);
+    $expiryDay = now()->addDays(30);
+    $expiryText = $expiryDay->format('m/d/Y').' 14:30';
+    $expiryWallTime = $expiryDay->toDateString().'T14:30';
 
     $page = visitA11y(route('api-keys.index', absolute: false), $scheme)
+        ->resize(1280, 720)
         ->assertSee('No API keys yet')
+        ->assertSee('Manage your account and settings.')
+        ->assertScript(
+            "() => Array.from(document.querySelectorAll('nav[aria-label=Settings] a'), (link) => link.textContent.trim())",
+            ['Profile', 'Security', 'Sessions', 'API keys', 'General', 'Localization', 'Authentication & Security', 'Appearance', 'Sidebar', 'Performance', 'Integrations', 'Roles', 'Permissions', 'Jobs', 'System', 'General', 'Report a Bug'],
+        )
+        ->assertSeeIn('nav[aria-label=Settings] a[aria-current=page]', 'API keys')
+        ->assertScript(<<<'JS'
+            () => {
+                const supportLink = document.querySelector('nav[aria-label=Settings] a[target="_blank"]');
+                supportLink.focus();
+                const navigationPane = supportLink.closest('aside');
+
+                return navigationPane.scrollTop > 0
+                    && supportLink.getBoundingClientRect().bottom <= navigationPane.getBoundingClientRect().bottom;
+            }
+            JS, true)
         ->click('[data-test="api-key-create-open"]')
         ->fill('#api-key-create-form-name', 'Claude Code')
         ->assertSee('Write includes Read')
         ->assertValue(MCP_PERMISSION_SELECT, 'read')
         ->keys(MCP_PERMISSION_SELECT, 'w')
         ->assertValue(MCP_PERMISSION_SELECT, 'write')
+        ->fill(API_KEY_EXPIRY_INPUT, $expiryText)
         ->fill('#api-key-create-form-ip_allowlist', '203.0.113.4, 10.0.0.0/8')
         ->fill('#api-key-create-form-rate_limit_per_minute', '120')
         ->click('[data-test="api-key-create-submit"]')
@@ -72,6 +94,7 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
     expect($secret)->toStartWith($apiKey->key_prefix)
         ->and($secret)->toMatch(EXCUBIA_TOKEN_PATTERN)
         ->and($apiKey->scopes)->toBe(['mcp:write'])
+        ->and($apiKey->expires_at?->toIso8601ZuluString())->toBe($page->script("() => new Date('{$expiryWallTime}').toISOString().replace('.000Z', 'Z')"))
         ->and($apiKey->ip_allowlist)->toBe(['203.0.113.4', '10.0.0.0/8'])
         ->and($apiKey->rate_limit_per_minute)->toBe(120);
 
@@ -86,7 +109,23 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
         ->assertScript("() => document.activeElement?.textContent?.includes('Create API key')", true)
         ->assertScript(historyStateHidesSecret($secret), true);
 
-    $page->click('[data-test="api-key-rotate"]')
+    $page->resize(390, 844)
+        ->assertScript(<<<'JS'
+            () => {
+                const table = document.querySelector('[data-test=settings-content] [data-slot=table-panel-scroll]');
+                const name = table.querySelector('tbody [data-pinned=left]');
+                const actions = table.querySelector('tbody [data-pinned=right]');
+                table.scrollLeft = table.scrollWidth;
+                const bounds = table.getBoundingClientRect();
+
+                return table.scrollLeft > 0
+                    && Math.abs(name.getBoundingClientRect().left - bounds.left) < 2
+                    && Math.abs(actions.getBoundingClientRect().right - bounds.right) < 2
+                    && document.documentElement.scrollWidth === innerWidth;
+            }
+            JS, true)
+        ->resize(1280, 720)
+        ->click('[data-test="api-key-rotate"]')
         ->waitForText('Copy the new secret for “Claude Code”')
         ->assertSee('The previous secret keeps working until')
         ->assertNoJavaScriptErrors();
@@ -117,6 +156,37 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
         ->assertMissing('[data-test="api-key-secret-dialog"]')
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
+
+it('defaults the localized expiry to 90 days and requires it within the maximum', function () {
+    $user = assignTestRole(User::factory()->create(['locale' => 'de']), RoleEnum::SuperAdmin->value);
+    $this->actingAs($user);
+
+    $page = visit(route('api-keys.index', absolute: false))
+        ->click('[data-test="api-key-create-open"]')
+        ->fill('#api-key-create-form-name', 'Required expiry');
+
+    $defaultExpiry = $page->value(API_KEY_EXPIRY_INPUT);
+
+    $page
+        ->click('[aria-label="Datum für Läuft ab auswählen"]')
+        ->press('Leeren')
+        ->assertValue(API_KEY_EXPIRY_INPUT, '')
+        ->click('[data-test="api-key-create-submit"]')
+        ->assertSee('Gib einen Wert ein.')
+        ->fill(API_KEY_EXPIRY_INPUT, '31.12.2099 02:00')
+        ->click('[data-test="api-key-create-submit"]')
+        ->assertScript("() => document.querySelector('".API_KEY_EXPIRY_INPUT."').validity.customError");
+
+    expect(ApiKey::query()->count())->toBe(0);
+
+    $page->fill(API_KEY_EXPIRY_INPUT, $defaultExpiry)
+        ->click('[data-test="api-key-create-submit"]')
+        ->assertPresent('[data-test="api-key-secret-dialog"]');
+
+    $expiresAt = ApiKey::query()->sole()->expires_at;
+    expect($expiresAt)->not->toBeNull();
+    expect(abs($expiresAt->getTimestamp() - now()->addDays(90)->getTimestamp()))->toBeLessThan(120);
+});
 
 it('explains why an account without can-use-ai cannot create a key', function (string $scheme) {
     $user = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);

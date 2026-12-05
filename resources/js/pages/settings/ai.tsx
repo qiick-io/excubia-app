@@ -76,9 +76,9 @@ export default function AiSettingsPage({
     }, [recentlySuccessful]);
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: t('settings.layout.title'), href: editProfile() },
+        { title: t('settingsNavigation.title'), href: editProfile() },
         {
-            title: t('settings.ai.breadcrumb'),
+            title: t('settingsNavigation.items.ai-general'),
             href: aiSettings.edit.url(),
         },
     ];
@@ -110,8 +110,12 @@ export default function AiSettingsPage({
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t('settings.ai.head')} />
+            <Head title={t('settingsNavigation.items.ai-general')} />
             <SettingsLayout>
+                <Heading
+                    variant="small"
+                    title={t('settingsNavigation.items.ai-general')}
+                />
                 {canManageTools ? (
                     <form
                         className="space-y-6"

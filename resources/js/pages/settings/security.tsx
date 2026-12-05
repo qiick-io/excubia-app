@@ -43,16 +43,16 @@ export default function Security({
     const currentPasswordInput = useRef<HTMLInputElement>(null);
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: t('settings.layout.title'), href: editProfile() },
+        { title: t('settingsNavigation.title'), href: editProfile() },
         {
-            title: t('settings.layout.security'),
+            title: t('settingsNavigation.items.security'),
             href: edit(),
         },
     ];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t('settings.security.head')} />
+            <Head title={t('settingsNavigation.items.security')} />
             {sessionTerminationOfferKey !== null && (
                 <BrowserSessionTerminationOffer
                     key={sessionTerminationOfferKey}
@@ -60,6 +60,10 @@ export default function Security({
             )}
 
             <SettingsLayout>
+                <Heading
+                    variant="small"
+                    title={t('settingsNavigation.items.security')}
+                />
                 <div className="space-y-12">
                     <div className="space-y-6">
                         <Heading

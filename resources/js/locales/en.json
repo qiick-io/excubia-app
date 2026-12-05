@@ -125,7 +125,8 @@
         "unreadCount": "{{count}} unread",
         "scrollableContent": "Scrollable content",
         "scrollableTable": "Scrollable table",
-        "openTableRow": "Press Enter or Space to open this row."
+        "openTableRow": "Press Enter or Space to open this row.",
+        "pageActions": "Page actions"
     },
     "auth": {
         "login": {
@@ -221,32 +222,10 @@
     },
     "settings": {
         "layout": {
-            "title": "Settings",
-            "description": "Manage your account and how this Excubia works",
-            "navAria": "Settings",
-            "sectionAccount": "Account",
-            "sectionProject": "Project",
-            "sectionAccess": "Access",
-            "profile": "Profile",
-            "security": "Security",
-            "appearance": "Appearance",
-            "performance": "Performance",
-            "roles": "Roles",
-            "permissions": "Permissions",
-            "jobs": "Jobs",
-            "system": "System",
-            "reportBug": "Report a Bug",
-            "general": "General",
-            "localization": "Localization",
-            "authSecurity": "Authentication & Security",
-            "sidebar": "Sidebar",
-            "sectionAi": "AI",
-            "integrations": "Integrations",
-            "apiKeys": "API keys"
+            "description": "Manage your account and settings."
         },
         "profile": {
-            "head": "Profile settings",
-            "title": "Profile information",
+            "personalTheme": "Personal theme",
             "description": "Update your profile details, language and timezone",
             "unverified": "Your email address is unverified.",
             "resend": "Click here to resend the verification email.",
@@ -262,7 +241,6 @@
             "timezone": "Timezone"
         },
         "browserSessions": {
-            "title": "Browser sessions",
             "description": "See where your account is signed in and end any browser session.",
             "browser": "Browser",
             "unknownDevice": "Unknown browser",
@@ -283,7 +261,6 @@
             "otherDescription": "This browser will need to sign in again."
         },
         "security": {
-            "head": "Security settings",
             "passwordTitle": "Update password",
             "passwordDescription": "Ensure your account is using a long, random password to stay secure",
             "currentPassword": "Current password",
@@ -305,17 +282,13 @@
             "passkeysNeedHttps": "Passkeys need HTTPS."
         },
         "project": {
-            "head": "Project settings",
-            "generalTitle": "General",
             "generalDescription": "Project identity and support links",
             "name": "Project name",
             "defaultLanguage": "Default language",
-            "sidebarTitle": "Sidebar modules",
             "sidebarDescription": "Reorder modules and choose which appear in the sidebar. Locked items always stay enabled.",
             "moveModuleUp": "Move {{module}} up",
             "moveModuleDown": "Move {{module}} down",
             "moduleMoved": "{{module}} moved to position {{position}} of {{total}}.",
-            "securityTitle": "Security",
             "securityDescription": "Password strength, login limits, and two-factor policy",
             "passwordPolicy": "Password security",
             "passwordPolicies": {
@@ -375,12 +348,7 @@
                 "settings": "Settings"
             },
             "localization": {
-                "head": "Localization settings",
-                "title": "Admin language",
                 "description": "Default language for the admin UI"
-            },
-            "securityNav": {
-                "head": "Authentication & security"
             },
             "checksTitle": "Checks",
             "checksDescription": "Stale projects and feature flags",
@@ -402,7 +370,6 @@
             "exceptionsRetentionDaysHint": "Exception groups not seen for this many days are deleted."
         },
         "appearance": {
-            "head": "Appearance settings",
             "title": "Appearance settings",
             "description": "Update project branding and the default theme",
             "brandingTitle": "Branding",
@@ -423,9 +390,6 @@
             "light": "Light",
             "dark": "Dark",
             "system": "System",
-            "sidebar": {
-                "head": "Sidebar settings"
-            },
             "themePresetTitle": "Theme preset",
             "themePresetDescription": "Pick a built-in palette for the admin. A custom brand colour still overrides primary.",
             "themePresetGenziana": "Genziana",
@@ -441,7 +405,6 @@
             "presetPreviewDark": "Dark"
         },
         "performance": {
-            "head": "Performance settings",
             "statusTitle": "Runtime status",
             "statusDescription": "Read-only view of the runtime configuration",
             "cacheStore": "CACHE_STORE",
@@ -467,8 +430,6 @@
             "flushing": "Flushing…"
         },
         "ai": {
-            "breadcrumb": "AI settings",
-            "head": "AI settings",
             "title": "Assistant tools",
             "description": "The tools the assistant and the MCP server may use. Read tools never change anything; write tools change data with your permissions, after your approval in the assistant, and over MCP only for API keys with mcp:write.",
             "statusLabel": "Assistant",
@@ -494,7 +455,6 @@
             "mcpWritesOff": "Off over MCP (EXCUBIA_MCP_WRITE_ENABLED=false)"
         },
         "integrations": {
-            "head": "Integrations",
             "webhookTitle": "Outbound webhooks",
             "webhookDescription": "Send signed alerts to your endpoint when a project changes",
             "webhookUrl": "Webhook URL",
@@ -695,8 +655,7 @@
                 "searchPlaceholder": "Search keys…"
             },
             "create": "Create API key",
-            "createTitle": "Create API key",
-            "createDescription": "Name the key after the client that uses it, pick what it may do and, optionally, when it expires.",
+            "createDescription": "Name the key after the client that uses it, pick what it may do, and choose an expiry within {{maximum}} days.",
             "noGrantableScopes": "Creating an MCP API key requires the Can use AI permission. Contact an administrator if you need access.",
             "empty": {
                 "title": "No API keys yet",
@@ -2520,16 +2479,19 @@
         "form": {
             "requiredHint": "Fields marked with * are required.",
             "name": "Name",
+            "nameRequired": "Enter a name.",
             "nameDescription": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
             "restrictions": "Restrictions",
-            "restrictionsDescription": "Optional. Leave a field empty for no limit.",
+            "restrictionsDescription": "Optional limits on how the key can be used.",
             "expiresAt": "Expires",
-            "expiresAtDescription": "The key stops working at this time (browser timezone). You are notified before it does.",
+            "expiresAtDescription": "The key stops working at this time. You are notified before it does.",
             "ipAllowlist": "Allowed IP addresses",
             "ipAllowlistDescription": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
             "ipAllowlistPlaceholder": "203.0.113.4, 10.0.0.0/8",
             "rateLimit": "Requests per minute",
-            "rateLimitDescription": "Requests above this limit are refused with 429 until the minute is over."
+            "rateLimitDescription": "Requests above this limit are refused with 429 until the minute is over.",
+            "role": "Role",
+            "selectRole": "Choose a role"
         },
         "scopes": {
             "legend": "Permissions",
@@ -2616,6 +2578,8 @@
         "tryAgain": "Try again"
     },
     "datePicker": {
+        "timeFormat": "24-hour format: {{example}}.",
+        "timeFormatError": "Enter a time in this format: {{example}}.",
         "boundsError": "The available dates are configured incorrectly.",
         "chooseDate": "Choose date for {{label}}",
         "clear": "Clear",
@@ -2674,5 +2638,33 @@
         "sheetDescription": "Pick a field, then its values. Changes apply right away.",
         "timeRange": "Time range",
         "to": "To"
+    },
+    "settingsNavigation": {
+        "title": "Settings",
+        "groups": {
+            "account": "Account",
+            "instance": "Instance",
+            "access": "Access",
+            "ai": "AI"
+        },
+        "items": {
+            "profile": "Profile",
+            "security": "Security",
+            "api-keys": "API keys",
+            "general": "General",
+            "localization": "Localization",
+            "authentication-security": "Authentication & Security",
+            "appearance": "Appearance",
+            "sidebar": "Sidebar",
+            "performance": "Performance",
+            "integrations": "Integrations",
+            "roles": "Roles",
+            "permissions": "Permissions",
+            "jobs": "Jobs",
+            "system": "System",
+            "ai-general": "General",
+            "report-a-bug": "Report a Bug",
+            "sessions": "Sessions"
+        }
     }
 }

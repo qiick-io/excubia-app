@@ -134,9 +134,9 @@ export default function ProjectIntegrationsSettings({
     );
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: t('settings.layout.title'), href: editProfile() },
+        { title: t('settingsNavigation.title'), href: editProfile() },
         {
-            title: t('settings.layout.integrations'),
+            title: t('settingsNavigation.items.integrations'),
             href: integrationsRoutes.edit.url(),
         },
     ];
@@ -160,9 +160,13 @@ export default function ProjectIntegrationsSettings({
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t('settings.integrations.head')} />
+            <Head title={t('settingsNavigation.items.integrations')} />
 
             <SettingsLayout>
+                <Heading
+                    variant="small"
+                    title={t('settingsNavigation.items.integrations')}
+                />
                 <Form
                     {...ProjectIntegrationsSettingsController.update.form()}
                     options={{ preserveScroll: true }}

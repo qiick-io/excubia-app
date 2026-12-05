@@ -24,7 +24,12 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import {
+    NativeSelect,
+    NativeSelectOption,
+} from '@/components/ui/native-select';
 import { Separator } from '@/components/ui/separator';
+import { useAppearance } from '@/hooks/use-appearance';
 import { STRING_LIMITS } from '@/lib/string-limits';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
@@ -42,6 +47,41 @@ type AlertSubscription = {
     projects: AlertFilterProject[];
     projectGroups: AlertFilterProjectGroup[];
 };
+
+/** Applies the device's personal theme without requiring a profile form submission. */
+function PersonalThemeField() {
+    const { t } = useTranslation();
+    const { appearance, updateAppearance } = useAppearance();
+
+    return (
+        <Field>
+            <FieldLabel htmlFor="personal-theme">
+                {t('settings.profile.personalTheme')}
+            </FieldLabel>
+            <NativeSelect
+                id="personal-theme"
+                value={appearance}
+                onChange={(event) => {
+                    const mode = event.target.value;
+
+                    if (
+                        mode === 'light' ||
+                        mode === 'dark' ||
+                        mode === 'system'
+                    ) {
+                        updateAppearance(mode);
+                    }
+                }}
+            >
+                {(['light', 'dark', 'system'] as const).map((mode) => (
+                    <NativeSelectOption key={mode} value={mode}>
+                        {t(`settings.appearance.${mode}`)}
+                    </NativeSelectOption>
+                ))}
+            </NativeSelect>
+        </Field>
+    );
+}
 
 /**
  * User profile settings page, with the user's alert emails (#22) when they can see projects.
@@ -62,9 +102,9 @@ export default function Profile({
     const user = auth.user;
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: t('settings.layout.title'), href: edit() },
+        { title: t('settingsNavigation.title'), href: edit() },
         {
-            title: t('settings.layout.profile'),
+            title: t('settingsNavigation.items.profile'),
             href: edit(),
         },
     ];
@@ -75,14 +115,14 @@ export default function Profile({
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t('settings.profile.head')} />
+            <Head title={t('settingsNavigation.items.profile')} />
 
             <SettingsLayout>
                 <div className="space-y-12">
                     <div className="space-y-6">
                         <Heading
                             variant="small"
-                            title={t('settings.profile.title')}
+                            title={t('settingsNavigation.items.profile')}
                             description={t('settings.profile.description')}
                         />
 
@@ -317,6 +357,7 @@ export default function Profile({
                                 </>
                             )}
                         </Form>
+                        <PersonalThemeField />
                     </div>
 
                     {alertSubscription !== null ? (

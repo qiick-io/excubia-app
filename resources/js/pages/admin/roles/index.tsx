@@ -41,11 +41,11 @@ export default function AdminRolesIndex({
     const breadcrumbs: BreadcrumbItem[] = useMemo(
         () => [
             {
-                title: t('settings.layout.title'),
+                title: t('settingsNavigation.title'),
                 href: editProfile(),
             },
             {
-                title: t('settings.layout.roles'),
+                title: t('settingsNavigation.items.roles'),
                 href: rolesRoutes.index.url(),
             },
         ],
@@ -130,7 +130,7 @@ export default function AdminRolesIndex({
                 ) : undefined
             }
         >
-            <Head title={t('settings.layout.roles')} />
+            <Head title={t('settingsNavigation.items.roles')} />
 
             <SettingsLayout wide>
                 <PageLayout className="p-0">

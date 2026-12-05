@@ -53,9 +53,9 @@ export default function PerformanceSettingsPage({
     const [flushing, setFlushing] = useState<string | null>(null);
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: t('settings.layout.title'), href: editProfile() },
+        { title: t('settingsNavigation.title'), href: editProfile() },
         {
-            title: t('settings.layout.performance'),
+            title: t('settingsNavigation.items.performance'),
             href: editPerformance(),
         },
     ];
@@ -86,9 +86,13 @@ export default function PerformanceSettingsPage({
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t('settings.performance.head')} />
+            <Head title={t('settingsNavigation.items.performance')} />
 
             <SettingsLayout>
+                <Heading
+                    variant="small"
+                    title={t('settingsNavigation.items.performance')}
+                />
                 <div className="space-y-12">
                     <div className="space-y-6">
                         <Heading

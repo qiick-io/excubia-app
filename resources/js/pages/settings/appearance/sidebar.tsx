@@ -169,9 +169,9 @@ export default function AppearanceSidebarSettingsPage({ project }: Props) {
     });
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: t('settings.layout.title'), href: editProfile() },
+        { title: t('settingsNavigation.title'), href: editProfile() },
         {
-            title: t('settings.layout.sidebar'),
+            title: t('settingsNavigation.items.sidebar'),
             href: editSidebar(),
         },
     ];
@@ -279,7 +279,7 @@ export default function AppearanceSidebarSettingsPage({ project }: Props) {
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t('settings.appearance.sidebar.head')} />
+            <Head title={t('settingsNavigation.items.sidebar')} />
 
             <SettingsLayout>
                 <Form
@@ -299,7 +299,9 @@ export default function AppearanceSidebarSettingsPage({ project }: Props) {
                             <div className="space-y-6">
                                 <Heading
                                     variant="small"
-                                    title={t('settings.project.sidebarTitle')}
+                                    title={t(
+                                        'settingsNavigation.items.sidebar',
+                                    )}
                                     description={t(
                                         'settings.project.sidebarDescription',
                                     )}

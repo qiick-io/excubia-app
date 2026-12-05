@@ -125,7 +125,8 @@
         "unreadCount": "{{count}} ungelesen",
         "scrollableContent": "Scrollbarer Inhalt",
         "scrollableTable": "Scrollbare Tabelle",
-        "openTableRow": "Drücken Sie die Eingabe- oder Leertaste, um diese Zeile zu öffnen."
+        "openTableRow": "Drücken Sie die Eingabe- oder Leertaste, um diese Zeile zu öffnen.",
+        "pageActions": "Seitenaktionen"
     },
     "auth": {
         "login": {
@@ -221,32 +222,10 @@
     },
     "settings": {
         "layout": {
-            "title": "Einstellungen",
-            "description": "Verwalten Sie Ihr Konto und wie dieses Excubia arbeitet",
-            "navAria": "Einstellungen",
-            "sectionAccount": "Konto",
-            "sectionProject": "Projekt",
-            "sectionAccess": "Zugriff",
-            "profile": "Profil",
-            "security": "Sicherheit",
-            "appearance": "Darstellung",
-            "roles": "Rollen",
-            "permissions": "Berechtigungen",
-            "jobs": "Jobs",
-            "system": "System",
-            "reportBug": "Bug melden",
-            "performance": "Leistung",
-            "general": "Allgemein",
-            "localization": "Lokalisierung",
-            "authSecurity": "Authentifizierung & Sicherheit",
-            "sidebar": "Seitenleiste",
-            "sectionAi": "KI",
-            "integrations": "Integrationen",
-            "apiKeys": "API-Schlüssel"
+            "description": "Verwalten Sie Ihr Konto und Ihre Einstellungen."
         },
         "profile": {
-            "head": "Profileinstellungen",
-            "title": "Profilinformationen",
+            "personalTheme": "Persönliches Design",
             "description": "Aktualisieren Sie Profildetails, Sprache und Zeitzone",
             "unverified": "Ihre E-Mail-Adresse ist nicht bestätigt.",
             "resend": "Hier klicken, um die Bestätigungs-E-Mail erneut zu senden.",
@@ -262,7 +241,6 @@
             "timezone": "Zeitzone"
         },
         "browserSessions": {
-            "title": "Browser-Sitzungen",
             "description": "Sieh nach, wo dein Konto angemeldet ist, und beende bei Bedarf Browser-Sitzungen.",
             "browser": "Browser",
             "unknownDevice": "Unbekannter Browser",
@@ -283,7 +261,6 @@
             "otherDescription": "Dieser Browser muss sich erneut anmelden."
         },
         "security": {
-            "head": "Sicherheitseinstellungen",
             "passwordTitle": "Passwort aktualisieren",
             "passwordDescription": "Verwenden Sie ein langes, zufälliges Passwort, um Ihr Konto zu schützen",
             "currentPassword": "Aktuelles Passwort",
@@ -305,17 +282,13 @@
             "passkeysNeedHttps": "Passkeys benötigen HTTPS."
         },
         "project": {
-            "head": "Projekteinstellungen",
-            "generalTitle": "Allgemein",
             "generalDescription": "Projektidentität und Support-Links",
             "name": "Projektname",
             "defaultLanguage": "Standardsprache",
-            "sidebarTitle": "Sidebar-Module",
             "sidebarDescription": "Module neu anordnen und auswählen. Gesperrte Einträge bleiben immer aktiv.",
             "moveModuleUp": "{{module}} nach oben verschieben",
             "moveModuleDown": "{{module}} nach unten verschieben",
             "moduleMoved": "{{module}} wurde auf Position {{position}} von {{total}} verschoben.",
-            "securityTitle": "Sicherheit",
             "securityDescription": "Passwortstärke, Login-Limits und Zwei-Faktor-Richtlinie",
             "passwordPolicy": "Passwortsicherheit",
             "passwordPolicies": {
@@ -375,12 +348,7 @@
                 "settings": "Einstellungen"
             },
             "localization": {
-                "head": "Lokalisierungseinstellungen",
-                "title": "Admin-Sprache",
                 "description": "Standardsprache der Admin-Oberfläche"
-            },
-            "securityNav": {
-                "head": "Authentifizierung & Sicherheit"
             },
             "checksTitle": "Prüfungen",
             "checksDescription": "Veraltete Projekte und Feature-Flags",
@@ -402,7 +370,6 @@
             "exceptionsRetentionDaysHint": "Exception-Gruppen, die so viele Tage nicht gesehen wurden, werden gelöscht."
         },
         "appearance": {
-            "head": "Darstellungseinstellungen",
             "title": "Darstellungseinstellungen",
             "description": "Projekt-Branding und Standard-Theme aktualisieren",
             "brandingTitle": "Branding",
@@ -423,9 +390,6 @@
             "light": "Hell",
             "dark": "Dunkel",
             "system": "System",
-            "sidebar": {
-                "head": "Seitenleisten-Einstellungen"
-            },
             "themePresetTitle": "Theme-Preset",
             "themePresetDescription": "Wähle eine integrierte Palette für das Admin. Eine eigene Markenfarbe überschreibt weiterhin Primary.",
             "themePresetGenziana": "Genziana",
@@ -454,7 +418,6 @@
             "flushSpatiePermissionsTitle": "Spatie Permissions",
             "flushTitle": "Caches leeren",
             "flushing": "Wird geleert…",
-            "head": "Leistung",
             "linkJobs": "Jobs öffnen",
             "no": "Nein",
             "observabilityDescription": "Links zum Job-Monitoring und zu Dashboards für den Anwendungszustand",
@@ -467,8 +430,6 @@
             "yes": "Ja"
         },
         "ai": {
-            "breadcrumb": "KI-Einstellungen",
-            "head": "KI-Einstellungen",
             "title": "Werkzeuge des Assistenten",
             "description": "Die Tools, die der Assistent und der MCP-Server nutzen dürfen. Lese-Tools ändern nichts; Schreib-Tools ändern Daten mit deinen Berechtigungen, im Assistenten nach deiner Freigabe und über MCP nur für API-Schlüssel mit mcp:write.",
             "statusLabel": "Assistent",
@@ -494,7 +455,6 @@
             "mcpWritesOff": "Über MCP aus (EXCUBIA_MCP_WRITE_ENABLED=false)"
         },
         "integrations": {
-            "head": "Integrationen",
             "webhookTitle": "Ausgehende Webhooks",
             "webhookDescription": "Signierte Warnungen an deinen Endpunkt senden, wenn sich ein Projekt ändert",
             "webhookUrl": "Webhook-URL",
@@ -695,8 +655,7 @@
                 "searchPlaceholder": "Schlüssel suchen…"
             },
             "create": "API-Schlüssel erstellen",
-            "createTitle": "API-Schlüssel erstellen",
-            "createDescription": "Benennen Sie den Schlüssel nach dem Client, der ihn nutzt, wählen Sie, was er darf, und optional, wann er abläuft.",
+            "createDescription": "Benennen Sie den Schlüssel nach dem Client, der ihn nutzt, wählen Sie seine Berechtigungen und legen Sie einen Ablauf innerhalb von {{maximum}} Tagen fest.",
             "noGrantableScopes": "Zum Erstellen eines API-Schlüssels für MCP benötigen Sie die Berechtigung zur KI-Nutzung. Wenden Sie sich bei Bedarf an einen Administrator.",
             "empty": {
                 "title": "Noch keine API-Schlüssel",
@@ -2520,16 +2479,19 @@
         "form": {
             "requiredHint": "Mit * markierte Felder sind Pflichtfelder.",
             "name": "Name",
+            "nameRequired": "Gib einen Namen ein.",
             "nameDescription": "Geben Sie an, was den Schlüssel verwendet, damit er sich beim Rotieren oder Widerrufen finden lässt.",
             "restrictions": "Einschränkungen",
-            "restrictionsDescription": "Optional. Lassen Sie ein Feld leer, um nichts zu begrenzen.",
+            "restrictionsDescription": "Optionale Einschränkungen für die Nutzung des Schlüssels.",
             "expiresAt": "Läuft ab",
-            "expiresAtDescription": "Der Schlüssel funktioniert ab diesem Zeitpunkt nicht mehr (Browser-Zeitzone). Sie werden vorher benachrichtigt.",
+            "expiresAtDescription": "Der Schlüssel funktioniert ab diesem Zeitpunkt nicht mehr. Sie werden vorher benachrichtigt.",
             "ipAllowlist": "Erlaubte IP-Adressen",
             "ipAllowlistDescription": "Adressen oder CIDR-Bereiche, durch Kommas getrennt. Anfragen von anderen Adressen werden abgelehnt.",
             "ipAllowlistPlaceholder": "203.0.113.4, 10.0.0.0/8",
             "rateLimit": "Anfragen pro Minute",
-            "rateLimitDescription": "Anfragen über diesem Limit werden bis zum Ende der Minute mit 429 abgelehnt."
+            "rateLimitDescription": "Anfragen über diesem Limit werden bis zum Ende der Minute mit 429 abgelehnt.",
+            "role": "Rolle",
+            "selectRole": "Rolle auswählen"
         },
         "scopes": {
             "legend": "Berechtigungen",
@@ -2616,6 +2578,8 @@
         "tryAgain": "Erneut versuchen"
     },
     "datePicker": {
+        "timeFormat": "24-Stunden-Format: {{example}}.",
+        "timeFormatError": "Gib eine Uhrzeit in diesem Format ein: {{example}}.",
         "boundsError": "Der verfügbare Datumsbereich ist falsch konfiguriert.",
         "chooseDate": "Datum für {{label}} auswählen",
         "clear": "Leeren",
@@ -2674,5 +2638,33 @@
         "sheetDescription": "Wählen Sie ein Feld und dann seine Werte. Änderungen gelten sofort.",
         "timeRange": "Zeitraum",
         "to": "Bis"
+    },
+    "settingsNavigation": {
+        "title": "Einstellungen",
+        "groups": {
+            "account": "Konto",
+            "instance": "Instanz",
+            "access": "Zugriff",
+            "ai": "KI"
+        },
+        "items": {
+            "profile": "Profil",
+            "security": "Sicherheit",
+            "api-keys": "API-Schlüssel",
+            "general": "Allgemein",
+            "localization": "Lokalisierung",
+            "authentication-security": "Authentifizierung & Sicherheit",
+            "appearance": "Darstellung",
+            "sidebar": "Seitenleiste",
+            "performance": "Leistung",
+            "integrations": "Integrationen",
+            "roles": "Rollen",
+            "permissions": "Berechtigungen",
+            "jobs": "Jobs",
+            "system": "System",
+            "ai-general": "Allgemein",
+            "report-a-bug": "Bug melden",
+            "sessions": "Sitzungen"
+        }
     }
 }

@@ -16,7 +16,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * Settings → API keys: a new personal key (#315, #351) with a name, at least one scope and an
- * optional expiry, IP allowlist and per-key rate limit. Session (`web`) only; scopes are enum
+ * required expiry, with optional IP allowlist and per-key rate limit. Session (`web`) only; scopes are enum
  * values the creator may grant (`scopesCreatorMayGrant`), normalised so write implies read.
  *
  * Expiry is the exact instant the client sent (ISO 8601 with offset), stored as UTC; there is
@@ -42,12 +42,13 @@ class StoreApiKeyRequest extends FormRequest
                 ApiKeyScopeEnum::scopesCreatorMayGrant($creator),
             )
             : [];
+        $latestExpiry = now()->addDays(config()->integer('api-keys.max_lifetime_days'));
 
         return [
             'name' => ['required', 'string', 'max:255'],
             'scopes' => ['required', 'array', 'min:1'],
             'scopes.*' => ['string', 'distinct', Rule::in($allowed)],
-            'expires_at' => ['nullable', 'date', 'after:now'],
+            'expires_at' => ['required', Rule::date()->after('now')->beforeOrEqual($latestExpiry->toIso8601String())],
             'ip_allowlist' => ['nullable', 'array'],
             'ip_allowlist.*' => ['string', 'max:64', new IpAllowlistEntryRule],
             'rate_limit_per_minute' => ['nullable', 'integer', 'min:1', 'max:10000'],
@@ -56,7 +57,6 @@ class StoreApiKeyRequest extends FormRequest
 
     public function apiKeyData(): ApiKeyData
     {
-        $expiresAt = $this->input('expires_at');
         $ipAllowlist = $this->input('ip_allowlist');
 
         return new ApiKeyData(
@@ -65,9 +65,7 @@ class StoreApiKeyRequest extends FormRequest
                 fn (mixed $scope): ApiKeyScopeEnum => ApiKeyScopeEnum::from((string) $scope),
                 (array) $this->input('scopes', []),
             ))),
-            expiresAt: is_string($expiresAt) && $expiresAt !== ''
-                ? CarbonImmutable::parse($expiresAt)->utc()
-                : null,
+            expiresAt: CarbonImmutable::parse($this->string('expires_at')->toString())->utc(),
             ipAllowlist: is_array($ipAllowlist) ? array_values(array_filter(array_map('strval', $ipAllowlist))) : null,
             rateLimitPerMinute: $this->filled('rate_limit_per_minute') ? $this->integer('rate_limit_per_minute') : null,
         );

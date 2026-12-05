@@ -1,0 +1,47 @@
+{
+    "groups": [
+        {
+            "id": "account",
+            "label": "Account",
+            "items": [
+                { "id": "profile", "label": "Profile" },
+                { "id": "security", "label": "Security" },
+                { "id": "sessions", "label": "Sessions" },
+                { "id": "api-keys", "label": "API keys" }
+            ]
+        },
+        {
+            "id": "instance",
+            "label": "Instance",
+            "items": [
+                { "id": "general", "label": "General" },
+                { "id": "localization", "label": "Localization" },
+                {
+                    "id": "authentication-security",
+                    "label": "Authentication & Security"
+                },
+                { "id": "appearance", "label": "Appearance" },
+                { "id": "sidebar", "label": "Sidebar" },
+                { "id": "performance", "label": "Performance" },
+                { "id": "integrations", "label": "Integrations" }
+            ]
+        },
+        {
+            "id": "access",
+            "label": "Access",
+            "items": [
+                { "id": "roles", "label": "Roles" },
+                { "id": "permissions", "label": "Permissions" },
+                { "id": "jobs", "label": "Jobs" },
+                { "id": "system", "label": "System" }
+            ]
+        },
+        {
+            "id": "ai",
+            "label": "AI",
+            "items": [{ "id": "ai-general", "label": "General" }]
+        }
+    ],
+    "footer": { "id": "report-a-bug", "label": "Report a Bug" },
+    "apiKeyLocation": "account"
+}

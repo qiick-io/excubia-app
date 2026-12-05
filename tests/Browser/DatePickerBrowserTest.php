@@ -39,6 +39,28 @@ it('adds a one-off maintenance window typed in the date picker', function () {
         ->and($window->ends_at?->toIso8601ZuluString())->toBe('2099-12-31T02:00:00Z');
 });
 
+it('creates a weekly maintenance window with a validated time of day', function () {
+    $this->actingAs(assignTestRole(User::factory()->create(['locale' => 'en']), RoleEnum::SuperAdmin->value));
+    $project = seededA11yProject();
+
+    visit(route('projects.view', [$project->slug, 'alerts'], false))
+        ->click('Add window')
+        ->fill('#window_name', 'Weekly maintenance')
+        ->click('Weekly')
+        ->click('label[for=window_weekday_1]')
+        ->fill('#window_start_time', '25:00')
+        ->click('[role="dialog"] button[type="submit"]')
+        ->assertSee('Enter a time in this format: 14:30.')
+        ->fill('#window_start_time', '09:30')
+        ->click('[role="dialog"] button[type="submit"]')
+        ->waitForText('Maintenance window added.')
+        ->assertNoJavaScriptErrors();
+
+    $window = MaintenanceWindow::query()->where('name', 'Weekly maintenance')->sole();
+    expect($window->weekdays)->toBe([1])
+        ->and(substr((string) $window->start_time, 0, 5))->toBe('09:30');
+});
+
 it('filters the activity log by date and clears the filter again', function () {
     $this->actingAs(assignTestRole(User::factory()->create(['locale' => 'en']), RoleEnum::SuperAdmin->value));
 

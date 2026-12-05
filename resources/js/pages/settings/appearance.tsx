@@ -113,18 +113,23 @@ export default function Appearance({
     }, [selectedPreset, projectColor, projectColorDark, projectAppearance]);
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: t('settings.layout.title'), href: editProfile() },
+        { title: t('settingsNavigation.title'), href: editProfile() },
         {
-            title: t('settings.layout.appearance'),
+            title: t('settingsNavigation.items.appearance'),
             href: editAppearance(),
         },
     ];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t('settings.appearance.head')} />
+            <Head title={t('settingsNavigation.items.appearance')} />
 
             <SettingsLayout>
+                <Heading
+                    variant="small"
+                    title={t('settingsNavigation.items.appearance')}
+                    description={t('settings.appearance.description')}
+                />
                 <Form
                     {...AppearanceSettingsController.update.form()}
                     options={{ preserveScroll: true }}

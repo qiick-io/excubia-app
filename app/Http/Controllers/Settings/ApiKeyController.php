@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Settings;
 use App\Actions\CreateApiKeyAction;
 use App\Actions\RevokeApiKeyAction;
 use App\Actions\RotateApiKeyAction;
+use App\Data\ApiKeyData;
 use App\Enums\ApiKeyScopeEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ListQueryRequest;
@@ -57,6 +58,10 @@ class ApiKeyController extends Controller
                 fn (ApiKeyScopeEnum $scope): string => $scope->value,
                 ApiKeyScopeEnum::scopesCreatorMayGrant($user),
             ),
+            'expiryDays' => [
+                'default' => ApiKeyData::DEFAULT_EXPIRY_DAYS,
+                'maximum' => config()->integer('api-keys.max_lifetime_days'),
+            ],
             'filters' => [
                 'search' => $request->search(),
                 'trashed' => $trashed,

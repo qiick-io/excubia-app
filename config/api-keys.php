@@ -16,6 +16,8 @@ return [
     // Hours the previous secret keeps working after a rotation (0 ends it at once, at most 168).
     'rotation_grace_hours' => env('API_KEYS_ROTATION_GRACE_HOURS', 24),
 
+    'max_lifetime_days' => 365,
+
     // Requests per minute for a key without its own `rate_limit_per_minute`.
     'default_rate_limit_per_minute' => env('API_KEYS_DEFAULT_RATE_LIMIT_PER_MINUTE', 60),
 

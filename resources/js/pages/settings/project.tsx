@@ -121,16 +121,16 @@ export default function ProjectSettingsPage({ project }: Props) {
     const [form, setForm] = useState(() => buildFormState(project));
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: t('settings.layout.title'), href: editProfile() },
+        { title: t('settingsNavigation.title'), href: editProfile() },
         {
-            title: t('settings.layout.general'),
+            title: t('settingsNavigation.items.general'),
             href: editProject(),
         },
     ];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t('settings.project.head')} />
+            <Head title={t('settingsNavigation.items.general')} />
 
             <SettingsLayout>
                 <Form
@@ -144,7 +144,9 @@ export default function ProjectSettingsPage({ project }: Props) {
                             <div className="space-y-6">
                                 <Heading
                                     variant="small"
-                                    title={t('settings.project.generalTitle')}
+                                    title={t(
+                                        'settingsNavigation.items.general',
+                                    )}
                                     description={t(
                                         'settings.project.generalDescription',
                                     )}

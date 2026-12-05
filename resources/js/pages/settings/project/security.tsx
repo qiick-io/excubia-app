@@ -147,16 +147,18 @@ export default function ProjectSecuritySettingsPage({
     const [form, setForm] = useState(() => buildFormState(project));
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: t('settings.layout.title'), href: editProfile() },
+        { title: t('settingsNavigation.title'), href: editProfile() },
         {
-            title: t('settings.layout.authSecurity'),
+            title: t('settingsNavigation.items.authentication-security'),
             href: editSecurity(),
         },
     ];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t('settings.project.securityNav.head')} />
+            <Head
+                title={t('settingsNavigation.items.authentication-security')}
+            />
 
             <SettingsLayout>
                 <Form
@@ -194,7 +196,9 @@ export default function ProjectSecuritySettingsPage({
                             <div className="space-y-6">
                                 <Heading
                                     variant="small"
-                                    title={t('settings.project.securityTitle')}
+                                    title={t(
+                                        'settingsNavigation.items.authentication-security',
+                                    )}
                                     description={t(
                                         'settings.project.securityDescription',
                                     )}

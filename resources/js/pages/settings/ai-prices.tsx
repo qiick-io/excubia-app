@@ -95,8 +95,11 @@ export default function AiPricesSettings({
     });
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: t('settings.layout.title'), href: editProfile() },
-        { title: t('settings.ai.breadcrumb'), href: aiSettings.edit.url() },
+        { title: t('settingsNavigation.title'), href: editProfile() },
+        {
+            title: t('settingsNavigation.items.ai-general'),
+            href: aiSettings.edit.url(),
+        },
         {
             title: t('settings.aiPrices.breadcrumb'),
             href: aiPricesRoutes.edit.url(),
@@ -223,17 +226,25 @@ export default function AiPricesSettings({
                         </Button>
                     </div>
 
-                    <div className="overflow-x-auto">
+                    <div className="min-w-0">
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>
-                                        {t('settings.aiPrices.provider')}
-                                    </TableHead>
-                                    <TableHead>
+                                    <TableHead
+                                        data-pinned="left"
+                                        data-pinned-edge=""
+                                        className="left-0"
+                                    >
                                         {t('settings.aiPrices.model')}
                                     </TableHead>
                                     <TableHead>
+                                        {t('settings.aiPrices.provider')}
+                                    </TableHead>
+                                    <TableHead
+                                        data-pinned="right"
+                                        data-pinned-edge=""
+                                        className="right-0"
+                                    >
                                         {t('settings.aiPrices.effectiveFrom')}
                                     </TableHead>
                                     {PRICE_FIELDS.map((field) => (
@@ -262,13 +273,23 @@ export default function AiPricesSettings({
                                     return (
                                         <TableRow key={index}>
                                             {(
-                                                ['provider', 'model'] as const
+                                                ['model', 'provider'] as const
                                             ).map((key) => (
                                                 <TableCell
                                                     key={key}
+                                                    data-pinned={
+                                                        key === 'model'
+                                                            ? 'left'
+                                                            : undefined
+                                                    }
+                                                    data-pinned-edge={
+                                                        key === 'model'
+                                                            ? ''
+                                                            : undefined
+                                                    }
                                                     className={cn(
                                                         key === 'model'
-                                                            ? 'min-w-56'
+                                                            ? 'left-0 w-56 max-w-56 min-w-32'
                                                             : 'min-w-32',
                                                         'align-top',
                                                     )}
@@ -376,7 +397,11 @@ export default function AiPricesSettings({
                                                     />
                                                 </TableCell>
                                             ))}
-                                            <TableCell className="align-top whitespace-nowrap">
+                                            <TableCell
+                                                data-pinned="right"
+                                                data-pinned-edge=""
+                                                className="right-0 align-top whitespace-nowrap"
+                                            >
                                                 <Button
                                                     type="button"
                                                     variant="ghost"

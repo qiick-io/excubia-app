@@ -21,10 +21,12 @@ import {
     dateFromWire,
     datePickerDayValue,
     datePickerFormat,
+    isDatePickerTime,
     isDatePickerTimeZone,
 } from '@/lib/date-picker';
 
 type DatePickerProps = {
+    isTimeOnly?: false;
     label: string;
     value: string | null;
     onChange: (value: string | null) => void;
@@ -42,6 +44,16 @@ type DatePickerProps = {
     /** Keep the accessible label in a compact filter toolbar. */
     isLabelHidden?: boolean;
     /** Server validation error for the field. */
+    error?: string;
+};
+
+type TimeOnlyPickerProps = {
+    isTimeOnly: true;
+    id: string;
+    label: string;
+    value: string;
+    onChange: (value: string) => void;
+    required?: boolean;
     error?: string;
 };
 
@@ -67,8 +79,64 @@ function getCalendarLocale(language: string | undefined) {
     return DAY_PICKER_LOCALES[tag] ?? DAY_PICKER_LOCALES[base] ?? enUS;
 }
 
+/** Pick a date, date-time, or time of day without changing its wire format. */
+export function DatePicker(props: DatePickerProps | TimeOnlyPickerProps) {
+    return props.isTimeOnly ? (
+        <TimeOnlyPicker {...props} />
+    ) : (
+        <CalendarDatePicker {...props} />
+    );
+}
+
+/** Edit a recurring time or a range bound using the same 24-hour format as date-times. */
+function TimeOnlyPicker({
+    id,
+    label,
+    value,
+    onChange,
+    required,
+    error,
+}: TimeOnlyPickerProps) {
+    const { t } = useTranslation();
+    const [isValidationVisible, setIsValidationVisible] = useState(false);
+    const example = '14:30';
+    let validationError = '';
+
+    if (value === '' && required) {
+        validationError = t('datePicker.required');
+    } else if (value !== '' && !isDatePickerTime(value)) {
+        validationError = t('datePicker.timeFormatError', { example });
+    }
+
+    const visibleError = error || (isValidationVisible ? validationError : '');
+
+    return (
+        <Field data-invalid={Boolean(visibleError)}>
+            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <Input
+                id={id}
+                type="text"
+                autoComplete="off"
+                required={required}
+                placeholder={example}
+                value={value}
+                aria-invalid={Boolean(visibleError)}
+                aria-describedby={visibleError ? `${id}-error` : `${id}-hint`}
+                ref={(input) => input?.setCustomValidity(validationError)}
+                onChange={(event) => onChange(event.target.value)}
+                onBlur={() => setIsValidationVisible(true)}
+                onInvalid={() => setIsValidationVisible(true)}
+            />
+            <FieldDescription id={`${id}-hint`}>
+                {t('datePicker.timeFormat', { example })}
+            </FieldDescription>
+            <FieldError id={`${id}-error`}>{visibleError}</FieldError>
+        </Field>
+    );
+}
+
 /** Edit one date or wall-clock date-time while keeping the form value locale-independent. */
-export function DatePicker({
+function CalendarDatePicker({
     label,
     value,
     onChange,

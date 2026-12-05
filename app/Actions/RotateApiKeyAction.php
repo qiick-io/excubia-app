@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Data\ApiKeyData;
 use App\Enums\ActivityEventEnum;
 use App\Enums\ApiKeyScopeEnum;
 use App\Models\ApiKey;
@@ -53,6 +54,11 @@ final class RotateApiKeyAction
 
         $plainText = DB::transaction(function () use ($apiKey): string {
             $lockedApiKey = ApiKey::query()->whereKey($apiKey->id)->lockForUpdate()->firstOrFail();
+            // Legacy keys adopt an expiry when a new secret is issued. An existing expiry stays fixed.
+            $expiresAt = $lockedApiKey->expiresAt() ?? ApiKeyData::defaultExpiryAt(
+                $this->clock->now(),
+                config()->integer('api-keys.max_lifetime_days'),
+            );
 
             try {
                 $rotation = $this->rotationService->rotate(
@@ -60,6 +66,7 @@ final class RotateApiKeyAction
                     $this->tokenCodec,
                     $this->clock,
                     config()->integer('api-keys.rotation_grace_hours', 24),
+                    $expiresAt,
                 );
             } catch (InvalidArgumentException) {
                 // Revoked or expired since the check above, or outside the lifetime policy.
@@ -74,6 +81,7 @@ final class RotateApiKeyAction
                 'previous_key_prefix' => $rotation->previousKeyPrefix,
                 'last_rotated_at' => $rotation->lastRotatedAt,
                 'token_version' => $rotation->tokenVersion,
+                'expires_at' => $expiresAt,
             ])->saveQuietly();
 
             return $rotation->newPlainText;

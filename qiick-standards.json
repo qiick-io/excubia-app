@@ -73,8 +73,19 @@
         "api-key-scope-picker",
         "api-key-scopes",
         "api-key-secret-dialog",
-        "record-id"
+        "date-picker",
+        "record-id",
+        "settings-navigation"
     ],
+    "settingsUi": {
+        "divergences": {
+            "api-key-expiry-required": {
+                "reason": "New personal API keys require expiry, default to 90 days and cannot exceed 365 days. Existing keys retain their expiry, and rotating a legacy key without expiry applies the default.",
+                "decision": "https://github.com/qiick-io/app-ui/pull/374",
+                "review_by": "2027-01-15"
+            }
+        }
+    },
     "patterns": [
         "command-palette",
         "grouped-tabs:sub-menu",
