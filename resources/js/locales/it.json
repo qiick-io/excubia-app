@@ -102,7 +102,9 @@
         "accessibilityOnCount": "{{count}} attive",
         "highContrast": "Alto contrasto",
         "reduceMotion": "Riduci movimento",
-        "logOut": "Esci"
+        "logOut": "Esci",
+        "reportBug": "Segnala un problema",
+        "buildCommit": "Build {{id}}: apri il commit"
     },
     "a11y": {
         "skipToContent": "Vai al contenuto",
@@ -2688,7 +2690,19 @@
         }
     },
     "setupClosed": {
-        "title": "Configurazione chiusa",
+        "title": "Configurazione già completata",
         "signIn": "Accedi"
+    },
+    "rolesPage": {
+        "name": "Nome",
+        "permissions": "Permessi",
+        "actions": "Azioni",
+        "system": "Sistema"
+    },
+    "unsavedChanges": {
+        "title": "Modifiche non salvate",
+        "description": "Vuoi lasciare il modulo e scartare le modifiche?",
+        "discard": "Scarta modifiche",
+        "keepEditing": "Continua a modificare"
     }
 }

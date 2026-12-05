@@ -3,7 +3,9 @@
     "ref": "db58af6e1e3d72ba825c19ff5f91a196c88b8210",
     "uiPreset": "Genziana",
     "php": true,
-    "frontendRoots": ["resources/js"],
+    "frontendRoots": [
+        "resources/js"
+    ],
     "oxlint": true,
     "app": true,
     "conformance": {
@@ -65,8 +67,7 @@
             "reason": "Runner/package mismatch: C71's assertSpatiePermissionGateBeforeIsInactive() calls Gate::forUser() with an anonymous Authorizable that is not Authenticatable, and qiick/laravel-access 0.1.0-beta.2's GateBefore::__invoke(?Authenticatable $user) throws a TypeError before any assertion. The config checks and both proved hooks (assertRoleDetachClearsResolver, assertApiActorDeniedSuperAdmin) pass on their own; reported upstream.",
             "decision": "knowledge/decisions/2026-11-20-core-hardening",
             "review_by": "2026-12-20"
-        },
-        "roles-page": "Roles use the existing admin Roles screen under Settings \u2192 Access (settings/roles). The shared @qiick/roles-page item is not adopted yet."
+        }
     },
     "requiredItems": [
         "api-key-form",
@@ -74,9 +75,20 @@
         "api-key-scope-picker",
         "api-key-scopes",
         "api-key-secret-dialog",
+        "command-palette",
+        "data-table",
         "date-picker",
+        "error-page",
+        "filter-bar",
+        "format",
+        "keyboard-shortcuts",
+        "nav-user",
         "record-id",
-        "settings-navigation"
+        "roles-page",
+        "route-progress",
+        "settings-navigation",
+        "setup-closed",
+        "unsaved-changes-guard"
     ],
     "settingsUi": {
         "divergences": {}

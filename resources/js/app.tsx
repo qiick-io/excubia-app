@@ -8,6 +8,7 @@ import { initializeAccessibilityPreferences } from '@/hooks/use-accessibility-pr
 import { initializeTheme } from '@/hooks/use-appearance';
 import { browserCookieName } from '@/lib/browser-cookies';
 import { initI18n } from '@/lib/i18n';
+import { routeProgress } from '@/lib/route-progress';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -38,9 +39,7 @@ void createInertiaApp({
             </AppErrorBoundary>
         );
     },
-    progress: {
-        color: '#4B5563',
-    },
+    progress: routeProgress,
 });
 
 initializeTheme();

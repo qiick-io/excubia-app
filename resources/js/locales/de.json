@@ -102,7 +102,9 @@
         "accessibilityOnCount": "{{count}} an",
         "highContrast": "Hoher Kontrast",
         "reduceMotion": "Bewegung reduzieren",
-        "logOut": "Abmelden"
+        "logOut": "Abmelden",
+        "reportBug": "Fehler melden",
+        "buildCommit": "Build {{id}}: Commit öffnen"
     },
     "a11y": {
         "skipToContent": "Zum Inhalt springen",
@@ -2688,7 +2690,19 @@
         }
     },
     "setupClosed": {
-        "title": "Einrichtung geschlossen",
+        "title": "Bereits eingerichtet",
         "signIn": "Anmelden"
+    },
+    "rolesPage": {
+        "name": "Name",
+        "permissions": "Berechtigungen",
+        "actions": "Aktionen",
+        "system": "System"
+    },
+    "unsavedChanges": {
+        "title": "Ungespeicherte Änderungen",
+        "description": "Möchten Sie das Formular verlassen und Ihre Änderungen verwerfen?",
+        "discard": "Änderungen verwerfen",
+        "keepEditing": "Weiter bearbeiten"
     }
 }

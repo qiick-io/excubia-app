@@ -102,7 +102,9 @@
         "accessibilityOnCount": "{{count}} on",
         "highContrast": "High contrast",
         "reduceMotion": "Reduce motion",
-        "logOut": "Log out"
+        "logOut": "Log out",
+        "reportBug": "Report a Bug",
+        "buildCommit": "Build {{id}}: open the commit"
     },
     "a11y": {
         "skipToContent": "Skip to content",
@@ -2688,7 +2690,19 @@
         }
     },
     "setupClosed": {
-        "title": "Setup is closed",
+        "title": "Already set up",
         "signIn": "Sign in"
+    },
+    "rolesPage": {
+        "name": "Name",
+        "permissions": "Permissions",
+        "actions": "Actions",
+        "system": "System"
+    },
+    "unsavedChanges": {
+        "title": "Unsaved changes",
+        "description": "Leave this form and discard your changes?",
+        "discard": "Discard changes",
+        "keepEditing": "Keep editing"
     }
 }
