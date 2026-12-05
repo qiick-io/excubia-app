@@ -159,7 +159,8 @@ export function AppSidebar() {
                     // Deferred: first paint skips the access query; empty until the follow-up (#663).
                     // The pin hint lives on the projects list instead (#294), so an empty
                     // Pinned block takes no sidebar space.
-                    <Deferred data="sidebarProjects" fallback={null}>
+                    // fallback must be truthy: Deferred rejects null/undefined (#663).
+                    <Deferred data="sidebarProjects" fallback={<></>}>
                         <SidebarEntityList
                             {...projectEntities(item)}
                             shouldShowPinHint={false}
@@ -187,7 +188,7 @@ export function AppSidebar() {
                 ) : null}
             </SidebarMenuItem>
             {item.id === 'projects' && isIconOnly ? (
-                <Deferred data="sidebarProjects" fallback={null}>
+                <Deferred data="sidebarProjects" fallback={<></>}>
                     {sidebarProjects.pinned.length > 0 ||
                     sidebarProjects.needsAttention.length > 0 ? (
                         // The shortcuts get their own trigger so Projects remains a link.
