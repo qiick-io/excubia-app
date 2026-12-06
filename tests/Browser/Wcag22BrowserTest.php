@@ -20,9 +20,11 @@ it('applies the personal theme from Account profile', function () {
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value));
 
     visit(route('profile.edit', absolute: false))
-        ->select('#personal-theme', 'dark')
+        ->click('#personal-theme')
+        ->click('[role="option"]:text-is("Dark")')
         ->assertScript("() => document.documentElement.classList.contains('dark')")
-        ->select('#personal-theme', 'light')
+        ->click('#personal-theme')
+        ->click('[role="option"]:text-is("Light")')
         ->assertScript("() => !document.documentElement.classList.contains('dark')");
 });
 
