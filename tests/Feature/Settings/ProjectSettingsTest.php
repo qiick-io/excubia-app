@@ -19,6 +19,7 @@ use Spatie\Permission\PermissionRegistrar;
  * security, Appearance, Sidebar, Performance), all behind `can-manage-project-settings`.
  */
 beforeEach(function () {
+    $this->withoutVite();
     $this->seed(PermissionSeeder::class);
 });
 
@@ -158,6 +159,31 @@ it('saves the general settings and the app uses them', function () {
         ->where('projectSettings.reportBugUrl', 'https://example.com/bugs/new'));
 });
 
+it('accepts the legacy name key as an alias of app_name on general settings', function () {
+    $payload = generalSettingsPayload();
+    unset($payload['app_name']);
+    $payload['name'] = 'Legacy Name Alias';
+
+    $this->actingAs(projectSettingsManager())
+        ->put(route('project.update'), $payload)
+        ->assertRedirect(route('project.edit'))
+        ->assertSessionHasNoErrors();
+
+    expect(app(SettingsRepositoryService::class)->appName())->toBe('Legacy Name Alias')
+        ->and(app(SettingsRepositoryService::class)->all())->not->toHaveKey('name');
+});
+
+it('keeps app_name when both app_name and name are sent', function () {
+    $this->actingAs(projectSettingsManager())
+        ->put(route('project.update'), generalSettingsPayload([
+            'app_name' => 'Canonical App Name',
+            'name' => 'Should Be Ignored',
+        ]))
+        ->assertSessionHasNoErrors();
+
+    expect(app(SettingsRepositoryService::class)->appName())->toBe('Canonical App Name');
+});
+
 it('shares no report bug URL until one is saved, so the settings nav uses the issue form', function () {
     $this->actingAs(projectSettingsManager())
         ->get(route('dashboard'))
@@ -197,6 +223,68 @@ it('saves the authentication and security settings and the app uses them', funct
     expect(validator(['password' => 'quietforest'], ['password' => Password::default()])->fails())->toBeTrue()
         ->and(validator(['password' => 'quietforests'], ['password' => Password::default()])->passes())->toBeTrue()
         ->and(validator(['password' => 'Mixed123Case'], ['password' => Password::default()])->passes())->toBeTrue();
+});
+
+it('maps discrete password flags onto the shared password_policy enum', function () {
+    $payload = securitySettingsPayload();
+    unset($payload['password_policy']);
+    $manager = projectSettingsManager();
+
+    $this->actingAs($manager)
+        ->put(route('project.security.update'), [
+            ...$payload,
+            'password_min_length' => 15,
+            'password_require_mixed_case' => '1',
+            'password_require_numbers' => '1',
+            'password_require_symbols' => '0',
+            'password_reject_compromised' => '1',
+        ])
+        ->assertRedirect(route('project.security.edit'))
+        ->assertSessionHasNoErrors();
+
+    $settings = app(SettingsRepositoryService::class)->all();
+
+    expect($settings['password_policy'])->toBe('strong')
+        ->and($settings)->not->toHaveKey('password_min_length')
+        ->and($settings)->not->toHaveKey('password_reject_compromised');
+
+    $this->actingAs($manager)
+        ->put(route('project.security.update'), [
+            ...$payload,
+            'password_min_length' => 12,
+            'password_require_mixed_case' => '0',
+            'password_require_numbers' => '0',
+            'password_require_symbols' => '0',
+            'password_reject_compromised' => '0',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect(app(SettingsRepositoryService::class)->all()['password_policy'])->toBe('medium');
+
+    $this->actingAs($manager)
+        ->put(route('project.security.update'), [
+            ...$payload,
+            'password_min_length' => 8,
+            'password_require_mixed_case' => '0',
+            'password_require_numbers' => '0',
+            'password_require_symbols' => '0',
+            'password_reject_compromised' => '0',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect(app(SettingsRepositoryService::class)->all()['password_policy'])->toBe('weak');
+
+    $this->actingAs($manager)
+        ->put(route('project.security.update'), [
+            ...$payload,
+            'password_policy' => 'strong',
+            'password_min_length' => 8,
+            'password_require_mixed_case' => '0',
+            'password_reject_compromised' => '0',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect(app(SettingsRepositoryService::class)->all()['password_policy'])->toBe('strong');
 });
 
 it('validates the authentication and security settings', function () {

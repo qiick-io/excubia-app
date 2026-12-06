@@ -64,11 +64,13 @@ export default function AdminUsersIndex({
     users: usersProp,
     filters = {},
     roles,
+    groups = [],
     timezones,
 }: {
     users: LaravelPaginated<AdminUserRow> | Paginated<AdminUserRow>;
     filters?: Filters;
     roles: AdminRoleRef[];
+    groups?: { id: number; name: string }[];
     timezones: string[];
 }) {
     const users = normalizePaginated(usersProp);
@@ -455,6 +457,7 @@ export default function AdminUsersIndex({
                 <UserFormDrawer
                     editing={editing}
                     roles={roles}
+                    groups={groups}
                     timezones={timezones}
                     open={drawerOpen}
                     readOnly={

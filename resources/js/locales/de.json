@@ -824,7 +824,9 @@
             "newPasswordOptional": "Neues Passwort (optional)",
             "passwordRequired": "Passwort *",
             "rolesLocked": "Sie können Ihre eigenen Rollen nicht ändern.",
-            "timezone": "Zeitzone"
+            "timezone": "Zeitzone",
+            "groups": "Gruppen",
+            "groupsHint": "Optional. Mitglieder erben auch die Rollen jeder Gruppe. Bevorzuge die Gruppen-Seite, wenn viele Benutzer dasselbe Set teilen."
         }
     },
     "groups": {

@@ -72,6 +72,7 @@ class UserController extends Controller
             'users' => UserResource::collection($users),
             'filters' => $request->filters($sort, $direction),
             'roles' => StoreUserRequest::assignableRoleOptionsFor($actor),
+            'groups' => StoreUserRequest::assignableGroupOptionsFor($actor),
             'timezones' => timezone_identifiers_list(),
         ]);
     }
@@ -117,6 +118,7 @@ class UserController extends Controller
             $request->roles(),
             $request->boolean('is_active', true),
             $request->string('timezone')->toString(),
+            $request->groupIds(),
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('User created.')]);
@@ -137,6 +139,7 @@ class UserController extends Controller
             $request->roles(),
             $request->boolean('is_active'),
             $request->string('timezone')->toString(),
+            $request->shouldSyncGroups() ? $request->groupIds() : null,
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('User updated.')]);
