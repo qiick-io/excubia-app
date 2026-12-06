@@ -277,14 +277,16 @@ it('shows the empty trash state and 404s for a missing trashed group', function 
         ->assertNotFound();
 });
 
-it('404s trash actions that use a numeric database id instead of public_id', function () {
+it('404s trash actions that use a numeric database id instead of public_id', function (string $method, string $routeName) {
     $admin = groupMember(RoleEnum::Admin);
     $group = groupWithRoles('numeric-trash', [RoleEnum::Reader->value]);
 
     $this->actingAs($admin)->delete(route('groups.destroy', $group))->assertRedirect();
 
-    $this->actingAs($admin)->post(route('groups.restore', (string) $group->id))->assertNotFound();
-    $this->actingAs($admin)->delete(route('groups.force-destroy', (string) $group->id))->assertNotFound();
+    $this->actingAs($admin)->call($method, route($routeName, (string) $group->id))->assertNotFound();
 
     expect(UserGroup::onlyTrashed()->whereKey($group->id)->exists())->toBeTrue();
-});
+})->with([
+    'restore' => ['POST', 'groups.restore'],
+    'force delete' => ['DELETE', 'groups.force-destroy'],
+]);
