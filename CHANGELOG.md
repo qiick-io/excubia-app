@@ -15,6 +15,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
+- Forms: replace native selects with Select / Combobox (F50): profile locale Select, time zones searchable Combobox with current zone first; API key scopes/roles and short fields use Select; menus use a trailing check mark (#675).
 - **Forms catalogue drift cleared for Excubia** (#667): Instance → General accepts Externa's `name` as a write alias of `app_name`; Access → Users drawer submits `role_ids` / `group_ids` (legacy `roles` names still accepted) and keeps `timezone`; Authentication & Security maps Signaculum-style discrete password flags onto the shared `password_policy` enum without storing them. Profile digest/alert fields and Integrations alert thresholds stay as documented product slots (app-ui#401 / #402). Screenshots under `docs/screenshots/forms-drift/` (light, dark, 390px).
 
 - **Product blueprint from app-ui develop** (#665): Dashboard leads the sidebar; `NavUser` shows the version · build line and **Report a Bug**; closed setup uses `@qiick/setup-closed`; Roles uses `@qiick/roles-page`; long role forms use `@qiick/unsaved-changes-guard`; Inertia route progress and error pages use the shared items; `requiredItems` lists the blueprint registry set. Screenshots under `docs/screenshots/blueprint/` (light, dark, 390px). Invitation acceptance is not adopted (users are created from the admin drawer). Organisation switching is not adopted (one membership organisation). The `@qiick` pin stays on app-ui `db58af6`.

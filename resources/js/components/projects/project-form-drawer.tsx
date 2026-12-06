@@ -21,9 +21,12 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-    NativeSelect,
-    NativeSelectOption,
-} from '@/components/ui/native-select';
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { ProjectAvatar } from '@/components/projects/project-avatar';
 import { useReturnFocus } from '@/hooks/use-return-focus';
 import { STRING_LIMITS } from '@/lib/string-limits';
@@ -247,25 +250,28 @@ export function ProjectFormDrawer({
                                 <FieldLabel htmlFor="project_visibility">
                                     {t('projects.visibility.label')}
                                 </FieldLabel>
-                                <NativeSelect
-                                    id="project_visibility"
+                                <Select
                                     value={form.data.visibility}
-                                    onChange={(event) =>
+                                    disabled={readOnly}
+                                    onValueChange={(value) =>
                                         form.setData(
                                             'visibility',
-                                            event.target
-                                                .value as ProjectVisibility,
+                                            value as ProjectVisibility,
                                         )
                                     }
-                                    disabled={readOnly}
                                 >
-                                    <NativeSelectOption value="everyone">
-                                        {t('projects.visibility.everyone')}
-                                    </NativeSelectOption>
-                                    <NativeSelectOption value="admins">
-                                        {t('projects.visibility.admins')}
-                                    </NativeSelectOption>
-                                </NativeSelect>
+                                    <SelectTrigger id="project_visibility">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="everyone">
+                                            {t('projects.visibility.everyone')}
+                                        </SelectItem>
+                                        <SelectItem value="admins">
+                                            {t('projects.visibility.admins')}
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
                                 <FieldDescription>
                                     {t('projects.visibility.hint')}
                                 </FieldDescription>

@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Combobox } from '@/components/admin/combobox';
 import { withSelectedRoles } from '@/components/admin/role-multi-select';
 import { RolePicker } from '@/components/admin/role-picker';
 import PasswordInput from '@/components/password-input';
@@ -21,11 +22,8 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-    NativeSelect,
-    NativeSelectOption,
-} from '@/components/ui/native-select';
 import { STRING_LIMITS } from '@/lib/string-limits';
+import { timezoneComboboxOptions } from '@/lib/timezone-combobox-options';
 import users from '@/routes/users';
 import type { AdminRoleRef, AdminUserRow } from '@/types/admin';
 
@@ -78,6 +76,10 @@ export function UserFormDrawer({
 }: UserFormDrawerProps) {
     const { t } = useTranslation();
     const form = useForm({ ...EMPTY_USER_FORM });
+    const timezoneOptions = useMemo(
+        () => timezoneComboboxOptions(timezones, form.data.timezone),
+        [timezones, form.data.timezone],
+    );
     const isCreate = editing === null;
     // Only a super-admin changes their own access (#151); the server enforces it too.
     const isRolesLocked = editing !== null && !editing.can_change_roles;
@@ -344,32 +346,17 @@ export function UserFormDrawer({
                             <FieldLabel htmlFor="user_timezone">
                                 {t('users.form.timezone')}
                             </FieldLabel>
-                            <NativeSelect
+                            <Combobox
                                 id="user_timezone"
+                                options={timezoneOptions}
                                 value={form.data.timezone}
-                                onChange={(event) =>
-                                    form.setData('timezone', event.target.value)
+                                onValueChange={(value) =>
+                                    form.setData('timezone', value)
                                 }
                                 disabled={readOnly}
                                 className="w-full"
-                                aria-invalid={
-                                    form.errors.timezone ? true : undefined
-                                }
-                                aria-describedby={
-                                    form.errors.timezone
-                                        ? 'user-timezone-error'
-                                        : undefined
-                                }
-                            >
-                                {timezones.map((timezone) => (
-                                    <NativeSelectOption
-                                        key={timezone}
-                                        value={timezone}
-                                    >
-                                        {timezone}
-                                    </NativeSelectOption>
-                                ))}
-                            </NativeSelect>
+                                aria-label={t('users.form.timezone')}
+                            />
                             <FieldError id="user-timezone-error">
                                 {form.errors.timezone}
                             </FieldError>
