@@ -19,14 +19,16 @@ import type { ApiKeyScopeResource } from '@/components/api-keys/api-key-scope-pi
 import { ApiKeySecretDialog } from '@/components/api-keys/api-key-secret-dialog';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
+import { FormFooterActions } from '@/components/form-footer-actions';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    Drawer,
+    DrawerBody,
+    DrawerContent,
+    DrawerDescription,
+    DrawerFooter,
+    DrawerHeader,
+    DrawerTitle,
+} from '@/components/ui/drawer';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { apiKeyStatus } from '@/lib/api-key-scopes';
@@ -476,7 +478,8 @@ export default function ApiKeysSettingsPage({
                 </div>
             </SettingsLayout>
 
-            <Dialog
+            <Drawer
+                direction="right"
                 open={isCreateOpen && hasGrantableScopes}
                 onOpenChange={(open) => {
                     if (!open && form.processing) {
@@ -486,8 +489,8 @@ export default function ApiKeysSettingsPage({
                     setCreateOpen(open);
                 }}
             >
-                <DialogContent
-                    className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl"
+                <DrawerContent
+                    className="sm:max-w-lg"
                     data-test="api-key-create-dialog"
                     onCloseAutoFocus={(event) => {
                         const opener = returnFocusRef.current;
@@ -506,52 +509,47 @@ export default function ApiKeysSettingsPage({
                         }
                     }}
                 >
-                    <DialogHeader>
-                        <DialogTitle>
+                    <DrawerHeader>
+                        <DrawerTitle>
                             {t('settings.apiKeys.create')}
-                        </DialogTitle>
-                        <DialogDescription>
+                        </DrawerTitle>
+                        <DrawerDescription>
                             {t('settings.apiKeys.createDescription', {
                                 maximum: expiryDays.maximum,
                             })}
-                        </DialogDescription>
-                    </DialogHeader>
+                        </DrawerDescription>
+                    </DrawerHeader>
 
-                    <ApiKeyForm
-                        id="api-key-create-form"
-                        values={form.data}
-                        onFieldChange={form.setData}
-                        errors={{
-                            ...form.errors,
-                            ip_allowlist: ipAllowlistError,
-                        }}
-                        resources={resources}
-                        expiry={{ isRequired: true, ...expiryBounds }}
-                        isProcessing={form.processing}
-                        onSubmit={submit}
-                    />
+                    <DrawerBody>
+                        <ApiKeyForm
+                            id="api-key-create-form"
+                            values={form.data}
+                            onFieldChange={form.setData}
+                            errors={{
+                                ...form.errors,
+                                ip_allowlist: ipAllowlistError,
+                            }}
+                            resources={resources}
+                            expiry={{ isRequired: true, ...expiryBounds }}
+                            isProcessing={form.processing}
+                            onSubmit={submit}
+                        />
+                    </DrawerBody>
 
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            disabled={form.processing}
-                            onClick={() => setCreateOpen(false)}
-                        >
-                            {t('common.cancel')}
-                        </Button>
-                        <Button
-                            type="submit"
-                            form="api-key-create-form"
-                            disabled={form.processing || !hasGrantableScopes}
-                            data-test="api-key-create-submit"
-                        >
-                            <KeyRound className="mr-1 size-4" />
-                            {t('settings.apiKeys.create')}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                    <DrawerFooter>
+                        <FormFooterActions
+                            primaryLabel={t('settings.apiKeys.create')}
+                            primaryIcon={<KeyRound className="size-4" />}
+                            primaryType="submit"
+                            primaryForm="api-key-create-form"
+                            isProcessing={form.processing}
+                            onCancel={() => setCreateOpen(false)}
+                            data-test="api-key-create"
+                            primaryDataTest="api-key-create-submit"
+                        />
+                    </DrawerFooter>
+                </DrawerContent>
+            </Drawer>
 
             <ApiKeySecretDialog
                 secret={secret}
