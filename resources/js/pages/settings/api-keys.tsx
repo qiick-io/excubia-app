@@ -1,8 +1,9 @@
+import type { InertiaFormProps } from '@inertiajs/react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { MouseEvent } from 'react';
+import type { MouseEvent, MutableRefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTable } from '@/components/admin/data-table';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
@@ -186,6 +187,131 @@ function apiKeyResources(
  * The list view of the API keys page: the FilterBar plus the table or its empty state.
  * Extracted into its own component so the page stays under the per-function line limit (#623).
  */
+
+type ApiKeyCreateDrawerProps = {
+    form: InertiaFormProps<ApiKeyFormValues>;
+    isOpen: boolean;
+    hasGrantableScopes: boolean;
+    expiryDays: ApiKeyExpiryDays;
+    expiryBounds: { min?: string; max?: string };
+    resources: ApiKeyScopeResource[];
+    ipAllowlistError: string | undefined;
+    returnFocusRef: MutableRefObject<HTMLElement | null>;
+    secretReturnFocusRef: MutableRefObject<HTMLElement | null>;
+    onOpenChange: (isOpen: boolean) => void;
+    onSubmit: () => void;
+};
+
+/** Create drawer with unsaved-changes confirmation on Esc, Cancel and dismiss. */
+function ApiKeyCreateDrawer({
+    form,
+    isOpen,
+    hasGrantableScopes,
+    expiryDays,
+    expiryBounds,
+    resources,
+    ipAllowlistError,
+    returnFocusRef,
+    secretReturnFocusRef,
+    onOpenChange,
+    onSubmit,
+}: ApiKeyCreateDrawerProps) {
+    const { t } = useTranslation();
+
+    return (
+        <UnsavedChangesGuard
+            isDirty={form.isDirty}
+            onDiscard={() => form.reset()}
+        >
+            {(confirmLeave) => (
+                <Drawer
+                    direction="right"
+                    open={isOpen && hasGrantableScopes}
+                    onOpenChange={(open) => {
+                        if (open) {
+                            onOpenChange(true);
+
+                            return;
+                        }
+
+                        if (form.processing) {
+                            return;
+                        }
+
+                        confirmLeave(() => onOpenChange(false));
+                    }}
+                >
+                    <DrawerContent
+                        className="sm:max-w-lg"
+                        data-test="api-key-create-dialog"
+                        onCloseAutoFocus={(event) => {
+                            const opener = returnFocusRef.current;
+                            returnFocusRef.current = null;
+
+                            // After a create the secret dialog takes focus; it returns it on close.
+                            if (secretReturnFocusRef.current !== null) {
+                                event.preventDefault();
+
+                                return;
+                            }
+
+                            if (opener?.isConnected) {
+                                event.preventDefault();
+                                opener.focus();
+                            }
+                        }}
+                    >
+                        <DrawerHeader>
+                            <DrawerTitle>
+                                {t('settings.apiKeys.create')}
+                            </DrawerTitle>
+                            <DrawerDescription>
+                                {t('settings.apiKeys.createDescription', {
+                                    maximum: expiryDays.maximum,
+                                })}
+                            </DrawerDescription>
+                        </DrawerHeader>
+
+                        <DrawerBody>
+                            <ApiKeyForm
+                                id="api-key-create-form"
+                                values={form.data}
+                                onFieldChange={form.setData}
+                                errors={{
+                                    ...form.errors,
+                                    ip_allowlist: ipAllowlistError,
+                                }}
+                                resources={resources}
+                                expiry={{
+                                    isRequired: true,
+                                    ...expiryBounds,
+                                }}
+                                isProcessing={form.processing}
+                                onSubmit={onSubmit}
+                            />
+                        </DrawerBody>
+
+                        <DrawerFooter>
+                            <FormFooterActions
+                                primaryLabel={t('settings.apiKeys.create')}
+                                primaryIcon={<KeyRound className="size-4" />}
+                                primaryType="submit"
+                                primaryForm="api-key-create-form"
+                                isProcessing={form.processing}
+                                onCancel={() =>
+                                    confirmLeave(() => onOpenChange(false))
+                                }
+                                data-test="api-key-create"
+                                primaryDataTest="api-key-create-submit"
+                            />
+                        </DrawerFooter>
+                    </DrawerContent>
+                </Drawer>
+            )}
+        </UnsavedChangesGuard>
+    );
+}
+
 function ApiKeysList({
     columns,
     rows,
@@ -481,98 +607,19 @@ export default function ApiKeysSettingsPage({
                 </div>
             </SettingsLayout>
 
-            <UnsavedChangesGuard
-                isDirty={form.isDirty}
-                onDiscard={() => form.reset()}
-            >
-                {(confirmLeave) => (
-                    <Drawer
-                        direction="right"
-                        open={isCreateOpen && hasGrantableScopes}
-                        onOpenChange={(open) => {
-                            if (open) {
-                                setCreateOpen(true);
-
-                                return;
-                            }
-
-                            if (form.processing) {
-                                return;
-                            }
-
-                            confirmLeave(() => setCreateOpen(false));
-                        }}
-                    >
-                        <DrawerContent
-                            className="sm:max-w-lg"
-                            data-test="api-key-create-dialog"
-                            onCloseAutoFocus={(event) => {
-                                const opener = returnFocusRef.current;
-                                returnFocusRef.current = null;
-
-                                // After a create the secret dialog takes focus; it returns it on close.
-                                if (secretReturnFocusRef.current !== null) {
-                                    event.preventDefault();
-
-                                    return;
-                                }
-
-                                if (opener?.isConnected) {
-                                    event.preventDefault();
-                                    opener.focus();
-                                }
-                            }}
-                        >
-                            <DrawerHeader>
-                                <DrawerTitle>
-                                    {t('settings.apiKeys.create')}
-                                </DrawerTitle>
-                                <DrawerDescription>
-                                    {t('settings.apiKeys.createDescription', {
-                                        maximum: expiryDays.maximum,
-                                    })}
-                                </DrawerDescription>
-                            </DrawerHeader>
-
-                            <DrawerBody>
-                                <ApiKeyForm
-                                    id="api-key-create-form"
-                                    values={form.data}
-                                    onFieldChange={form.setData}
-                                    errors={{
-                                        ...form.errors,
-                                        ip_allowlist: ipAllowlistError,
-                                    }}
-                                    resources={resources}
-                                    expiry={{
-                                        isRequired: true,
-                                        ...expiryBounds,
-                                    }}
-                                    isProcessing={form.processing}
-                                    onSubmit={submit}
-                                />
-                            </DrawerBody>
-
-                            <DrawerFooter>
-                                <FormFooterActions
-                                    primaryLabel={t('settings.apiKeys.create')}
-                                    primaryIcon={
-                                        <KeyRound className="size-4" />
-                                    }
-                                    primaryType="submit"
-                                    primaryForm="api-key-create-form"
-                                    isProcessing={form.processing}
-                                    onCancel={() =>
-                                        confirmLeave(() => setCreateOpen(false))
-                                    }
-                                    data-test="api-key-create"
-                                    primaryDataTest="api-key-create-submit"
-                                />
-                            </DrawerFooter>
-                        </DrawerContent>
-                    </Drawer>
-                )}
-            </UnsavedChangesGuard>
+            <ApiKeyCreateDrawer
+                form={form}
+                isOpen={isCreateOpen}
+                hasGrantableScopes={hasGrantableScopes}
+                expiryDays={expiryDays}
+                expiryBounds={expiryBounds}
+                resources={resources}
+                ipAllowlistError={ipAllowlistError}
+                returnFocusRef={returnFocusRef}
+                secretReturnFocusRef={secretReturnFocusRef}
+                onOpenChange={setCreateOpen}
+                onSubmit={submit}
+            />
 
             <ApiKeySecretDialog
                 secret={secret}
