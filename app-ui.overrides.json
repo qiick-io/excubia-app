@@ -24,11 +24,7 @@
     "resources/js/components/admin/data-table.tsx": "Product table behaviour and columns; drop when the registry covers Excubia admin tables.",
     "resources/js/components/admin/time-picker.tsx": "Time-only editing ships through the shared date-picker item; this registry file is unused here (#653).",
     "resources/js/components/ui/progress.tsx": "Progress binding matches the Radix version Excubia ships.",
-    "resources/js/components/keyboard-shortcuts.tsx": "Doc comment names the optional pattern path under docs/optional.",
     "resources/js/components/command-palette.tsx": "Doc comment names the optional pattern path under docs/optional.",
     "resources/js/lib/command-palette-search.ts": "Doc comment names the optional pattern path under docs/optional.",
-    "resources/js/components/ui/dialog.tsx": "Sticky header / DialogBody / sticky footer layout ahead of the app-ui pin that ships DialogBody (qiick-io/app-ui#408).",
-    "resources/js/components/ui/drawer.tsx": "Optional showCloseButton on DrawerContent ahead of the app-ui pin that ships it (qiick-io/app-ui#408).",
-    "resources/js/components/settings-form-actions.tsx": "Wraps FormFooterActions ahead of the app-ui pin (qiick-io/app-ui#408).",
-    "resources/js/components/form-footer-actions.tsx": "Structured auxiliaryAction/destructiveAction footer button rule ahead of the app-ui pin (qiick-io/app-ui#408)."
+    "resources/js/components/form-footer-actions.tsx": "Product oxfmt expands FormFooterProcessingSlot onto separate lines; registry ships a single-line union (app-ui pin 7b8c498)."
 }
