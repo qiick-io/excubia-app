@@ -58,7 +58,7 @@ class ActivityLogController extends Controller
      * Stream filtered activity logs as CSV or JSON (same filters and perimeter as index).
      *
      * Side effects: writes an `activity_exported` audit row before the stream starts
-     * (who, filters, format), then fills `row_count` after the stream finishes.
+     * (who, filters, format, planned row_count). That audit row is excluded from the stream.
      */
     public function export(ActivityLogRequest $request, ActivityLogService $activityLogs, #[CurrentUser] User $viewer): StreamedResponse
     {
@@ -76,7 +76,7 @@ class ActivityLogController extends Controller
 
         // Audit before any bytes leave: a client that never reads the body still leaves a trail.
         // Activity rows are immutable after insert, so row_count is the planned/capped total.
-        activity()
+        $exportAudit = activity()
             ->causedBy($viewer)
             ->event(ActivityEventEnum::ActivityExported->value)
             ->withProperties([
@@ -89,7 +89,12 @@ class ActivityLogController extends Controller
 
         // lazyByIdDesc (not cursor): MorphTo causer/subject eager loads must stay hydrated under
         // Model::shouldBeStrict, and descending order keeps the newest rows under the 10k cap.
+        // Exclude this request's audit row so an unfiltered export does not include itself.
         $activities = $filteredQuery
+            ->when(
+                $exportAudit !== null,
+                fn ($activityQuery) => $activityQuery->whereKeyNot($exportAudit->getKey()),
+            )
             ->limit(self::EXPORT_ROW_LIMIT)
             ->lazyByIdDesc(200);
         $stamp = now('UTC')->format('Y-m-d-His');
@@ -229,8 +234,8 @@ class ActivityLogController extends Controller
     }
 
     /**
-     * Neutralise Excel / LibreOffice CSV formula injection (=, +, -, @, tab, CR),
-     * including cells that only look like formulas after leading whitespace.
+     * Neutralise Excel / LibreOffice CSV formula injection (=, +, -, @, tab, CR, LF),
+     * including cells that only look like formulas after leading spaces.
      */
     private function csvSafeCell(mixed $value): string
     {
@@ -241,10 +246,10 @@ class ActivityLogController extends Controller
             default => '',
         };
 
-        // Spaces only: tab/CR are themselves formula markers and must stay for the check.
+        // Spaces only: tab/CR/LF are themselves formula markers and must stay for the check.
         $trimmedLeading = ltrim($string, ' ');
 
-        if ($trimmedLeading !== '' && preg_match('/^[=+\-@\t\r]/', $trimmedLeading) === 1) {
+        if ($trimmedLeading !== '' && preg_match('/^[=+\-@\t\r\n]/', $trimmedLeading) === 1) {
             return "'{$string}";
         }
 
