@@ -28,6 +28,7 @@ use App\Http\Controllers\RoleFormController;
 use App\Http\Controllers\SystemHealthController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserGroupController;
+use App\Http\Controllers\UserGroupTrashController;
 use App\Http\Controllers\UserPasswordResetController;
 use App\Http\Middleware\BindUserGroupWriteTeamMiddleware;
 use App\Models\Project;
@@ -123,6 +124,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('assistant/{conversation}', fn (string $conversation) => redirect()->route('ai.show', $conversation));
 
     Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
+    Route::get('activity-logs/export', [ActivityLogController::class, 'export'])->name('activity-logs.export');
 
     // Users and groups are created and edited in drawers on their list pages.
     // The roles the current user may grant, for the role picker of the user and group drawers.
@@ -130,6 +132,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('groups', UserGroupController::class)->only(['index', 'store', 'update', 'destroy'])
         ->middlewareFor(['store', 'update', 'destroy'], BindUserGroupWriteTeamMiddleware::class);
+    Route::post('groups/{group}/restore', [UserGroupTrashController::class, 'restore'])
+        ->middleware(BindUserGroupWriteTeamMiddleware::class)
+        ->name('groups.restore');
+    Route::delete('groups/{group}/force', [UserGroupTrashController::class, 'forceDestroy'])
+        ->middleware(BindUserGroupWriteTeamMiddleware::class)
+        ->name('groups.force-destroy');
     Route::post('users/{user}/password-reset', UserPasswordResetController::class)
         ->middleware('throttle:6,1')
         ->name('users.password-reset');

@@ -760,7 +760,8 @@
             "maintenance_window_deleted": "Wartungsfenster entfernt",
             "finding_dismissed": "Befund ausgeblendet",
             "finding_restored": "Befund wiederhergestellt",
-            "project_groups_synced": "Projektgruppen synchronisiert"
+            "project_groups_synced": "Projektgruppen synchronisiert",
+            "activity_exported": "Aktivität exportiert"
         },
         "logs": {
             "default": "Anwendung",
@@ -769,7 +770,11 @@
             "chat": "Chat",
             "settings": "Einstellungen"
         },
-        "ipAddress": "IP"
+        "ipAddress": "IP",
+        "emptyFirstTitle": "Noch keine Aktivität",
+        "emptyFirstDescription": "Aktionen erscheinen hier, wenn Personen die App nutzen. Exporte enthalten bis zu {{limit}} der neuesten passenden Zeilen.",
+        "exportCsv": "CSV exportieren",
+        "exportJson": "JSON exportieren"
     },
     "confirmDestructive": {
         "typeToConfirm": "Tippe „{{name}}“ zur Bestätigung"
@@ -825,7 +830,9 @@
     "groups": {
         "confirm": {
             "deleteTitle": "Gruppe „{{name}}“ löschen?",
-            "deleteDescription": "Mitglieder verlieren die Rollen dieser Gruppe. Dies kann nicht rückgängig gemacht werden."
+            "deleteDescription": "Mitglieder verlieren die Rollen dieser Gruppe. Sie können sie aus dem Papierkorb wiederherstellen.",
+            "forceDeleteTitle": "Gruppe „{{name}}“ endgültig löschen?",
+            "forceDeleteDescription": "Die Gruppe wird dauerhaft entfernt und kann nicht wiederhergestellt werden."
         },
         "title": "Gruppen",
         "newGroup": "Neue Gruppe",
@@ -851,7 +858,16 @@
             "rolesHint": "Mitglieder erben die Berechtigungen dieser Rollen.",
             "rolesLocked": "Sie können die Rollen einer Gruppe, der Sie angehören, nicht ändern.",
             "users": "Benutzer"
-        }
+        },
+        "actions": {
+            "restore": "Wiederherstellen",
+            "forceDelete": "Endgültig löschen"
+        },
+        "status": {
+            "trashed": "Papierkorb"
+        },
+        "emptyTrash": "Papierkorb ist leer",
+        "emptyTrashDescription": "Gelöschte Gruppen erscheinen hier, bis Sie sie wiederherstellen oder endgültig löschen."
     },
     "projectGroups": {
         "title": "Projektgruppen",

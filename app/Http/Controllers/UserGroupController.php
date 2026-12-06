@@ -44,6 +44,7 @@ class UserGroupController extends Controller
         $sort = $request->sortColumn(self::SORTABLE_COLUMNS, 'name');
         $direction = $request->sortDirection('asc');
 
+        $isTrashed = $request->boolean('trashed');
         $boundary = $actor instanceof User ? $actor->organisation_id : null;
         $query = UserGroup::query()->where(function ($groups) use ($boundary, $actor): void {
             $groups->forOrganisation($boundary);
@@ -52,6 +53,11 @@ class UserGroupController extends Controller
                 $groups->orWhere(fn ($instance) => $instance->whereNull('organisation_id')->where('is_instance', true));
             }
         });
+
+        if ($isTrashed) {
+            $query->onlyTrashed();
+        }
+
         $groups = $request->applySearch($query, ['name', 'description'])
             ->with(['roles:id,name', 'users:id,first_name,last_name,email', 'projectGroups:id,name'])
             ->withCount('users')
@@ -62,7 +68,10 @@ class UserGroupController extends Controller
 
         return Inertia::render('admin/groups/index', [
             'groups' => UserGroupResource::collection($groups),
-            'filters' => $request->filters($sort, $direction),
+            'filters' => [
+                ...$request->filters($sort, $direction),
+                'trashed' => $isTrashed,
+            ],
             'roles' => StoreUserRequest::assignableRoleOptionsFor($actor instanceof User ? $actor : null),
             // Only admins change a group's project scope (#253); others see it read-only.
             'projectGroups' => ProjectGroup::query()->where('organisation_id', $boundary)->orderBy('name')->get(['id', 'name'])

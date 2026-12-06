@@ -68,10 +68,13 @@ export type AdminGroupRow = {
     roles: AdminRoleRef[];
     users?: AdminUserRef[];
     can_update: boolean;
+    can_restore?: boolean;
+    can_force_delete?: boolean;
     /** False on a group you belong to unless you are a super-admin (#151). */
     can_change_roles: boolean;
     /** Project groups whose projects the members see (#253). */
     project_groups?: { id: number; name: string }[];
+    deleted_at?: string | null;
     created_at: string;
     updated_at: string;
 };

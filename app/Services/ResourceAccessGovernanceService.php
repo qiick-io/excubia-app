@@ -91,9 +91,9 @@ class ResourceAccessGovernanceService implements ResourceGrantGovernanceContract
         $permission = match ($operation) {
             'provision-principal-activation' => null,
             'role-sync', 'provision-role-sync', 'principal-activation' => PermissionEnum::CanEditUsers,
-            'group-membership', 'group-member-removal', 'group-role-sync',
-            'provision-group-membership', 'provision-group-role-sync' => PermissionEnum::CanEditGroups,
-            'group-delete' => PermissionEnum::CanDeleteGroups,
+            'group-membership', 'group-member-removal', 'group-role-sync', 'group-restore',
+            'provision-group-membership', 'provision-group-role-sync', 'provision-group-restore' => PermissionEnum::CanEditGroups,
+            'group-delete', 'group-force-delete' => PermissionEnum::CanDeleteGroups,
             default => null,
         };
 
@@ -189,6 +189,11 @@ class ResourceAccessGovernanceService implements ResourceGrantGovernanceContract
     {
         if ($member !== null && (! $member instanceof User || (! $group->is_instance && $member->organisation_id !== $group->organisation_id))) {
             throw new AuthorizationException;
+        }
+
+        // Restore re-admits the group's existing roles; load them when the write path passes none.
+        if (in_array($operation, ['group-membership', 'group-restore'], true)) {
+            $roleIds = array_values($group->roles()->pluck('roles.id')->map(intval(...))->all());
         }
 
         $this->assertAssignableRoles($roleIds);

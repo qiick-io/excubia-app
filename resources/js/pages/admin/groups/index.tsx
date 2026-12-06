@@ -1,6 +1,6 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Head, router } from '@inertiajs/react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDateFormat } from '@/lib/date-format';
@@ -8,6 +8,7 @@ import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
+import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
 import { GroupFormDrawer } from '@/components/admin/group-form-drawer';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { NameSlugCell } from '@/components/admin/name-slug-cell';
@@ -55,11 +56,17 @@ function isGroupSortField(value: string): value is GroupSortField {
 function groupColumns({
     t,
     dates,
+    isTrashed,
     setPendingDeleteGroup,
+    setPendingForceDeleteGroup,
+    onRestore,
 }: {
     t: ReturnType<typeof useTranslation>['t'];
     dates: ReturnType<typeof useDateFormat>;
+    isTrashed: boolean;
     setPendingDeleteGroup: (group: AdminGroupRow | null) => void;
+    setPendingForceDeleteGroup: (group: AdminGroupRow | null) => void;
+    onRestore: (group: AdminGroupRow) => void;
 }): ColumnDef<AdminGroupRow>[] {
     return [
         {
@@ -128,8 +135,40 @@ function groupColumns({
                 cellClassName: 'text-right',
                 isRowClickIgnored: true,
             },
-            cell: ({ row }) =>
-                row.original.can_update ? (
+            cell: ({ row }) => {
+                if (isTrashed) {
+                    return (
+                        <DataTableRowActions
+                            label={t('groups.columns.actions')}
+                        >
+                            {row.original.can_restore ? (
+                                <HeaderIconButton
+                                    type="button"
+                                    size="icon-sm"
+                                    label={t('groups.actions.restore')}
+                                    onClick={() => onRestore(row.original)}
+                                >
+                                    <RotateCcw className="size-3.5" />
+                                </HeaderIconButton>
+                            ) : null}
+                            {row.original.can_force_delete ? (
+                                <HeaderIconButton
+                                    type="button"
+                                    size="icon-sm"
+                                    className="text-destructive hover:text-destructive"
+                                    label={t('groups.actions.forceDelete')}
+                                    onClick={() =>
+                                        setPendingForceDeleteGroup(row.original)
+                                    }
+                                >
+                                    <Trash2 className="size-3.5" />
+                                </HeaderIconButton>
+                            ) : null}
+                        </DataTableRowActions>
+                    );
+                }
+
+                return row.original.can_update ? (
                     <DataTableRowActions label={t('groups.columns.actions')}>
                         <HeaderIconButton
                             type="button"
@@ -141,7 +180,8 @@ function groupColumns({
                             <Trash2 className="size-3.5" />
                         </HeaderIconButton>
                     </DataTableRowActions>
-                ) : null,
+                ) : null;
+            },
         },
     ];
 }
@@ -150,6 +190,7 @@ type Filters = {
     search?: string;
     sort?: GroupSortField;
     direction?: GroupSortDirection;
+    trashed?: boolean;
 };
 
 /**
@@ -175,10 +216,11 @@ export default function AdminGroupsIndex({
 
     const { can } = useCan();
     const [search, setSearch] = useState(filters.search ?? '');
+    const [isTrashed, setIsTrashed] = useState(filters.trashed === true);
     const isListEmpty = groups.data.length === 0;
     // First use: no group exists yet, so no control can change the empty result. The bar stays
     // (it never disappears) and every control is aria-disabled above the onboarding empty state.
-    const isFirstUse = isListEmpty && search === '';
+    const isFirstUse = isListEmpty && search === '' && !isTrashed;
     const [sort, setSort] = useState<GroupSortField>(filters.sort ?? 'name');
     const [direction, setDirection] = useState<GroupSortDirection>(
         filters.direction ?? 'asc',
@@ -186,6 +228,8 @@ export default function AdminGroupsIndex({
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [editing, setEditing] = useState<AdminGroupRow | null>(null);
     const [pendingDeleteGroup, setPendingDeleteGroup] =
+        useState<AdminGroupRow | null>(null);
+    const [pendingForceDeleteGroup, setPendingForceDeleteGroup] =
         useState<AdminGroupRow | null>(null);
     const [deleting, setDeleting] = useState(false);
 
@@ -221,6 +265,8 @@ export default function AdminGroupsIndex({
                 overrides.search !== undefined ? overrides.search : search;
             const nextSort = overrides.sort ?? sort;
             const nextDirection = overrides.direction ?? direction;
+            const nextTrashed =
+                overrides.trashed !== undefined ? overrides.trashed : isTrashed;
 
             router.get(
                 groupsRoutes.index.url({
@@ -228,6 +274,7 @@ export default function AdminGroupsIndex({
                         search: nextSearch || undefined,
                         sort: nextSort,
                         direction: nextDirection,
+                        trashed: nextTrashed ? 1 : undefined,
                         per_page: listPerPageQuery(groups.per_page),
                     },
                 }),
@@ -235,14 +282,15 @@ export default function AdminGroupsIndex({
                 { preserveState: true, preserveScroll: true },
             );
         },
-        [direction, groups.per_page, search, sort],
+        [direction, groups.per_page, isTrashed, search, sort],
     );
 
     useEffect(() => {
         setSearch(filters.search ?? '');
         setSort(filters.sort ?? 'name');
         setDirection(filters.direction ?? 'asc');
-    }, [filters.search, filters.sort, filters.direction]);
+        setIsTrashed(filters.trashed === true);
+    }, [filters.search, filters.sort, filters.direction, filters.trashed]);
 
     const onDebouncedSearch = useCallback(
         (value: string): void => {
@@ -291,13 +339,39 @@ export default function AdminGroupsIndex({
         visit({ sort: nextSort.id, direction: nextSort.direction });
     };
 
-    const columns = groupColumns({ t, dates, setPendingDeleteGroup });
+    const trashFilters: FilterDefinition[] = [
+        {
+            key: 'trashed',
+            label: t('groups.status.trashed'),
+            type: 'boolean',
+        },
+    ];
+
+    const columns = groupColumns({
+        t,
+        dates,
+        isTrashed,
+        setPendingDeleteGroup,
+        setPendingForceDeleteGroup,
+        onRestore: (group) => {
+            router.post(
+                groupsRoutes.restore.url(group.public_id),
+                {},
+                {
+                    preserveScroll: true,
+                    onError: (errors) => {
+                        toast.error(Object.values(errors)[0]);
+                    },
+                },
+            );
+        },
+    });
 
     return (
         <AppLayout
             breadcrumbs={breadcrumbs}
             headerActions={
-                can(PermissionEnum.CanCreateGroups) ? (
+                can(PermissionEnum.CanCreateGroups) && !isTrashed ? (
                     <Button type="button" onClick={openCreate}>
                         <Plus className="mr-1 size-4" />
                         {t('groups.newGroup')}
@@ -319,6 +393,13 @@ export default function AdminGroupsIndex({
                             search={search}
                             onSearchChange={setSearch}
                             searchPlaceholder={t('groups.searchPlaceholder')}
+                            filters={trashFilters}
+                            values={{ trashed: isTrashed || undefined }}
+                            onValuesChange={(next: FilterValues) => {
+                                const nextTrashed = next.trashed === true;
+                                setIsTrashed(nextTrashed);
+                                visit({ trashed: nextTrashed });
+                            }}
                         />
                     }
                 >
@@ -334,11 +415,18 @@ export default function AdminGroupsIndex({
                                 </Button>
                             }
                         />
+                    ) : isListEmpty && isTrashed ? (
+                        <PageEmptyState
+                            icon={Trash2}
+                            title={t('groups.emptyTrash')}
+                            description={t('groups.emptyTrashDescription')}
+                        />
                     ) : isListEmpty ? (
                         <FilterBarNoResults
                             onClearAll={() => {
                                 setSearch('');
-                                visit({ search: '' });
+                                setIsTrashed(false);
+                                visit({ search: '', trashed: false });
                             }}
                         />
                     ) : (
@@ -353,11 +441,12 @@ export default function AdminGroupsIndex({
                                 left: ['name'],
                                 right: ['actions'],
                             }}
-                            onRowClick={openEdit}
+                            onRowClick={isTrashed ? undefined : openEdit}
                             getRowProps={(group) => ({
-                                className: group.can_update
-                                    ? 'cursor-pointer'
-                                    : undefined,
+                                className:
+                                    !isTrashed && group.can_update
+                                        ? 'cursor-pointer'
+                                        : undefined,
                             })}
                         />
                     )}
@@ -409,6 +498,42 @@ export default function AdminGroupsIndex({
                             onSuccess: () => setPendingDeleteGroup(null),
                             onError: (errors) => {
                                 setPendingDeleteGroup(null);
+                                toast.error(Object.values(errors)[0]);
+                            },
+                        },
+                    );
+                }}
+            />
+
+            <ConfirmDestructiveDialog
+                open={pendingForceDeleteGroup !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setPendingForceDeleteGroup(null);
+                    }
+                }}
+                title={t('groups.confirm.forceDeleteTitle', {
+                    name: pendingForceDeleteGroup?.name ?? '',
+                })}
+                description={t('groups.confirm.forceDeleteDescription')}
+                confirmLabel={t('groups.actions.forceDelete')}
+                confirming={deleting}
+                onConfirm={() => {
+                    if (pendingForceDeleteGroup === null) {
+                        return;
+                    }
+
+                    setDeleting(true);
+                    router.delete(
+                        groupsRoutes.forceDestroy.url(
+                            pendingForceDeleteGroup.public_id,
+                        ),
+                        {
+                            preserveScroll: true,
+                            onFinish: () => setDeleting(false),
+                            onSuccess: () => setPendingForceDeleteGroup(null),
+                            onError: (errors) => {
+                                setPendingForceDeleteGroup(null);
                                 toast.error(Object.values(errors)[0]);
                             },
                         },

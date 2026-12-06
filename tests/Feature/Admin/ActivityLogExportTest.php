@@ -1,0 +1,150 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\ActivityEventEnum;
+use App\Enums\RoleEnum;
+use App\Models\Activity;
+use App\Models\Organisation;
+use App\Models\User;
+use Database\Seeders\PermissionSeeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+beforeEach(function () {
+    $this->seed(PermissionSeeder::class);
+});
+
+function activityExportAdmin(): User
+{
+    return assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+}
+
+/**
+ * @return list<array<string, mixed>>
+ */
+function activityExportRows($test, string $format = 'json'): array
+{
+    $body = $test->get(route('activity-logs.export', ['format' => $format]))->assertOk()->streamedContent();
+
+    return json_decode($body, true, flags: JSON_THROW_ON_ERROR);
+}
+
+it('exports filtered activity as json and keeps every baseline field', function () {
+    $admin = activityExportAdmin();
+    activity()->causedBy($admin)->event('login')->log('export-source');
+
+    $this->actingAs($admin);
+    $rows = activityExportRows($this);
+
+    expect($rows)->not->toBeEmpty();
+    $row = $rows[0];
+    expect($row)->toHaveKeys([
+        'public_id',
+        'created_at',
+        'log_name',
+        'event',
+        'description',
+        'causer_id',
+        'causer_email',
+        'subject_type',
+        'subject_id',
+        'properties',
+    ]);
+});
+
+it('masks causer ids the index already hides outside the organisation perimeter', function () {
+    $admin = activityExportAdmin();
+    $outsider = User::factory()->create(['email' => 'outsider@example.test']);
+    $foreignOrganisation = (new Organisation)->forceFill(['name' => 'Foreign organisation']);
+    $foreignOrganisation->save();
+    // Move the principal outside the viewer's organisation so MorphTo perimeter hides the causer.
+    DB::table('principals')
+        ->where('user_id', $outsider->id)
+        ->where('type', 'user')
+        ->update(['organisation_id' => $foreignOrganisation->id]);
+    $outsider->unsetRelation('principal');
+
+    $masked = activity()->causedBy($outsider)->log('outsider touch');
+    DB::table('activity_log')->where('id', $masked->id)->update([
+        'organisation_id' => $admin->organisation_id ?? Organisation::DEFAULT_ID,
+    ]);
+    $masked->refresh();
+
+    $this->actingAs($admin);
+
+    $indexRows = collect($this->get(route('activity-logs.index'))->assertOk()->viewData('page')['props']['activityLogs']['data']);
+    $exportRows = collect(activityExportRows($this));
+    $indexRow = $indexRows->firstWhere('public_id', $masked->public_id);
+    $exportRow = $exportRows->firstWhere('public_id', $masked->public_id);
+
+    expect($indexRow)->not->toBeNull()
+        ->and($indexRow['causer'])->toBeNull()
+        ->and($exportRow['causer_email'])->toBeNull()
+        ->and($exportRow['causer_id'])->toBeNull();
+});
+
+it('prefixes CSV cells that look like spreadsheet formulas', function () {
+    $admin = activityExportAdmin();
+    activity()->causedBy($admin)->log('=HYPERLINK("http://evil.test")');
+
+    $csv = $this->actingAs($admin)
+        ->get(route('activity-logs.export', ['format' => 'csv']))
+        ->assertOk()
+        ->streamedContent();
+
+    expect($csv)->toContain("\"'=HYPERLINK(\"\"http://evil.test\"\")\"")
+        ->and($csv)->not->toContain(',=HYPERLINK');
+});
+
+it('records who exported the activity log with filters and row count', function () {
+    $admin = activityExportAdmin();
+    activity()->causedBy($admin)->event('login')->log('export-audit-source');
+
+    $this->actingAs($admin)
+        ->get(route('activity-logs.export', ['format' => 'json', 'event' => 'login']))
+        ->assertOk()
+        ->streamedContent();
+
+    $exportAudit = Activity::query()
+        ->where('event', ActivityEventEnum::ActivityExported->value)
+        ->latest('id')
+        ->first();
+
+    expect($exportAudit)->not->toBeNull()
+        ->and((string) $exportAudit->causer_id)->toBe((string) $admin->id)
+        ->and($exportAudit->properties['format'])->toBe('json')
+        ->and($exportAudit->properties['row_count'])->toBeGreaterThan(0)
+        ->and($exportAudit->properties['filters']['event'])->toBe('login');
+});
+
+it('keeps the newest activity rows when the export hits the row cap', function () {
+    $admin = activityExportAdmin();
+    $now = now()->toDateTimeString();
+    $organisationId = $admin->organisation_id ?? Organisation::DEFAULT_ID;
+    $rows = [];
+
+    for ($index = 0; $index < 10_005; $index++) {
+        $rows[] = [
+            'public_id' => (string) Str::uuid(),
+            'log_name' => 'default',
+            'description' => 'bulk',
+            'organisation_id' => $organisationId,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+    }
+
+    foreach (array_chunk($rows, 500) as $chunk) {
+        DB::table('activity_log')->insert($chunk);
+    }
+
+    $newestId = (int) Activity::query()->max('id');
+    $newestPublicId = Activity::query()->whereKey($newestId)->value('public_id');
+
+    $this->actingAs($admin);
+    $exported = activityExportRows($this);
+
+    expect($exported)->toHaveCount(10_000)
+        ->and(collect($exported)->pluck('public_id')->all())->toContain($newestPublicId);
+});

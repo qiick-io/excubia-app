@@ -1,5 +1,6 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Head, router } from '@inertiajs/react';
+import { Download, ScrollText } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -7,9 +8,11 @@ import {
     dataTableExpandColumn,
 } from '@/components/admin/data-table';
 import { TruncatedText } from '@/components/admin/truncated-text';
-import { FilterBar } from '@/components/admin/filter-bar';
+import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
+import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
 import AppLayout from '@/layouts/app-layout';
 import { listPerPageQuery } from '@/lib/list-per-page';
@@ -106,6 +109,7 @@ export default function AdminActivityLogsIndex({
     events = [],
     logNames = ['default', 'auth', 'settings'],
     filters = {},
+    exportRowLimit = 10_000,
 }: {
     activityLogs:
         | LaravelPaginated<AdminActivityLogRow>
@@ -114,6 +118,7 @@ export default function AdminActivityLogsIndex({
     events?: string[];
     logNames?: string[];
     filters?: Filters;
+    exportRowLimit?: number;
 }) {
     const { t } = useTranslation();
     const dates = useDateFormat();
@@ -356,13 +361,55 @@ export default function AdminActivityLogsIndex({
         },
     ];
 
+    const hasActiveFilters =
+        search !== '' ||
+        userIds.length > 0 ||
+        event !== '' ||
+        logName !== '' ||
+        dateFrom !== '' ||
+        dateTo !== '';
+    const isListEmpty = (activityLogs.data ?? []).length === 0;
+    const isFirstUse = isListEmpty && !hasActiveFilters;
+
+    const exportUrl = (format: 'csv' | 'json'): string =>
+        activityLogsRoutes.export.url({
+            query: {
+                format,
+                search: search || undefined,
+                user_ids: userIds.length > 0 ? userIds : undefined,
+                event: event || undefined,
+                log_name: logName || undefined,
+                date_from: dateFrom || undefined,
+                date_to: dateTo || undefined,
+            },
+        });
+
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
+        <AppLayout
+            breadcrumbs={breadcrumbs}
+            headerActions={
+                <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" asChild>
+                        <a href={exportUrl('csv')}>
+                            <Download className="mr-1 size-4" />
+                            {t('activityLog.exportCsv')}
+                        </a>
+                    </Button>
+                    <Button type="button" variant="outline" asChild>
+                        <a href={exportUrl('json')}>
+                            <Download className="mr-1 size-4" />
+                            {t('activityLog.exportJson')}
+                        </a>
+                    </Button>
+                </div>
+            }
+        >
             <Head title={t('activityLog.title')} />
 
             <PageLayout
                 filters={
                     <FilterBar
+                        isDisabled={isFirstUse}
                         search={search}
                         onSearchChange={setSearch}
                         searchPlaceholder={t('activityLog.searchPlaceholder')}
@@ -377,38 +424,64 @@ export default function AdminActivityLogsIndex({
                     />
                 }
             >
-                <DataTable
-                    columns={columns}
-                    data={activityLogs.data ?? []}
-                    getRowId={(row) => row.public_id}
-                    pagination={activityLogs}
-                    renderExpandedRow={(row) => (
-                        <div className="space-y-3 py-2">
-                            <div className="grid gap-2 text-sm sm:grid-cols-2">
-                                <div>
-                                    <span className="text-muted-foreground">
-                                        {t('activityLog.logName')}:
-                                    </span>{' '}
-                                    {logNameLabel(row.log_name ?? 'default')}
+                {isFirstUse ? (
+                    <PageEmptyState
+                        icon={ScrollText}
+                        title={t('activityLog.emptyFirstTitle')}
+                        description={t('activityLog.emptyFirstDescription', {
+                            limit: exportRowLimit,
+                        })}
+                    />
+                ) : isListEmpty ? (
+                    <FilterBarNoResults
+                        onClearAll={() => {
+                            setSearch('');
+                            setUserIds([]);
+                            setEvent('');
+                            setLogName('');
+                            setDateFrom('');
+                            setDateTo('');
+                            visit({
+                                search: '',
+                                user_ids: [],
+                                event: '',
+                                log_name: '',
+                                date_from: '',
+                                date_to: '',
+                            });
+                        }}
+                    />
+                ) : (
+                    <DataTable
+                        columns={columns}
+                        data={activityLogs.data ?? []}
+                        getRowId={(row) => row.public_id}
+                        pagination={activityLogs}
+                        renderExpandedRow={(row) => (
+                            <div className="space-y-3 py-2">
+                                <div className="grid gap-2 text-sm sm:grid-cols-2">
+                                    <div>
+                                        <span className="text-muted-foreground">
+                                            {t('activityLog.logName')}:
+                                        </span>{' '}
+                                        {logNameLabel(
+                                            row.log_name ?? 'default',
+                                        )}
+                                    </div>
+                                    <div>
+                                        <span className="text-muted-foreground">
+                                            {t('activityLog.ipAddress')}:
+                                        </span>{' '}
+                                        {row.properties.ip ?? '—'}
+                                    </div>
                                 </div>
-                                <div>
-                                    <span className="text-muted-foreground">
-                                        {t('activityLog.ipAddress')}:
-                                    </span>{' '}
-                                    {row.properties.ip ?? '—'}
-                                </div>
+                                <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">
+                                    {renderChanges(row)}
+                                </pre>
                             </div>
-                            <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">
-                                {renderChanges(row)}
-                            </pre>
-                        </div>
-                    )}
-                    emptyState={
-                        <span className="text-muted-foreground">
-                            {t('activityLog.empty')}
-                        </span>
-                    }
-                />
+                        )}
+                    />
+                )}
             </PageLayout>
         </AppLayout>
     );

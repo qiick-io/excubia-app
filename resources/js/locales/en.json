@@ -706,6 +706,10 @@
         "dateFrom": "From date",
         "dateTo": "To date",
         "empty": "No activity found for the selected filters.",
+        "emptyFirstTitle": "No activity yet",
+        "emptyFirstDescription": "Actions appear here as people use the app. Exports include up to {{limit}} of the newest matching rows.",
+        "exportCsv": "Export CSV",
+        "exportJson": "Export JSON",
         "system": "System",
         "noChanges": "No field changes recorded.",
         "expand": "Expand changes",
@@ -726,6 +730,7 @@
             "login": "Login",
             "logout": "Logout",
             "failed": "Failed login",
+            "activity_exported": "Activity exported",
             "ai_prompt": "AI prompt",
             "ai_response": "AI response",
             "ai_tool": "AI tool",
@@ -825,7 +830,16 @@
     "groups": {
         "confirm": {
             "deleteTitle": "Delete group “{{name}}”?",
-            "deleteDescription": "Members lose the roles of this group. This cannot be undone."
+            "deleteDescription": "Members lose the roles of this group. You can restore it from the trash.",
+            "forceDeleteTitle": "Permanently delete group “{{name}}”?",
+            "forceDeleteDescription": "This removes the group forever. It cannot be restored."
+        },
+        "actions": {
+            "restore": "Restore",
+            "forceDelete": "Delete permanently"
+        },
+        "status": {
+            "trashed": "Trash"
         },
         "title": "Groups",
         "newGroup": "New group",
@@ -840,6 +854,8 @@
         },
         "empty": "No groups yet.",
         "emptyDescription": "Create one to start managing access and roles.",
+        "emptyTrash": "Trash is empty",
+        "emptyTrashDescription": "Deleted groups appear here until you restore or permanently delete them.",
         "projectScope": {
             "label": "Project scope",
             "hint": "Members also see the projects of these project groups, admin-only ones included. Their roles still decide what they can do there.",

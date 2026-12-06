@@ -9,6 +9,10 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ## [Unreleased]
 
+### Added
+
+- **Activity JSON/CSV export and Groups trash** (#669): Activity exports under `CanShowActivityLogs` keep the newest rows under the 10 000-row cap, mask causers outside the organisation perimeter like the index, neutralize CSV formula injection, and write an `activity_exported` audit row. Soft-deleted groups list in a trash filter with restore and permanent delete (governance maps `group-restore` / `group-force-delete`). Activity and Groups empty states distinguish first-run from filtered-no-results. Instance → Mail stays pending the fleet SMTP pattern.
+
 ### Changed
 
 - **Product blueprint from app-ui develop** (#665): Dashboard leads the sidebar; `NavUser` shows the version · build line and **Report a Bug**; closed setup uses `@qiick/setup-closed`; Roles uses `@qiick/roles-page`; long role forms use `@qiick/unsaved-changes-guard`; Inertia route progress and error pages use the shared items; `requiredItems` lists the blueprint registry set. Screenshots under `docs/screenshots/blueprint/` (light, dark, 390px). Invitation acceptance is not adopted (users are created from the admin drawer). Organisation switching is not adopted (one membership organisation). The `@qiick` pin stays on app-ui `db58af6`.

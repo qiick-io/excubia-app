@@ -51,10 +51,13 @@ class UserGroupResource extends JsonResource
                 ->map(fn (ProjectGroup $projectGroup): array => ['id' => $projectGroup->id, 'name' => $projectGroup->name])
                 ->values()
                 ->all(), []),
-            'can_update' => $canUpdate,
+            'can_update' => $canUpdate && ! $group->trashed(),
+            'can_restore' => $group->trashed() && Gate::allows('restore', $group),
+            'can_force_delete' => $group->trashed() && Gate::allows('forceDelete', $group),
             // Members cannot change the roles of their own group, unless super-admin (#151).
-            'can_change_roles' => $canUpdate && $actor instanceof User
+            'can_change_roles' => $canUpdate && ! $group->trashed() && $actor instanceof User
                 && (! $group->users()->whereKey($actor->getKey())->exists() || app(EffectivePermissionResolverService::class)->isActorSuperAdmin($actor)),
+            'deleted_at' => $group->deleted_at?->toIso8601String(),
             'created_at' => $group->created_at?->toIso8601String(),
             'updated_at' => $group->updated_at?->toIso8601String(),
         ];
