@@ -11,7 +11,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Added
 
-- **Activity JSON/CSV export and Groups trash** (#669): Activity exports under `CanShowActivityLogs` keep the newest rows under the 10 000-row cap, mask causers outside the organisation perimeter like the index, neutralize CSV formula injection, and write an `activity_exported` audit row. Soft-deleted groups list in a trash filter with restore and permanent delete (governance maps `group-restore` / `group-force-delete`). Activity and Groups empty states distinguish first-run from filtered-no-results. Instance → Mail stays pending the fleet SMTP pattern.
+- **Activity JSON/CSV export and Groups trash** (#669): Activity exports under `CanShowActivityLogs` keep the newest rows under the 10 000-row cap, mask causers outside the organisation perimeter like the index (including soft-deleted users), expose the same public fields as the API resource (public ids, short type names), neutralize CSV formula injection, and write an `activity_exported` audit row. Soft-deleted groups list in a trash filter with restore and permanent delete (governance maps `group-restore` / `group-force-delete`). Activity and Groups empty states distinguish first-run from filtered-no-results. Screenshots under `docs/screenshots/forms-beyond-settings/` (light, dark, 390px). Instance → Mail stays pending the fleet SMTP pattern.
 
 ### Changed
 
