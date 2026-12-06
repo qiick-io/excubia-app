@@ -130,6 +130,9 @@ it('exports the same public identifiers the index resource exposes', function ()
 it('prefixes CSV cells that look like spreadsheet formulas', function () {
     $admin = activityExportAdmin();
     activity()->causedBy($admin)->log('=HYPERLINK("http://evil.test")');
+    activity()->causedBy($admin)->log('+1-234');
+    activity()->causedBy($admin)->log('-SUM(A1)');
+    activity()->causedBy($admin)->log('@cmd');
 
     $csv = $this->actingAs($admin)
         ->get(route('activity-logs.export', ['format' => 'csv']))
@@ -137,7 +140,35 @@ it('prefixes CSV cells that look like spreadsheet formulas', function () {
         ->streamedContent();
 
     expect($csv)->toContain("\"'=HYPERLINK(\"\"http://evil.test\"\")\"")
+        ->and($csv)->toContain("'+1-234")
+        ->and($csv)->toContain("'-SUM(A1)")
+        ->and($csv)->toContain("'@cmd")
         ->and($csv)->not->toContain(',=HYPERLINK');
+});
+
+it('defaults an unknown export format to csv', function () {
+    $admin = activityExportAdmin();
+    activity()->causedBy($admin)->log('format-fallback');
+
+    $response = $this->actingAs($admin)
+        ->get(route('activity-logs.export', ['format' => 'xml']))
+        ->assertOk();
+
+    expect($response->headers->get('content-disposition'))->toContain('.csv')
+        ->and($response->headers->get('content-type'))->toContain('text/csv')
+        ->and($response->streamedContent())->toContain('public_id');
+});
+
+it('exports a null subject type and id when the activity has no subject', function () {
+    $admin = activityExportAdmin();
+    $logged = activity()->causedBy($admin)->log('no-subject-row');
+
+    $this->actingAs($admin);
+    $exportRow = collect(activityExportRows($this))->firstWhere('public_id', $logged->public_id);
+
+    expect($exportRow)->not->toBeNull()
+        ->and($exportRow['subject_type'])->toBeNull()
+        ->and($exportRow['subject_id'])->toBeNull();
 });
 
 it('records who exported the activity log with filters and row count', function () {

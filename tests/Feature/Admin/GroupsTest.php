@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\SuperAdminGuardService;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -258,4 +259,31 @@ it('permanently deletes a trashed group', function () {
         ->assertRedirect(route('groups.index', ['trashed' => 1]));
 
     expect(UserGroup::withTrashed()->where('public_id', $publicId)->exists())->toBeFalse();
+});
+
+it('shows the empty trash state and 404s for a missing trashed group', function () {
+    $admin = groupMember(RoleEnum::Admin);
+
+    $this->actingAs($admin)->get(route('groups.index', ['trashed' => 1]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/groups/index')
+            ->where('filters.trashed', true)
+            ->has('groups.data', 0));
+
+    $this->actingAs($admin)->post(route('groups.restore', (string) Str::uuid()))
+        ->assertNotFound();
+    $this->actingAs($admin)->delete(route('groups.force-destroy', (string) Str::uuid()))
+        ->assertNotFound();
+});
+
+it('restores a trashed group when the route key is the numeric id', function () {
+    $admin = groupMember(RoleEnum::Admin);
+    $group = groupWithRoles('numeric-restore', [RoleEnum::Reader->value]);
+
+    $this->actingAs($admin)->delete(route('groups.destroy', $group))->assertRedirect();
+    $this->actingAs($admin)->post(route('groups.restore', (string) $group->id))
+        ->assertRedirect(route('groups.index', ['trashed' => 1]));
+
+    expect(UserGroup::query()->whereKey($group->id)->exists())->toBeTrue();
 });
