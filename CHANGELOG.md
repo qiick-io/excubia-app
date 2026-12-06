@@ -9,6 +9,10 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ## [Unreleased]
 
+### Added
+
+- **Activity JSON/CSV export and Groups trash** (#669): Activity exports under `CanShowActivityLogs` keep the newest rows under the 10 000-row cap, mask causers outside the organisation perimeter like the index (including soft-deleted users), expose the same public fields as the API resource (public ids, short type names), neutralize CSV formula injection, and write an `activity_exported` audit row. Soft-deleted groups list in a trash filter with restore and permanent delete (governance maps `group-restore` / `group-force-delete`). Activity and Groups empty states distinguish first-run from filtered-no-results. Screenshots under `docs/screenshots/forms-beyond-settings/` (light, dark, 390px). Instance → Mail stays pending the fleet SMTP pattern.
+
 ### Changed
 
 - **Forms catalogue drift cleared for Excubia** (#667): Instance → General accepts Externa's `name` as a write alias of `app_name`; Access → Users drawer submits `role_ids` / `group_ids` (legacy `roles` names still accepted) and keeps `timezone`; Authentication & Security maps Signaculum-style discrete password flags onto the shared `password_policy` enum without storing them. Profile digest/alert fields and Integrations alert thresholds stay as documented product slots (app-ui#401 / #402). Screenshots under `docs/screenshots/forms-drift/` (light, dark, 390px).

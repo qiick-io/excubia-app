@@ -760,7 +760,8 @@
             "maintenance_window_deleted": "Finestra di manutenzione rimossa",
             "finding_dismissed": "Problema ignorato",
             "finding_restored": "Problema ripristinato",
-            "project_groups_synced": "Gruppi di progetti sincronizzati"
+            "project_groups_synced": "Gruppi di progetti sincronizzati",
+            "activity_exported": "Attività esportata"
         },
         "logs": {
             "default": "Applicazione",
@@ -769,7 +770,11 @@
             "chat": "Chat",
             "settings": "Impostazioni"
         },
-        "ipAddress": "IP"
+        "ipAddress": "IP",
+        "emptyFirstTitle": "Nessuna attività ancora",
+        "emptyFirstDescription": "Le azioni compaiono qui mentre le persone usano l’app. Le esportazioni includono fino a {{limit}} delle righe più recenti corrispondenti.",
+        "exportCsv": "Esporta CSV",
+        "exportJson": "Esporta JSON"
     },
     "confirmDestructive": {
         "typeToConfirm": "Digita \"{{name}}\" per confermare"
@@ -827,7 +832,9 @@
     "groups": {
         "confirm": {
             "deleteTitle": "Eliminare il gruppo “{{name}}”?",
-            "deleteDescription": "I membri perdono i ruoli di questo gruppo. L’operazione è irreversibile."
+            "deleteDescription": "I membri perdono i ruoli di questo gruppo. Puoi ripristinarlo dal cestino.",
+            "forceDeleteTitle": "Eliminare definitivamente il gruppo “{{name}}”?",
+            "forceDeleteDescription": "Il gruppo viene rimosso per sempre. Non può essere ripristinato."
         },
         "title": "Gruppi",
         "newGroup": "Nuovo gruppo",
@@ -853,7 +860,16 @@
             "rolesHint": "I membri ereditano i permessi di questi ruoli.",
             "rolesLocked": "Non puoi cambiare i ruoli di un gruppo di cui fai parte.",
             "users": "Utenti"
-        }
+        },
+        "actions": {
+            "restore": "Ripristina",
+            "forceDelete": "Elimina definitivamente"
+        },
+        "status": {
+            "trashed": "Cestino"
+        },
+        "emptyTrash": "Il cestino è vuoto",
+        "emptyTrashDescription": "I gruppi eliminati compaiono qui finché non li ripristini o li elimini definitivamente."
     },
     "projectGroups": {
         "title": "Gruppi di progetti",

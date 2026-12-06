@@ -9,14 +9,51 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Str;
 
 /**
  * An activity log entry for the activity log page, as in qiick-io/externa-core.
+ *
+ * Only public UUIDs cross the resource boundary; database keys and FQCN morph
+ * types never do. Soft-deleted causers stay null, matching the index MorphTo
+ * (SoftDeletes excludes them from the default eager load).
  *
  * @mixin Activity
  */
 class ActivityLogResource extends JsonResource
 {
+    /**
+     * Reserved laravel-audit attribution keys; never leave the trust boundary.
+     *
+     * @var list<string>
+     */
+    public const RESERVED_PROPERTY_KEYS = [
+        'ip',
+        'user_agent',
+        'actor_kind',
+        'api_key_id',
+        'api_key_prefix',
+        'api_key_created_by',
+        'oauth_client_id',
+    ];
+
+    /**
+     * The same properties shape the index and the CSV/JSON export share.
+     *
+     * @param  array<string, mixed>  $properties
+     * @return array{ip: mixed, user_agent: mixed, meta: array<string, mixed>}
+     */
+    public static function publicProperties(array $properties): array
+    {
+        return [
+            'ip' => $properties['ip'] ?? null,
+            'user_agent' => $properties['user_agent'] ?? null,
+            // Product payload only. qiick/laravel-audit always writes the reserved
+            // attribution keys; they are not "field changes" meta.
+            'meta' => collect($properties)->except(self::RESERVED_PROPERTY_KEYS)->all(),
+        ];
+    }
+
     /**
      * @return array{
      *     public_id: string,
@@ -43,42 +80,58 @@ class ActivityLogResource extends JsonResource
             'description' => $activity->description,
             'log_name' => $activity->log_name,
             'created_at' => $activity->created_at?->toIso8601String(),
-            'causer' => $this->whenLoaded('causer', fn () => $activity->causer instanceof User ? [
-                'id' => $activity->causer->id,
-                'name' => $activity->causer->name,
-                'email' => $activity->causer->email,
-            ] : null),
+            'causer' => $this->whenLoaded('causer', function () use ($activity) {
+                $causer = $activity->causer;
+
+                if (! $causer instanceof User || $causer->trashed()) {
+                    return null;
+                }
+
+                return [
+                    'id' => $this->publicIdFor($causer),
+                    'name' => $causer->name,
+                    'email' => $causer->email,
+                ];
+            }),
             'subject' => $this->whenLoaded('subject', fn () => $activity->subject !== null ? [
                 'type' => class_basename((string) $activity->subject_type),
-                'id' => $activity->subject_id,
+                'id' => $this->publicIdFor($activity->subject),
                 'label' => $this->subjectLabel($activity->subject),
             ] : null),
             'changes' => $activity->attribute_changes?->toArray() ?? [],
-            'properties' => [
-                'ip' => $properties['ip'] ?? null,
-                'user_agent' => $properties['user_agent'] ?? null,
-                // Product payload only. qiick/laravel-audit always writes the reserved
-                // attribution keys (design §3.1); they are not "field changes" meta.
-                'meta' => collect($properties)->except([
-                    'ip',
-                    'user_agent',
-                    'actor_kind',
-                    'api_key_id',
-                    'api_key_prefix',
-                    'api_key_created_by',
-                    'oauth_client_id',
-                ])->all(),
-            ],
+            'properties' => self::publicProperties($properties),
         ];
     }
 
     /**
-     * A readable label for the subject: its name, or `#id`.
+     * A readable label for the subject: its name, or its public id.
      */
     private function subjectLabel(Model $subject): string
     {
         $name = $subject->getAttribute('name');
 
-        return is_string($name) && trim($name) !== '' ? trim($name) : '#'.$subject->getKey();
+        if (is_string($name) && trim($name) !== '') {
+            return trim($name);
+        }
+
+        return $this->publicIdFor($subject) ?? 'record';
+    }
+
+    /**
+     * A public UUID from the model's public_id or from a UUID primary key.
+     */
+    private function publicIdFor(Model $model): ?string
+    {
+        if (array_key_exists('public_id', $model->getAttributes())) {
+            $publicId = $model->getAttribute('public_id');
+
+            if (is_string($publicId) && Str::isUuid($publicId)) {
+                return $publicId;
+            }
+        }
+
+        $databaseKey = $model->getKey();
+
+        return is_string($databaseKey) && Str::isUuid($databaseKey) ? $databaseKey : null;
     }
 }
