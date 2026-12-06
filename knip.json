@@ -1,7 +1,11 @@
 {
     "$schema": "https://unpkg.com/knip@6/schema.json",
-    "entry": ["resources/js/pages/**/*.tsx"],
-    "project": ["resources/js/**/*.{ts,tsx}"],
+    "entry": [
+        "resources/js/pages/**/*.tsx"
+    ],
+    "project": [
+        "resources/js/**/*.{ts,tsx}"
+    ],
     "ignore": [
         "resources/js/components/ui/**",
         "resources/js/components/admin/data-table.tsx",
@@ -30,13 +34,18 @@
         "resources/js/components/admin/filter-bar.tsx",
         "resources/js/components/admin/filter-bar-fields.tsx",
         "resources/js/lib/filter-bar.ts",
-        "resources/js/components/auth/setup-closed.tsx",
-        "resources/js/components/error-page.tsx",
-        "resources/js/components/unsaved-changes-guard.tsx",
         "resources/js/lib/format.ts",
-        "resources/js/lib/route-progress.ts",
         "resources/js/lib/scalar-to-string.ts"
     ],
-    "ignoreDependencies": ["concurrently"],
-    "ignoreBinaries": ["oxlint"]
+    "ignoreDependencies": [
+        "concurrently"
+    ],
+    "ignoreBinaries": [
+        "oxlint"
+    ],
+    "ignoreIssues": {
+        "resources/js/components/form-footer-actions.tsx": [
+            "types"
+        ]
+    }
 }
