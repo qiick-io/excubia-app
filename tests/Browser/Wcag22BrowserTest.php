@@ -19,13 +19,14 @@ beforeEach(function (): void {
 it('applies the personal theme from Account profile', function () {
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value));
 
-    visit(route('profile.edit', absolute: false))
-        ->click('#personal-theme')
-        ->click('[role="option"]:text-is("Dark")')
-        ->assertScript("() => document.documentElement.classList.contains('dark')")
-        ->click('#personal-theme')
-        ->click('[role="option"]:text-is("Light")')
-        ->assertScript("() => !document.documentElement.classList.contains('dark')");
+    $page = visit(route('profile.edit', absolute: false));
+    $browserPage = $page->page();
+    $browserPage->locator('#personal-theme')->click();
+    $browserPage->getByRole('option', ['name' => 'Dark', 'exact' => true])->click();
+    $page->assertScript("() => document.documentElement.classList.contains('dark')");
+    $browserPage->locator('#personal-theme')->click();
+    $browserPage->getByRole('option', ['name' => 'Light', 'exact' => true])->click();
+    $page->assertScript("() => !document.documentElement.classList.contains('dark')");
 });
 
 it('keeps the focused Groups controls visible above the desktop Save bar', function (string $mode) {
