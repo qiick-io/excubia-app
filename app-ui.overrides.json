@@ -28,6 +28,5 @@
     "resources/js/components/command-palette.tsx": "Doc comment names the optional pattern path under docs/optional.",
     "resources/js/lib/command-palette-search.ts": "Doc comment names the optional pattern path under docs/optional.",
     "resources/js/components/ui/dropdown-menu.tsx": "Selected state uses a trailing check mark like Select (F50), not a leading radio Indicator (#675).",
-    "resources/js/components/api-keys/api-key-scope-picker.tsx": "Permission levels use the registry Select instead of NativeSelect (F50 / docs/forms.md) (#675).",
-    "resources/js/components/admin/combobox.tsx": "Ahead of the @qiick pin: Combobox form/a11y/search contracts from app-ui #414. Drop when the pin includes that tip."
+    "resources/js/components/api-keys/api-key-scope-picker.tsx": "Permission levels use the registry Select instead of NativeSelect (F50 / docs/forms.md) (#675)."
 }
