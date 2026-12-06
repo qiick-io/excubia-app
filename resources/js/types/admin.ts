@@ -123,14 +123,14 @@ export type AdminPermissionRow = {
 };
 
 type AdminActivityLogCauser = {
-    id: number;
+    id: string;
     name: string;
     email: string;
 };
 
 type AdminActivityLogSubject = {
     type: string;
-    id: number;
+    id: string | null;
     label: string;
 };
 

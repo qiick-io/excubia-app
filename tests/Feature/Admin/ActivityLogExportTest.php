@@ -84,6 +84,49 @@ it('masks causer ids the index already hides outside the organisation perimeter'
         ->and($exportRow['causer_id'])->toBeNull();
 });
 
+it('masks soft-deleted causers the same way the index does', function () {
+    $admin = activityExportAdmin();
+    $deletedCauser = User::factory()->create(['email' => 'gone@example.test']);
+    $logged = activity()->causedBy($deletedCauser)->performedOn($admin)->log('before erase');
+    $deletedCauser->delete();
+
+    $this->actingAs($admin);
+
+    $indexRows = collect($this->get(route('activity-logs.index'))->assertOk()->viewData('page')['props']['activityLogs']['data']);
+    $exportRows = collect(activityExportRows($this));
+    $indexRow = $indexRows->firstWhere('public_id', $logged->public_id);
+    $exportRow = $exportRows->firstWhere('public_id', $logged->public_id);
+
+    expect($indexRow)->not->toBeNull()
+        ->and($indexRow['causer'])->toBeNull()
+        ->and($exportRow['causer_id'])->toBeNull()
+        ->and($exportRow['causer_email'])->toBeNull()
+        ->and($exportRow['causer_email'])->not->toBe('gone@example.test');
+});
+
+it('exports the same public identifiers the index resource exposes', function () {
+    $admin = activityExportAdmin();
+    $logged = activity()->causedBy($admin)->performedOn($admin)->event('login')->log('public-ids');
+
+    $this->actingAs($admin);
+    $indexRow = collect($this->get(route('activity-logs.index'))->assertOk()->viewData('page')['props']['activityLogs']['data'])
+        ->firstWhere('public_id', $logged->public_id);
+    $exportRow = collect(activityExportRows($this))->firstWhere('public_id', $logged->public_id);
+
+    expect($indexRow)->not->toBeNull()
+        ->and($exportRow)->not->toBeNull()
+        ->and($exportRow['causer_id'])->toBe($admin->public_id)
+        ->and($exportRow['causer_id'])->toBe($indexRow['causer']['id'])
+        ->and($exportRow['causer_email'])->toBe($admin->email)
+        ->and($exportRow['subject_type'])->toBe('User')
+        ->and($exportRow['subject_type'])->toBe($indexRow['subject']['type'])
+        ->and($exportRow['subject_id'])->toBe($admin->public_id)
+        ->and($exportRow['subject_id'])->toBe($indexRow['subject']['id'])
+        ->and($exportRow['subject_type'])->not->toContain('\\')
+        ->and($exportRow['causer_id'])->not->toBe((string) $admin->id)
+        ->and($exportRow['subject_id'])->not->toBe((string) $admin->id);
+});
+
 it('prefixes CSV cells that look like spreadsheet formulas', function () {
     $admin = activityExportAdmin();
     activity()->causedBy($admin)->log('=HYPERLINK("http://evil.test")');
