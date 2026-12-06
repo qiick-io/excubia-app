@@ -87,13 +87,15 @@ class ActivityLogController extends Controller
             ->useLog('default')
             ->log('Activity log exported');
 
+        $exportAuditId = $exportAudit instanceof Activity ? $exportAudit->getKey() : null;
+
         // lazyByIdDesc (not cursor): MorphTo causer/subject eager loads must stay hydrated under
         // Model::shouldBeStrict, and descending order keeps the newest rows under the 10k cap.
         // Exclude this request's audit row so an unfiltered export does not include itself.
         $activities = $filteredQuery
             ->when(
-                $exportAudit !== null,
-                fn ($activityQuery) => $activityQuery->whereKeyNot($exportAudit->getKey()),
+                $exportAuditId !== null,
+                fn ($activityQuery) => $activityQuery->whereKeyNot($exportAuditId),
             )
             ->limit(self::EXPORT_ROW_LIMIT)
             ->lazyByIdDesc(200);
