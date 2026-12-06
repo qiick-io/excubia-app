@@ -11,7 +11,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Fixed
 
-- Combobox call sites keep `name` / `required` / `aria-invalid` / `aria-describedby` (#675). Pin app-ui #414 Combobox and drop the temporary dropdown-menu override.
+- Combobox call sites keep `name` / `required` / `aria-invalid` / `aria-describedby`; local Combobox carries app-ui #414 contracts ahead of the pin (#675).
 
 ### Added
 
