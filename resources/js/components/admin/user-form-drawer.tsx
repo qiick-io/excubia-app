@@ -145,15 +145,12 @@ export function UserFormDrawer({
                 // groups this actor cannot manage).
                 const assignableOnLoad = (editing.groups ?? [])
                     .map((group) => group.id)
-                    .filter((groupId) => assignableGroupIds.has(groupId))
-                    .sort((left, right) => left - right);
-                const assignableNow = [...assignableSubmitted].sort(
-                    (left, right) => left - right,
-                );
+                    .filter((groupId) => assignableGroupIds.has(groupId));
+                const assignableOnLoadSet = new Set(assignableOnLoad);
                 const isAssignableUnchanged =
-                    assignableOnLoad.length === assignableNow.length &&
-                    assignableOnLoad.every(
-                        (groupId, index) => groupId === assignableNow[index],
+                    assignableOnLoad.length === assignableSubmitted.length &&
+                    assignableSubmitted.every((groupId) =>
+                        assignableOnLoadSet.has(groupId),
                     );
 
                 if (groupOptions.length === 0 || isAssignableUnchanged) {
