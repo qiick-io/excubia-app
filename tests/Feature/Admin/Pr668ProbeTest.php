@@ -79,7 +79,7 @@ it('F1b: lets an admin save a user who is in a group the admin cannot manage (in
     expect($target->fresh()->timezone)->toBe('Europe/Rome');
 });
 
-it('F2: does not let group_ids remove a membership in a group the actor may not update', function () {
+it('F2: keeps an unmanageable membership when group_ids omits it (drawer assignable slice)', function () {
     $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $target = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $group = probeGroup('instance-crew', [], [$target], isInstance: true);
@@ -88,7 +88,7 @@ it('F2: does not let group_ids remove a membership in a group the actor may not 
 
     $this->actingAs($admin)
         ->put(route('users.update', $target), probeDrawerPayload($target, ['group_ids' => []]))
-        ->assertSessionHasErrors('group_ids')
+        ->assertSessionHasNoErrors()
         ->assertRedirect();
 
     expect($group->users()->whereKey($target->id)->exists())->toBeTrue();
@@ -152,14 +152,17 @@ it('F6: rejects a group the actor cannot update on create (instance super-admin 
     expect($group->users()->count())->toBe(0);
 });
 
-it('F2b: rolls the user fields back when the group removal fails at the package boundary', function () {
+it('F2b: still saves other fields when group_ids omits an unmanageable membership', function () {
     $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $target = assignTestRole(User::factory()->create(['timezone' => 'UTC']), RoleEnum::Reader->value);
-    probeGroup('instance-crew', [], [$target], isInstance: true);
+    $group = probeGroup('instance-crew', [], [$target], isInstance: true);
 
-    $this->actingAs($admin)->put(route('users.update', $target), probeDrawerPayload($target, ['group_ids' => []]));
+    $this->actingAs($admin)
+        ->put(route('users.update', $target), probeDrawerPayload($target, ['group_ids' => []]))
+        ->assertSessionHasNoErrors();
 
-    expect($target->fresh()->timezone)->toBe('UTC');
+    expect($target->fresh()->timezone)->toBe('Europe/Rome')
+        ->and($group->users()->whereKey($target->id)->exists())->toBeTrue();
 });
 
 it('F2c: does not let a holder of no group permission strip a group membership through group_ids', function () {

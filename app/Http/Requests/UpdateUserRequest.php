@@ -87,11 +87,8 @@ class UpdateUserRequest extends StoreUserRequest
                 $validator->errors()->add('roles', __('Together with the roles of this user\'s groups, super-admin would be combined with other roles.'));
             }
 
-            // Dropping a membership the actor cannot manage: validation error, never package 500/403.
-            // A legacy payload that still lists those ids validates and keeps them via sync.
-            if ($this->shouldSyncGroups() && $this->requestsForbiddenGroupRemoval($target, $actor instanceof User ? $actor : null)) {
-                $validator->errors()->add('group_ids', __('You cannot remove this user from a group you cannot manage.'));
-            }
+            // Unmanageable memberships: omitting them from group_ids means keep (the drawer sends
+            // only the assignable slice). SyncUserGroupMembershipsAction merges them back.
 
             if (! $target->is($actor)) {
                 return;
@@ -130,19 +127,6 @@ class UpdateUserRequest extends StoreUserRequest
         $requested = collect($this->groupIds())->intersect($assignable)->unique()->sort()->values()->all();
 
         return $current !== $requested;
-    }
-
-    /**
-     * True when group_ids omits a current membership outside the actor's assignable set.
-     * Listing those ids (legacy drawer) is keep-not-remove; omitting them is a forbidden remove.
-     */
-    private function requestsForbiddenGroupRemoval(User $target, ?User $actor): bool
-    {
-        $assignable = collect(self::assignableGroupOptionsFor($actor))->pluck('id')->map(intval(...));
-        $unmanageable = $target->groups()->pluck('user_groups.id')->map(intval(...))->diff($assignable);
-        $requested = collect($this->groupIds())->map(intval(...));
-
-        return $unmanageable->isNotEmpty() && $unmanageable->diff($requested)->isNotEmpty();
     }
 
     private function target(): User
