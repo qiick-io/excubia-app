@@ -15,6 +15,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
+- **API key create uses a right drawer** (#671, qiick-io/app-ui#408): sticky header / scrolling body / sticky footer; secret still once in `ApiKeySecretDialog`. Shared `FormFooterActions` for create and settings Save. Dialog/drawer primitives match the sticky overlay layout (full height on phones); `@qiick` pin follows the app-ui #408 merge.
+
 - **Forms catalogue drift cleared for Excubia** (#667): Instance → General accepts Externa's `name` as a write alias of `app_name`; Access → Users drawer submits `role_ids` / `group_ids` (legacy `roles` names still accepted) and keeps `timezone`; Authentication & Security maps Signaculum-style discrete password flags onto the shared `password_policy` enum without storing them. Profile digest/alert fields and Integrations alert thresholds stay as documented product slots (app-ui#401 / #402). Screenshots under `docs/screenshots/forms-drift/` (light, dark, 390px).
 
 - **Product blueprint from app-ui develop** (#665): Dashboard leads the sidebar; `NavUser` shows the version · build line and **Report a Bug**; closed setup uses `@qiick/setup-closed`; Roles uses `@qiick/roles-page`; long role forms use `@qiick/unsaved-changes-guard`; Inertia route progress and error pages use the shared items; `requiredItems` lists the blueprint registry set. Screenshots under `docs/screenshots/blueprint/` (light, dark, 390px). Invitation acceptance is not adopted (users are created from the admin drawer). Organisation switching is not adopted (one membership organisation). The `@qiick` pin stays on app-ui `db58af6`.

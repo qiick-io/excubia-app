@@ -105,7 +105,10 @@ export function TableCellDetails({
             {isMobile ? (
                 <Drawer direction="bottom">
                     <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-                    <DrawerContent className="inset-x-0 bottom-0 h-auto max-h-[80dvh] rounded-t-xl border-t">
+                    <DrawerContent
+                        showCloseButton={false}
+                        className="inset-x-0 bottom-0 h-auto max-h-[80dvh] rounded-t-xl border-t"
+                    >
                         <DrawerHeader>
                             <DrawerTitle className="text-base">
                                 {title}
