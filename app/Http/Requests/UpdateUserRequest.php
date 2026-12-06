@@ -51,6 +51,29 @@ class UpdateUserRequest extends StoreUserRequest
     }
 
     /**
+     * On update, accept current memberships the actor cannot re-assign so a legacy
+     * drawer payload that still lists them validates; SyncUserGroupMembershipsAction
+     * only mutates the assignable slice.
+     *
+     * @return array<string, array<mixed>>
+     */
+    protected function groupRules(): array
+    {
+        $actor = $this->user() instanceof User ? $this->user() : null;
+        $assignableIds = array_map(
+            static fn (array $group): int => $group['id'],
+            self::assignableGroupOptionsFor($actor),
+        );
+        $currentIds = $this->target()->groups()->pluck('user_groups.id')->map(intval(...))->all();
+        $acceptedIds = array_values(array_unique([...$assignableIds, ...$currentIds]));
+
+        return [
+            'group_ids' => ['sometimes', 'array'],
+            'group_ids.*' => ['integer', 'distinct', Rule::in($acceptedIds)],
+        ];
+    }
+
+    /**
      * @return list<callable(Validator): void>
      */
     public function after(): array
@@ -62,6 +85,12 @@ class UpdateUserRequest extends StoreUserRequest
             // Direct roles plus the roles of the user's groups: super-admin stands alone (#474).
             if (UserGroupRequest::breaksExclusiveSuperAdmin([...$this->roles(), ...UserGroupRequest::groupRoleNamesOf($target)])) {
                 $validator->errors()->add('roles', __('Together with the roles of this user\'s groups, super-admin would be combined with other roles.'));
+            }
+
+            // Dropping a membership the actor cannot manage: validation error, never package 500/403.
+            // A legacy payload that still lists those ids validates and keeps them via sync.
+            if ($this->shouldSyncGroups() && $this->requestsForbiddenGroupRemoval($target, $actor instanceof User ? $actor : null)) {
+                $validator->errors()->add('group_ids', __('You cannot remove this user from a group you cannot manage.'));
             }
 
             if (! $target->is($actor)) {
@@ -77,8 +106,8 @@ class UpdateUserRequest extends StoreUserRequest
                 $validator->errors()->add('role_ids', __('You cannot change your own roles.'));
             }
 
-            if ($this->shouldSyncGroups() && $this->hasChangedOwnGroups($target) && ! app(EffectivePermissionResolverService::class)->isSuperAdmin($target)) {
-                $validator->errors()->add('group_ids', __('You cannot change your own roles.'));
+            if ($this->shouldSyncGroups() && $this->hasChangedOwnGroups($target, $actor instanceof User ? $actor : null) && ! app(EffectivePermissionResolverService::class)->isSuperAdmin($target)) {
+                $validator->errors()->add('group_ids', __('You cannot change your own groups.'));
             }
         }];
     }
@@ -91,12 +120,29 @@ class UpdateUserRequest extends StoreUserRequest
         return $current !== $requested;
     }
 
-    private function hasChangedOwnGroups(User $target): bool
+    /**
+     * Compare only the assignable slice so unmanageable memberships do not look like a self-edit.
+     */
+    private function hasChangedOwnGroups(User $target, ?User $actor): bool
     {
-        $current = $target->groups()->pluck('user_groups.id')->map(intval(...))->sort()->values()->all();
-        $requested = collect($this->groupIds())->unique()->sort()->values()->all();
+        $assignable = collect(self::assignableGroupOptionsFor($actor))->pluck('id')->map(intval(...));
+        $current = $target->groups()->pluck('user_groups.id')->map(intval(...))->intersect($assignable)->sort()->values()->all();
+        $requested = collect($this->groupIds())->intersect($assignable)->unique()->sort()->values()->all();
 
         return $current !== $requested;
+    }
+
+    /**
+     * True when group_ids omits a current membership outside the actor's assignable set.
+     * Listing those ids (legacy drawer) is keep-not-remove; omitting them is a forbidden remove.
+     */
+    private function requestsForbiddenGroupRemoval(User $target, ?User $actor): bool
+    {
+        $assignable = collect(self::assignableGroupOptionsFor($actor))->pluck('id')->map(intval(...));
+        $unmanageable = $target->groups()->pluck('user_groups.id')->map(intval(...))->diff($assignable);
+        $requested = collect($this->groupIds())->map(intval(...));
+
+        return $unmanageable->isNotEmpty() && $unmanageable->diff($requested)->isNotEmpty();
     }
 
     private function target(): User

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Http\Requests\StoreUserRequest;
 use App\Models\User;
 use App\Services\SuperAdminGuardService;
 use Illuminate\Validation\ValidationException;
@@ -52,9 +53,18 @@ class CreateUserAction
             ]);
             $user->save();
 
-            return $this->exclusiveSuperAdmin->write($user, function () use ($user, $roles, $groupIds): User {
+            return $this->exclusiveSuperAdmin->write($user, function () use ($actor, $user, $roles, $groupIds): User {
                 $this->syncRoles->execute($user, $roles);
-                $this->syncGroups->execute($user, $groupIds);
+                $this->syncGroups->execute(
+                    $user,
+                    $groupIds,
+                    $actor === null
+                        ? $groupIds
+                        : array_map(
+                            static fn (array $group): int => $group['id'],
+                            StoreUserRequest::assignableGroupOptionsFor($actor),
+                        ),
+                );
 
                 return $user;
             }, $actor);

@@ -82,12 +82,10 @@ export function UserFormDrawer({
     // Only a super-admin changes their own access (#151); the server enforces it too.
     const isRolesLocked = editing !== null && !editing.can_change_roles;
     const roleOptions = withSelectedRoles(roles, editing?.roles ?? []);
-    const groupOptions = [
-        ...groups,
-        ...(editing?.groups ?? []).filter(
-            (group) => !groups.some((option) => option.id === group.id),
-        ),
-    ];
+    // Only groups the actor may assign — never merge the target's other memberships in
+    // (those stay server-side and must not be submitted as group_ids).
+    const groupOptions = groups;
+    const assignableGroupIds = new Set(groupOptions.map((group) => group.id));
     const selectedRoleNames = roleOptions
         .filter((role) => form.data.role_ids.includes(role.id))
         .map((role) => role.name);
@@ -108,7 +106,9 @@ export function UserFormDrawer({
                 password: '',
                 is_active: editing.is_active,
                 role_ids: editing.roles.map((role) => role.id),
-                group_ids: editing.groups.map((group) => group.id),
+                group_ids: editing.groups
+                    .map((group) => group.id)
+                    .filter((groupId) => assignableGroupIds.has(groupId)),
             };
             form.setData(payload);
             form.setDefaults({ ...payload });
@@ -130,12 +130,46 @@ export function UserFormDrawer({
         };
 
         if (editing) {
-            form.transform((data) => ({
-                ...data,
-                password: data.password || undefined,
-            }));
+            form.transform((data) => {
+                const assignableSubmitted = data.group_ids.filter((groupId) =>
+                    assignableGroupIds.has(groupId),
+                );
+                const payload: Record<string, unknown> = {
+                    ...data,
+                    password: data.password || undefined,
+                    group_ids: assignableSubmitted,
+                };
+
+                // No assignable groups, or the assignable slice is unchanged: omit
+                // group_ids so the server leaves every membership untouched (including
+                // groups this actor cannot manage).
+                const assignableOnLoad = (editing.groups ?? [])
+                    .map((group) => group.id)
+                    .filter((groupId) => assignableGroupIds.has(groupId))
+                    .sort((left, right) => left - right);
+                const assignableNow = [...assignableSubmitted].sort(
+                    (left, right) => left - right,
+                );
+                const isAssignableUnchanged =
+                    assignableOnLoad.length === assignableNow.length &&
+                    assignableOnLoad.every(
+                        (groupId, index) => groupId === assignableNow[index],
+                    );
+
+                if (groupOptions.length === 0 || isAssignableUnchanged) {
+                    delete payload.group_ids;
+                }
+
+                return payload;
+            });
             form.put(users.update.url(editing.id), opts);
         } else {
+            form.transform((data) => ({
+                ...data,
+                group_ids: data.group_ids.filter((groupId) =>
+                    assignableGroupIds.has(groupId),
+                ),
+            }));
             form.post(users.store.url(), opts);
         }
     };

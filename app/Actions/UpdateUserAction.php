@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Http\Requests\StoreUserRequest;
 use App\Models\User;
 use App\Services\ErasureOrchestratorService;
 use App\Services\SuperAdminGuardService;
@@ -57,7 +58,7 @@ class UpdateUserAction
             }
         };
 
-        return $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [$user->id], function () use ($user, $firstName, $lastName, $email, $username, $password, $roles, $isActive, $timezone, $groupIds): User {
+        return $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [$user->id], function () use ($actor, $user, $firstName, $lastName, $email, $username, $password, $roles, $isActive, $timezone, $groupIds): User {
             $user->forceFill([
                 'first_name' => $firstName,
                 'last_name' => $lastName,
@@ -75,7 +76,13 @@ class UpdateUserAction
             $this->syncRoles->execute($user, $roles);
 
             if ($groupIds !== null) {
-                $this->syncGroups->execute($user, $groupIds);
+                $assignableGroupIds = $actor === null
+                    ? $groupIds
+                    : array_map(
+                        static fn (array $group): int => $group['id'],
+                        StoreUserRequest::assignableGroupOptionsFor($actor),
+                    );
+                $this->syncGroups->execute($user, $groupIds, $assignableGroupIds);
             }
 
             // Offboarded, not admin: reactivating the user brings their principal (and keys) back.
