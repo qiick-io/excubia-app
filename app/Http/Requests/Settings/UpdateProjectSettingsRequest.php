@@ -10,6 +10,10 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * Validates the General settings page: application name, bug report link and Checks.
+ *
+ * Canonical install name key is `app_name` (fleet shared shape). Clients that still
+ * send Externa's `name` are accepted: it is copied onto `app_name` when `app_name`
+ * is absent, and never drops a value that already lives under `app_name`.
  */
 class UpdateProjectSettingsRequest extends FormRequest
 {
@@ -28,15 +32,30 @@ class UpdateProjectSettingsRequest extends FormRequest
     ];
 
     /**
+     * Map legacy `name` onto `app_name` before validation (API / MCP compatibility).
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->filled('app_name') || ! $this->exists('name')) {
+            return;
+        }
+
+        $this->merge([
+            'app_name' => $this->input('name'),
+        ]);
+    }
+
+    /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         $rules = [
             'app_name' => ['nullable', 'string', 'max:100'],
+            // Accepted alias of app_name; ignored once prepareForValidation has copied it.
+            'name' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:1000'],
         ];
-
         foreach (self::URL_KEYS as $key) {
             $rules[$key] = ['nullable', 'url:http,https', 'max:2048'];
         }

@@ -78,6 +78,35 @@ class ProfileUpdateTest extends TestCase
         $this->assertNull($user->email_verified_at);
     }
 
+    public function test_profile_keeps_every_existing_field_including_weekly_digest(): void
+    {
+        $user = User::factory()->create([
+            'username' => 'digest_user',
+            'has_weekly_digest' => false,
+        ]);
+
+        $this
+            ->actingAs($user)
+            ->patch(route('profile.update'), [
+                'first_name' => $user->first_name,
+                'last_name' => $user->last_name,
+                'email' => $user->email,
+                'username' => 'digest_user',
+                'locale' => 'en',
+                'timezone' => 'UTC',
+                'has_weekly_digest' => '1',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('profile.edit'));
+
+        $user->refresh();
+
+        expect($user->username)->toBe('digest_user')
+            ->and($user->locale)->toBe('en')
+            ->and($user->timezone)->toBe('UTC')
+            ->and($user->has_weekly_digest)->toBeTrue();
+    }
+
     public function test_profile_update_rejects_a_non_iana_timezone(): void
     {
         $user = User::factory()->create();

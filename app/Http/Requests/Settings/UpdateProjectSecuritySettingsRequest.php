@@ -14,10 +14,28 @@ use Illuminate\Validation\Validator;
 /**
  * Validates the Authentication & security page (password policy, login attempts, required 2FA,
  * SSO). An empty client secret keeps the stored one.
+ *
+ * Canonical password shape is the shared `password_policy` enum (`weak` / `medium` /
+ * `strong`). Signaculum-style discrete flags are accepted as a write alias and mapped onto
+ * that enum when `password_policy` is absent (API / MCP compatibility); they are never stored.
  */
 class UpdateProjectSecuritySettingsRequest extends FormRequest
 {
     use AuthorizesProjectSettingsTrait;
+
+    /**
+     * Map discrete password rule flags onto `password_policy` when the enum is omitted.
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->filled('password_policy') || ! $this->hasDiscretePasswordFlags()) {
+            return;
+        }
+
+        $this->merge([
+            'password_policy' => $this->passwordPolicyFromDiscreteFlags(),
+        ]);
+    }
 
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
@@ -26,6 +44,12 @@ class UpdateProjectSecuritySettingsRequest extends FormRequest
     {
         return [
             'password_policy' => ['required', Rule::in(SettingsRepositoryService::PASSWORD_POLICIES)],
+            // Write-only aliases of password_policy (Signaculum discrete shape); not stored.
+            'password_min_length' => ['sometimes', 'integer', 'between:8,128'],
+            'password_require_mixed_case' => ['sometimes', 'boolean'],
+            'password_require_numbers' => ['sometimes', 'boolean'],
+            'password_require_symbols' => ['sometimes', 'boolean'],
+            'password_reject_compromised' => ['sometimes', 'boolean'],
             'login_max_attempts' => ['required', 'integer', 'between:1,100'],
             'two_factor_required' => ['required', 'boolean'],
             'oidc_enabled' => ['boolean'],
@@ -37,6 +61,37 @@ class UpdateProjectSecuritySettingsRequest extends FormRequest
             'oidc_auto_link' => ['boolean'],
             'oidc_only' => ['boolean'],
         ];
+    }
+
+    private function hasDiscretePasswordFlags(): bool
+    {
+        return $this->exists('password_min_length')
+            || $this->exists('password_require_mixed_case')
+            || $this->exists('password_require_numbers')
+            || $this->exists('password_require_symbols')
+            || $this->exists('password_reject_compromised');
+    }
+
+    /**
+     * Map Signaculum discrete flags onto the fleet enum: compromised or length ≥ 15 → strong;
+     * length ≥ 12 or any character-class flag → medium; otherwise weak.
+     */
+    private function passwordPolicyFromDiscreteFlags(): string
+    {
+        $minimumLength = (int) $this->input('password_min_length', SettingsRepositoryService::MINIMUM_PASSWORD_LENGTH);
+        $requiresCharacterClass = $this->boolean('password_require_mixed_case')
+            || $this->boolean('password_require_numbers')
+            || $this->boolean('password_require_symbols');
+
+        if ($this->boolean('password_reject_compromised') || $minimumLength >= 15) {
+            return 'strong';
+        }
+
+        if ($minimumLength >= 12 || $requiresCharacterClass) {
+            return 'medium';
+        }
+
+        return 'weak';
     }
 
     /**
