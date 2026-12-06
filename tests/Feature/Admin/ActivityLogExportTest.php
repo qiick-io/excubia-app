@@ -205,6 +205,25 @@ it('labels a subject that has no name with its public id on the index', function
         ->and($indexRow['subject']['label'])->toBe($group->public_id);
 });
 
+it('uses a UUID primary key as the subject id when the model has no public_id', function () {
+    $admin = activityExportAdmin();
+    $organisation = Organisation::query()->findOrFail(Organisation::DEFAULT_ID);
+    $logged = activity()->causedBy($admin)->performedOn($organisation)->log('org-subject');
+
+    $this->actingAs($admin);
+    $indexRow = collect($this->get(route('activity-logs.index'))->assertOk()->viewData('page')['props']['activityLogs']['data'])
+        ->firstWhere('public_id', $logged->public_id);
+    $exportRow = collect(activityExportRows($this))->firstWhere('public_id', $logged->public_id);
+
+    expect($indexRow)->not->toBeNull()
+        ->and($exportRow)->not->toBeNull()
+        ->and($indexRow['subject']['type'])->toBe('Organisation')
+        ->and($indexRow['subject']['id'])->toBe($organisation->getKey())
+        ->and($exportRow['subject_type'])->toBe('Organisation')
+        ->and($exportRow['subject_id'])->toBe($organisation->getKey())
+        ->and($indexRow['subject']['label'])->toBe('Default');
+});
+
 it('records who exported the activity log with filters and row count', function () {
     $admin = activityExportAdmin();
     activity()->causedBy($admin)->event('login')->log('export-audit-source');
