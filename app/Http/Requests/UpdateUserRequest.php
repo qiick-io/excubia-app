@@ -39,10 +39,37 @@ class UpdateUserRequest extends StoreUserRequest
             'password' => ['nullable', 'string', Password::default()],
             'is_active' => ['boolean'],
             ...$this->roleRules(),
+            ...$this->groupRules(),
             // A super-admin through a group holds no direct role, and needs none to be saved (#474).
             ...(in_array(RoleEnum::SuperAdmin->value, UserGroupRequest::groupRoleNamesOf($this->target()), true)
-                ? ['roles' => ['present', 'array', new ExclusiveSuperAdminRoleRule]]
+                ? [
+                    'roles' => ['present', 'array', new ExclusiveSuperAdminRoleRule],
+                    'role_ids' => ['sometimes', 'array'],
+                ]
                 : []),
+        ];
+    }
+
+    /**
+     * On update, accept current memberships the actor cannot re-assign so a legacy
+     * drawer payload that still lists them validates; SyncUserGroupMembershipsAction
+     * only mutates the assignable slice.
+     *
+     * @return array<string, array<mixed>>
+     */
+    protected function groupRules(): array
+    {
+        $actor = $this->user() instanceof User ? $this->user() : null;
+        $assignableIds = array_map(
+            static fn (array $group): int => $group['id'],
+            self::assignableGroupOptionsFor($actor),
+        );
+        $currentIds = $this->target()->groups()->pluck('user_groups.id')->map(intval(...))->all();
+        $acceptedIds = array_values(array_unique([...$assignableIds, ...$currentIds]));
+
+        return [
+            'group_ids' => ['sometimes', 'array'],
+            'group_ids.*' => ['integer', 'distinct', Rule::in($acceptedIds)],
         ];
     }
 
@@ -60,6 +87,9 @@ class UpdateUserRequest extends StoreUserRequest
                 $validator->errors()->add('roles', __('Together with the roles of this user\'s groups, super-admin would be combined with other roles.'));
             }
 
+            // Unmanageable memberships: omitting them from group_ids means keep (the drawer sends
+            // only the assignable slice). SyncUserGroupMembershipsAction merges them back.
+
             if (! $target->is($actor)) {
                 return;
             }
@@ -70,6 +100,11 @@ class UpdateUserRequest extends StoreUserRequest
 
             if ($this->hasChangedOwnRoles($target) && ! app(EffectivePermissionResolverService::class)->isSuperAdmin($target)) {
                 $validator->errors()->add('roles', __('You cannot change your own roles.'));
+                $validator->errors()->add('role_ids', __('You cannot change your own roles.'));
+            }
+
+            if ($this->shouldSyncGroups() && $this->hasChangedOwnGroups($target, $actor instanceof User ? $actor : null) && ! app(EffectivePermissionResolverService::class)->isSuperAdmin($target)) {
+                $validator->errors()->add('group_ids', __('You cannot change your own groups.'));
             }
         }];
     }
@@ -78,6 +113,18 @@ class UpdateUserRequest extends StoreUserRequest
     {
         $current = $target->getRoleNames()->sort()->values()->all();
         $requested = collect($this->roles())->unique()->sort()->values()->all();
+
+        return $current !== $requested;
+    }
+
+    /**
+     * Compare only the assignable slice so unmanageable memberships do not look like a self-edit.
+     */
+    private function hasChangedOwnGroups(User $target, ?User $actor): bool
+    {
+        $assignable = collect(self::assignableGroupOptionsFor($actor))->pluck('id')->map(intval(...));
+        $current = $target->groups()->pluck('user_groups.id')->map(intval(...))->intersect($assignable)->sort()->values()->all();
+        $requested = collect($this->groupIds())->intersect($assignable)->unique()->sort()->values()->all();
 
         return $current !== $requested;
     }

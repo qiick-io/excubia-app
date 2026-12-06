@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\SuperAdminGuardService;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -158,7 +159,7 @@ it('searches and sorts groups', function () {
             ->has('groups.data', 2)
             ->where('groups.data.0.name', 'operators')
             ->where('groups.data.1.name', 'auditors')
-            ->where('filters', ['search' => 'operators', 'sort' => 'name', 'direction' => 'desc']));
+            ->where('filters', ['search' => 'operators', 'sort' => 'name', 'direction' => 'desc', 'trashed' => false]));
 });
 
 it('counts only usable group super-admins when guarding the last one', function () {
@@ -222,4 +223,68 @@ it('lets a super-admin through a group be saved without direct roles and ignores
     $this->actingAs($superAdmin)->post(route('groups.store'), [
         'name' => 'readers', 'roles' => [RoleEnum::Reader->value], 'users' => [$member->id],
     ])->assertSessionHasNoErrors();
+});
+
+it('lists soft-deleted groups in the trash and restores them', function () {
+    $admin = groupMember(RoleEnum::Admin);
+    $group = groupWithRoles('ops', [RoleEnum::Reader->value]);
+
+    $this->actingAs($admin)->delete(route('groups.destroy', $group))->assertRedirect(route('groups.index'));
+
+    expect(UserGroup::query()->whereKey($group->id)->exists())->toBeFalse()
+        ->and(UserGroup::withTrashed()->whereKey($group->id)->exists())->toBeTrue();
+
+    $this->actingAs($admin)->get(route('groups.index', ['trashed' => 1]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/groups/index')
+            ->where('filters.trashed', true)
+            ->has('groups.data', 1)
+            ->where('groups.data.0.public_id', $group->public_id)
+            ->where('groups.data.0.can_restore', true));
+
+    $this->actingAs($admin)->post(route('groups.restore', $group->public_id))
+        ->assertRedirect(route('groups.index', ['trashed' => 1]));
+
+    expect(UserGroup::query()->whereKey($group->id)->exists())->toBeTrue();
+});
+
+it('permanently deletes a trashed group', function () {
+    $admin = groupMember(RoleEnum::Admin);
+    $group = groupWithRoles('temp', [RoleEnum::Reader->value]);
+    $publicId = $group->public_id;
+
+    $this->actingAs($admin)->delete(route('groups.destroy', $group))->assertRedirect();
+    $this->actingAs($admin)->delete(route('groups.force-destroy', $publicId))
+        ->assertRedirect(route('groups.index', ['trashed' => 1]));
+
+    expect(UserGroup::withTrashed()->where('public_id', $publicId)->exists())->toBeFalse();
+});
+
+it('shows the empty trash state and 404s for a missing trashed group', function () {
+    $admin = groupMember(RoleEnum::Admin);
+
+    $this->actingAs($admin)->get(route('groups.index', ['trashed' => 1]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/groups/index')
+            ->where('filters.trashed', true)
+            ->has('groups.data', 0));
+
+    $this->actingAs($admin)->post(route('groups.restore', (string) Str::uuid()))
+        ->assertNotFound();
+    $this->actingAs($admin)->delete(route('groups.force-destroy', (string) Str::uuid()))
+        ->assertNotFound();
+});
+
+it('404s trash actions that use a numeric database id instead of public_id', function () {
+    $admin = groupMember(RoleEnum::Admin);
+    $group = groupWithRoles('numeric-trash', [RoleEnum::Reader->value]);
+
+    $this->actingAs($admin)->delete(route('groups.destroy', $group))->assertRedirect();
+
+    $this->actingAs($admin)->post(route('groups.restore', (string) $group->id))->assertNotFound();
+    $this->actingAs($admin)->delete(route('groups.force-destroy', (string) $group->id))->assertNotFound();
+
+    expect(UserGroup::onlyTrashed()->whereKey($group->id)->exists())->toBeTrue();
 });

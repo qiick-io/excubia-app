@@ -53,6 +53,24 @@ class UserGroup extends AccessUserGroup
     }
 
     /**
+     * Soft-deleted groups for trash restore / force-delete: same organisation and
+     * instance perimeter as the live binder, public_id only (404 outside the boundary).
+     */
+    public static function resolveTrashedForActor(string $publicId, ?User $actor): ?self
+    {
+        $team = getPermissionsTeamId();
+        $query = self::query()->onlyTrashed()->where(function ($groups) use ($team, $actor): void {
+            $groups->forOrganisation(is_string($team) ? $team : null);
+
+            if ($actor instanceof User && app(EffectivePermissionResolver::class)->isActorSuperAdmin($actor)) {
+                $groups->orWhere(fn ($instance) => $instance->whereNull('organisation_id')->where('is_instance', true));
+            }
+        });
+
+        return $query->where('public_id', $publicId)->first();
+    }
+
+    /**
      * @return BelongsToMany<User, $this>
      */
     public function users(): BelongsToMany
