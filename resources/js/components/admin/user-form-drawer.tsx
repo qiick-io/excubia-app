@@ -1,11 +1,11 @@
-import { useForm } from "@inertiajs/react";
-import { useEffect, useMemo } from "react";
-import { useTranslation } from "react-i18next";
-import { Combobox } from "@/components/admin/combobox";
-import { withSelectedRoles } from "@/components/admin/role-multi-select";
-import { RolePicker } from "@/components/admin/role-picker";
-import PasswordInput from "@/components/password-input";
-import { Button } from "@/components/ui/button";
+import { useForm } from '@inertiajs/react';
+import { useEffect, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Combobox } from '@/components/admin/combobox';
+import { withSelectedRoles } from '@/components/admin/role-multi-select';
+import { RolePicker } from '@/components/admin/role-picker';
+import PasswordInput from '@/components/password-input';
+import { Button } from '@/components/ui/button';
 import {
     DrawerBody,
     DrawerContent,
@@ -13,27 +13,27 @@ import {
     DrawerFooter,
     DrawerHeader,
     DrawerTitle,
-} from "@/components/ui/drawer";
+} from '@/components/ui/drawer';
 import {
     Field,
     FieldDescription,
     FieldError,
     FieldGroup,
     FieldLabel,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { STRING_LIMITS } from "@/lib/string-limits";
-import { timezoneComboboxOptions } from "@/lib/timezone-combobox-options";
-import users from "@/routes/users";
-import type { AdminRoleRef, AdminUserRow } from "@/types/admin";
+} from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { STRING_LIMITS } from '@/lib/string-limits';
+import { timezoneComboboxOptions } from '@/lib/timezone-combobox-options';
+import users from '@/routes/users';
+import type { AdminRoleRef, AdminUserRow } from '@/types/admin';
 
 const EMPTY_USER_FORM = {
-    first_name: "",
-    last_name: "",
-    email: "",
-    username: "",
-    timezone: "UTC",
-    password: "",
+    first_name: '',
+    last_name: '',
+    email: '',
+    username: '',
+    timezone: 'UTC',
+    password: '',
     is_active: true,
     /** Fleet wire shape (Externa); ExclusiveSuperAdminRoleRule still resolves names server-side. */
     role_ids: [] as number[],
@@ -101,11 +101,11 @@ export function UserFormDrawer({
             // Fresh object for setDefaults — avoid sharing the setData reference.
             const payload = {
                 first_name: editing.first_name,
-                last_name: editing.last_name ?? "",
+                last_name: editing.last_name ?? '',
                 email: editing.email,
-                username: editing.username ?? "",
-                timezone: editing.timezone ?? "UTC",
-                password: "",
+                username: editing.username ?? '',
+                timezone: editing.timezone ?? 'UTC',
+                password: '',
                 is_active: editing.is_active,
                 role_ids: editing.roles.map((role) => role.id),
                 group_ids: editing.groups
@@ -173,7 +173,7 @@ export function UserFormDrawer({
         }
     };
 
-    const title = editing ? t("users.form.editTitle") : t("users.newUser");
+    const title = editing ? t('users.form.editTitle') : t('users.newUser');
 
     return (
         <DrawerContent>
@@ -181,8 +181,8 @@ export function UserFormDrawer({
                 <DrawerTitle>{title}</DrawerTitle>
                 <DrawerDescription>
                     {editing
-                        ? t("users.form.editDescription")
-                        : t("users.form.createDescription")}
+                        ? t('users.form.editDescription')
+                        : t('users.form.createDescription')}
                 </DrawerDescription>
             </DrawerHeader>
 
@@ -199,7 +199,7 @@ export function UserFormDrawer({
             >
                 <DrawerBody>
                     <p className="mb-4 text-sm text-muted-foreground">
-                        {t("users.form.requiredHint")}
+                        {t('users.form.requiredHint')}
                     </p>
                     <FieldGroup className="gap-4">
                         <div className="grid gap-4 sm:grid-cols-2">
@@ -209,14 +209,14 @@ export function UserFormDrawer({
                                 }
                             >
                                 <FieldLabel htmlFor="user_first_name">
-                                    {t("users.form.firstNameRequired")}
+                                    {t('users.form.firstNameRequired')}
                                 </FieldLabel>
                                 <Input
                                     id="user_first_name"
                                     value={form.data.first_name}
                                     onChange={(event) =>
                                         form.setData(
-                                            "first_name",
+                                            'first_name',
                                             event.target.value,
                                         )
                                     }
@@ -230,7 +230,7 @@ export function UserFormDrawer({
                                     }
                                     aria-describedby={
                                         form.errors.first_name
-                                            ? "user-first-name-error"
+                                            ? 'user-first-name-error'
                                             : undefined
                                     }
                                 />
@@ -244,14 +244,14 @@ export function UserFormDrawer({
                                 }
                             >
                                 <FieldLabel htmlFor="user_last_name">
-                                    {t("common.lastName")}
+                                    {t('common.lastName')}
                                 </FieldLabel>
                                 <Input
                                     id="user_last_name"
                                     value={form.data.last_name}
                                     onChange={(event) =>
                                         form.setData(
-                                            "last_name",
+                                            'last_name',
                                             event.target.value,
                                         )
                                     }
@@ -262,7 +262,7 @@ export function UserFormDrawer({
                                     }
                                     aria-describedby={
                                         form.errors.last_name
-                                            ? "user-last-name-error"
+                                            ? 'user-last-name-error'
                                             : undefined
                                     }
                                 />
@@ -276,7 +276,7 @@ export function UserFormDrawer({
                             data-invalid={form.errors.email ? true : undefined}
                         >
                             <FieldLabel htmlFor="user_email">
-                                {t("users.form.emailRequired")}
+                                {t('users.form.emailRequired')}
                             </FieldLabel>
                             <Input
                                 id="user_email"
@@ -284,7 +284,7 @@ export function UserFormDrawer({
                                 inputMode="email"
                                 value={form.data.email}
                                 onChange={(event) =>
-                                    form.setData("email", event.target.value)
+                                    form.setData('email', event.target.value)
                                 }
                                 required
                                 maxLength={STRING_LIMITS.EMAIL}
@@ -295,13 +295,13 @@ export function UserFormDrawer({
                                 }
                                 aria-describedby={
                                     form.errors.email
-                                        ? "user-email-error"
-                                        : "user_email_hint"
+                                        ? 'user-email-error'
+                                        : 'user_email_hint'
                                 }
                             />
                             <FieldDescription id="user_email_hint">
-                                {t("users.form.emailHint")}{" "}
-                                <code>{"name@example.com"}</code>.
+                                {t('users.form.emailHint')}{' '}
+                                <code>{'name@example.com'}</code>.
                             </FieldDescription>
                             <FieldError id="user-email-error">
                                 {form.errors.email}
@@ -314,13 +314,13 @@ export function UserFormDrawer({
                             }
                         >
                             <FieldLabel htmlFor="user_username">
-                                {t("users.form.username")}
+                                {t('users.form.username')}
                             </FieldLabel>
                             <Input
                                 id="user_username"
                                 value={form.data.username}
                                 onChange={(event) =>
-                                    form.setData("username", event.target.value)
+                                    form.setData('username', event.target.value)
                                 }
                                 maxLength={STRING_LIMITS.USERNAME}
                                 disabled={readOnly}
@@ -329,7 +329,7 @@ export function UserFormDrawer({
                                 }
                                 aria-describedby={
                                     form.errors.username
-                                        ? "user-username-error"
+                                        ? 'user-username-error'
                                         : undefined
                                 }
                             />
@@ -344,14 +344,14 @@ export function UserFormDrawer({
                             }
                         >
                             <FieldLabel htmlFor="user_timezone">
-                                {t("users.form.timezone")}
+                                {t('users.form.timezone')}
                             </FieldLabel>
                             <Combobox
                                 id="user_timezone"
                                 options={timezoneOptions}
                                 value={form.data.timezone}
                                 onValueChange={(value) =>
-                                    form.setData("timezone", value)
+                                    form.setData('timezone', value)
                                 }
                                 disabled={readOnly}
                                 required
@@ -360,7 +360,7 @@ export function UserFormDrawer({
                                 }
                                 aria-describedby={
                                     form.errors.timezone
-                                        ? "user-timezone-error"
+                                        ? 'user-timezone-error'
                                         : undefined
                                 }
                                 className="w-full"
@@ -377,21 +377,21 @@ export function UserFormDrawer({
                         >
                             <FieldLabel htmlFor="user_password">
                                 {editing
-                                    ? t("users.form.newPasswordOptional")
-                                    : t("users.form.passwordRequired")}
+                                    ? t('users.form.newPasswordOptional')
+                                    : t('users.form.passwordRequired')}
                             </FieldLabel>
                             <PasswordInput
                                 id="user_password"
                                 value={form.data.password}
                                 onChange={(event) =>
-                                    form.setData("password", event.target.value)
+                                    form.setData('password', event.target.value)
                                 }
                                 required={isCreate}
                                 disabled={readOnly}
                                 autoComplete="new-password"
                                 showGenerateButton={isCreate}
                                 onGenerated={(password) =>
-                                    form.setData("password", password)
+                                    form.setData('password', password)
                                 }
                                 showStrength={isCreate}
                                 strengthId="user_password_strength"
@@ -400,8 +400,8 @@ export function UserFormDrawer({
                                 }
                                 aria-describedby={
                                     form.errors.password
-                                        ? "user-password-error user_password_strength"
-                                        : "user_password_strength"
+                                        ? 'user-password-error user_password_strength'
+                                        : 'user_password_strength'
                                 }
                             />
                             <FieldError id="user-password-error">
@@ -418,7 +418,7 @@ export function UserFormDrawer({
                                     checked={form.data.is_active}
                                     onChange={(event) =>
                                         form.setData(
-                                            "is_active",
+                                            'is_active',
                                             event.target.checked,
                                         )
                                     }
@@ -428,7 +428,7 @@ export function UserFormDrawer({
                                     htmlFor="user_is_active"
                                     className="font-normal"
                                 >
-                                    {t("users.status.active")}
+                                    {t('users.status.active')}
                                 </FieldLabel>
                             </div>
                             <FieldError id="user-is-active-error">
@@ -441,7 +441,7 @@ export function UserFormDrawer({
                                 value={selectedRoleNames}
                                 onChange={(selectedRoles) =>
                                     form.setData(
-                                        "role_ids",
+                                        'role_ids',
                                         roleOptions
                                             .filter((role) =>
                                                 selectedRoles.includes(
@@ -456,7 +456,7 @@ export function UserFormDrawer({
                                 isRequired
                                 error={
                                     form.errors.role_ids ??
-                                    form.errors["role_ids.0"] ??
+                                    form.errors['role_ids.0'] ??
                                     // Server ExclusiveSuperAdminRoleRule still keys
                                     // errors on `roles` (name list) for API/MCP aliases.
                                     (
@@ -470,12 +470,12 @@ export function UserFormDrawer({
                                             string,
                                             string | undefined
                                         >
-                                    )["roles.0"]
+                                    )['roles.0']
                                 }
                             />
                             {isRolesLocked && !readOnly && (
                                 <FieldDescription id="user-roles-locked-hint">
-                                    {t("users.form.rolesLocked")}
+                                    {t('users.form.rolesLocked')}
                                 </FieldDescription>
                             )}
                         </div>
@@ -484,16 +484,16 @@ export function UserFormDrawer({
                             <Field
                                 data-invalid={
                                     form.errors.group_ids ||
-                                    form.errors["group_ids.0"]
+                                    form.errors['group_ids.0']
                                         ? true
                                         : undefined
                                 }
                             >
                                 <FieldLabel htmlFor="user_group_ids">
-                                    {t("users.form.groups")}
+                                    {t('users.form.groups')}
                                 </FieldLabel>
                                 <FieldDescription id="user_groups_hint">
-                                    {t("users.form.groupsHint")}
+                                    {t('users.form.groupsHint')}
                                 </FieldDescription>
                                 <div
                                     id="user_group_ids"
@@ -522,7 +522,7 @@ export function UserFormDrawer({
                                                     }
                                                     onChange={(event) => {
                                                         form.setData(
-                                                            "group_ids",
+                                                            'group_ids',
                                                             event.target.checked
                                                                 ? [
                                                                       ...form
@@ -547,7 +547,7 @@ export function UserFormDrawer({
                                 </div>
                                 <FieldError id="user-group-ids-error">
                                     {form.errors.group_ids ??
-                                        form.errors["group_ids.0"]}
+                                        form.errors['group_ids.0']}
                                 </FieldError>
                             </Field>
                         )}
@@ -560,11 +560,11 @@ export function UserFormDrawer({
                         variant="outline"
                         onClick={() => onCancel?.()}
                     >
-                        {t("common.cancel")}
+                        {t('common.cancel')}
                     </Button>
                     {!readOnly && (
                         <Button type="submit" disabled={form.processing}>
-                            {editing ? t("common.save") : t("common.create")}
+                            {editing ? t('common.save') : t('common.create')}
                         </Button>
                     )}
                 </DrawerFooter>

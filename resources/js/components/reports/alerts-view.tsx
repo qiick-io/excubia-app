@@ -1,15 +1,15 @@
-import { router, useForm } from "@inertiajs/react";
-import { BellOff, MoreHorizontal, Plus, Trash2, Wrench } from "lucide-react";
-import { useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { Combobox } from "@/components/admin/combobox";
-import { InfoHint } from "@/components/info-hint";
-import { EmptyStatus } from "@/components/empty-status";
-import { PageLayout, TablePanel } from "@/components/layout/page-layout";
-import { SeverityBadge } from "@/components/reports/severity-badge";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { router, useForm } from '@inertiajs/react';
+import { BellOff, MoreHorizontal, Plus, Trash2, Wrench } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Combobox } from '@/components/admin/combobox';
+import { InfoHint } from '@/components/info-hint';
+import { EmptyStatus } from '@/components/empty-status';
+import { PageLayout, TablePanel } from '@/components/layout/page-layout';
+import { SeverityBadge } from '@/components/reports/severity-badge';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
     Card,
     CardAction,
@@ -17,8 +17,8 @@ import {
     CardDescription,
     CardHeader,
     CardTitle,
-} from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
+} from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Drawer,
     DrawerBody,
@@ -27,7 +27,7 @@ import {
     DrawerFooter,
     DrawerHeader,
     DrawerTitle,
-} from "@/components/ui/drawer";
+} from '@/components/ui/drawer';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -36,15 +36,15 @@ import {
     DropdownMenuLabel,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from '@/components/ui/dropdown-menu';
 import {
     Field,
     FieldError,
     FieldGroup,
     FieldLabel,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     Table,
     TableBody,
@@ -52,38 +52,38 @@ import {
     TableHead,
     TableHeader,
     TableRow,
-} from "@/components/ui/table";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { timezoneComboboxOptions } from "@/lib/timezone-combobox-options";
-import projectsRoutes from "@/routes/projects";
+} from '@/components/ui/table';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { timezoneComboboxOptions } from '@/lib/timezone-combobox-options';
+import projectsRoutes from '@/routes/projects';
 import type {
     AlertHistoryRow,
     AlertStatus,
     MaintenanceWindowRow,
     ProjectAlerts,
-} from "@/types";
-import { useDateFormat } from "@/lib/date-format";
-import { DatePicker } from "@/components/admin/date-picker";
-import { hasInvalidDateDraft } from "@/lib/date-format";
+} from '@/types';
+import { useDateFormat } from '@/lib/date-format';
+import { DatePicker } from '@/components/admin/date-picker';
+import { hasInvalidDateDraft } from '@/lib/date-format';
 
-const DURATIONS = ["1h", "24h", "7d", "forever"] as const;
+const DURATIONS = ['1h', '24h', '7d', 'forever'] as const;
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 const STATUS_VARIANTS: Record<
     AlertStatus,
-    "success" | "destructive" | "info" | "muted" | "warning"
+    'success' | 'destructive' | 'info' | 'muted' | 'warning'
 > = {
-    sent: "success",
-    failed: "destructive",
-    queued: "info",
-    suppressed: "warning",
-    skipped: "muted",
+    sent: 'success',
+    failed: 'destructive',
+    queued: 'info',
+    suppressed: 'warning',
+    skipped: 'muted',
 };
 
 /** The browser's timezone, the default of a new window. */
 function browserTimezone(): string {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 }
 
 /**
@@ -120,10 +120,10 @@ export function AlertsView({
                         <Alert variant="warning">
                             <Wrench />
                             <AlertTitle>
-                                {t("alerts.maintenanceModeTitle")}
+                                {t('alerts.maintenanceModeTitle')}
                             </AlertTitle>
                             <AlertDescription>
-                                {t("alerts.maintenanceModeDescription")}
+                                {t('alerts.maintenanceModeDescription')}
                             </AlertDescription>
                         </Alert>
                     ) : null}
@@ -132,13 +132,13 @@ export function AlertsView({
                         <Card>
                             <CardHeader>
                                 <CardTitle className="flex items-center gap-1">
-                                    {t("alerts.windowsTitle")}
+                                    {t('alerts.windowsTitle')}
                                     <InfoHint
-                                        label={t("common.aboutTopic", {
-                                            topic: t("alerts.windowsTitle"),
+                                        label={t('common.aboutTopic', {
+                                            topic: t('alerts.windowsTitle'),
                                         })}
                                     >
-                                        {t("alerts.windowsDescription")}
+                                        {t('alerts.windowsDescription')}
                                     </InfoHint>
                                 </CardTitle>
                                 {canManage ? (
@@ -150,7 +150,7 @@ export function AlertsView({
                                             }
                                         >
                                             <Plus />
-                                            {t("alerts.addWindow")}
+                                            {t('alerts.addWindow')}
                                         </Button>
                                     </CardAction>
                                 ) : null}
@@ -158,7 +158,7 @@ export function AlertsView({
                             <CardContent>
                                 {alerts.windows.length === 0 ? (
                                     <EmptyStatus>
-                                        {t("alerts.noWindows")}
+                                        {t('alerts.noWindows')}
                                     </EmptyStatus>
                                 ) : (
                                     <ul className="divide-y">
@@ -175,7 +175,7 @@ export function AlertsView({
                                                         {window.is_active ? (
                                                             <Badge variant="warning">
                                                                 {t(
-                                                                    "alerts.windowActive",
+                                                                    'alerts.windowActive',
                                                                 )}
                                                             </Badge>
                                                         ) : null}
@@ -191,7 +191,7 @@ export function AlertsView({
                                                         variant="ghost"
                                                         size="icon"
                                                         aria-label={t(
-                                                            "alerts.removeWindow",
+                                                            'alerts.removeWindow',
                                                             {
                                                                 name: window.name,
                                                             },
@@ -221,12 +221,12 @@ export function AlertsView({
 
                         <Card>
                             <CardHeader>
-                                <CardTitle>{t("alerts.mutesTitle")}</CardTitle>
+                                <CardTitle>{t('alerts.mutesTitle')}</CardTitle>
                             </CardHeader>
                             <CardContent>
                                 {alerts.mutes.length === 0 ? (
                                     <EmptyStatus>
-                                        {t("alerts.noMutes")}
+                                        {t('alerts.noMutes')}
                                     </EmptyStatus>
                                 ) : (
                                     <ul className="divide-y">
@@ -243,7 +243,7 @@ export function AlertsView({
                                                                 defaultValue:
                                                                     mute.event,
                                                             },
-                                                        )}{" "}
+                                                        )}{' '}
                                                         <span className="font-mono text-xs text-muted-foreground">
                                                             {mute.event}
                                                         </span>
@@ -252,15 +252,15 @@ export function AlertsView({
                                                         {mute.is_issue
                                                             ? mute.label
                                                             : t(
-                                                                  "alerts.wholeRule",
+                                                                  'alerts.wholeRule',
                                                               )}
-                                                        {" · "}
+                                                        {' · '}
                                                         {mute.until === null
                                                             ? t(
-                                                                  "alerts.forever",
+                                                                  'alerts.forever',
                                                               )
                                                             : t(
-                                                                  "alerts.until",
+                                                                  'alerts.until',
                                                                   {
                                                                       time: dates.dateTime(
                                                                           mute.until,
@@ -285,7 +285,7 @@ export function AlertsView({
                                                             )
                                                         }
                                                     >
-                                                        {t("alerts.unmute")}
+                                                        {t('alerts.unmute')}
                                                     </Button>
                                                 ) : null}
                                             </li>
@@ -298,15 +298,15 @@ export function AlertsView({
 
                     <Card className="gap-0 py-0">
                         <CardHeader className="py-4">
-                            <CardTitle>{t("alerts.historyTitle")}</CardTitle>
+                            <CardTitle>{t('alerts.historyTitle')}</CardTitle>
                             <CardDescription>
-                                {t("alerts.historyDescription")}
+                                {t('alerts.historyDescription')}
                             </CardDescription>
                         </CardHeader>
                         {alerts.history.length === 0 ? (
                             <CardContent className="pb-4">
                                 <EmptyStatus>
-                                    {t("alerts.noHistory")}
+                                    {t('alerts.noHistory')}
                                 </EmptyStatus>
                             </CardContent>
                         ) : (
@@ -315,18 +315,18 @@ export function AlertsView({
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead>
-                                                {t("alerts.time")}
+                                                {t('alerts.time')}
                                             </TableHead>
                                             <TableHead>
-                                                {t("alerts.alert")}
+                                                {t('alerts.alert')}
                                             </TableHead>
                                             <TableHead>
-                                                {t("alerts.statusLabel")}
+                                                {t('alerts.statusLabel')}
                                             </TableHead>
                                             {canManage ? (
                                                 <TableHead>
                                                     <span className="sr-only">
-                                                        {t("alerts.actions")}
+                                                        {t('alerts.actions')}
                                                     </span>
                                                 </TableHead>
                                             ) : null}
@@ -372,7 +372,7 @@ function HistoryRow({
     const dates = useDateFormat();
     const channels = Object.entries(alert.deliveries);
 
-    const mute = (scope: "rule" | "issue", duration: string): void =>
+    const mute = (scope: 'rule' | 'issue', duration: string): void =>
         router.post(
             projectsRoutes.alertMutes.store.url(projectId),
             { alert_id: alert.id, scope, duration },
@@ -410,7 +410,7 @@ function HistoryRow({
                                   ([channel, state]) =>
                                       `${t(`alerts.channel.${channel}`)}: ${t(`alerts.delivery.${state}`)}`,
                               )
-                              .join(" · ")}
+                              .join(' · ')}
                 </div>
             </TableCell>
             {canManage ? (
@@ -420,15 +420,15 @@ function HistoryRow({
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                aria-label={t("alerts.muteMenu")}
+                                aria-label={t('alerts.muteMenu')}
                             >
                                 <MoreHorizontal />
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                             {(alert.has_subject
-                                ? (["rule", "issue"] as const)
-                                : (["rule"] as const)
+                                ? (['rule', 'issue'] as const)
+                                : (['rule'] as const)
                             ).map((scope, index) => (
                                 <DropdownMenuGroup key={scope}>
                                     {index > 0 ? (
@@ -463,11 +463,11 @@ function WindowSchedule({ window }: { window: MaintenanceWindowRow }) {
     const { t } = useTranslation();
     const dates = useDateFormat();
 
-    if (window.recurrence === "once") {
+    if (window.recurrence === 'once') {
         return (
             <>
-                {dates.dateTime(window.starts_at ?? "")} –{" "}
-                {dates.dateTime(window.ends_at ?? "")}
+                {dates.dateTime(window.starts_at ?? '')} –{' '}
+                {dates.dateTime(window.ends_at ?? '')}
             </>
         );
     }
@@ -476,9 +476,9 @@ function WindowSchedule({ window }: { window: MaintenanceWindowRow }) {
         <>
             {window.weekdays
                 .map((day) => t(`alerts.weekdays.${day}`))
-                .join(", ")}{" "}
-            · {window.start_time} ·{" "}
-            {t("alerts.minutes", { count: window.duration_minutes ?? 0 })} ·{" "}
+                .join(', ')}{' '}
+            · {window.start_time} ·{' '}
+            {t('alerts.minutes', { count: window.duration_minutes ?? 0 })} ·{' '}
             {window.timezone}
         </>
     );
@@ -497,16 +497,16 @@ function MaintenanceWindowDrawer({
 }) {
     const { t } = useTranslation();
     const form = useForm({
-        name: "",
-        recurrence: "once" as "once" | "weekly",
+        name: '',
+        recurrence: 'once' as 'once' | 'weekly',
         timezone: browserTimezone(),
-        starts_at: "",
-        ends_at: "",
+        starts_at: '',
+        ends_at: '',
         weekdays: [] as number[],
-        start_time: "02:00",
-        duration_minutes: "60",
+        start_time: '02:00',
+        duration_minutes: '60',
     });
-    const timezones = Intl.supportedValuesOf("timeZone");
+    const timezones = Intl.supportedValuesOf('timeZone');
     const timezoneOptions = useMemo(
         () => timezoneComboboxOptions(timezones, form.data.timezone),
         [timezones, form.data.timezone],
@@ -525,9 +525,9 @@ function MaintenanceWindowDrawer({
     return (
         <DrawerContent>
             <DrawerHeader>
-                <DrawerTitle>{t("alerts.addWindow")}</DrawerTitle>
+                <DrawerTitle>{t('alerts.addWindow')}</DrawerTitle>
                 <DrawerDescription>
-                    {t("alerts.windowFormDescription")}
+                    {t('alerts.windowFormDescription')}
                 </DrawerDescription>
             </DrawerHeader>
             <form
@@ -548,7 +548,7 @@ function MaintenanceWindowDrawer({
                             data-invalid={form.errors.name ? true : undefined}
                         >
                             <FieldLabel htmlFor="window_name">
-                                {t("common.name")}
+                                {t('common.name')}
                             </FieldLabel>
                             <Input
                                 id="window_name"
@@ -556,7 +556,7 @@ function MaintenanceWindowDrawer({
                                 maxLength={100}
                                 required
                                 onChange={(event) =>
-                                    form.setData("name", event.target.value)
+                                    form.setData('name', event.target.value)
                                 }
                                 aria-invalid={
                                     form.errors.name ? true : undefined
@@ -567,7 +567,7 @@ function MaintenanceWindowDrawer({
 
                         <Field>
                             <FieldLabel id="window_recurrence_label">
-                                {t("alerts.recurrence")}
+                                {t('alerts.recurrence')}
                             </FieldLabel>
                             <ToggleGroup
                                 type="single"
@@ -576,8 +576,8 @@ function MaintenanceWindowDrawer({
                                 onValueChange={(value) => {
                                     if (value) {
                                         form.setData(
-                                            "recurrence",
-                                            value as "once" | "weekly",
+                                            'recurrence',
+                                            value as 'once' | 'weekly',
                                         );
                                     }
                                 }}
@@ -587,37 +587,37 @@ function MaintenanceWindowDrawer({
                                     value="once"
                                     className="px-2.5"
                                 >
-                                    {t("alerts.once")}
+                                    {t('alerts.once')}
                                 </ToggleGroupItem>
                                 <ToggleGroupItem
                                     value="weekly"
                                     className="px-2.5"
                                 >
-                                    {t("alerts.weekly")}
+                                    {t('alerts.weekly')}
                                 </ToggleGroupItem>
                             </ToggleGroup>
                         </Field>
 
-                        {form.data.recurrence === "once" ? (
+                        {form.data.recurrence === 'once' ? (
                             <>
                                 <DatePicker
-                                    label={t("alerts.startsAt")}
+                                    label={t('alerts.startsAt')}
                                     hasTime
                                     timeZone={form.data.timezone}
                                     value={form.data.starts_at || null}
                                     error={form.errors.starts_at}
                                     onChange={(value) =>
-                                        form.setData("starts_at", value ?? "")
+                                        form.setData('starts_at', value ?? '')
                                     }
                                 />
                                 <DatePicker
-                                    label={t("alerts.endsAt")}
+                                    label={t('alerts.endsAt')}
                                     hasTime
                                     timeZone={form.data.timezone}
                                     value={form.data.ends_at || null}
                                     error={form.errors.ends_at}
                                     onChange={(value) =>
-                                        form.setData("ends_at", value ?? "")
+                                        form.setData('ends_at', value ?? '')
                                     }
                                 />
                             </>
@@ -629,7 +629,7 @@ function MaintenanceWindowDrawer({
                                     }
                                 >
                                     <FieldLabel id="window_weekdays_label">
-                                        {t("alerts.weekdaysLabel")}
+                                        {t('alerts.weekdaysLabel')}
                                     </FieldLabel>
                                     <div
                                         role="group"
@@ -650,7 +650,7 @@ function MaintenanceWindowDrawer({
                                                         checked,
                                                     ) =>
                                                         form.setData(
-                                                            "weekdays",
+                                                            'weekdays',
                                                             checked === true
                                                                 ? [
                                                                       ...form
@@ -683,12 +683,12 @@ function MaintenanceWindowDrawer({
                                 <DatePicker
                                     isTimeOnly
                                     id="window_start_time"
-                                    label={t("alerts.startTime")}
+                                    label={t('alerts.startTime')}
                                     required
                                     value={form.data.start_time}
                                     error={form.errors.start_time}
                                     onChange={(value) =>
-                                        form.setData("start_time", value)
+                                        form.setData('start_time', value)
                                     }
                                 />
                                 <Field
@@ -697,7 +697,7 @@ function MaintenanceWindowDrawer({
                                     )}
                                 >
                                     <FieldLabel htmlFor="window_duration">
-                                        {t("alerts.durationMinutes")}
+                                        {t('alerts.durationMinutes')}
                                     </FieldLabel>
                                     <Input
                                         id="window_duration"
@@ -706,7 +706,7 @@ function MaintenanceWindowDrawer({
                                         value={form.data.duration_minutes}
                                         onChange={(event) =>
                                             form.setData(
-                                                "duration_minutes",
+                                                'duration_minutes',
                                                 event.target.value,
                                             )
                                         }
@@ -727,14 +727,14 @@ function MaintenanceWindowDrawer({
                             }
                         >
                             <FieldLabel htmlFor="window_timezone">
-                                {t("alerts.timezone")}
+                                {t('alerts.timezone')}
                             </FieldLabel>
                             <Combobox
                                 id="window_timezone"
                                 options={timezoneOptions}
                                 value={form.data.timezone}
                                 onValueChange={(value) =>
-                                    form.setData("timezone", value)
+                                    form.setData('timezone', value)
                                 }
                                 required
                                 aria-invalid={
@@ -742,7 +742,7 @@ function MaintenanceWindowDrawer({
                                 }
                                 aria-describedby={
                                     form.errors.timezone
-                                        ? "window-timezone-error"
+                                        ? 'window-timezone-error'
                                         : undefined
                                 }
                                 className="w-full"
@@ -755,10 +755,10 @@ function MaintenanceWindowDrawer({
                 </DrawerBody>
                 <DrawerFooter className="flex flex-row justify-end gap-2">
                     <Button type="button" variant="outline" onClick={onDone}>
-                        {t("common.cancel")}
+                        {t('common.cancel')}
                     </Button>
                     <Button type="submit" disabled={form.processing}>
-                        {t("alerts.addWindow")}
+                        {t('alerts.addWindow')}
                     </Button>
                 </DrawerFooter>
             </form>
