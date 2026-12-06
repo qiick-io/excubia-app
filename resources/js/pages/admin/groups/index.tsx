@@ -13,7 +13,6 @@ import { GroupFormDrawer } from '@/components/admin/group-form-drawer';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { NameSlugCell } from '@/components/admin/name-slug-cell';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
-import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -35,6 +34,7 @@ import type {
     Paginated,
 } from '@/types';
 import { roleLabel } from '@/lib/role-label';
+import { GroupLifecycleDialogs } from './group-lifecycle-dialogs';
 
 type GroupSortField = 'name' | 'created_at' | 'updated_at';
 type GroupSortDirection = 'asc' | 'desc';
@@ -472,73 +472,14 @@ export default function AdminGroupsIndex({
                 />
             </Drawer>
 
-            <ConfirmDestructiveDialog
-                open={pendingDeleteGroup !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setPendingDeleteGroup(null);
-                    }
-                }}
-                title={t('groups.confirm.deleteTitle', {
-                    name: pendingDeleteGroup?.name ?? '',
-                })}
-                description={t('groups.confirm.deleteDescription')}
-                confirming={deleting}
-                onConfirm={() => {
-                    if (pendingDeleteGroup === null) {
-                        return;
-                    }
-
-                    setDeleting(true);
-                    router.delete(
-                        groupsRoutes.destroy.url(pendingDeleteGroup.public_id),
-                        {
-                            preserveScroll: true,
-                            onFinish: () => setDeleting(false),
-                            onSuccess: () => setPendingDeleteGroup(null),
-                            onError: (errors) => {
-                                setPendingDeleteGroup(null);
-                                toast.error(Object.values(errors)[0]);
-                            },
-                        },
-                    );
-                }}
-            />
-
-            <ConfirmDestructiveDialog
-                open={pendingForceDeleteGroup !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setPendingForceDeleteGroup(null);
-                    }
-                }}
-                title={t('groups.confirm.forceDeleteTitle', {
-                    name: pendingForceDeleteGroup?.name ?? '',
-                })}
-                description={t('groups.confirm.forceDeleteDescription')}
-                confirmLabel={t('groups.actions.forceDelete')}
-                confirming={deleting}
-                onConfirm={() => {
-                    if (pendingForceDeleteGroup === null) {
-                        return;
-                    }
-
-                    setDeleting(true);
-                    router.delete(
-                        groupsRoutes.forceDestroy.url(
-                            pendingForceDeleteGroup.public_id,
-                        ),
-                        {
-                            preserveScroll: true,
-                            onFinish: () => setDeleting(false),
-                            onSuccess: () => setPendingForceDeleteGroup(null),
-                            onError: (errors) => {
-                                setPendingForceDeleteGroup(null);
-                                toast.error(Object.values(errors)[0]);
-                            },
-                        },
-                    );
-                }}
+            <GroupLifecycleDialogs
+                t={t}
+                pendingDeleteGroup={pendingDeleteGroup}
+                setPendingDeleteGroup={setPendingDeleteGroup}
+                pendingForceDeleteGroup={pendingForceDeleteGroup}
+                setPendingForceDeleteGroup={setPendingForceDeleteGroup}
+                deleting={deleting}
+                setDeleting={setDeleting}
             />
         </AppLayout>
     );
