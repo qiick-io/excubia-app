@@ -287,3 +287,15 @@ it('restores a trashed group when the route key is the numeric id', function () 
 
     expect(UserGroup::query()->whereKey($group->id)->exists())->toBeTrue();
 });
+
+it('force-deletes a trashed group when the route key is the numeric id', function () {
+    $admin = groupMember(RoleEnum::Admin);
+    $group = groupWithRoles('numeric-force', [RoleEnum::Reader->value]);
+    $groupId = $group->id;
+
+    $this->actingAs($admin)->delete(route('groups.destroy', $group))->assertRedirect();
+    $this->actingAs($admin)->delete(route('groups.force-destroy', (string) $groupId))
+        ->assertRedirect(route('groups.index', ['trashed' => 1]));
+
+    expect(UserGroup::withTrashed()->whereKey($groupId)->exists())->toBeFalse();
+});

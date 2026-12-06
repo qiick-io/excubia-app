@@ -7,6 +7,7 @@ use App\Enums\RoleEnum;
 use App\Models\Activity;
 use App\Models\Organisation;
 use App\Models\User;
+use App\Models\UserGroup;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -169,6 +170,39 @@ it('exports a null subject type and id when the activity has no subject', functi
     expect($exportRow)->not->toBeNull()
         ->and($exportRow['subject_type'])->toBeNull()
         ->and($exportRow['subject_id'])->toBeNull();
+});
+
+it('neutralises tab and carriage-return CSV formula prefixes', function () {
+    $admin = activityExportAdmin();
+    activity()->causedBy($admin)->log("\tTABFORMULA");
+    activity()->causedBy($admin)->log("\rCRFORMULA");
+
+    $csv = $this->actingAs($admin)
+        ->get(route('activity-logs.export', ['format' => 'csv']))
+        ->assertOk()
+        ->streamedContent();
+
+    expect($csv)->toContain("'\tTABFORMULA")
+        ->and($csv)->toContain("'\rCRFORMULA");
+});
+
+it('labels a subject that has no name with its public id on the index', function () {
+    $admin = activityExportAdmin();
+    $group = new UserGroup(['name' => 'blank-label-subject']);
+    $group->save();
+    // Blank the display name after create so subjectLabel falls through to public_id.
+    DB::table('user_groups')->where('id', $group->id)->update(['name' => '']);
+    $group->refresh();
+    $logged = activity()->causedBy($admin)->performedOn($group)->log('blank-name-subject');
+
+    $this->actingAs($admin);
+    $indexRow = collect($this->get(route('activity-logs.index'))->assertOk()->viewData('page')['props']['activityLogs']['data'])
+        ->firstWhere('public_id', $logged->public_id);
+
+    expect($indexRow)->not->toBeNull()
+        ->and($indexRow['subject']['type'])->toBe('UserGroup')
+        ->and($indexRow['subject']['id'])->toBe($group->public_id)
+        ->and($indexRow['subject']['label'])->toBe($group->public_id);
 });
 
 it('records who exported the activity log with filters and row count', function () {
