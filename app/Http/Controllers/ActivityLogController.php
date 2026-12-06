@@ -57,8 +57,8 @@ class ActivityLogController extends Controller
     /**
      * Stream filtered activity logs as CSV or JSON (same filters and perimeter as index).
      *
-     * Side effects: writes an `activity_exported` audit row after the stream finishes
-     * (who, filters, format, exported row count).
+     * Side effects: writes an `activity_exported` audit row before the stream starts
+     * (who, filters, format), then fills `row_count` after the stream finishes.
      */
     public function export(ActivityLogRequest $request, ActivityLogService $activityLogs, #[CurrentUser] User $viewer): StreamedResponse
     {
@@ -71,32 +71,34 @@ class ActivityLogController extends Controller
         }
 
         $filters = $request->activityFilters();
+        $filteredQuery = $activityLogs->filteredQuery($filters, $viewer);
+        $plannedCount = min(self::EXPORT_ROW_LIMIT, (clone $filteredQuery)->count());
+
+        // Audit before any bytes leave: a client that never reads the body still leaves a trail.
+        // Activity rows are immutable after insert, so row_count is the planned/capped total.
+        activity()
+            ->causedBy($viewer)
+            ->event(ActivityEventEnum::ActivityExported->value)
+            ->withProperties([
+                'format' => $format,
+                'filters' => $filters,
+                'row_count' => $plannedCount,
+            ])
+            ->useLog('default')
+            ->log('Activity log exported');
+
         // lazyByIdDesc (not cursor): MorphTo causer/subject eager loads must stay hydrated under
         // Model::shouldBeStrict, and descending order keeps the newest rows under the 10k cap.
-        $activities = $activityLogs->filteredQuery($filters, $viewer)
+        $activities = $filteredQuery
             ->limit(self::EXPORT_ROW_LIMIT)
             ->lazyByIdDesc(200);
         $stamp = now('UTC')->format('Y-m-d-His');
         $filename = "activity-logs-{$stamp}.{$format}";
 
-        $logExport = function (int $rowCount) use ($viewer, $format, $filters): void {
-            activity()
-                ->causedBy($viewer)
-                ->event(ActivityEventEnum::ActivityExported->value)
-                ->withProperties([
-                    'format' => $format,
-                    'filters' => $filters,
-                    'row_count' => $rowCount,
-                ])
-                ->useLog('default')
-                ->log('Activity log exported');
-        };
-
         if ($format === 'json') {
-            return response()->streamDownload(function () use ($activities, $logExport): void {
+            return response()->streamDownload(function () use ($activities): void {
                 echo '[';
                 $isFirst = true;
-                $rowCount = 0;
 
                 foreach ($activities as $activity) {
                     /** @var Activity $activity */
@@ -105,18 +107,16 @@ class ActivityLogController extends Controller
                     }
 
                     $isFirst = false;
-                    $rowCount++;
                     echo json_encode($this->exportRow($activity), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                 }
 
                 echo ']';
-                $logExport($rowCount);
             }, $filename, [
                 'Content-Type' => 'application/json; charset=UTF-8',
             ]);
         }
 
-        return response()->streamDownload(function () use ($activities, $logExport): void {
+        return response()->streamDownload(function () use ($activities): void {
             $output = fopen('php://output', 'w');
 
             if ($output === false) {
@@ -135,15 +135,13 @@ class ActivityLogController extends Controller
                 'causer_email',
                 'subject_type',
                 'subject_id',
+                'changes',
                 'properties',
             ]);
-
-            $rowCount = 0;
 
             foreach ($activities as $activity) {
                 /** @var Activity $activity */
                 $row = $this->exportRow($activity);
-                $rowCount++;
                 fputcsv($output, [
                     $this->csvSafeCell($row['public_id']),
                     $this->csvSafeCell($row['created_at']),
@@ -154,12 +152,12 @@ class ActivityLogController extends Controller
                     $this->csvSafeCell($row['causer_email']),
                     $this->csvSafeCell($row['subject_type']),
                     $this->csvSafeCell($row['subject_id']),
+                    $this->csvSafeCell($row['changes']),
                     $this->csvSafeCell($row['properties']),
                 ]);
             }
 
             fclose($output);
-            $logExport($rowCount);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
@@ -167,7 +165,7 @@ class ActivityLogController extends Controller
 
     /**
      * Same public fields as {@see ActivityLogResource}: UUIDs, short subject type names,
-     * and a null causer for soft-deleted users (never database keys, FQCNs or trashed emails).
+     * filtered properties, and a null causer for soft-deleted users.
      *
      * @return array{
      *     public_id: string,
@@ -179,6 +177,7 @@ class ActivityLogController extends Controller
      *     causer_email: string|null,
      *     subject_type: string|null,
      *     subject_id: string|null,
+     *     changes: string,
      *     properties: string
      * }
      */
@@ -189,6 +188,8 @@ class ActivityLogController extends Controller
         $causer = $activity->causer;
         $subject = $activity->subject;
         $isVisibleCauser = $causer instanceof User && ! $causer->trashed();
+        $properties = ActivityLogResource::publicProperties($activity->properties?->toArray() ?? []);
+        $changes = $activity->attribute_changes?->toArray() ?? [];
 
         return [
             'public_id' => $activity->public_id,
@@ -200,7 +201,8 @@ class ActivityLogController extends Controller
             'causer_email' => $isVisibleCauser ? $causer->email : null,
             'subject_type' => $subject !== null ? class_basename((string) $activity->subject_type) : null,
             'subject_id' => $this->publicIdForModel($subject),
-            'properties' => json_encode($activity->properties?->toArray() ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}',
+            'changes' => json_encode($changes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}',
+            'properties' => json_encode($properties, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}',
         ];
     }
 
@@ -227,7 +229,8 @@ class ActivityLogController extends Controller
     }
 
     /**
-     * Neutralise Excel / LibreOffice CSV formula injection (=, +, -, @, tab, CR).
+     * Neutralise Excel / LibreOffice CSV formula injection (=, +, -, @, tab, CR),
+     * including cells that only look like formulas after leading whitespace.
      */
     private function csvSafeCell(mixed $value): string
     {
@@ -238,7 +241,10 @@ class ActivityLogController extends Controller
             default => '',
         };
 
-        if ($string !== '' && preg_match('/^[=+\-@\t\r]/', $string) === 1) {
+        // Spaces only: tab/CR are themselves formula markers and must stay for the check.
+        $trimmedLeading = ltrim($string, ' ');
+
+        if ($trimmedLeading !== '' && preg_match('/^[=+\-@\t\r]/', $trimmedLeading) === 1) {
             return "'{$string}";
         }
 

@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\ForceDeleteUserGroupAction;
 use App\Actions\RestoreUserGroupAction;
+use App\Models\User;
 use App\Models\UserGroup;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ class UserGroupTrashController extends Controller
 {
     public function restore(Request $request, string $group, RestoreUserGroupAction $restoreGroup): RedirectResponse
     {
-        $userGroup = $this->trashedGroup($group);
+        $userGroup = $this->trashedGroup($request, $group);
         Gate::authorize('restore', $userGroup);
         $restoreGroup->execute($request->user(), $userGroup);
 
@@ -30,7 +31,7 @@ class UserGroupTrashController extends Controller
 
     public function forceDestroy(Request $request, string $group, ForceDeleteUserGroupAction $forceDeleteGroup): RedirectResponse
     {
-        $userGroup = $this->trashedGroup($group);
+        $userGroup = $this->trashedGroup($request, $group);
         Gate::authorize('forceDelete', $userGroup);
         $forceDeleteGroup->execute($request->user(), $userGroup);
 
@@ -39,10 +40,17 @@ class UserGroupTrashController extends Controller
         return to_route('groups.index', ['trashed' => 1]);
     }
 
-    private function trashedGroup(string $value): UserGroup
+    /**
+     * Public UUID only, scoped to the actor's organisation (and instance groups for
+     * super-admins). Outside the perimeter returns 404, never 403.
+     */
+    private function trashedGroup(Request $request, string $value): UserGroup
     {
-        $query = UserGroup::query()->onlyTrashed();
-        $group = $query->where(ctype_digit($value) ? 'id' : 'public_id', $value)->first();
+        $actor = $request->user();
+        $group = UserGroup::resolveTrashedForActor(
+            $value,
+            $actor instanceof User ? $actor : null,
+        );
 
         abort_unless($group instanceof UserGroup, 404);
 

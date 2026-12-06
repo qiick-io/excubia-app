@@ -23,6 +23,38 @@ use Illuminate\Support\Str;
 class ActivityLogResource extends JsonResource
 {
     /**
+     * Reserved laravel-audit attribution keys; never leave the trust boundary.
+     *
+     * @var list<string>
+     */
+    public const RESERVED_PROPERTY_KEYS = [
+        'ip',
+        'user_agent',
+        'actor_kind',
+        'api_key_id',
+        'api_key_prefix',
+        'api_key_created_by',
+        'oauth_client_id',
+    ];
+
+    /**
+     * The same properties shape the index and the CSV/JSON export share.
+     *
+     * @param  array<string, mixed>  $properties
+     * @return array{ip: mixed, user_agent: mixed, meta: array<string, mixed>}
+     */
+    public static function publicProperties(array $properties): array
+    {
+        return [
+            'ip' => $properties['ip'] ?? null,
+            'user_agent' => $properties['user_agent'] ?? null,
+            // Product payload only. qiick/laravel-audit always writes the reserved
+            // attribution keys; they are not "field changes" meta.
+            'meta' => collect($properties)->except(self::RESERVED_PROPERTY_KEYS)->all(),
+        ];
+    }
+
+    /**
      * @return array{
      *     public_id: string,
      *     event: string|null,
@@ -67,21 +99,7 @@ class ActivityLogResource extends JsonResource
                 'label' => $this->subjectLabel($activity->subject),
             ] : null),
             'changes' => $activity->attribute_changes?->toArray() ?? [],
-            'properties' => [
-                'ip' => $properties['ip'] ?? null,
-                'user_agent' => $properties['user_agent'] ?? null,
-                // Product payload only. qiick/laravel-audit always writes the reserved
-                // attribution keys (design §3.1); they are not "field changes" meta.
-                'meta' => collect($properties)->except([
-                    'ip',
-                    'user_agent',
-                    'actor_kind',
-                    'api_key_id',
-                    'api_key_prefix',
-                    'api_key_created_by',
-                    'oauth_client_id',
-                ])->all(),
-            ],
+            'properties' => self::publicProperties($properties),
         ];
     }
 

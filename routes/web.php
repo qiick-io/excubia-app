@@ -124,7 +124,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('assistant/{conversation}', fn (string $conversation) => redirect()->route('ai.show', $conversation));
 
     Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
-    Route::get('activity-logs/export', [ActivityLogController::class, 'export'])->name('activity-logs.export');
+    Route::get('activity-logs/export', [ActivityLogController::class, 'export'])
+        ->middleware('throttle:10,1')
+        ->name('activity-logs.export');
 
     // Users and groups are created and edited in drawers on their list pages.
     // The roles the current user may grant, for the role picker of the user and group drawers.

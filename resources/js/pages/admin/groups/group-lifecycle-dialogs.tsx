@@ -76,6 +76,7 @@ export function GroupLifecycleDialogs({
                 })}
                 description={t('groups.confirm.forceDeleteDescription')}
                 confirmLabel={t('groups.actions.forceDelete')}
+                typedConfirmation={pendingForceDeleteGroup?.name}
                 confirming={deleting}
                 onConfirm={() => {
                     if (pendingForceDeleteGroup === null) {

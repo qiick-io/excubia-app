@@ -50,6 +50,7 @@ it('exports filtered activity as json and keeps every baseline field', function 
         'causer_email',
         'subject_type',
         'subject_id',
+        'changes',
         'properties',
     ]);
 });
@@ -134,6 +135,7 @@ it('prefixes CSV cells that look like spreadsheet formulas', function () {
     activity()->causedBy($admin)->log('+1-234');
     activity()->causedBy($admin)->log('-SUM(A1)');
     activity()->causedBy($admin)->log('@cmd');
+    activity()->causedBy($admin)->log(' =HYPERLINK("http://evil.test","x")');
 
     $csv = $this->actingAs($admin)
         ->get(route('activity-logs.export', ['format' => 'csv']))
@@ -144,7 +146,9 @@ it('prefixes CSV cells that look like spreadsheet formulas', function () {
         ->and($csv)->toContain("'+1-234")
         ->and($csv)->toContain("'-SUM(A1)")
         ->and($csv)->toContain("'@cmd")
-        ->and($csv)->not->toContain(',=HYPERLINK');
+        ->and($csv)->toContain("' =HYPERLINK")
+        ->and($csv)->not->toContain(',=HYPERLINK')
+        ->and($csv)->not->toMatch('/(^|,)"?\s+=HYPERLINK/m');
 });
 
 it('defaults an unknown export format to csv', function () {
