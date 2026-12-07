@@ -20,7 +20,7 @@ use Laravel\Ai\Tools\Request;
  *
  * - In the Assistant every call waits for the user's approval (laravel/ai `Approvable`); the
  *   agent drops the approval for tools the user approved "always" in the conversation.
- * - Over MCP the adapter lists these only for an `mcp:write` key; there is no in-app approval.
+ * - Over MCP the adapter lists these only for a key with the tool’s resource write scope; there is no in-app approval.
  * - `EXCUBIA_AI_WRITE_ENABLED=false` refuses every call here too, even one approved earlier.
  *
  * Arguments are validated here, at the trust boundary; a failed rule comes back as an `error`.

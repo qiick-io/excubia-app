@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Ai\Agents\ExcubiaAssistantAgent;
+use App\Enums\AiToolKindEnum;
+use App\Enums\ApiKeyScopeEnum;
+use App\Models\ApiKey;
+use App\Models\User;
+use Illuminate\Support\Arr;
+use Qiick\ApiKeys\ScopeSet;
+
+/** Describes what the installed MCP tools expose under the principal's current ceiling. */
+final readonly class ApiKeyEffectiveAccessService
+{
+    public function __construct(
+        private ApiKeyAuthorizerService $authorizer,
+        private McpToolAccessService $tools,
+    ) {}
+
+    /**
+     * @param  list<string>  $selectedScopes
+     * @return array{can: string, cannot: string}
+     */
+    public function preview(User $owner, array $selectedScopes): array
+    {
+        $grantable = array_column(ApiKeyScopeEnum::scopesCreatorMayGrant($owner), 'value');
+        $scopes = ScopeSet::parseStoredExpanded($selectedScopes, $this->authorizer)->narrowedTo($grantable);
+
+        return $this->describe($scopes, $owner->is_active);
+    }
+
+    /** @return array{can: string, cannot: string} */
+    public function forKey(ApiKey $key): array
+    {
+        $storedScopes = ScopeSet::parseStoredExpanded($key->scopes, $this->authorizer);
+        $scopes = $storedScopes->narrowedTo($this->authorizer->availableOwnerScopes($key, $storedScopes->valuesOfferedToAuthorizer()));
+
+        return $this->describe(
+            $scopes,
+            $key->isActive() && $this->authorizer->isOwnerActive($key) && $this->authorizer->allowsMcp($key, false),
+            $this->authorizer->allowsMcp($key, true),
+        );
+    }
+
+    /** @return array{can: string, cannot: string} */
+    private function describe(ScopeSet $scopes, bool $isActive, bool $canWrite = true): array
+    {
+        $allowed = [];
+        $denied = [];
+
+        foreach ([
+            ['list-projects', 'list projects', []],
+            ['get-report-history', 'read report history', []],
+            ['get-latest-report', 'read reports with findings', []],
+            ['get-upgrade-plan', 'read upgrade plans', []],
+            ['search-findings', 'search findings', []],
+            ['list-exception-groups', 'read exception groups', []],
+            ['get-runtime-summary', 'read runtime summaries', []],
+            ['get-schedule-status', 'read scheduled task status', []],
+            ['compare-reports', 'compare reports', []],
+            ['refresh-report', 'refresh the system project report', null],
+            ['update-exception-status', 'resolve, ignore or reopen exceptions', null],
+            ['assign-items', 'assign exceptions', ['exception_group_ids' => [1]]],
+            ['assign-items', 'assign findings', ['finding_fingerprints' => ['selected']]],
+            ['dismiss-finding', 'dismiss findings', null],
+            ['restore-finding', 'restore findings', null],
+            ['mute-alert', 'mute alert rules', ['target' => 'rule']],
+            ['unmute-alert', 'unmute alert rules', ['target' => 'rule']],
+            ['mute-alert', 'open maintenance windows', ['target' => 'maintenance_window']],
+            ['unmute-alert', 'close maintenance windows', ['target' => 'maintenance_window']],
+        ] as [$tool, $action, $arguments]) {
+            $isWrite = ExcubiaAssistantAgent::TOOLS[$tool]::kind() === AiToolKindEnum::Write;
+            $hasAccess = $isActive && config()->boolean('excubia.mcp_enabled')
+                && (! $isWrite || $canWrite) && $this->tools->allowsTool($tool, $scopes, $arguments ?? []);
+
+            if ($hasAccess) {
+                $allowed[] = __($action);
+            } else {
+                $denied[] = __($action);
+            }
+        }
+
+        $denied[] = __('manage users, keys or settings');
+
+        return [
+            'can' => $allowed === []
+                ? __('This key has no effective access.')
+                : __('This key can :actions in projects its owner can access.', ['actions' => Arr::join($allowed, ', ', __(' and '))]),
+            'cannot' => __('It cannot :actions.', ['actions' => Arr::join($denied, ', ', __(' or '))]),
+        ];
+    }
+}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Models\ApiKey;
+use App\Services\ApiKeyEffectiveAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -30,6 +31,7 @@ class ApiKeyResource extends JsonResource
             'name' => $apiKey->name,
             'key_prefix' => $apiKey->key_prefix,
             'scopes' => $apiKey->scopes,
+            'effective_access' => app(ApiKeyEffectiveAccessService::class)->forKey($apiKey),
             'is_active' => $apiKey->isActive(),
             'expires_at' => $apiKey->expires_at?->toIso8601String(),
             'last_used_at' => $apiKey->last_used_at?->toIso8601String(),

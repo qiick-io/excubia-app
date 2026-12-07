@@ -100,7 +100,7 @@ reference schema (`docs/reference-schema.md`).
   `config/database.php` already sets; MySQL and PostgreSQL need nothing. `api-keys:check` is not
   wired into `excubia:install` / `excubia:upgrade`: with these defaults it only reports.
 
-**Routes**: none change. `routes/mcp.php` keeps `AuthenticateApiKeyMiddleware::class.':mcp:read'`.
+**Routes**: `routes/mcp.php` authenticates a key with any usable resource scope. Each tool checks the scope for its operation.
 
 **UI**: the five registry items (`api-key-form`, `api-key-list-row`, `api-key-scope-picker`,
 `api-key-secret-dialog`, `api-key-scopes`) are already identical to app-ui `develop`, so the
@@ -576,3 +576,7 @@ and the new database starts with no beta delivery rows or cache records.
    job; the scheduler retries `everyMinute()->onOneServer()` (no task every few seconds).
 4. **Tags.** access, http-basics and audit have no tag yet, and outbound 0.2 is untagged. Each
    adoption waits for its tag (no branch dependencies).
+
+## API key scopes beta reset
+
+A pre-stable installation that used channel-scoped API keys needs a fresh database for this beta change. Export or back up any data you need before resetting. In the beta test installation, run `php artisan migrate:fresh --seed` against its own database, then issue new keys with the explicit resource scopes the client needs. Old tokens carry no usable resource scopes and must be replaced. The separate project ingestion tokens and push routes remain project-bound.

@@ -201,7 +201,10 @@ it('keeps assistant conversations out of the MCP tools even for the key owner', 
     config(['excubia.mcp_enabled' => true]);
     $member = assistantPerimeterMember();
     $conversationId = newAssistantPerimeterConversation($member);
-    $secret = app(CreateApiKeyAction::class)->execute($member, new ApiKeyData('MCP test', [ApiKeyScopeEnum::McpRead], null));
+    $secret = app(CreateApiKeyAction::class)->execute($member, new ApiKeyData('MCP test', [
+        ApiKeyScopeEnum::ProjectsRead, ApiKeyScopeEnum::ReportsRead, ApiKeyScopeEnum::ExceptionsRead,
+        ApiKeyScopeEnum::FindingsRead, ApiKeyScopeEnum::RuntimeRead,
+    ], null));
     $headers = ['Accept' => 'application/json, text/event-stream', 'MCP-Protocol-Version' => '2026-07-28', 'Authorization' => 'Bearer '.$secret];
     $metadata = [
         'io.modelcontextprotocol/protocolVersion' => '2026-07-28',

@@ -63,12 +63,14 @@ class AssistantQueryService
     /**
      * @return list<array<string, mixed>>
      */
-    public function projects(): array
+    public function projects(bool $shouldIncludeReportSummary = true): array
     {
         return array_values($this->visibleProjects()->with('latestReport')->orderBy('name')->get()
             ->map(fn (Project $project): array => [
                 ...$this->projectSummary($project),
-                'latestReport' => $project->latestReport === null ? null : $this->reportSummary($project->latestReport),
+                ...($shouldIncludeReportSummary ? [
+                    'latestReport' => $project->latestReport === null ? null : $this->reportSummary($project->latestReport),
+                ] : []),
             ])
             ->all());
     }

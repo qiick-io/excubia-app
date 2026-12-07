@@ -201,7 +201,7 @@ return [
         $principal = $owner->principal()->firstOrFail();
         app(CreateApiKeyAction::class)->execute(
             $owner,
-            new ApiKeyData('Erasure key', [ApiKeyScopeEnum::McpRead], null),
+            new ApiKeyData('Erasure key', [ApiKeyScopeEnum::ProjectsRead], null),
         );
         $apiKey = ApiKey::query()->sole();
 
@@ -266,7 +266,7 @@ return [
 
         $plainKey = app(CreateApiKeyAction::class)->execute(
             $user,
-            new ApiKeyData('MCP key', [ApiKeyScopeEnum::McpRead], null),
+            new ApiKeyData('MCP key', [ApiKeyScopeEnum::ProjectsRead], null),
         );
         $apiKey = ApiKey::query()->where('key_prefix', apiKeyPrefixOf($plainKey))->sole();
 

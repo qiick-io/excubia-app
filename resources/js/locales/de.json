@@ -437,7 +437,7 @@
         },
         "ai": {
             "title": "Werkzeuge des Assistenten",
-            "description": "Die Tools, die der Assistent und der MCP-Server nutzen dürfen. Lese-Tools ändern nichts; Schreib-Tools ändern Daten mit deinen Berechtigungen, im Assistenten nach deiner Freigabe und über MCP nur für API-Schlüssel mit mcp:write.",
+            "description": "Die Tools, die der Assistent und der MCP-Server nutzen dürfen. Lese-Tools ändern nichts; Schreib-Tools ändern Daten mit deinen Berechtigungen, im Assistenten nach deiner Freigabe und über MCP nur für API-Schlüssel mit Schreibzugriff auf die jeweilige Ressource.",
             "statusLabel": "Assistent",
             "statusOn": "An",
             "statusOff": "Aus (EXCUBIA_AI_ENABLED=false)",
@@ -654,6 +654,10 @@
             }
         },
         "apiKeys": {
+            "effectiveAccess": {
+                "loading": "Berechtigungen dieses Schlüssels werden geprüft…",
+                "unavailable": "Die Berechtigungen dieses Schlüssels konnten nicht geprüft werden."
+            },
             "description": "Persönliche Schlüssel für KI-Clients wie Claude Code oder Cursor. Ein Schlüssel handelt als Sie: Er sieht nur, was Sie in Excubia sehen, und funktioniert nicht mehr, sobald Sie ihn widerrufen oder Ihr Konto deaktiviert wird.",
             "filters": {
                 "trashed": "Papierkorb",
@@ -669,10 +673,13 @@
                 "description": "Erstellen Sie einen Schlüssel, um einen KI-Client mit Excubia zu verbinden."
             },
             "resources": {
-                "mcp": {
-                    "label": "KI-Clients (MCP-Server)",
-                    "description": "Lesen: Projekte, Berichte, Befunde, Exceptions, Runtime und Zeitpläne. Schreiben schließt Lesen ein und erlaubt Änderungen am Exception-Status, an Zuweisungen, verworfenen Findings, stummgeschalteten Alerts und Wartungsfenstern."
-                }
+                "projects": "Projekte",
+                "reports": "Berichte",
+                "exceptions": "Ausnahmen",
+                "findings": "Befunde",
+                "runtime": "Laufzeit und geplante Aufgaben",
+                "alerts": "Alarme",
+                "maintenanceWindows": "Wartungsfenster"
             }
         },
         "preferences": {

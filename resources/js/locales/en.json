@@ -442,7 +442,7 @@
         },
         "ai": {
             "title": "Assistant tools",
-            "description": "The tools the assistant and the MCP server may use. Read tools never change anything; write tools change data with your permissions, after your approval in the assistant, and over MCP only for API keys with mcp:write.",
+            "description": "The tools the assistant and the MCP server may use. Read tools never change anything; write tools change data with your permissions, after your approval in the assistant, and over MCP only for API keys with write access to the relevant resource.",
             "statusLabel": "Assistant",
             "statusOn": "On",
             "statusOff": "Off (EXCUBIA_AI_ENABLED=false)",
@@ -659,6 +659,10 @@
             }
         },
         "apiKeys": {
+            "effectiveAccess": {
+                "loading": "Checking what this key can do…",
+                "unavailable": "Could not check what this key can do."
+            },
             "description": "Personal keys for AI clients such as Claude Code or Cursor. A key acts as you: it sees only what you see in Excubia, and stops working when you revoke it or your account is deactivated.",
             "filters": {
                 "trashed": "Trashed",
@@ -674,10 +678,13 @@
                 "description": "Create a key to connect an AI client to Excubia."
             },
             "resources": {
-                "mcp": {
-                    "label": "AI clients (MCP server)",
-                    "description": "Read: projects, reports, findings, exceptions, runtime and schedules. Write includes Read and can change exception status, assignments, finding dismissals, alert mutes and maintenance windows."
-                }
+                "projects": "Projects",
+                "reports": "Reports",
+                "exceptions": "Exceptions",
+                "findings": "Findings",
+                "runtime": "Runtime and scheduled tasks",
+                "alerts": "Alerts",
+                "maintenanceWindows": "Maintenance windows"
             }
         },
         "preferences": {

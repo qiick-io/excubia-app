@@ -16,6 +16,7 @@ use App\Http\Controllers\Settings\LocaleController;
 use App\Http\Controllers\Settings\MailSettingsController;
 use App\Http\Controllers\Settings\PerformanceSettingsController;
 use App\Http\Controllers\Settings\PersonalDataExportController;
+use App\Http\Controllers\Settings\PreviewApiKeyAccessController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\ProjectIntegrationsSettingsController;
 use App\Http\Controllers\Settings\ProjectLocalizationSettingsController;
@@ -109,6 +110,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Personal API keys of the signed-in user (#315, #351): web session only, see ApiKeyPolicy.
     Route::middleware('auth:web')->group(function () {
         Route::get('settings/api-keys', [ApiKeyController::class, 'index'])->name('api-keys.index');
+        Route::get('settings/api-keys/effective-access', PreviewApiKeyAccessController::class)->name('api-keys.effective-access');
         Route::post('settings/api-keys', [ApiKeyController::class, 'store'])
             ->middleware('throttle:10,1')
             ->name('api-keys.store');

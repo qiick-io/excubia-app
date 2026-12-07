@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
  */
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
-    Route::middleware(AuthenticateApiKeyMiddleware::class.':mcp:read')
+    Route::middleware(AuthenticateApiKeyMiddleware::class.':projects:read')
         ->post('/__test/audit-under-key', function () {
             activity()->withProperties(['api_key_id' => (string) Str::uuid(), 'note' => 'kept'])->log('written under a key');
 
@@ -32,7 +32,7 @@ beforeEach(function () {
 
 it('attributes a row written under an API key to the key, whatever the caller passes', function () {
     $owner = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
-    $plainKey = app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData('Agent', [ApiKeyScopeEnum::McpRead], null));
+    $plainKey = app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData('Agent', [ApiKeyScopeEnum::ProjectsRead], null));
     $apiKey = ApiKey::query()->sole();
 
     $this->withToken($plainKey)->postJson('/__test/audit-under-key')->assertOk();

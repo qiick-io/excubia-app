@@ -4,16 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Enums\ApiKeyScopeEnum;
-use App\Models\ApiKey;
-
 /**
  * Whether the write tools may run (#320), as externa-core's `AiToolWriteGateService` under the
  * qiick rule "AI writes are on by default" (app-ui `docs/ai-backend.md`):
  * - `EXCUBIA_AI_WRITE_ENABLED` (default on) is the switch for every surface;
- * - over MCP, `EXCUBIA_MCP_WRITE_ENABLED` (default on) and the key's `mcp:write` scope must
- *   allow it too, since creating a key with `mcp:write` is the user's consent and the MCP
- *   client asks before each call;
+ * - over MCP, `EXCUBIA_MCP_WRITE_ENABLED` (default on) and the tool's resource
+ *   write scope must allow it too. The resource scope is the owner's consent;
  * - Settings → AI → Tools turns single tools off (SettingsRepositoryService::aiEnabledTools()).
  *
  * The acting user's permissions are checked by each tool, exactly as in the UI.
@@ -26,12 +22,11 @@ class AiToolWriteGateService
     }
 
     /**
-     * Whether a request made with this API key may see and call the write tools.
+     * Both switches must be on before a resource scope can expose a write tool.
      */
-    public function isMcpWriteAllowed(?ApiKey $apiKey): bool
+    public function isMcpWriteEnabled(): bool
     {
         return $this->isWriteEnabled()
-            && (bool) config('excubia.mcp_write_enabled')
-            && $apiKey?->hasScope(ApiKeyScopeEnum::McpWrite) === true;
+            && (bool) config('excubia.mcp_write_enabled');
     }
 }

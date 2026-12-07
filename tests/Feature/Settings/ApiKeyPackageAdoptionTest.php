@@ -36,7 +36,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  */
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
-    Route::middleware(AuthenticateApiKeyMiddleware::class.':mcp:read')
+    Route::middleware(AuthenticateApiKeyMiddleware::class.':projects:read')
         ->get('/__test/adopted-api-key', fn () => response()->json(['ok' => true]));
 });
 
@@ -47,7 +47,7 @@ function adoptedKeyOwner(): User
 
 function adoptedPlainKey(User $owner): string
 {
-    return app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData('Adopted', [ApiKeyScopeEnum::McpRead], null));
+    return app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData('Adopted', [ApiKeyScopeEnum::ProjectsRead], null));
 }
 
 function callAdoptedKey(string $plainKey, array $headers = []): TestResponse
@@ -257,8 +257,8 @@ it('releases a claimed expiry notice so the next run can claim it again', functi
 it('lists the scope vocabulary from the scope enum', function () {
     $vocabulary = app(ScopeVocabularyContract::class);
 
-    expect($vocabulary->all())->toBe(['mcp:read', 'mcp:write'])
-        ->and($vocabulary->contains('mcp:read'))->toBeTrue()
+    expect($vocabulary->all())->toBe(ApiKeyScopeEnum::values())
+        ->and($vocabulary->contains('projects:read'))->toBeTrue()
         ->and($vocabulary->contains('rest:read'))->toBeFalse();
 });
 
@@ -288,7 +288,7 @@ it('denies a key whose stored IP allowlist is corrupted instead of reading it as
 
 it('refuses IPv4-mapped IPv6 allowlist entries, which the matcher turns into IPv4', function (string $entry) {
     $this->actingAs(adoptedKeyOwner())
-        ->post(route('api-keys.store'), ['name' => 'Mapped', 'scopes' => ['mcp:read'], 'ip_allowlist' => [$entry], 'expires_at' => now()->addDays(30)->toIso8601String()])
+        ->post(route('api-keys.store'), ['name' => 'Mapped', 'scopes' => ['projects:read'], 'ip_allowlist' => [$entry], 'expires_at' => now()->addDays(30)->toIso8601String()])
         ->assertSessionHasErrors('ip_allowlist.0');
 
     expect(ApiKey::query()->count())->toBe(0);
@@ -448,16 +448,16 @@ it('refuses a key whose stored policy has the wrong shape, instead of reading it
     'restrictions as an empty object' => ['restrictions', '{}'],
     'restrictions without a version' => ['restrictions', '{"request":{"methods":["GET"]}}'],
     'restrictions with a list for a section' => ['restrictions', '{"v":1,"request":[]}'],
-    'scopes as an object' => ['scopes', '{"0":"mcp:read"}'],
+    'scopes as an object' => ['scopes', '{"0":"projects:read"}'],
 ]);
 
 it('names the required scope when the stored scopes do not decode', function () {
     $plainKey = adoptedPlainKey(adoptedKeyOwner());
-    DB::table('api_keys')->update(['scopes' => '["mcp:read"']);
+    DB::table('api_keys')->update(['scopes' => '["projects:read"']);
 
     callAdoptedKey($plainKey)
         ->assertForbidden()
         ->assertJsonPath('error', 'insufficient_scope')
-        ->assertJsonPath('scope', 'mcp:read')
-        ->assertHeader('WWW-Authenticate', 'Bearer error="insufficient_scope", scope="mcp:read"');
+        ->assertJsonPath('scope', 'projects:read')
+        ->assertHeader('WWW-Authenticate', 'Bearer error="insufficient_scope", scope="projects:read"');
 })->skip(fn (): bool => DB::getDriverName() !== 'sqlite', 'MySQL and PostgreSQL refuse invalid JSON at the column; only SQLite can store it');

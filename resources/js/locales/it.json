@@ -437,7 +437,7 @@
         },
         "ai": {
             "title": "Strumenti dell'assistente",
-            "description": "Gli strumenti che l'assistente e il server MCP possono usare. Gli strumenti di lettura non cambiano nulla; quelli di scrittura cambiano i dati con i tuoi permessi, dopo la tua approvazione nell'assistente e, via MCP, solo per chiavi API con mcp:write.",
+            "description": "Gli strumenti che l'assistente e il server MCP possono usare. Gli strumenti di lettura non cambiano nulla; quelli di scrittura cambiano i dati con i tuoi permessi, dopo la tua approvazione nell'assistente e, via MCP, solo per chiavi API con accesso in scrittura alla risorsa.",
             "statusLabel": "Assistente",
             "statusOn": "Attivo",
             "statusOff": "Spento (EXCUBIA_AI_ENABLED=false)",
@@ -654,6 +654,10 @@
             }
         },
         "apiKeys": {
+            "effectiveAccess": {
+                "loading": "Verifica delle autorizzazioni della chiave…",
+                "unavailable": "Impossibile verificare le autorizzazioni di questa chiave."
+            },
             "description": "Chiavi personali per client AI come Claude Code o Cursor. Una chiave agisce come te: vede solo ciò che vedi in Excubia e smette di funzionare quando la revochi o il tuo account viene disattivato.",
             "filters": {
                 "trashed": "Cestino",
@@ -669,10 +673,13 @@
                 "description": "Crea una chiave per collegare un client AI a Excubia."
             },
             "resources": {
-                "mcp": {
-                    "label": "Client AI (server MCP)",
-                    "description": "Lettura: progetti, report, problemi, eccezioni, runtime e schedule. Scrittura include Lettura e permette di modificare lo stato delle eccezioni, le assegnazioni, i finding ignorati, gli avvisi silenziati e le finestre di manutenzione."
-                }
+                "projects": "Progetti",
+                "reports": "Rapporti",
+                "exceptions": "Eccezioni",
+                "findings": "Risultati",
+                "runtime": "Runtime e attività pianificate",
+                "alerts": "Avvisi",
+                "maintenanceWindows": "Finestre di manutenzione"
             }
         },
         "preferences": {

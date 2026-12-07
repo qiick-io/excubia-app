@@ -34,13 +34,13 @@ use Qiick\ApiKeys\TokenCodec;
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
     $this->withoutVite();
-    Route::middleware(AuthenticateApiKeyMiddleware::class.':mcp:read')
+    Route::middleware(AuthenticateApiKeyMiddleware::class.':reports:read')
         ->get('/__test/api-key', fn () => response()->json([
             'user_id' => Auth::guard('api_key')->id(),
             'api_key_authenticated' => Auth::guard('api_key')->check(),
             'web_user' => Auth::guard('web')->id(),
         ]));
-    Route::middleware(AuthenticateApiKeyMiddleware::class.':mcp:write')
+    Route::middleware(AuthenticateApiKeyMiddleware::class.':reports:write')
         ->get('/__test/api-key-write', fn () => response()->json(['ok' => true]));
 });
 
@@ -52,7 +52,7 @@ function apiKeyOwner(): User
     return assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
 }
 
-function plainApiKey(User $user, ?string $expiresAt = null, array $scopes = [ApiKeyScopeEnum::McpRead]): string
+function plainApiKey(User $user, ?string $expiresAt = null, array $scopes = [ApiKeyScopeEnum::ReportsRead]): string
 {
     return app(CreateApiKeyAction::class)->execute(
         $user,
@@ -72,7 +72,7 @@ it('creates a key, shows it once and stores only the hash of the full token', fu
     $this->actingAs($user)
         ->post(route('api-keys.store'), [
             'name' => 'Claude Code',
-            'scopes' => ['mcp:read'],
+            'scopes' => ['reports:read'],
             'expires_at' => '2027-01-31T09:30:00+01:00',
         ])
         ->assertRedirect(route('api-keys.index'));
@@ -90,7 +90,7 @@ it('creates a key, shows it once and stores only the hash of the full token', fu
         ->and(strlen($apiKey->key_prefix))->toBe(strlen('exc_test_') + 8)
         ->and($apiKey->token_version)->toBe(2)
         ->and($apiKey->hash_algorithm)->toBe('sha256')
-        ->and($apiKey->scopes)->toBe(['mcp:read'])
+        ->and($apiKey->scopes)->toBe(['reports:read'])
         ->and($apiKey->expires_at?->toDateTimeString())->toBe('2027-01-31 08:30:00')
         ->and($apiKey->getAttributes())->not->toContain($plainKey)
         ->and(json_encode(ApiKey::query()->toBase()->get()))->not->toContain($plainKey)
@@ -113,7 +113,7 @@ it('creates a key, shows it once and stores only the hash of the full token', fu
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/api-keys')
             ->missingFlash('issuedApiKey')
-            ->where('scopes', ['mcp:read', 'mcp:write'])
+            ->where('scopes', ApiKeyScopeEnum::values())
             ->where('expiryDays', ['default' => 90, 'maximum' => 365])
             ->where('apiKeys.data.0.name', 'Claude Code')
             ->where('apiKeys.data.0.is_active', true)
@@ -124,7 +124,7 @@ it('validates the name, the scopes and the expiry date', function (array $body, 
     Date::setTestNow('2026-11-22 12:00:00');
 
     $this->actingAs(apiKeyOwner())
-        ->post(route('api-keys.store'), [...['name' => 'Key', 'scopes' => ['mcp:read'], 'expires_at' => now()->addDays(30)->toIso8601String()], ...$body])
+        ->post(route('api-keys.store'), [...['name' => 'Key', 'scopes' => ['reports:read'], 'expires_at' => now()->addDays(30)->toIso8601String()], ...$body])
         ->assertSessionHasErrors($field);
 
     expect(ApiKey::query()->count())->toBe(0);
@@ -132,15 +132,33 @@ it('validates the name, the scopes and the expiry date', function (array $body, 
     'no name' => [['name' => ''], 'name'],
     'no scope' => [['scopes' => []], 'scopes'],
     'unknown scope' => [['scopes' => ['rest:read']], 'scopes.0'],
+    'legacy channel scope' => [['scopes' => ['mcp:read']], 'scopes.0'],
     'past expiry' => [['expires_at' => '2020-01-01T09:30:00+01:00'], 'expires_at'],
     'earlier today' => [['expires_at' => '2026-11-22T11:00:00+00:00'], 'expires_at'],
     'blank expiry' => [['expires_at' => null], 'expires_at'],
     'over 365 days' => [['expires_at' => '2027-11-22T13:00:01+01:00'], 'expires_at'],
 ]);
 
+it('previews the selected access and recomputes a saved key after permission loss', function () {
+    config(['excubia.mcp_enabled' => true]);
+    $owner = apiKeyOwner();
+    $this->actingAs($owner)->getJson(route('api-keys.effective-access', ['scopes' => ['exceptions:write']]))
+        ->assertOk()
+        ->assertHeaderContains('Cache-Control', 'no-store')
+        ->assertJsonPath('can', fn (string $summary): bool => str_contains($summary, 'resolve, ignore or reopen exceptions'))
+        ->assertJsonPath('cannot', fn (string $summary): bool => str_contains($summary, 'dismiss findings'));
+
+    expect(ApiKey::query()->count())->toBe(0);
+    plainApiKey($owner, scopes: [ApiKeyScopeEnum::ExceptionsWrite]);
+    syncTestRoles($owner, [RoleEnum::Reader->value]);
+
+    $this->actingAs($owner->fresh())->get(route('api-keys.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('apiKeys.data.0.effective_access.can', 'This key has no effective access.'));
+});
+
 it('requires an expiry and accepts the 365-day boundary', function () {
     Date::setTestNow('2026-11-22 12:00:00');
-    $payload = ['name' => 'Boundary key', 'scopes' => ['mcp:read']];
+    $payload = ['name' => 'Boundary key', 'scopes' => ['reports:read']];
 
     $this->actingAs(apiKeyOwner())->postJson(route('api-keys.store'), $payload)
         ->assertUnprocessable()
@@ -169,7 +187,7 @@ it('refuses a scope the creator does not hold on the settings form', function ()
 
     $this->actingAs($creator)->post(route('api-keys.store'), [
         'name' => 'Escalated',
-        'scopes' => ['mcp:read'],
+        'scopes' => ['reports:read'],
         'expires_at' => now()->addDays(30)->toIso8601String(),
     ])->assertSessionHasErrors('scopes.0');
 
@@ -181,7 +199,7 @@ it('refuses a scope the creator does not hold over the JSON API', function () {
 
     $this->actingAs($creator)->postJson(route('api-keys.store'), [
         'name' => 'Escalated',
-        'scopes' => ['mcp:write'],
+        'scopes' => ['reports:write'],
         'expires_at' => now()->addDays(30)->toIso8601String(),
     ])->assertUnprocessable()->assertJsonValidationErrors('scopes.0');
 
@@ -190,7 +208,7 @@ it('refuses a scope the creator does not hold over the JSON API', function () {
 
 it('narrows a key at use time when the owner loses the permission the scope needs', function () {
     $owner = apiKeyOwner();
-    $plainKey = plainApiKey($owner, scopes: [ApiKeyScopeEnum::McpRead, ApiKeyScopeEnum::McpWrite]);
+    $plainKey = plainApiKey($owner, scopes: [ApiKeyScopeEnum::ReportsRead, ApiKeyScopeEnum::ReportsWrite]);
 
     callWithApiKey($plainKey)->assertOk();
     callWithApiKey($plainKey, '/__test/api-key-write')->assertOk();
@@ -200,31 +218,31 @@ it('narrows a key at use time when the owner loses the permission the scope need
     callWithApiKey($plainKey)
         ->assertForbidden()
         ->assertJsonPath('error', 'insufficient_scope')
-        ->assertJsonPath('scope', 'mcp:read');
+        ->assertJsonPath('scope', 'reports:read');
     callWithApiKey($plainKey, '/__test/api-key-write')
         ->assertForbidden()
         ->assertJsonPath('error', 'insufficient_scope');
 });
 
-it('stores mcp:write alone and treats it as satisfying mcp:read', function () {
+it('stores reports:write alone and treats it as satisfying reports:read', function () {
     $user = apiKeyOwner();
 
     $this->actingAs($user)
-        ->post(route('api-keys.store'), ['name' => 'Writer', 'scopes' => ['mcp:write'], 'expires_at' => now()->addDays(30)->toIso8601String()])
+        ->post(route('api-keys.store'), ['name' => 'Writer', 'scopes' => ['reports:write'], 'expires_at' => now()->addDays(30)->toIso8601String()])
         ->assertRedirect(route('api-keys.index'));
 
     $apiKey = ApiKey::query()->sole();
     $plainKey = pendingIssuedApiKeySecret();
 
-    expect($apiKey->scopes)->toBe(['mcp:write'])
-        ->and($apiKey->hasScope(ApiKeyScopeEnum::McpRead))->toBeTrue()
-        ->and($apiKey->hasScope(ApiKeyScopeEnum::McpWrite))->toBeTrue();
+    expect($apiKey->scopes)->toBe(['reports:write'])
+        ->and($apiKey->hasScope(ApiKeyScopeEnum::ReportsRead))->toBeTrue()
+        ->and($apiKey->hasScope(ApiKeyScopeEnum::ReportsWrite))->toBeTrue();
 
     callWithApiKey($plainKey)->assertOk();
     callWithApiKey($plainKey, '/__test/api-key-write')->assertOk();
 });
 
-it('does not let mcp:read satisfy mcp:write', function () {
+it('does not let reports:read satisfy reports:write', function () {
     $plainKey = plainApiKey(apiKeyOwner());
 
     callWithApiKey($plainKey, '/__test/api-key-write')
@@ -446,8 +464,8 @@ it('answers every API-key refusal with the fleet RFC 6750 shape', function () {
     callWithApiKey($scopedKey)
         ->assertForbidden()
         ->assertJsonPath('error', 'insufficient_scope')
-        ->assertJsonPath('scope', 'mcp:read')
-        ->assertHeader('WWW-Authenticate', 'Bearer error="insufficient_scope", scope="mcp:read"');
+        ->assertJsonPath('scope', 'reports:read')
+        ->assertHeader('WWW-Authenticate', 'Bearer error="insufficient_scope", scope="reports:read"');
     callWithApiKey($ipKey)
         ->assertForbidden()
         ->assertJsonPath('error', 'ip_not_allowed')
@@ -455,8 +473,8 @@ it('answers every API-key refusal with the fleet RFC 6750 shape', function () {
     callWithApiKey($readKey, '/__test/api-key-write')
         ->assertForbidden()
         ->assertJsonPath('error', 'insufficient_scope')
-        ->assertJsonPath('scope', 'mcp:write')
-        ->assertHeader('WWW-Authenticate', 'Bearer error="insufficient_scope", scope="mcp:write"');
+        ->assertJsonPath('scope', 'reports:write')
+        ->assertHeader('WWW-Authenticate', 'Bearer error="insufficient_scope", scope="reports:write"');
 });
 
 it('does not let a user revoke someone else\'s key', function () {
@@ -474,7 +492,7 @@ it('refuses key management over API-key auth', function () {
 
     $this->withToken($plainKey)->postJson(route('api-keys.store'), [
         'name' => 'Minted',
-        'scopes' => ['mcp:read'],
+        'scopes' => ['reports:read'],
     ])->assertUnauthorized();
 
     $this->withToken($plainKey)->postJson(route('api-keys.rotate', $apiKey))->assertUnauthorized();
@@ -517,7 +535,7 @@ it('keeps the exact expiry instant across offset and DST edges', function () {
 
     $this->actingAs($user)->post(route('api-keys.store'), [
         'name' => 'Rome morning',
-        'scopes' => ['mcp:read'],
+        'scopes' => ['reports:read'],
         // Europe/Rome is UTC+1 in winter; 09:30 local → 08:30 UTC.
         'expires_at' => '2026-03-20T09:30:00+01:00',
     ])->assertRedirect();
@@ -529,7 +547,7 @@ it('keeps the exact expiry instant across offset and DST edges', function () {
 
     $this->actingAs($user)->post(route('api-keys.store'), [
         'name' => 'Rome after DST',
-        'scopes' => ['mcp:read'],
+        'scopes' => ['reports:read'],
         // Europe/Rome is UTC+2 in summer; 09:30+02:00 → 07:30 UTC.
         'expires_at' => '2026-06-15T09:30:00+02:00',
     ])->assertRedirect();
@@ -541,7 +559,7 @@ it('validates each IP allowlist entry and refuses unrestricted CIDRs', function 
     $this->actingAs(apiKeyOwner())
         ->post(route('api-keys.store'), [
             'name' => 'Restricted',
-            'scopes' => ['mcp:read'],
+            'scopes' => ['reports:read'],
             'expires_at' => now()->addDays(30)->toIso8601String(),
             'ip_allowlist' => $allowlist,
         ])
@@ -564,7 +582,7 @@ it('accepts a mixed IPv4 and IPv6 allowlist', function () {
     $this->actingAs(apiKeyOwner())
         ->post(route('api-keys.store'), [
             'name' => 'Mixed',
-            'scopes' => ['mcp:read'],
+            'scopes' => ['reports:read'],
             'expires_at' => now()->addDays(30)->toIso8601String(),
             'ip_allowlist' => ['203.0.113.4', '10.0.0.0/8', '2001:db8::1', '2001:db8::/32'],
         ])
@@ -603,7 +621,7 @@ it('redirects with a toast when rotating a revoked or expired key', function () 
 
 it('redirects with a toast when rotating a key whose scopes the owner no longer holds', function () {
     $user = apiKeyOwner();
-    $plainKey = plainApiKey($user, scopes: [ApiKeyScopeEnum::McpWrite]);
+    $plainKey = plainApiKey($user, scopes: [ApiKeyScopeEnum::ReportsWrite]);
     $apiKey = ApiKey::query()->where('key_prefix', apiKeyPrefixOf($plainKey))->sole();
 
     syncTestRoles($user, [RoleEnum::Reader->value]);
@@ -619,7 +637,7 @@ it('never writes the plaintext secret into the sessions table on create or rotat
     $user = apiKeyOwner();
 
     $this->actingAs($user)
-        ->post(route('api-keys.store'), ['name' => 'Secret', 'scopes' => ['mcp:read'], 'expires_at' => now()->addDays(30)->toIso8601String()])
+        ->post(route('api-keys.store'), ['name' => 'Secret', 'scopes' => ['reports:read'], 'expires_at' => now()->addDays(30)->toIso8601String()])
         ->assertRedirect();
 
     $plainKey = pendingIssuedApiKeySecret();
@@ -653,7 +671,7 @@ it('does not consume the pending secret on a partial reload from another tab', f
     $user = apiKeyOwner();
 
     $this->actingAs($user)
-        ->post(route('api-keys.store'), ['name' => 'Tab', 'scopes' => ['mcp:read'], 'expires_at' => now()->addDays(30)->toIso8601String()])
+        ->post(route('api-keys.store'), ['name' => 'Tab', 'scopes' => ['reports:read'], 'expires_at' => now()->addDays(30)->toIso8601String()])
         ->assertRedirect();
 
     $plainKey = pendingIssuedApiKeySecret();
@@ -687,7 +705,7 @@ it('drops a pending secret after ten minutes', function () {
     $user = apiKeyOwner();
 
     $this->actingAs($user)
-        ->post(route('api-keys.store'), ['name' => 'Stale', 'scopes' => ['mcp:read'], 'expires_at' => now()->addDays(30)->toIso8601String()])
+        ->post(route('api-keys.store'), ['name' => 'Stale', 'scopes' => ['reports:read'], 'expires_at' => now()->addDays(30)->toIso8601String()])
         ->assertRedirect();
 
     expect(pendingIssuedApiKeySecret())->toBeString();

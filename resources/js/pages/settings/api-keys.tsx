@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { DataTable } from '@/components/admin/data-table';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
+import { ApiKeyEffectiveAccessPreview } from '@/components/api-keys/api-key-effective-access';
 import { ApiKeyForm } from '@/components/api-keys/api-key-form';
 import type { ApiKeyFormValues } from '@/components/api-keys/api-key-form';
 import {
@@ -51,7 +52,7 @@ type ApiKeyRow = ApiKeyListRow & {
 type ApiKeyExpiryDays = { default: number; maximum: number };
 
 /** A new key reads by default; writing is an explicit choice (#320). */
-const DEFAULT_SCOPE = 'mcp:read';
+const DEFAULT_SCOPE = 'projects:read';
 
 const EMPTY_FORM: ApiKeyFormValues = {
     name: '',
@@ -166,21 +167,30 @@ function apiKeyTrashedFilters({
     ];
 }
 
-/** Limit the MCP permission picker to the actions the signed-in user can grant. */
+/** Show each resource with the actions the signed-in user can grant. */
 function apiKeyResources(
     scopes: string[],
     t: ReturnType<typeof useTranslation>['t'],
 ): ApiKeyScopeResource[] {
-    return [
-        {
-            resource: 'mcp',
-            label: t('settings.apiKeys.resources.mcp.label'),
-            description: t('settings.apiKeys.resources.mcp.description'),
-            availableActions: (['read', 'write'] as const).filter((action) =>
-                scopes.includes(`mcp:${action}`),
-            ),
-        },
-    ];
+    const labels = {
+        projects: t('settings.apiKeys.resources.projects'),
+        reports: t('settings.apiKeys.resources.reports'),
+        exceptions: t('settings.apiKeys.resources.exceptions'),
+        findings: t('settings.apiKeys.resources.findings'),
+        runtime: t('settings.apiKeys.resources.runtime'),
+        alerts: t('settings.apiKeys.resources.alerts'),
+        'maintenance-windows': t(
+            'settings.apiKeys.resources.maintenanceWindows',
+        ),
+    };
+
+    return Object.entries(labels).map(([resource, label]) => ({
+        resource,
+        label,
+        availableActions: (['read', 'write'] as const).filter((action) =>
+            scopes.includes(`${resource}:${action}`),
+        ),
+    }));
 }
 
 /**
@@ -217,6 +227,11 @@ function ApiKeyCreateDrawer({
     onSubmit,
 }: ApiKeyCreateDrawerProps) {
     const { t } = useTranslation();
+    const query = new URLSearchParams();
+
+    for (const scope of form.data.scopes) {
+        query.append('scopes[]', scope);
+    }
 
     return (
         <UnsavedChangesGuard
@@ -287,6 +302,11 @@ function ApiKeyCreateDrawer({
                                     ...expiryBounds,
                                 }}
                                 isProcessing={form.processing}
+                                afterPermissions={
+                                    <ApiKeyEffectiveAccessPreview
+                                        url={`${apiKeysRoutes.effectiveAccess.url()}?${query}`}
+                                    />
+                                }
                                 onSubmit={onSubmit}
                             />
                         </DrawerBody>

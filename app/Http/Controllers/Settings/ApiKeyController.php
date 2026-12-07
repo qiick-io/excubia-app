@@ -40,7 +40,7 @@ class ApiKeyController extends Controller
             $trashed = 'active';
         }
 
-        $query = ApiKey::query()->where('owner_id', $user->id)->latest('id');
+        $query = ApiKey::query()->with(['owner', 'ownerPrincipal'])->where('owner_id', $user->id)->latest('id');
 
         $request->applySearch($query, ['name', 'key_prefix']);
 

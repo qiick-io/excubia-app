@@ -37,10 +37,14 @@ class ApiKeyAuthorizerService implements KeyAuthorizerContract, ScopeVocabularyC
 
     public function authorizeActor(ApiKeyRecordContract $record, KeyContext $context): AuthorizationDecision
     {
-        if (! $record instanceof ApiKey) {
-            return AuthorizationDecision::deny('The API key is not valid.');
-        }
+        return $record instanceof ApiKey && $this->isOwnerActive($record)
+            ? AuthorizationDecision::allow()
+            : AuthorizationDecision::deny('The API key owner is no longer active.');
+    }
 
+    /** Reused by the saved-key summary to deny access for an inactive binding. */
+    public function isOwnerActive(ApiKey $record): bool
+    {
         // A soft-deleted owner is hidden by the relation's default scope: it reads as inactive.
         $owner = $record->owner;
 
@@ -53,11 +57,7 @@ class ApiKeyAuthorizerService implements KeyAuthorizerContract, ScopeVocabularyC
             && $principal->user_id === $record->owner_id
             && $principal->organisation_id === $record->organisation_id;
 
-        if ($owner === null || ! $owner->is_active || ! $isOwnersPrincipal || ! $this->principals->isActive($record->owner_principal_id)) {
-            return AuthorizationDecision::deny('The API key owner is no longer active.');
-        }
-
-        return AuthorizationDecision::allow();
+        return $owner !== null && $owner->is_active && $isOwnersPrincipal && $this->principals->isActive($record->owner_principal_id);
     }
 
     /**
@@ -72,8 +72,8 @@ class ApiKeyAuthorizerService implements KeyAuthorizerContract, ScopeVocabularyC
     {
         $scope = $required === null ? null : ApiKeyScopeEnum::tryFrom($required->value());
 
-        return $record instanceof ApiKey && $scope !== null
-            && $this->inCredentialOrganisation($record, fn (): bool => app(ProjectPerimeterService::class)->allowsMcp($record, $scope))
+        return $record instanceof ApiKey && ($required === null || $scope !== null)
+            && $this->allowsMcp($record, $scope?->isWrite() === true)
             ? AuthorizationDecision::allow()
             : AuthorizationDecision::deny('The credential perimeter does not authorize this request.');
     }
@@ -84,7 +84,16 @@ class ApiKeyAuthorizerService implements KeyAuthorizerContract, ScopeVocabularyC
      */
     public function scopesCreatorMayGrant(ApiKeyRecordContract $record, array $knownScopes, KeyContext $context): array
     {
-        if (! $record instanceof ApiKey || ! $record->owner instanceof User) {
+        return $record instanceof ApiKey ? $this->availableOwnerScopes($record, $knownScopes) : [];
+    }
+
+    /**
+     * @param  list<string>  $knownScopes
+     * @return list<string>
+     */
+    public function availableOwnerScopes(ApiKey $record, array $knownScopes): array
+    {
+        if (! $record->owner instanceof User) {
             return [];
         }
 
@@ -96,6 +105,11 @@ class ApiKeyAuthorizerService implements KeyAuthorizerContract, ScopeVocabularyC
             $knownScopes,
             fn (string $scope): bool => ApiKeyScopeEnum::tryFrom($scope)?->isHeldBy($owner) === true,
         )));
+    }
+
+    public function allowsMcp(ApiKey $record, bool $isWrite): bool
+    {
+        return $this->inCredentialOrganisation($record, fn (): bool => app(ProjectPerimeterService::class)->allowsMcp($record, $isWrite));
     }
 
     /**
