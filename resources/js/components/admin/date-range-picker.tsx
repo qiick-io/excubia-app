@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { DateRange } from 'react-day-picker';
 import { de, enUS, it } from 'react-day-picker/locale';
 import { useTranslation } from 'react-i18next';
-import { DatePicker } from '@/components/admin/date-picker';
+import { TimePicker } from '@/components/admin/time-picker';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import {
@@ -11,8 +11,8 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/popover';
-import { isDatePickerTime } from '@/lib/date-picker';
 import { cn } from '@/lib/utils';
+import { isTimePickerValue } from '../../lib/date-picker';
 
 /**
  * The bounds of the range as wire strings: `YYYY-MM-DD`, or `YYYY-MM-DDTHH:mm` (local time)
@@ -143,13 +143,12 @@ export function DateRangePicker({
         ...(min ? [{ before: min }] : []),
         ...(max ? [{ after: max }] : []),
     ];
-    const fromTime = startTime || DEFAULT_START_TIME;
-    const toTime = endTime || DEFAULT_END_TIME;
+    const startTimeValue = startTime || DEFAULT_START_TIME;
+    const endTimeValue = endTime || DEFAULT_END_TIME;
+    const hasValidTimes =
+        isTimePickerValue(startTimeValue) && isTimePickerValue(endTimeValue);
     const canApply =
-        draft?.from !== undefined &&
-        draft.to !== undefined &&
-        isDatePickerTime(fromTime) &&
-        isDatePickerTime(toTime);
+        draft?.from !== undefined && draft.to !== undefined && hasValidTimes;
 
     const resetPending = (): void => {
         setPendingStart(undefined);
@@ -191,14 +190,14 @@ export function DateRangePicker({
     };
 
     const apply = (): void => {
-        if (!canApply || !draft?.from || !draft.to) {
+        if (!draft?.from || !draft.to || !hasValidTimes) {
             return;
         }
 
         setIsOpen(false);
         onChange({
-            from: `${toWireDate(draft.from)}T${fromTime}`,
-            to: `${toWireDate(draft.to)}T${toTime}`,
+            from: `${toWireDate(draft.from)}T${startTimeValue}`,
+            to: `${toWireDate(draft.to)}T${endTimeValue}`,
         });
     };
 
@@ -247,16 +246,12 @@ export function DateRangePicker({
                 />
                 {withTime ? (
                     <div className="grid grid-cols-2 gap-3 border-t p-3">
-                        <DatePicker
-                            isTimeOnly
-                            id="date-range-picker-start-time"
+                        <TimePicker
                             label={t('dateRangePicker.startTime')}
                             value={startTime}
                             onChange={setStartTime}
                         />
-                        <DatePicker
-                            isTimeOnly
-                            id="date-range-picker-end-time"
+                        <TimePicker
                             label={t('dateRangePicker.endTime')}
                             value={endTime}
                             onChange={setEndTime}

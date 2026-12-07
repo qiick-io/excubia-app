@@ -25,9 +25,12 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
-    NativeSelect,
-    NativeSelectOption,
-} from '@/components/ui/native-select';
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { useAppearance } from '@/hooks/use-appearance';
 import { STRING_LIMITS } from '@/lib/string-limits';
@@ -58,12 +61,9 @@ function PersonalThemeField() {
             <FieldLabel htmlFor="personal-theme">
                 {t('settings.profile.personalTheme')}
             </FieldLabel>
-            <NativeSelect
-                id="personal-theme"
+            <Select
                 value={appearance}
-                onChange={(event) => {
-                    const mode = event.target.value;
-
+                onValueChange={(mode) => {
                     if (
                         mode === 'light' ||
                         mode === 'dark' ||
@@ -73,12 +73,17 @@ function PersonalThemeField() {
                     }
                 }}
             >
-                {(['light', 'dark', 'system'] as const).map((mode) => (
-                    <NativeSelectOption key={mode} value={mode}>
-                        {t(`settings.appearance.${mode}`)}
-                    </NativeSelectOption>
-                ))}
-            </NativeSelect>
+                <SelectTrigger id="personal-theme">
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    {(['light', 'dark', 'system'] as const).map((mode) => (
+                        <SelectItem key={mode} value={mode}>
+                            {t(`settings.appearance.${mode}`)}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
         </Field>
     );
 }

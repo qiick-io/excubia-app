@@ -1,7 +1,9 @@
 import { router, useForm } from '@inertiajs/react';
 import { BellOff, MoreHorizontal, Plus, Trash2, Wrench } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Combobox } from '@/components/admin/combobox';
+import { TimePicker } from '@/components/admin/time-picker';
 import { InfoHint } from '@/components/info-hint';
 import { EmptyStatus } from '@/components/empty-status';
 import { PageLayout, TablePanel } from '@/components/layout/page-layout';
@@ -45,10 +47,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-    NativeSelect,
-    NativeSelectOption,
-} from '@/components/ui/native-select';
-import {
     Table,
     TableBody,
     TableCell,
@@ -57,6 +55,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { timezoneComboboxOptions } from '@/lib/timezone-combobox-options';
 import projectsRoutes from '@/routes/projects';
 import type {
     AlertHistoryRow,
@@ -508,7 +507,14 @@ function MaintenanceWindowDrawer({
         start_time: '02:00',
         duration_minutes: '60',
     });
-    const timezones = Intl.supportedValuesOf('timeZone');
+    const timezoneOptions = useMemo(
+        () =>
+            timezoneComboboxOptions(
+                Intl.supportedValuesOf('timeZone'),
+                form.data.timezone,
+            ),
+        [form.data.timezone],
+    );
 
     const submit = (): void => {
         form.post(projectsRoutes.maintenanceWindows.store.url(projectId), {
@@ -678,9 +684,8 @@ function MaintenanceWindowDrawer({
                                         {form.errors.weekdays}
                                     </FieldError>
                                 </Field>
-                                <DatePicker
-                                    isTimeOnly
-                                    id="window_start_time"
+                                <TimePicker
+                                    name="start_time"
                                     label={t('alerts.startTime')}
                                     required
                                     value={form.data.start_time}
@@ -727,23 +732,28 @@ function MaintenanceWindowDrawer({
                             <FieldLabel htmlFor="window_timezone">
                                 {t('alerts.timezone')}
                             </FieldLabel>
-                            <NativeSelect
+                            <Combobox
                                 id="window_timezone"
+                                name="timezone"
+                                options={timezoneOptions}
                                 value={form.data.timezone}
-                                onChange={(event) =>
-                                    form.setData('timezone', event.target.value)
+                                onValueChange={(value) =>
+                                    form.setData('timezone', value)
                                 }
-                            >
-                                {timezones.map((timezone) => (
-                                    <NativeSelectOption
-                                        key={timezone}
-                                        value={timezone}
-                                    >
-                                        {timezone}
-                                    </NativeSelectOption>
-                                ))}
-                            </NativeSelect>
-                            <FieldError>{form.errors.timezone}</FieldError>
+                                required
+                                aria-invalid={
+                                    form.errors.timezone ? true : undefined
+                                }
+                                aria-describedby={
+                                    form.errors.timezone
+                                        ? 'window-timezone-error'
+                                        : undefined
+                                }
+                                className="w-full"
+                            />
+                            <FieldError id="window-timezone-error">
+                                {form.errors.timezone}
+                            </FieldError>
                         </Field>
                     </FieldGroup>
                 </DrawerBody>
