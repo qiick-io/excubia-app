@@ -63,7 +63,7 @@ it('exports every package and Excubia\'s own stores in the F37 shape', function 
 
     expect($document['product'])->toBe('excubia')
         ->and($document['exported_at'])->toMatch('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00$/')
-        ->and(array_keys($document['packages']))->toBe(['access', 'api-keys', 'oidc', 'outbound', 'http-basics', 'audit', 'settings', 'excubia']);
+        ->and(array_keys($document['packages']))->toBe(['access', 'mcp-oauth', 'api-keys', 'oidc', 'outbound', 'http-basics', 'audit', 'settings', 'excubia']);
 
     foreach ($document['packages'] as $stores) {
         foreach ($stores as $store) {

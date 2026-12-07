@@ -157,6 +157,7 @@ function hiddenTargetUrl(array $entry, Project $routeProject): string
         'role' => $test->customRole->id,
         'conversation' => $test->conversation->id,
         'apiKey' => $test->adminApiKey->id,
+        'grantId' => $test->adminApiKey->public_id,
         'uuid' => (string) Str::uuid(),
         'publicId' => (string) Str::uuid(),
         'asset' => 'logo',
@@ -213,7 +214,13 @@ it('walks every named route as a reader without reading the hidden project or ch
         }
         $label = "{$entry['method']} {$entry['name']} ({$url}) → {$status}";
 
-        if ($entry['method'] !== 'GET' && ! in_array($status, [403, 404], true)) {
+        $refusals = match ($entry['name']) {
+            'mcp' => [401],
+            'passport.authorizations.unsupported-method' => [405],
+            default => [403, 404],
+        };
+
+        if ($entry['method'] !== 'GET' && ! in_array($status, $refusals, true)) {
             $failures[] = $label.' (a reader changed something)';
         }
 

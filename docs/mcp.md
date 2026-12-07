@@ -1,31 +1,33 @@
 # MCP server
 
-Excubia can serve its data to AI clients such as Claude Code, Cursor and Claude Desktop through
-the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). The server is **off by
-default**. A client connects with a personal API key holding any resource scope. Each tool
-checks the scope for its operation and the owner's current permissions and project access.
-For example, `exceptions:write` allows the exception tools in projects the owner may access
-and manage exceptions for.
-Assistant conversations and their pending approvals are available only in the signed-in web assistant.
+Excubia serves the Model Context Protocol over streamable HTTP at `{APP_URL}/mcp`.
+Clients can sign in with OAuth or present a personal API key. Each tool checks
+the credential's selected scope, the owner's current permissions and project access.
+No server-side AI provider is required.
 
-Nothing leaves your server unless a client that a user has given a key to asks for it. Excubia
-never calls the client, and it sends no data anywhere when the server is off.
+## Connect with OAuth
 
-## Turn it on
+OAuth is enabled by default. In **Settings → Integrations → AI clients**, copy the
+MCP URL from an administrator account. Use the same HTTPS URL in your client.
 
-Add to `.env` and clear the config cache (`php artisan config:clear`, or `excubia:upgrade`):
+- **Claude.ai**: in **Customize → Connectors**, add a custom connector, paste the URL and select OAuth.
+- **ChatGPT**: in **Plugins → Add custom MCP server**, paste the URL and select OAuth.
+- **Claude Code**: run `claude mcp add --transport http excubia https://excubia.example.com/mcp`,
+  then open `/mcp` to sign in.
 
-```dotenv
-EXCUBIA_MCP_ENABLED=true
-# Optional: requests per minute for one API key (default 60)
-# API_KEYS_DEFAULT_RATE_LIMIT_PER_MINUTE=60
-```
+On the consent screen, select the tool scopes you want to share. In Settings →
+Connected apps you can review or revoke each of your connections.
 
-The endpoint is `POST /mcp` on your Excubia URL, for example `https://excubia.example.com/mcp`.
-While `EXCUBIA_MCP_ENABLED` is `false` it answers `404`.
+The **Allow AI clients to connect with OAuth** switch blocks new authorizations and
+already-issued OAuth tokens while off. Unexpired tokens can resume when it is on
+again. API keys work in either state. A deployment that explicitly sets
+`EXCUBIA_MCP_ENABLED=false` disables the entire MCP endpoint.
 
-The MCP server does not need the AI assistant (`EXCUBIA_AI_ENABLED`) or an AI provider: the
-client brings its own model.
+Run `php artisan mcp-oauth:check` after migrating. The package generates an
+encrypted signing key ring in the shared application database when a key pair
+has not been provisioned. Replicas use the same database and APP_KEY. Read the
+[package's upgrade guide](https://github.com/qiick-io/laravel-mcp-oauth/blob/develop/UPGRADING.md)
+before rotating an application or signing key.
 
 ## Create an API key
 
@@ -82,7 +84,7 @@ In `~/.cursor/mcp.json` (every project) or `.cursor/mcp.json` (one project):
 
 ### Claude Desktop
 
-Claude Desktop's custom connectors sign in with OAuth, which Excubia does not offer. Use the
+Use a custom connector to connect Claude Desktop with OAuth. For an API key, use the
 [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) bridge (it needs Node.js) in
 `claude_desktop_config.json` (Settings → Developer → Edit Config):
 
@@ -197,7 +199,7 @@ test for both the assistant and the MCP server.
 
 - `401`: the key is missing, unknown, revoked or expired, or its owner is deactivated.
 - `403`: the key has no usable resource scope. A tool whose resource scope is missing is hidden and cannot be called.
-- `404`: `EXCUBIA_MCP_ENABLED` is not `true`.
+- `404`: MCP is turned off, or OAuth is off and the request targets an OAuth route.
 - `403 request_not_allowed`: the key's request restrictions refuse this request.
 - `429`: more than 20 failed attempts per minute from one IP (`API_KEYS_FAILED_ATTEMPTS_PER_MINUTE`;
   then even a correct key gets 429 until the window ends), or more than

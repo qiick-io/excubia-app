@@ -12,6 +12,7 @@ use App\Enums\SeverityEnum;
 use App\Enums\ThemePresetEnum;
 use App\Models\Setting;
 use App\Rules\ContextSpecificPasswordRule;
+use App\Services\Mcp\McpOAuthSettingsService;
 use Illuminate\Validation\Rules\Password;
 use Qiick\Settings\Contracts\SettingsContract;
 use Qiick\Settings\UndecryptableSettingException;
@@ -81,6 +82,7 @@ class SettingsRepositoryService
      * are coerced to it, so a numeric string from a form is stored as an integer.
      */
     public const TYPES = [
+        McpOAuthSettingsService::KEY => 'bool',
         'app_name' => 'string',
         'description' => 'string',
         'url' => 'string',
@@ -158,6 +160,7 @@ class SettingsRepositoryService
     public function defaults(): array
     {
         return [
+            McpOAuthSettingsService::KEY => true,
             'app_name' => null,
             'description' => null,
             'url' => null,

@@ -18,6 +18,7 @@ use Qiick\AiConversations\Models\ConversationContext;
 use Qiick\ApiKeys\Export\ApiKeysExporter;
 use Qiick\Audit\Export\AuditExporter;
 use Qiick\HttpBasics\Export\HttpBasicsExporter;
+use Qiick\McpOAuth\Export\McpOAuthExporter;
 use Qiick\Oidc\Export\OidcExporter;
 use Qiick\Outbound\Export\OutboundExporter;
 use Qiick\Settings\Export\SettingsExporter;
@@ -101,6 +102,7 @@ class PersonalDataExportService
             'exported_at' => now()->utc()->toRfc3339String(),
             'packages' => [
                 'access' => $this->accessExporter->export($userId, $userPublicId, $publicIds),
+                'mcp-oauth' => app(McpOAuthExporter::class)->export($userId, $userPublicId, $publicIds),
                 'api-keys' => $this->apiKeysExporter->export($userId, $userPublicId, $publicIds),
                 'oidc' => $this->oidcExporter->export($userId, $userPublicId, $publicIds),
                 'outbound' => $this->outboundExporter->export($userId, $userPublicId, $publicIds),

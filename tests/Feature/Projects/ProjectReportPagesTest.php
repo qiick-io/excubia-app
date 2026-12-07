@@ -438,12 +438,12 @@ it('names the MCP upgrade plan tool on the plan tab only while an AI client can 
     $this->actingAs(reportReader());
     $isAvailable = fn (): bool => $this->get(route('projects.view', ['shop', 'plan']))->inertiaProps('isUpgradePlanMcpToolAvailable');
 
-    // MCP is off by default (#469 review: the hint promised a tool that answered 404).
+    expect($isAvailable())->toBeTrue();
+
+    config(['excubia.mcp_enabled' => false]);
     expect($isAvailable())->toBeFalse();
 
     config(['excubia.mcp_enabled' => true]);
-    expect($isAvailable())->toBeTrue();
-
     app(SettingsRepositoryService::class)->save(['ai_disabled_tools' => ['get-upgrade-plan']]);
     expect($isAvailable())->toBeFalse();
 });

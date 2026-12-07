@@ -1,4 +1,20 @@
 {
+    "oauth": {
+        "authorize": {
+            "title": "Connetti un client MCP",
+            "client": "{{name}} ti reindirizzerà a {{host}}.",
+            "claimedName": "Il nome è dichiarato dal client. Controlla l’host di ritorno prima di connetterti.",
+            "operator": "Gestito da {{name}}.",
+            "loopback": "L’approvazione torna a un programma su questo computer.",
+            "access": "Accesso agli strumenti",
+            "read": "Il client usa i tuoi permessi correnti nella tua organizzazione per gli ambiti degli strumenti che selezioni.",
+            "unavailable": "Non hai ambiti da condividere con questo client.",
+            "deny": "Nega",
+            "approve": "Connetti",
+            "unknownClient": "Client sconosciuto",
+            "revoke": "Revoca accesso"
+        }
+    },
     "common": {
         "save": "Salva",
         "saved": "Salvato",
@@ -462,6 +478,20 @@
             "toolsDescription": "Scegli quali strumenti possono usare l’assistente e il server MCP."
         },
         "integrations": {
+            "mcpOAuth": {
+                "title": "Client IA",
+                "allow": "Consenti ai client IA di connettersi con OAuth",
+                "description": "La disattivazione blocca le nuove connessioni e i token OAuth esistenti. I token non scaduti possono funzionare di nuovo dopo la riattivazione.",
+                "url": "URL MCP",
+                "copy": "Copia URL MCP",
+                "copyFailed": "Impossibile copiare l'URL MCP. Copia il testo selezionato con la tastiera.",
+                "claude": "Claude.ai",
+                "claudeInstructions": "In Personalizza → Connettori, aggiungi un connettore personalizzato. Incolla l’URL MCP, scegli OAuth e la registrazione automatica (DCR), quindi accedi.",
+                "chatGpt": "ChatGPT",
+                "chatGptInstructions": "In Plugin, scegli di aggiungere un server MCP personalizzato. Incolla l'URL MCP, seleziona OAuth e accedi.",
+                "claudeCode": "Claude Code",
+                "claudeCodeInstructions": "Esegui questo comando, poi apri /mcp in Claude Code e accedi."
+            },
             "webhookTitle": "Webhook in uscita",
             "webhookDescription": "Invia avvisi firmati al tuo endpoint quando un progetto cambia",
             "webhookUrl": "URL del webhook",

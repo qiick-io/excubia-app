@@ -147,7 +147,7 @@ return [
     | MCP server
     |--------------------------------------------------------------------------
     |
-    | The MCP server at POST /mcp (#234) is off by default: the endpoint
+    | The MCP server at POST /mcp (#234) is on by default: the endpoint
     | answers 404. Clients authenticate with a personal API key with the
     | resource scopes. It needs no AI provider. See docs/mcp.md.
     |
@@ -157,7 +157,7 @@ return [
     |
     */
 
-    'mcp_enabled' => (bool) env('EXCUBIA_MCP_ENABLED', false),
+    'mcp_enabled' => (bool) env('EXCUBIA_MCP_ENABLED', true),
 
     'mcp_write_enabled' => (bool) env('EXCUBIA_MCP_WRITE_ENABLED', true),
 

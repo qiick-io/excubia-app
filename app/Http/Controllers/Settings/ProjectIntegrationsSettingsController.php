@@ -14,14 +14,17 @@ use App\Http\Requests\Settings\UpdateProjectIntegrationsSettingsRequest;
 use App\Jobs\DeliverAlertJob;
 use App\Models\Project;
 use App\Models\ProjectGroup;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\AlertDispatcherService;
 use App\Services\AlertWebhookService;
 use App\Services\ApiKeySecretOnceService;
+use App\Services\Mcp\McpOAuthSettingsService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Qiick\McpOAuth\McpOAuthServer;
 use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
 use Qiick\Outbound\Webhooks\WebhookException;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -69,6 +72,10 @@ class ProjectIntegrationsSettingsController extends Controller
                 'alert_auth_failed_logins_per_hour' => $this->settings->alertAuthFailedLoginsPerHour(),
                 'alert_scout_index_failures_per_hour' => $this->settings->alertScoutIndexFailuresPerHour(),
             ],
+            'mcpOAuth' => $request->user()?->can('update', Setting::class) ? [
+                'isEnabled' => app(McpOAuthSettingsService::class)->isEnabled(),
+                'url' => app(McpOAuthServer::class)->resourceIdentifier(),
+            ] : null,
             'events' => AlertEventEnum::selectableValues(),
             'severities' => SeverityEnum::values(),
             'projects' => Project::query()->visibleTo($request->user())->orderBy('name')->get(['id', 'name'])->map(fn (Project $project): array => ['id' => $project->id, 'name' => $project->name])->all(),

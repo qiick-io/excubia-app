@@ -72,6 +72,14 @@ class AuthenticateApiKeyMiddleware
 
         /** @var ApiKey $apiKey the repository only returns Excubia's own rows */
         $apiKey = $authentication->record;
+
+        return $this->withCredential($request, $next, $apiKey, $authentication->grantedScopes, ActorKindEnum::ApiKey);
+    }
+
+    /** @param Closure(Request): Response $next */
+    public function withCredential(Request $request, Closure $next, ApiKey $apiKey, ScopeSet $scopes, ActorKindEnum $kind): Response
+    {
+        $previousTeam = $this->teams->currentId();
         $owner = $apiKey->owner;
 
         // The authorizer already refused a key without an active owner; never bind a null user.
@@ -83,13 +91,13 @@ class AuthenticateApiKeyMiddleware
         // mint a session. shouldUse makes Auth::user() (and laravel/mcp) resolve the owner; User::
         // getDefaultGuardName() keeps Spatie on `web`. Restore the previous default afterwards.
         $request->attributes->set(ApiKey::class, $apiKey);
-        $request->attributes->set(ScopeSet::class, $authentication->grantedScopes);
+        $request->attributes->set(ScopeSet::class, $scopes);
         Auth::guard('api_key')->setUser($owner);
         $previousGuard = Auth::getDefaultDriver();
         Auth::shouldUse('api_key');
         // The bound API actor: qiick/laravel-access never gives it the super-admin or permission
         // pass of Gate::before, and queued jobs dispatched now carry it.
-        AccessContext::enter(new ActorContextData(ActorKindEnum::ApiKey, $owner, $apiKey->public_id));
+        AccessContext::enter(new ActorContextData($kind, $owner, $apiKey->public_id));
         // Every activity row written under the key names it (qiick/laravel-audit attribution).
         AuditContext::bindCredential($apiKey->auditActor());
 

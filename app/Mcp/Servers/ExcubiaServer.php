@@ -13,7 +13,7 @@ use Laravel\Mcp\Server\Contracts\Transport;
 
 /**
  * Excubia's MCP server (#234), at `POST /mcp` (routes/mcp.php), as externa-core's `ExternaServer`.
- * Off unless `EXCUBIA_MCP_ENABLED=true`; a client authenticates with a personal API key that has
+ * A client authenticates with a scoped OAuth grant or a personal API key that has
  * a usable resource scope and acts as that key's owner.
  *
  * Its tools are the Assistant's (ExcubiaAssistantAgent::TOOLS) through AssistantMcpToolAdapter: the
