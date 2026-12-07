@@ -11,6 +11,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Added
 
+- **Finding dismissal kinds and automatic resurfacing** (#693). Choose accepted risk, false positive or fixed elsewhere when dismissing a finding. The kind is visible in the finding details, history, filters and activity log. A later report resurfaces a finding whose severity increases or whose affected details change, records why and raises a new-finding alert.
+
 - **Activity JSON/CSV export and Groups trash** (#669): Activity exports under `CanShowActivityLogs` keep the newest rows under the 10 000-row cap, mask causers outside the organisation perimeter like the index (including soft-deleted users), expose the same public fields as the API resource (public ids, short type names), neutralize CSV formula injection, and write an `activity_exported` audit row. Soft-deleted groups list in a trash filter with restore and permanent delete (governance maps `group-restore` / `group-force-delete`). Activity and Groups empty states distinguish first-run from filtered-no-results. Screenshots under `docs/screenshots/forms-beyond-settings/` (light, dark, 390px). Instance → Mail stays pending the fleet SMTP pattern.
 
 ### Changed
@@ -34,6 +36,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 - **Assistant conversation isolation** (#634). Owners can read and resume only chats from their current organisation. Queued replies recheck membership and permission, and the audit log records tool names and outcomes without arguments or message content.
 
 ### Upgrade notes
+
+- **Finding dismissals** (#693). The MCP `dismiss-finding` tool now requires a `kind` argument. The findings create migration changes with this upgrade and requires a fresh database in the next grouped beta reset.
 
 - **Existing assistant chats** (#634). The upgrade adds a conversation context table in place. Chats created before this release have no context and are hidden in the assistant. They remain subject to personal data export, erasure and retention. Inactive chats are purged after 60 days by default. Set `EXCUBIA_AI_CONVERSATION_RETENTION_DAYS` to a positive number of days or `null` to disable the purge.
 

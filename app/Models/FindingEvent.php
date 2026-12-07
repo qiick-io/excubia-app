@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\FindingDismissalKindEnum;
 use App\Enums\FindingEventEnum;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -20,12 +21,13 @@ use Illuminate\Support\Carbon;
  * @property FindingEventEnum $event
  * @property int|null $health_report_id
  * @property int|null $user_id
+ * @property FindingDismissalKindEnum|null $dismissal_kind
  * @property string|null $reason
  * @property Carbon|null $until
  * @property Carbon $occurred_at
  * @property int|null $assigned_user_id
  */
-#[Fillable(['event', 'health_report_id', 'user_id', 'reason', 'until', 'occurred_at', 'assigned_user_id'])]
+#[Fillable(['event', 'health_report_id', 'user_id', 'dismissal_kind', 'reason', 'until', 'occurred_at', 'assigned_user_id'])]
 class FindingEvent extends Model
 {
     public $timestamps = false;
@@ -71,6 +73,7 @@ class FindingEvent extends Model
     {
         return [
             'event' => FindingEventEnum::class,
+            'dismissal_kind' => FindingDismissalKindEnum::class,
             'until' => 'date',
             'occurred_at' => 'datetime',
         ];

@@ -806,6 +806,7 @@
             "maintenance_window_deleted": "Wartungsfenster entfernt",
             "finding_dismissed": "Befund ausgeblendet",
             "finding_restored": "Befund wiederhergestellt",
+            "finding_resurfaced": "Befund erneut aufgetreten",
             "project_groups_synced": "Projektgruppen synchronisiert",
             "activity_exported": "Aktivität exportiert"
         },
@@ -2368,6 +2369,7 @@
             "reopened": "Wieder aufgetreten",
             "dismissed": "Ausgeblendet",
             "undismissed": "Ausblendung aufgehoben",
+            "resurfaced": "Erneut aufgetreten",
             "assigned": "Zugewiesen",
             "unassigned": "Zuweisung entfernt"
         },
@@ -2378,11 +2380,19 @@
         "dismissedForGood": "Ohne Enddatum ausgeblendet",
         "dismiss": "Ausblenden",
         "dismissTitle": "Diesen Befund ausblenden",
-        "dismissDescription": "Ein ausgeblendeter Befund löst keine Benachrichtigungen aus und zählt weder zum höchsten Schweregrad noch zur Wochenübersicht. Er wird mit den Berichten trotzdem behoben und kann wieder auftreten.",
+        "dismissDescription": "Die Ausblendung unterdrückt Meldungen, bis sich der Befund verschlechtert, sich betroffene Details ändern oder die Frist abläuft.",
+        "dismissalKind": "Grundkategorie",
+        "chooseDismissalKind": "Grundkategorie auswählen",
+        "requiredHint": "Mit * markierte Felder sind Pflichtfelder.",
+        "dismissalKinds": {
+            "accepted_risk": "Akzeptiertes Risiko",
+            "false_positive": "Fehlalarm",
+            "fixed_elsewhere": "Anderweitig behoben"
+        },
         "reason": "Grund",
         "reasonPlaceholder": "Warum dieser Befund keine Korrektur braucht",
         "until": "Ausgeblendet bis (optional)",
-        "untilHint": "Der letzte Tag, an dem die Ausblendung gilt. Leer lassen, um ihn dauerhaft auszublenden.",
+        "untilHint": "Leer lassen, um den Befund ohne Enddatum auszublenden.",
         "confirmDismiss": "Befund ausblenden",
         "cancel": "Abbrechen",
         "undismiss": "Ausblendung aufheben",

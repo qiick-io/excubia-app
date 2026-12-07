@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Data\FindingChangesData;
+use App\Enums\ActivityEventEnum;
 use App\Enums\FindingEventEnum;
 use App\Enums\FindingStatusEnum;
 use App\Models\Finding;
@@ -73,13 +74,22 @@ class SyncFindingLifecycleAction
                 continue;
             }
 
-            if ($finding->status === FindingStatusEnum::Resolved) {
+            $isReopened = $finding->status === FindingStatusEnum::Resolved;
+
+            if ($isReopened) {
                 $finding->forceFill(['status' => FindingStatusEnum::Open, 'resolved_at' => null, 'reopened_count' => $finding->reopened_count + 1]);
                 $this->record($finding, FindingEventEnum::Reopened, $report);
+            }
 
-                if (! $this->lifecycle->isDismissed($finding)) {
-                    $new[] = $issue;
-                }
+            $resurfacingReason = $this->lifecycle->resurfacingReason($finding, $issue);
+
+            if ($resurfacingReason !== null) {
+                $this->recordResurfacing($project, $finding, $report, $resurfacingReason);
+                $finding->clearDismissal();
+            }
+
+            if ($resurfacingReason !== null || ($isReopened && ! $this->lifecycle->isDismissed($finding))) {
+                $new[] = $issue;
             }
 
             // Loose comparison: MySQL hands JSON back with its keys reordered (#136).
@@ -121,5 +131,24 @@ class SyncFindingLifecycleAction
     private function record(Finding $finding, FindingEventEnum $event, HealthReport $report): void
     {
         $finding->events()->create(['event' => $event, 'health_report_id' => $report->id, 'occurred_at' => $report->received_at]);
+    }
+
+    /** Attribute automatic restoration to the report, reversing the original decision once. */
+    private function recordResurfacing(Project $project, Finding $finding, HealthReport $report, string $reason): void
+    {
+        $finding->events()->create([
+            'event' => FindingEventEnum::Resurfaced,
+            'health_report_id' => $report->id,
+            'dismissal_kind' => $finding->dismissed_kind,
+            'reason' => $reason,
+            'occurred_at' => $report->received_at,
+        ]);
+
+        activity()
+            ->performedOn($project)
+            ->causedByAnonymous()
+            ->event(ActivityEventEnum::FindingResurfaced->value)
+            ->withProperties(['finding_id' => $finding->id, 'check_id' => $finding->check_id, 'dismissal_kind' => $finding->dismissed_kind?->value, 'reason' => $reason])
+            ->log(ActivityEventEnum::FindingResurfaced->value);
     }
 }

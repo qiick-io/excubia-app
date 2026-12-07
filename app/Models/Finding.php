@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\FindingDismissalKindEnum;
 use App\Enums\FindingStatusEnum;
+use App\Enums\SeverityEnum;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,7 +34,10 @@ use Illuminate\Support\Facades\Date;
  * @property int $reopened_count
  * @property Carbon|null $dismissed_at
  * @property Carbon|null $dismissed_until
+ * @property FindingDismissalKindEnum|null $dismissed_kind
  * @property string|null $dismissed_reason
+ * @property SeverityEnum|null $dismissed_severity
+ * @property string|null $dismissed_details_hash
  * @property int|null $dismissed_by_user_id
  * @property int|null $assigned_user_id who is on it (#254)
  * @property Carbon|null $created_at
@@ -41,6 +46,20 @@ use Illuminate\Support\Facades\Date;
 #[Fillable(['fingerprint', 'check_id', 'severity', 'status', 'finding', 'first_seen_at', 'last_seen_at', 'resolved_at', 'reopened_count', 'dismissed_at', 'dismissed_until', 'dismissed_reason', 'dismissed_by_user_id'])]
 class Finding extends Model
 {
+    /** Clear the decision and its baseline together so the next dismissal starts fresh. */
+    public function clearDismissal(): void
+    {
+        $this->forceFill([
+            'dismissed_at' => null,
+            'dismissed_until' => null,
+            'dismissed_kind' => null,
+            'dismissed_reason' => null,
+            'dismissed_severity' => null,
+            'dismissed_details_hash' => null,
+            'dismissed_by_user_id' => null,
+        ]);
+    }
+
     /**
      * Findings with an active dismissal.
      *
@@ -115,6 +134,8 @@ class Finding extends Model
             'reopened_count' => 'integer',
             'dismissed_at' => 'datetime',
             'dismissed_until' => 'date',
+            'dismissed_kind' => FindingDismissalKindEnum::class,
+            'dismissed_severity' => SeverityEnum::class,
         ];
     }
 }

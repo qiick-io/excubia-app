@@ -42,6 +42,7 @@ enum ActivityEventEnum: string
     case MaintenanceWindowDeleted = 'maintenance_window_deleted';
     case FindingDismissed = 'finding_dismissed';
     case FindingRestored = 'finding_restored';
+    case FindingResurfaced = 'finding_resurfaced';
     case StatusChanged = 'status_changed';
     case Assigned = 'assigned';
     case Unassigned = 'unassigned';

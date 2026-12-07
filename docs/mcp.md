@@ -176,11 +176,16 @@ see: a reader without `can-manage-exceptions` cannot resolve an exception over M
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | `update-exception-status` | Resolve, ignore or reopen exception groups of one project, by id (at most 200).                                                                               | `can-manage-exceptions` |
 | `assign-items`            | Assign exception groups (by id) or findings (by fingerprint) to `me`, to a user by email who can see the project, or to `nobody`.                             | the list's permission   |
-| `dismiss-finding`         | Dismiss a finding with a reason, for good or until a day (a snooze).                                                                                          | `can-dismiss-findings`  |
+| `dismiss-finding`         | Dismiss a finding with a kind and reason, with an optional last day (a snooze).                                                                               | `can-dismiss-findings`  |
 | `restore-finding`         | Remove a finding's dismissal or snooze.                                                                                                                       | `can-dismiss-findings`  |
 | `mute-alert`              | Mute one alert event of a project for 1h, 24h, 7d or forever (`target: rule`), or open a one-off or weekly maintenance window (`target: maintenance_window`). | `can-manage-alerts`     |
 | `unmute-alert`            | End every mute of an alert event, or close a maintenance window by the id `mute-alert` returned.                                                              | `can-manage-alerts`     |
 | `refresh-report`          | Queue a new report of the Excubia system project ("Refresh now"). Other projects push their own reports.                                                      | `can-run-checks`        |
+
+`dismiss-finding` requires `project`, `fingerprint`, `reason` and `kind`. Set `kind` to
+`accepted_risk`, `false_positive` or `fixed_elsewhere`. The optional `until` is the last day of
+the snooze, inclusive, in `YYYY-MM-DD` format. A later report resurfaces a dismissed finding
+if its severity increases or its affected package, version or other structured details change.
 
 There are no destructive or security tools: nothing deletes a project or touches push tokens,
 API keys, users, roles or settings.

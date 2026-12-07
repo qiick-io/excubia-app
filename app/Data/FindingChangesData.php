@@ -9,7 +9,7 @@ use App\Enums\SeverityEnum;
 /**
  * What one report changed in a project's finding lifecycle (#18). The lists hold report rows
  * (with `checkName`) in report order and leave out findings with an active dismissal:
- * - `new`: seen for the first time, or back after a report had resolved them (regressions);
+ * - `new`: seen for the first time, reopened after resolution, or resurfaced after dismissal;
  * - `resolved`: gone from this report while their check ran.
  * `worstBefore` / `worstAfter` are the worst severity of the open, not dismissed findings before
  * and after the report, so a push with fewer checks does not look like an improvement.
