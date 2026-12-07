@@ -62,6 +62,7 @@ export function RolesPage({
                 data={roles}
                 getRowId={(role) => role.id}
                 pagination={pagination}
+                columnPinning={{ left: ['name'], right: ['actions'] }}
             />
         </PageLayout>
     );

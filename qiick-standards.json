@@ -6,6 +6,2340 @@
     "frontendRoots": ["resources/js"],
     "oxlint": true,
     "app": true,
+    "uiParity": {
+        "divergences": {
+            "api-keys/create": {
+                "reason": "Excubia issues personal keys with a default Projects read scope and monitoring-specific permissions. Externa selects a CMS owner and role and can restrict collections.",
+                "decision": "https://github.com/qiick-io/excubia-app/issues/697",
+                "review_by": "2027-01-31",
+                "changes": {
+                    "/fields": {
+                        "expected": [
+                            {
+                                "label": "Name",
+                                "kind": "text",
+                                "hasRequiredMarker": true,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Owner",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "Ada Admin (admin@example.test)",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Role",
+                                "kind": "select",
+                                "hasRequiredMarker": true,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "Parity reader",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Collections",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "No access",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Files",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "No access",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Collection allowlist (optional, comma-separated slugs)",
+                                "kind": "text",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Leave empty to allow every collection the role can access. Scopes only narrow access.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Expires",
+                                "kind": "text",
+                                "hasRequiredMarker": true,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "10/12/2026 08:00",
+                                "placeholder": "11/24/2026 14:30",
+                                "descriptions": [
+                                    {
+                                        "text": "Format: 11/24/2026 14:30 (America/New_York).",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Allowed IP addresses",
+                                "kind": "text",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": "203.0.113.4, 10.0.0.0/8",
+                                "descriptions": [
+                                    {
+                                        "text": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Requests per minute",
+                                "kind": "number",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Requests above this limit are refused with 429 until the minute is over.",
+                                        "key": null
+                                    }
+                                ]
+                            }
+                        ],
+                        "actual": [
+                            {
+                                "label": "Name",
+                                "kind": "text",
+                                "hasRequiredMarker": true,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Projects",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "Read",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Reports",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "No access",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Exceptions",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "No access",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Findings",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "No access",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Runtime and scheduled tasks",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "No access",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Alerts",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "No access",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Maintenance windows",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "No access",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Expires",
+                                "kind": "text",
+                                "hasRequiredMarker": true,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "10/12/2026 08:00",
+                                "placeholder": "11/24/2026 14:30",
+                                "descriptions": [
+                                    {
+                                        "text": "Format: 11/24/2026 14:30 (America/New_York).",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Allowed IP addresses",
+                                "kind": "text",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": "203.0.113.4, 10.0.0.0/8",
+                                "descriptions": [
+                                    {
+                                        "text": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Requests per minute",
+                                "kind": "number",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Requests above this limit are refused with 429 until the minute is over.",
+                                        "key": null
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    "/helperText": {
+                        "expected": [
+                            {
+                                "text": "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
+                                "key": null
+                            },
+                            {
+                                "text": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
+                                "key": null
+                            },
+                            {
+                                "text": "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
+                                "key": null
+                            },
+                            {
+                                "text": "Permissions *",
+                                "key": null
+                            },
+                            {
+                                "text": "What the key can do with each resource. Write includes read.",
+                                "key": null
+                            },
+                            {
+                                "text": "Leave empty to allow every collection the role can access. Scopes only narrow access.",
+                                "key": null
+                            },
+                            {
+                                "text": "Format: 11/24/2026 14:30 (America/New_York).",
+                                "key": null
+                            },
+                            {
+                                "text": "The key stops working at this time. Choose an expiry within 365 days.",
+                                "key": null
+                            },
+                            {
+                                "text": "Restrictions",
+                                "key": null
+                            },
+                            {
+                                "text": "Optional limits on how the key can be used.",
+                                "key": null
+                            },
+                            {
+                                "text": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
+                                "key": null
+                            },
+                            {
+                                "text": "Requests above this limit are refused with 429 until the minute is over.",
+                                "key": null
+                            }
+                        ],
+                        "actual": [
+                            {
+                                "text": "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
+                                "key": null
+                            },
+                            {
+                                "text": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
+                                "key": null
+                            },
+                            {
+                                "text": "Permissions *",
+                                "key": null
+                            },
+                            {
+                                "text": "What the key can do with each resource. Write includes read.",
+                                "key": null
+                            },
+                            {
+                                "text": "Format: 11/24/2026 14:30 (America/New_York).",
+                                "key": null
+                            },
+                            {
+                                "text": "The key stops working at this time. Choose an expiry within 365 days.",
+                                "key": null
+                            },
+                            {
+                                "text": "Restrictions",
+                                "key": null
+                            },
+                            {
+                                "text": "Optional limits on how the key can be used.",
+                                "key": null
+                            },
+                            {
+                                "text": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
+                                "key": null
+                            },
+                            {
+                                "text": "Requests above this limit are refused with 429 until the minute is over.",
+                                "key": null
+                            }
+                        ]
+                    },
+                    "/paragraphs": {
+                        "expected": [
+                            "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
+                            "Fields marked with * are required.",
+                            "Say what uses the key, so it can be found when it has to be rotated or revoked.",
+                            "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
+                            "What the key can do with each resource. Write includes read.",
+                            "Leave empty to allow every collection the role can access. Scopes only narrow access.",
+                            "This key has no effective access.",
+                            "It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
+                            "Format: 11/24/2026 14:30 (America/New_York).",
+                            "The key stops working at this time. Choose an expiry within 365 days.",
+                            "Optional limits on how the key can be used.",
+                            "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
+                            "Requests above this limit are refused with 429 until the minute is over."
+                        ],
+                        "actual": [
+                            "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
+                            "Fields marked with * are required.",
+                            "Say what uses the key, so it can be found when it has to be rotated or revoked.",
+                            "What the key can do with each resource. Write includes read.",
+                            "This key can list projects in projects its owner can access.",
+                            "It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings.",
+                            "Format: 11/24/2026 14:30 (America/New_York).",
+                            "The key stops working at this time. Choose an expiry within 365 days.",
+                            "Optional limits on how the key can be used.",
+                            "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
+                            "Requests above this limit are refused with 429 until the minute is over."
+                        ]
+                    },
+                    "/footerActions/1/isDisabled": {
+                        "expected": true,
+                        "actual": false
+                    },
+                    "/statusMessages/0": {
+                        "expected": "This key has no effective access. It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
+                        "actual": "This key can list projects in projects its owner can access. It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings."
+                    }
+                }
+            },
+            "api-keys/detail": {
+                "reason": "The effective-access summary names Excubia monitoring operations. The detail timestamps and field order follow the shared contract.",
+                "decision": "https://github.com/qiick-io/excubia-app/issues/697",
+                "review_by": "2027-01-31",
+                "changes": {
+                    "/paragraphs/1": {
+                        "expected": "It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
+                        "actual": "It cannot list projects, read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings."
+                    }
+                }
+            },
+            "api-keys/empty": {
+                "reason": "Personal keys have a search control and empty-state copy for connecting an AI client to Excubia.",
+                "decision": "https://github.com/qiick-io/excubia-app/issues/697",
+                "review_by": "2027-01-31",
+                "changes": {
+                    "/fields": {
+                        "expected": [],
+                        "actual": [
+                            {
+                                "label": "Search keys…",
+                                "kind": "search",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": true,
+                                "value": "",
+                                "placeholder": "Search keys…",
+                                "descriptions": []
+                            }
+                        ]
+                    },
+                    "/helperText/0/text": {
+                        "expected": "Create an API key to let external apps access the Public CMS API.",
+                        "actual": "Create a key to connect an AI client to Excubia."
+                    },
+                    "/paragraphs/1": {
+                        "expected": "Bearer tokens for /api/v1. Permissions come from the selected role (use Public for anonymous-equivalent access).",
+                        "actual": "Personal keys for AI clients such as Claude Code or Cursor. A key acts as you: it sees only what you see in Excubia, and stops working when you revoke it or your account is deactivated."
+                    },
+                    "/emptyStates/0": {
+                        "expected": "No API keys yet Create an API key to let external apps access the Public CMS API. Create API key Learn more",
+                        "actual": "No API keys yet Create a key to connect an AI client to Excubia. Create API key"
+                    }
+                }
+            },
+            "api-keys/list": {
+                "reason": "The list is searchable and uses monitoring scopes. Personal keys do not need CMS role, ownership, collection allowlist or source columns.",
+                "decision": "https://github.com/qiick-io/excubia-app/issues/697",
+                "review_by": "2027-01-31",
+                "changes": {
+                    "/fields": {
+                        "expected": [],
+                        "actual": [
+                            {
+                                "label": "Search keys…",
+                                "kind": "search",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": "Search keys…",
+                                "descriptions": []
+                            }
+                        ]
+                    },
+                    "/paragraphs/1": {
+                        "expected": "Bearer tokens for /api/v1. Permissions come from the selected role (use Public for anonymous-equivalent access).",
+                        "actual": "Personal keys for AI clients such as Claude Code or Cursor. A key acts as you: it sees only what you see in Excubia, and stops working when you revoke it or your account is deactivated."
+                    },
+                    "/tables/0/columns": {
+                        "expected": [
+                            {
+                                "label": "Name",
+                                "pinned": "left"
+                            },
+                            {
+                                "label": "Key",
+                                "pinned": null
+                            },
+                            {
+                                "label": "Permissions",
+                                "pinned": null
+                            },
+                            {
+                                "label": "Last used",
+                                "pinned": null
+                            },
+                            {
+                                "label": "Expires",
+                                "pinned": null
+                            },
+                            {
+                                "label": "Status",
+                                "pinned": null
+                            },
+                            {
+                                "label": "Role",
+                                "pinned": null
+                            },
+                            {
+                                "label": "Owner",
+                                "pinned": null
+                            },
+                            {
+                                "label": "Collection allowlist",
+                                "pinned": null
+                            },
+                            {
+                                "label": "Source",
+                                "pinned": null
+                            },
+                            {
+                                "label": "Actions",
+                                "pinned": "right"
+                            }
+                        ],
+                        "actual": [
+                            {
+                                "label": "Name",
+                                "pinned": "left"
+                            },
+                            {
+                                "label": "Key",
+                                "pinned": null
+                            },
+                            {
+                                "label": "Permissions",
+                                "pinned": null
+                            },
+                            {
+                                "label": "Last used",
+                                "pinned": null
+                            },
+                            {
+                                "label": "Expires",
+                                "pinned": null
+                            },
+                            {
+                                "label": "Status",
+                                "pinned": null
+                            },
+                            {
+                                "label": "Actions",
+                                "pinned": "right"
+                            }
+                        ]
+                    },
+                    "/tables/0/rows/0": {
+                        "expected": [
+                            {
+                                "text": "Parity integration",
+                                "pinned": "left"
+                            },
+                            {
+                                "text": "key_test_Sample01…",
+                                "pinned": null
+                            },
+                            {
+                                "text": "collections: read",
+                                "pinned": null
+                            },
+                            {
+                                "text": "Jul 13, 2026, 8:00 AM",
+                                "pinned": null
+                            },
+                            {
+                                "text": "Aug 13, 2026, 8:00 AM",
+                                "pinned": null
+                            },
+                            {
+                                "text": "Active",
+                                "pinned": null
+                            },
+                            {
+                                "text": "Parity reader",
+                                "pinned": null
+                            },
+                            {
+                                "text": "Ada Admin",
+                                "pinned": null
+                            },
+                            {
+                                "text": "—",
+                                "pinned": null
+                            },
+                            {
+                                "text": "",
+                                "pinned": null
+                            },
+                            {
+                                "text": "",
+                                "pinned": "right"
+                            }
+                        ],
+                        "actual": [
+                            {
+                                "text": "Parity integration",
+                                "pinned": "left"
+                            },
+                            {
+                                "text": "key_test_Sample01…",
+                                "pinned": null
+                            },
+                            {
+                                "text": "projects: read",
+                                "pinned": null
+                            },
+                            {
+                                "text": "Jul 13, 2026, 8:00 AM",
+                                "pinned": null
+                            },
+                            {
+                                "text": "Aug 13, 2026, 8:00 AM",
+                                "pinned": null
+                            },
+                            {
+                                "text": "Active",
+                                "pinned": null
+                            },
+                            {
+                                "text": "",
+                                "pinned": "right"
+                            }
+                        ]
+                    }
+                }
+            },
+            "api-keys/validation": {
+                "reason": "The expiry error is shared. The form around it reflects personal ownership, monitoring scopes and their effective access.",
+                "decision": "https://github.com/qiick-io/excubia-app/issues/697",
+                "review_by": "2027-01-31",
+                "changes": {
+                    "/fields": {
+                        "expected": [
+                            {
+                                "label": "Name",
+                                "kind": "text",
+                                "hasRequiredMarker": true,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "Parity integration",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Owner",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "Ada Admin (admin@example.test)",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Role",
+                                "kind": "select",
+                                "hasRequiredMarker": true,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "Parity reader",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Collections",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "Read",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Files",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "No access",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Collection allowlist (optional, comma-separated slugs)",
+                                "kind": "text",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Leave empty to allow every collection the role can access. Scopes only narrow access.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Expires",
+                                "kind": "text",
+                                "hasRequiredMarker": true,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "not a date",
+                                "placeholder": "11/24/2026 14:30",
+                                "descriptions": [
+                                    {
+                                        "text": "Format: 11/24/2026 14:30 (America/New_York).",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Allowed IP addresses",
+                                "kind": "text",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": "203.0.113.4, 10.0.0.0/8",
+                                "descriptions": [
+                                    {
+                                        "text": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Requests per minute",
+                                "kind": "number",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Requests above this limit are refused with 429 until the minute is over.",
+                                        "key": null
+                                    }
+                                ]
+                            }
+                        ],
+                        "actual": [
+                            {
+                                "label": "Name",
+                                "kind": "text",
+                                "hasRequiredMarker": true,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "Parity integration",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Projects",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "Read",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Reports",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "No access",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Exceptions",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "No access",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Findings",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "No access",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Runtime and scheduled tasks",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "No access",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Alerts",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "No access",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Maintenance windows",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "No access",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Expires",
+                                "kind": "text",
+                                "hasRequiredMarker": true,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "not a date",
+                                "placeholder": "11/24/2026 14:30",
+                                "descriptions": [
+                                    {
+                                        "text": "Format: 11/24/2026 14:30 (America/New_York).",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Allowed IP addresses",
+                                "kind": "text",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": "203.0.113.4, 10.0.0.0/8",
+                                "descriptions": [
+                                    {
+                                        "text": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Requests per minute",
+                                "kind": "number",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Requests above this limit are refused with 429 until the minute is over.",
+                                        "key": null
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    "/helperText": {
+                        "expected": [
+                            {
+                                "text": "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
+                                "key": null
+                            },
+                            {
+                                "text": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
+                                "key": null
+                            },
+                            {
+                                "text": "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
+                                "key": null
+                            },
+                            {
+                                "text": "Permissions *",
+                                "key": null
+                            },
+                            {
+                                "text": "What the key can do with each resource. Write includes read.",
+                                "key": null
+                            },
+                            {
+                                "text": "Leave empty to allow every collection the role can access. Scopes only narrow access.",
+                                "key": null
+                            },
+                            {
+                                "text": "Format: 11/24/2026 14:30 (America/New_York).",
+                                "key": null
+                            },
+                            {
+                                "text": "The key stops working at this time. Choose an expiry within 365 days.",
+                                "key": null
+                            },
+                            {
+                                "text": "Restrictions",
+                                "key": null
+                            },
+                            {
+                                "text": "Optional limits on how the key can be used.",
+                                "key": null
+                            },
+                            {
+                                "text": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
+                                "key": null
+                            },
+                            {
+                                "text": "Requests above this limit are refused with 429 until the minute is over.",
+                                "key": null
+                            }
+                        ],
+                        "actual": [
+                            {
+                                "text": "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
+                                "key": null
+                            },
+                            {
+                                "text": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
+                                "key": null
+                            },
+                            {
+                                "text": "Permissions *",
+                                "key": null
+                            },
+                            {
+                                "text": "What the key can do with each resource. Write includes read.",
+                                "key": null
+                            },
+                            {
+                                "text": "Format: 11/24/2026 14:30 (America/New_York).",
+                                "key": null
+                            },
+                            {
+                                "text": "The key stops working at this time. Choose an expiry within 365 days.",
+                                "key": null
+                            },
+                            {
+                                "text": "Restrictions",
+                                "key": null
+                            },
+                            {
+                                "text": "Optional limits on how the key can be used.",
+                                "key": null
+                            },
+                            {
+                                "text": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
+                                "key": null
+                            },
+                            {
+                                "text": "Requests above this limit are refused with 429 until the minute is over.",
+                                "key": null
+                            }
+                        ]
+                    },
+                    "/paragraphs": {
+                        "expected": [
+                            "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
+                            "Fields marked with * are required.",
+                            "Say what uses the key, so it can be found when it has to be rotated or revoked.",
+                            "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
+                            "What the key can do with each resource. Write includes read.",
+                            "Leave empty to allow every collection the role can access. Scopes only narrow access.",
+                            "This key has no effective access.",
+                            "It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
+                            "Format: 11/24/2026 14:30 (America/New_York).",
+                            "The key stops working at this time. Choose an expiry within 365 days.",
+                            "Optional limits on how the key can be used.",
+                            "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
+                            "Requests above this limit are refused with 429 until the minute is over."
+                        ],
+                        "actual": [
+                            "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
+                            "Fields marked with * are required.",
+                            "Say what uses the key, so it can be found when it has to be rotated or revoked.",
+                            "What the key can do with each resource. Write includes read.",
+                            "This key can list projects in projects its owner can access.",
+                            "It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings.",
+                            "Format: 11/24/2026 14:30 (America/New_York).",
+                            "The key stops working at this time. Choose an expiry within 365 days.",
+                            "Optional limits on how the key can be used.",
+                            "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
+                            "Requests above this limit are refused with 429 until the minute is over."
+                        ]
+                    },
+                    "/statusMessages/0": {
+                        "expected": "This key has no effective access. It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
+                        "actual": "This key can list projects in projects its owner can access. It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings."
+                    }
+                }
+            },
+            "roles/list": {
+                "reason": "The built-in role labels and permission totals describe the Excubia permission catalogue. Externa includes a CMS public role.",
+                "decision": "https://github.com/qiick-io/excubia-app/issues/697",
+                "review_by": "2027-01-31",
+                "changes": {
+                    "/tables/0/rows": {
+                        "expected": [
+                            [
+                                {
+                                    "text": "Parity reader",
+                                    "pinned": "left"
+                                },
+                                {
+                                    "text": "0",
+                                    "pinned": null
+                                },
+                                {
+                                    "text": "",
+                                    "pinned": "right"
+                                }
+                            ],
+                            [
+                                {
+                                    "text": "admin",
+                                    "pinned": "left"
+                                },
+                                {
+                                    "text": "53",
+                                    "pinned": null
+                                },
+                                {
+                                    "text": "",
+                                    "pinned": "right"
+                                }
+                            ],
+                            [
+                                {
+                                    "text": "public System",
+                                    "pinned": "left"
+                                },
+                                {
+                                    "text": "0",
+                                    "pinned": null
+                                },
+                                {
+                                    "text": "",
+                                    "pinned": "right"
+                                }
+                            ],
+                            [
+                                {
+                                    "text": "reader",
+                                    "pinned": "left"
+                                },
+                                {
+                                    "text": "11",
+                                    "pinned": null
+                                },
+                                {
+                                    "text": "",
+                                    "pinned": "right"
+                                }
+                            ],
+                            [
+                                {
+                                    "text": "super-admin System",
+                                    "pinned": "left"
+                                },
+                                {
+                                    "text": "53",
+                                    "pinned": null
+                                },
+                                {
+                                    "text": "",
+                                    "pinned": "right"
+                                }
+                            ]
+                        ],
+                        "actual": [
+                            [
+                                {
+                                    "text": "Parity reader",
+                                    "pinned": "left"
+                                },
+                                {
+                                    "text": "0",
+                                    "pinned": null
+                                },
+                                {
+                                    "text": "",
+                                    "pinned": "right"
+                                }
+                            ],
+                            [
+                                {
+                                    "text": "Admin System",
+                                    "pinned": "left"
+                                },
+                                {
+                                    "text": "22",
+                                    "pinned": null
+                                },
+                                {
+                                    "text": "",
+                                    "pinned": "right"
+                                }
+                            ],
+                            [
+                                {
+                                    "text": "Reader System",
+                                    "pinned": "left"
+                                },
+                                {
+                                    "text": "1",
+                                    "pinned": null
+                                },
+                                {
+                                    "text": "",
+                                    "pinned": "right"
+                                }
+                            ],
+                            [
+                                {
+                                    "text": "Super Admin System",
+                                    "pinned": "left"
+                                },
+                                {
+                                    "text": "32",
+                                    "pinned": null
+                                },
+                                {
+                                    "text": "",
+                                    "pinned": "right"
+                                }
+                            ]
+                        ]
+                    }
+                }
+            },
+            "settings/general": {
+                "reason": "Excubia General includes monitoring retention and stale-check settings. Reporting URLs are operator configuration, and the settings form allows an explicit Save.",
+                "decision": "https://github.com/qiick-io/excubia-app/issues/697",
+                "review_by": "2027-01-31",
+                "changes": {
+                    "/titles": {
+                        "expected": ["Settings", "General", "Reporting URLs"],
+                        "actual": [
+                            "Settings",
+                            "General",
+                            "Reporting URLs",
+                            "Checks",
+                            "Data retention"
+                        ]
+                    },
+                    "/fields": {
+                        "expected": [
+                            {
+                                "label": "Organisation name",
+                                "kind": "text",
+                                "hasRequiredMarker": false,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "Default",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Project name",
+                                "kind": "text",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Project description",
+                                "kind": "textarea",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Project URL",
+                                "kind": "url",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": "https://example.com",
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Report issue URL",
+                                "kind": "url",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Report bug URL",
+                                "kind": "url",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "https://github.com/qiick-io/externa-core/issues/new?template=bug_report.yml",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Report error URL",
+                                "kind": "url",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": []
+                            }
+                        ],
+                        "actual": [
+                            {
+                                "label": "Organisation name",
+                                "kind": "text",
+                                "hasRequiredMarker": false,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "Default",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Project name",
+                                "kind": "text",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Project description",
+                                "kind": "textarea",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Project URL",
+                                "kind": "url",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": "https://example.com",
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Report issue URL",
+                                "kind": "url",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Report bug URL",
+                                "kind": "url",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Report error URL",
+                                "kind": "url",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Stale after (hours)",
+                                "kind": "number",
+                                "hasRequiredMarker": false,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "36",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Hours without a report before a project counts as stale.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Stale feature flags after (days)",
+                                "kind": "number",
+                                "hasRequiredMarker": false,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "30",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Days a Laravel Pennant feature must be checked with always the same value before the Runtime tab lists it as a stale flag. Judged over the runtime data kept, when that is shorter.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Reports kept per project",
+                                "kind": "number",
+                                "hasRequiredMarker": false,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "30",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "How many reports to keep for each project; older ones are removed.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Runtime data (days)",
+                                "kind": "number",
+                                "hasRequiredMarker": false,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "14",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Request, query, job and HTTP aggregates older than this are deleted.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Exceptions (days)",
+                                "kind": "number",
+                                "hasRequiredMarker": false,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "90",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Exception groups not seen for this many days are deleted.",
+                                        "key": null
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    "/helperText": {
+                        "expected": [],
+                        "actual": [
+                            {
+                                "text": "Hours without a report before a project counts as stale.",
+                                "key": null
+                            },
+                            {
+                                "text": "Days a Laravel Pennant feature must be checked with always the same value before the Runtime tab lists it as a stale flag. Judged over the runtime data kept, when that is shorter.",
+                                "key": null
+                            },
+                            {
+                                "text": "How many reports to keep for each project; older ones are removed.",
+                                "key": null
+                            },
+                            {
+                                "text": "Request, query, job and HTTP aggregates older than this are deleted.",
+                                "key": null
+                            },
+                            {
+                                "text": "Exception groups not seen for this many days are deleted.",
+                                "key": null
+                            }
+                        ]
+                    },
+                    "/paragraphs": {
+                        "expected": [
+                            "Manage your account and settings.",
+                            "Project identity and support links",
+                            "Optional links for issue, bug, and error reporting"
+                        ],
+                        "actual": [
+                            "Manage your account and settings.",
+                            "Project identity and support links",
+                            "Optional links for issue, bug, and error reporting",
+                            "Stale projects and feature flags",
+                            "Hours without a report before a project counts as stale.",
+                            "Days a Laravel Pennant feature must be checked with always the same value before the Runtime tab lists it as a stale flag. Judged over the runtime data kept, when that is shorter.",
+                            "How long Excubia keeps reports, telemetry and the activity log. Older data is deleted daily.",
+                            "How many reports to keep for each project; older ones are removed.",
+                            "Request, query, job and HTTP aggregates older than this are deleted.",
+                            "Exception groups not seen for this many days are deleted."
+                        ]
+                    },
+                    "/footerActions/0/isDisabled": {
+                        "expected": true,
+                        "actual": false
+                    }
+                }
+            },
+            "settings/localization": {
+                "reason": "Excubia configures the admin language and keeps Save available. Content locale selection belongs to the CMS.",
+                "decision": "https://github.com/qiick-io/excubia-app/issues/697",
+                "review_by": "2027-01-31",
+                "changes": {
+                    "/titles": {
+                        "expected": [
+                            "Settings",
+                            "Admin language",
+                            "Content languages"
+                        ],
+                        "actual": ["Settings", "Localization"]
+                    },
+                    "/fields": {
+                        "expected": [
+                            {
+                                "label": "Default language",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "English",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Add languages",
+                                "kind": "text",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "English",
+                                "placeholder": "Search languages…",
+                                "descriptions": []
+                            },
+                            {
+                                "label": "English en",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": true,
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "English (Australia) en-AU",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": false,
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "English (Canada) en-CA",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": false,
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "English (India) en-IN",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": false,
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "English (Ireland) en-IE",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": false,
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "English (United Kingdom) en-GB",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": false,
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "English (United States) en-US",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": false,
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Default content locale",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "English (en)",
+                                "placeholder": null,
+                                "descriptions": []
+                            }
+                        ],
+                        "actual": [
+                            {
+                                "label": "Default language",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "English",
+                                "placeholder": null,
+                                "descriptions": []
+                            }
+                        ]
+                    },
+                    "/paragraphs": {
+                        "expected": [
+                            "Manage your account and settings.",
+                            "Default language for the admin UI",
+                            "Locales used for translatable collection content. Separate from the admin UI language above."
+                        ],
+                        "actual": [
+                            "Manage your account and settings.",
+                            "Default language for the admin UI"
+                        ]
+                    },
+                    "/footerActions/0/isDisabled": {
+                        "expected": true,
+                        "actual": false
+                    }
+                }
+            },
+            "settings/navigation": {
+                "reason": "Excubia does not have the CMS settings group. It renders all shared groups and the final Report a Bug link.",
+                "decision": "https://github.com/qiick-io/excubia-app/issues/697",
+                "review_by": "2027-01-31",
+                "changes": {
+                    "/navigation": {
+                        "expected": [
+                            {
+                                "label": "Account",
+                                "links": [
+                                    {
+                                        "label": "Profile",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Security",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Sessions",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Connected apps",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "API keys",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Instance",
+                                "links": [
+                                    {
+                                        "label": "General",
+                                        "isCurrent": true,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Localization",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Authentication & Security",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Mail",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Appearance",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Sidebar",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Performance",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Integrations",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Access",
+                                "links": [
+                                    {
+                                        "label": "Roles",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Permissions",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "System",
+                                "links": [
+                                    {
+                                        "label": "Jobs",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "System",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "AI",
+                                "links": [
+                                    {
+                                        "label": "Models",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Tools",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "CMS",
+                                "links": [
+                                    {
+                                        "label": "Content",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Files & Media",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "API",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "",
+                                "links": [
+                                    {
+                                        "label": "Report a Bug",
+                                        "isCurrent": false,
+                                        "isExternal": true
+                                    }
+                                ]
+                            }
+                        ],
+                        "actual": [
+                            {
+                                "label": "Account",
+                                "links": [
+                                    {
+                                        "label": "Profile",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Security",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Sessions",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Connected apps",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "API keys",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Instance",
+                                "links": [
+                                    {
+                                        "label": "General",
+                                        "isCurrent": true,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Localization",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Authentication & Security",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Mail",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Appearance",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Sidebar",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Performance",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Integrations",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Access",
+                                "links": [
+                                    {
+                                        "label": "Roles",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Permissions",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "System",
+                                "links": [
+                                    {
+                                        "label": "Jobs",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "System",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "AI",
+                                "links": [
+                                    {
+                                        "label": "Models",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    },
+                                    {
+                                        "label": "Tools",
+                                        "isCurrent": false,
+                                        "isExternal": false
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "",
+                                "links": [
+                                    {
+                                        "label": "Report a Bug",
+                                        "isCurrent": false,
+                                        "isExternal": true
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            },
+            "setup/invalid-token": {
+                "reason": "The failed-link screen retains the Excubia heading and names the excubia setup-link command.",
+                "decision": "https://github.com/qiick-io/excubia-app/issues/697",
+                "review_by": "2027-01-31",
+                "changes": {
+                    "/pageTitle": {
+                        "expected": "Set up Externa",
+                        "actual": "Set up Excubia"
+                    },
+                    "/titles": {
+                        "expected": [],
+                        "actual": ["Set up Excubia"]
+                    },
+                    "/paragraphs/1": {
+                        "expected": "On the server, run php artisan externa:setup-link and open the link it prints. The link works once and expires after one hour.",
+                        "actual": "On the server, run php artisan excubia:setup-link and open the link it prints. The link works once and expires after one hour."
+                    },
+                    "/statusMessages/0": {
+                        "expected": "This setup link is invalid or has expired. On the server, run php artisan externa:setup-link and open the link it prints. The link works once and expires after one hour.",
+                        "actual": "This setup link is invalid or has expired. On the server, run php artisan excubia:setup-link and open the link it prints. The link works once and expires after one hour."
+                    }
+                }
+            },
+            "setup/open": {
+                "reason": "The first-run title identifies the product being installed.",
+                "decision": "https://github.com/qiick-io/excubia-app/issues/697",
+                "review_by": "2027-01-31",
+                "changes": {
+                    "/pageTitle": {
+                        "expected": "Set up Externa",
+                        "actual": "Set up Excubia"
+                    },
+                    "/titles/0": {
+                        "expected": "Set up Externa",
+                        "actual": "Set up Excubia"
+                    }
+                }
+            },
+            "users/invite": {
+                "reason": "Excubia provisions instance accounts through its New user drawer. The reference invitation creates an organisation invitation and uses a separate acceptance flow.",
+                "decision": "https://github.com/qiick-io/excubia-app/issues/697",
+                "review_by": "2027-01-31",
+                "changes": {
+                    "/pageTitle": {
+                        "expected": "Invitations",
+                        "actual": null
+                    },
+                    "/titles/0": {
+                        "expected": "No pending invitations",
+                        "actual": "New user"
+                    },
+                    "/overlay": {
+                        "expected": null,
+                        "actual": {
+                            "kind": "drawer-content",
+                            "title": "New user"
+                        }
+                    },
+                    "/fields": {
+                        "expected": [
+                            {
+                                "label": "Email",
+                                "kind": "email",
+                                "hasRequiredMarker": false,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "admin",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": true,
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "reader",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": false,
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Whole organisation",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "Whole organisation",
+                                "placeholder": null,
+                                "descriptions": []
+                            }
+                        ],
+                        "actual": [
+                            {
+                                "label": "First name",
+                                "kind": "text",
+                                "hasRequiredMarker": true,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Last name",
+                                "kind": "text",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Email",
+                                "kind": "email",
+                                "hasRequiredMarker": true,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Use a valid email address, for example name@example.com.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Username",
+                                "kind": "text",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Timezone",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "UTC",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Password",
+                                "kind": "password",
+                                "hasRequiredMarker": true,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Password strength Weak",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Active",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": true,
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Parity reader",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": false,
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Admin",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": false,
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Reader",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": false,
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Super Admin",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": false,
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Every permission. Cannot be combined with other roles.",
+                                        "key": null
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    "/helperText": {
+                        "expected": [
+                            {
+                                "text": "Invite someone to join this organisation.",
+                                "key": null
+                            }
+                        ],
+                        "actual": [
+                            {
+                                "text": "Create a user and assign direct roles. The email counts as verified. Prefer groups when many users share the same role set.",
+                                "key": null
+                            },
+                            {
+                                "text": "Use a valid email address, for example name@example.com.",
+                                "key": null
+                            },
+                            {
+                                "text": "Roles *",
+                                "key": null
+                            },
+                            {
+                                "text": "Permissions from every selected role add up.",
+                                "key": null
+                            },
+                            {
+                                "text": "Every permission. Cannot be combined with other roles.",
+                                "key": null
+                            }
+                        ]
+                    },
+                    "/paragraphs": {
+                        "expected": [
+                            "Kuhic-Harvey · Whole organisation",
+                            "Invite people by email. Links expire and can be used once.",
+                            "Roles"
+                        ],
+                        "actual": [
+                            "Create a user and assign direct roles. The email counts as verified. Prefer groups when many users share the same role set.",
+                            "Fields marked with * are required.",
+                            "Use a valid email address, for example name@example.com.",
+                            "Permissions from every selected role add up.",
+                            "Every permission. Cannot be combined with other roles."
+                        ]
+                    },
+                    "/footerActions": {
+                        "expected": [
+                            {
+                                "label": "Send invitation",
+                                "type": "submit",
+                                "isDisabled": false
+                            }
+                        ],
+                        "actual": [
+                            {
+                                "label": "Cancel",
+                                "type": "button",
+                                "isDisabled": false
+                            },
+                            {
+                                "label": "Create",
+                                "type": "submit",
+                                "isDisabled": false
+                            }
+                        ]
+                    },
+                    "/emptyStates": {
+                        "expected": [
+                            "No pending invitations Invite someone to join this organisation."
+                        ],
+                        "actual": []
+                    }
+                }
+            },
+            "users/list": {
+                "reason": "Excubia includes the account creation date, uses human-readable role names and leaves out bulk selection and CMS AI row actions.",
+                "decision": "https://github.com/qiick-io/excubia-app/issues/697",
+                "review_by": "2027-01-31",
+                "changes": {
+                    "/fields": {
+                        "expected": [
+                            {
+                                "label": "Search users…",
+                                "kind": "search",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": "Search users…",
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Select all",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": false,
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Select Sam Reader",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": false,
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Select Ada Admin",
+                                "kind": "checkbox",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": false,
+                                "placeholder": null,
+                                "descriptions": []
+                            }
+                        ],
+                        "actual": [
+                            {
+                                "label": "Search users…",
+                                "kind": "search",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": "Search users…",
+                                "descriptions": []
+                            }
+                        ]
+                    },
+                    "/tables/0/columns/0/label": {
+                        "expected": "",
+                        "actual": "Name"
+                    },
+                    "/tables/0/columns/1/label": {
+                        "expected": "Name",
+                        "actual": "Email"
+                    },
+                    "/tables/0/columns/1/pinned": {
+                        "expected": "left",
+                        "actual": null
+                    },
+                    "/tables/0/columns/2/label": {
+                        "expected": "Email",
+                        "actual": "Roles"
+                    },
+                    "/tables/0/columns/3/label": {
+                        "expected": "Roles",
+                        "actual": "Groups"
+                    },
+                    "/tables/0/columns/4/label": {
+                        "expected": "Groups",
+                        "actual": "Status"
+                    },
+                    "/tables/0/columns/5/label": {
+                        "expected": "Status",
+                        "actual": "Created"
+                    },
+                    "/tables/0/rows/0/0/text": {
+                        "expected": "",
+                        "actual": "SR Sam Reader"
+                    },
+                    "/tables/0/rows/0/1/text": {
+                        "expected": "SR Sam Reader",
+                        "actual": "reader@example.test"
+                    },
+                    "/tables/0/rows/0/1/pinned": {
+                        "expected": "left",
+                        "actual": null
+                    },
+                    "/tables/0/rows/0/2/text": {
+                        "expected": "reader@example.test",
+                        "actual": ""
+                    },
+                    "/tables/0/rows/0/4/text": {
+                        "expected": "",
+                        "actual": "Active"
+                    },
+                    "/tables/0/rows/0/5/text": {
+                        "expected": "Active",
+                        "actual": "Jul 14, 2026"
+                    },
+                    "/tables/0/rows/0/6/text": {
+                        "expected": "AI unavailable — check the AI provider configuration",
+                        "actual": ""
+                    },
+                    "/tables/0/rows/1/0/text": {
+                        "expected": "",
+                        "actual": "AA Ada Admin"
+                    },
+                    "/tables/0/rows/1/1/text": {
+                        "expected": "AA Ada Admin",
+                        "actual": "admin@example.test"
+                    },
+                    "/tables/0/rows/1/1/pinned": {
+                        "expected": "left",
+                        "actual": null
+                    },
+                    "/tables/0/rows/1/2/text": {
+                        "expected": "admin@example.test",
+                        "actual": "Super Admin"
+                    },
+                    "/tables/0/rows/1/3/text": {
+                        "expected": "super-admin",
+                        "actual": ""
+                    },
+                    "/tables/0/rows/1/4/text": {
+                        "expected": "",
+                        "actual": "Active"
+                    },
+                    "/tables/0/rows/1/5/text": {
+                        "expected": "Active",
+                        "actual": "Jul 14, 2026"
+                    },
+                    "/tables/0/rows/1/6/text": {
+                        "expected": "AI unavailable — check the AI provider configuration",
+                        "actual": ""
+                    }
+                }
+            }
+        }
+    },
     "conformance": {
         "userModel": "App\\Models\\User",
         "publicIdColumn": "public_id",

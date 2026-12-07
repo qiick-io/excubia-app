@@ -13,10 +13,7 @@ export default function SetupClosedPage() {
     const title = t('setupClosed.title');
 
     return (
-        <AuthLayout
-            title={title}
-            description={t('auth.setup.closedDescription')}
-        >
+        <AuthLayout title="" description="">
             <Head title={title} />
             <SetupClosed signInHref={login.url()} />
         </AuthLayout>

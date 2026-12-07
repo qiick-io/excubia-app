@@ -16,6 +16,7 @@
     "resources/js/components/ui/tooltip.tsx": "Closes tooltips immediately so that moving keyboard focus between adjacent controls never shows two overlapping hints (#648). Drop this entry when the registry removes the exit animation.",
     "resources/js/components/layout/page-layout.tsx": "Excubia page layout keeps its scroll and focus ring conventions; drop when the registry adopts them.",
     "resources/js/components/admin/data-table.tsx": "Product table behaviour and columns; drop when the registry covers Excubia admin tables.",
+    "resources/js/components/admin/roles-page.tsx": "Passes explicit Name and Actions pinning while Excubia's data table requires it. Drop when adopting the registry data table's default pinning (#697).",
     "resources/js/components/ui/progress.tsx": "Progress binding matches the Radix version Excubia ships.",
     "resources/js/components/command-palette.tsx": "Doc comment names the optional pattern path under docs/optional.",
     "resources/js/lib/command-palette-search.ts": "Doc comment names the optional pattern path under docs/optional.",
