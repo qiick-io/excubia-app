@@ -23,14 +23,14 @@ type ApiKeyCreateDrawerProps = {
     form: InertiaFormProps<ApiKeyFormValues>;
     isOpen: boolean;
     hasGrantableScopes: boolean;
-    expiryDays: { maximum: number };
-    expiryBounds: { min?: string; max?: string };
+    expiryDays: { default: number; maximum: number };
+    timeZone: string;
     resources: ApiKeyScopeResource[];
     ipAllowlistError: string | undefined;
     returnFocusRef: MutableRefObject<HTMLElement | null>;
     secretReturnFocusRef: MutableRefObject<HTMLElement | null>;
     onOpenChange: (isOpen: boolean) => void;
-    onSubmit: () => void;
+    onSubmit: (expiryInstant: Date) => void;
 };
 
 /** Create drawer with unsaved-changes confirmation on Esc, Cancel and dismiss. */
@@ -39,7 +39,7 @@ export function ApiKeyCreateDrawer({
     isOpen,
     hasGrantableScopes,
     expiryDays,
-    expiryBounds,
+    timeZone,
     resources,
     ipAllowlistError,
     returnFocusRef,
@@ -99,10 +99,10 @@ export function ApiKeyCreateDrawer({
                     >
                         <DrawerHeader>
                             <DrawerTitle>
-                                {t('settings.apiKeys.create')}
+                                {t('apiKeys.form.create')}
                             </DrawerTitle>
                             <DrawerDescription>
-                                {t('settings.apiKeys.createDescription', {
+                                {t('apiKeys.form.createDescription', {
                                     maximum: expiryDays.maximum,
                                 })}
                             </DrawerDescription>
@@ -119,8 +119,9 @@ export function ApiKeyCreateDrawer({
                                 }}
                                 resources={resources}
                                 expiry={{
-                                    isRequired: true,
-                                    ...expiryBounds,
+                                    timeZone,
+                                    defaultDays: expiryDays.default,
+                                    maximumDays: expiryDays.maximum,
                                 }}
                                 isProcessing={form.processing}
                                 afterPermissions={
@@ -134,7 +135,7 @@ export function ApiKeyCreateDrawer({
 
                         <DrawerFooter>
                             <FormFooterActions
-                                primaryLabel={t('settings.apiKeys.create')}
+                                primaryLabel={t('apiKeys.form.create')}
                                 primaryIcon={<KeyRound className="size-4" />}
                                 primaryType="submit"
                                 primaryForm="api-key-create-form"
