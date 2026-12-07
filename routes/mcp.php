@@ -5,19 +5,20 @@ declare(strict_types=1);
 /**
  * Excubia's MCP server (#234), streamable HTTP at `POST /mcp`, as externa-core's.
  *
- * Off by default (`EXCUBIA_MCP_ENABLED`). A client sends a personal API key with a usable
- * resource scope as `Authorization: Bearer <key>`. Each tool checks its own resource scope.
+ * Enabled by default. Clients authenticate with an OAuth bearer token or a personal API key.
+ * Each tool checks its own resource scope.
  * Outside the `web` group:
  * no session and no CSRF, so a signed-in browser cannot drive the tools. The API key
  * middleware limits failed attempts per IP and requests per key.
  */
 
-use App\Http\Middleware\AuthenticateApiKeyMiddleware;
+use App\Http\Middleware\AuthenticateMcpMiddleware;
 use App\Http\Middleware\EnsureMcpEnabledMiddleware;
 use App\Mcp\Servers\ExcubiaServer;
 use Laravel\Mcp\Facades\Mcp;
 use Laravel\Mcp\Server\Middleware\AddWwwAuthenticateHeader;
 use Qiick\HttpBasics\Locale\SetLocaleMiddleware;
+use Qiick\McpOAuth\McpOAuthRoutes;
 
 Mcp::web('/mcp', ExcubiaServer::class)
     // qiick/laravel-api-keys answers 401s with the RFC 6750 challenge (no error code when no
@@ -27,6 +28,8 @@ Mcp::web('/mcp', ExcubiaServer::class)
         EnsureMcpEnabledMiddleware::class,
         // Accept-Language first on a machine door (qiick/laravel-http-basics).
         SetLocaleMiddleware::class,
-        AuthenticateApiKeyMiddleware::class,
+        AuthenticateMcpMiddleware::class,
     ])
     ->name('mcp');
+
+McpOAuthRoutes::register();

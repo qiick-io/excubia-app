@@ -20,6 +20,7 @@ use Qiick\AiConversations\Erasure\AiConversationsEraser;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
 use Qiick\Audit\Erasure\AuditEraser;
 use Qiick\HttpBasics\Erasure\HttpBasicsEraser;
+use Qiick\McpOAuth\Erasure\McpOAuthEraser;
 use Qiick\Oidc\Erasure\OidcEraser;
 use Qiick\Outbound\Erasure\OutboundEraser;
 use Qiick\Settings\Erasure\SettingsEraser;
@@ -60,7 +61,7 @@ class ErasureOrchestratorService
 {
     public const MODE = ApiKeysEraser::ANONYMISE;
 
-    public const STEPS = ['api-keys', 'oidc', 'outbound', 'http-basics', 'audit', 'settings', 'product', 'access'];
+    public const STEPS = ['mcp-oauth', 'api-keys', 'oidc', 'outbound', 'http-basics', 'audit', 'settings', 'product', 'access'];
 
     private const ERASED_TEXT = '[erased]';
 
@@ -318,6 +319,7 @@ class ErasureOrchestratorService
         ['userId' => $userId, 'userPublicId' => $userPublicId, 'publicIds' => $publicIds, 'identifiers' => $identifiers] = $subject;
 
         return match ($step) {
+            'mcp-oauth' => app(McpOAuthEraser::class)->erase($userId, $userPublicId, McpOAuthEraser::ANONYMISE, $publicIds, $identifiers)->changed(),
             'api-keys' => $this->apiKeysEraser->erase($userId, $userPublicId, ApiKeysEraser::ANONYMISE, $publicIds, $identifiers)->changed(),
             'oidc' => $this->oidcEraser->erase($userId, $userPublicId, OidcEraser::DELETE, $publicIds, $identifiers)->changed(),
             'outbound' => $this->outboundEraser->erase($userId, $userPublicId, OutboundEraser::DELETE, $publicIds)->changed(),

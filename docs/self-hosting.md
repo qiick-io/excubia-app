@@ -504,7 +504,7 @@ From **`1.0.0`** on, migrations are **forward-only**: a released migration is ne
 
 1. **Back up first** ([Backups](#backups)): the database and the `APP_KEY`. A migration cannot be rolled back on a production database without that backup.
 2. Run the migrations: `php artisan excubia:upgrade --force` runs `php artisan migrate --force` for you (`--force` because `APP_ENV` is `production`). Docker runs them when the `app` container starts. Never `migrate:fresh` or `migrate:refresh` on an install you keep: they drop every table.
-3. Check that nothing is left: `php artisan migrate:status` lists no `Pending` migration. `excubia:upgrade` then runs the qiick packages' deploy checks (`access:check`, `api-keys:check`, `outbound:check`, `oidc:check`, `http-basics:check`, `audit:check`, `settings:check`, `ai-conversations:check`) and stops with a non-zero exit when one fails; a deploy pipeline that does not call `excubia:upgrade` runs them itself after `migrate`.
+3. Check that nothing is left: `php artisan migrate:status` lists no `Pending` migration. `excubia:upgrade` then runs the qiick packages' deploy checks (`access:check`, `api-keys:check`, `outbound:check`, `oidc:check`, `http-basics:check`, `audit:check`, `settings:check`, `ai-conversations:check`, `mcp-oauth:check`) and stops with a non-zero exit when one fails; a deploy pipeline that does not call `excubia:upgrade` runs them itself after `migrate`.
 
 Upgrading one release at a time, in order, is the safest path. CI fails a pull request that changes a released migration (the `migrations-frozen` check), and the `Install and upgrade` job upgrades the previous release's database to the new code.
 
@@ -677,7 +677,7 @@ The app version, the excubia-core installed in the app, and the core constraint 
 
 ## MCP server (optional)
 
-Off by default. With `EXCUBIA_MCP_ENABLED=true`, AI clients such as Claude Code, Cursor and Claude Desktop read Excubia's data at `POST /mcp` with a personal API key (Settings → API keys, choose each resource the client needs). Each tool checks the resource scope and the owner’s permissions. Selecting Write allows that resource’s write tools (on by default, `EXCUBIA_MCP_WRITE_ENABLED`). It needs no AI provider. Setup, the tools and the limits: [docs/mcp.md](mcp.md).
+Remote MCP OAuth is on by default. Copy the MCP URL in **Settings → Integrations → AI clients**. Clients can also use an owned personal API key with the appropriate tool scopes. See [MCP setup, tools and limits](mcp.md).
 
 ## AI assistant (optional)
 

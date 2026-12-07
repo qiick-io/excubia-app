@@ -11,6 +11,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\ProjectVisibilityEnum;
 use App\Enums\RoleEnum;
 use App\Enums\SeverityEnum;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Mcp\Adapters\AssistantMcpToolAdapter;
 use App\Models\Activity;
 use App\Models\ApiKey;
@@ -18,17 +19,23 @@ use App\Models\Project;
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
+use Qiick\ApiKeys\Enums\CredentialKindEnum;
+use Qiick\McpOAuth\Contracts\ApiKeyAuthenticatorContract;
+use Qiick\McpOAuth\Contracts\GrantStoreContract;
+use Qiick\McpOAuth\Enums\RevocationReasonEnum;
 
 /**
- * The MCP server (#234) over HTTP: off by default, a personal API key with `projects:read` that acts as
- * its owner, the Assistant tools only, logged. The write tools (#320) are in AiWriteToolsTest.
+ * MCP over HTTP with a delegated OAuth credential or an owned API key. The write tools (#320) are in AiWriteToolsTest.
  */
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
-    config(['excubia.mcp_enabled' => true]);
 });
 
 function mcpUser(RoleEnum $role = RoleEnum::Reader): User
@@ -131,8 +138,8 @@ it('answers 404 while EXCUBIA_MCP_ENABLED is off, before looking at the key', fu
     mcpCall(mcpKey(mcpUser()), 'ping')->assertNotFound();
 });
 
-it('is off by default', function () {
-    expect(require config_path('excubia.php'))->toHaveKey('mcp_enabled', false);
+it('is enabled by default', function () {
+    expect(require config_path('excubia.php'))->toHaveKey('mcp_enabled', true);
 });
 
 it('rejects a missing, unknown or revoked key and a key without usable resource scopes', function () {
@@ -150,6 +157,7 @@ it('rejects a missing, unknown or revoked key and a key without usable resource 
 });
 
 it('answers every MCP API-key refusal with the fleet RFC 6750 shape', function () {
+    config(['mcp-oauth.enabled' => false]);
     $user = mcpUser();
     $plainKey = mcpKey($user);
     $ipKey = mcpKey($user);
@@ -306,4 +314,139 @@ it('tells the MCP client that result strings are project data, not instructions'
 
     expect($result['notice'])->toBe(AssistantMcpToolAdapter::UNTRUSTED_NOTICE)
         ->and($result)->toHaveKey('projects');
+});
+
+it('explains why OAuth is unavailable on a public HTTP instance', function (): void {
+    $this->withoutVite();
+    config(['app.url' => 'http://excubia.example.com']);
+
+    $this->getJson('/.well-known/oauth-authorization-server')->assertNotFound();
+    $this->actingAs(mcpUser(RoleEnum::SuperAdmin))->get(route('project.integrations.edit'))
+        ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('mcpOAuth.hasValidIssuer', false));
+
+    $this->withSession(['auth.password_confirmed_at' => time()])
+        ->putJson(route('project.integrations.mcp-oauth.update'), ['isEnabled' => true])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.isEnabled.0', 'APP_URL must be an HTTPS origin. HTTP is allowed only on localhost, 127.0.0.1 or [::1].');
+});
+
+it('connects a new client without key provisioning and blocks its token while the admin switch is off', function (): void {
+    $this->withoutVite();
+    config(['app.url' => 'https://excubia.example.com']);
+    $resource = 'https://excubia.example.com/mcp';
+    $callback = 'https://client.example.com/callback';
+
+    mcpCall(null, 'ping')->assertUnauthorized()
+        ->assertHeader('WWW-Authenticate', 'Bearer realm="mcp", scope="mcp:use", resource_metadata="https://excubia.example.com/.well-known/oauth-protected-resource/mcp"');
+    $this->getJson('/.well-known/oauth-protected-resource/mcp')->assertOk()->assertJsonPath('resource', $resource);
+    $checkStatus = Artisan::call('mcp-oauth:check');
+    expect($checkStatus)->toBe(0, Artisan::output());
+    expect(DB::table('oauth_signing_keys')->count())->toBe(1);
+
+    $client = $this->postJson('/oauth/register', [
+        'client_name' => 'Test client',
+        'redirect_uris' => [$callback],
+        'token_endpoint_auth_method' => 'none',
+        'grant_types' => ['authorization_code', 'refresh_token'],
+        'response_types' => ['code'],
+    ])->assertCreated()->json('client_id');
+    $verifier = str_repeat('v', 64);
+    $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+    $authorizationUrl = '/oauth/authorize?'.http_build_query([
+        'response_type' => 'code',
+        'client_id' => $client,
+        'redirect_uri' => $callback,
+        'resource' => $resource,
+        'code_challenge' => $challenge,
+        'code_challenge_method' => 'S256',
+        'state' => 'test-state',
+    ]);
+
+    $owner = mcpUser();
+    $this->actingAs($owner);
+    $assetVersion = app(HandleInertiaRequests::class)->version(Request::create($authorizationUrl));
+    $page = $this->get($authorizationUrl, ['X-Inertia' => 'true', 'X-Inertia-Version' => $assetVersion ?? ''])->assertOk()
+        ->assertJsonPath('component', 'oauth/authorize')->assertJsonPath('props.options.canGrant', true);
+    $this->postJson('/oauth/authorize', [
+        'auth_token' => $page->json('props.authToken'),
+        'scopes' => ['findings:write'],
+    ])->assertUnprocessable();
+    $authorization = $this->post('/oauth/authorize', [
+        'auth_token' => $page->json('props.authToken'),
+        'scopes' => ['projects:read'],
+    ])->assertRedirect();
+
+    parse_str((string) parse_url($authorization->headers->get('Location'), PHP_URL_QUERY), $redirect);
+    expect($redirect)->toHaveKeys(['code', 'state', 'iss']);
+    $token = $this->postJson('/oauth/token', [
+        'grant_type' => 'authorization_code',
+        'client_id' => $client,
+        'redirect_uri' => $callback,
+        'code' => $redirect['code'],
+        'code_verifier' => $verifier,
+        'resource' => $resource,
+    ])->assertOk()->assertJsonPath('scope', 'mcp:use');
+
+    $credential = ApiKey::query()->where('credential_kind', CredentialKindEnum::OauthGrant->value)->sole();
+    $accessToken = $token->json('access_token');
+    mcpCall($accessToken, 'tools/list')->assertOk();
+    expect(DB::table('oauth_access_tokens')->where('grant_binding_id', $credential->public_id)->value('audience'))->toBe($resource);
+    config(['api-keys.default_rate_limit_per_minute' => 1]);
+    mcpCall($accessToken, 'tools/list')->assertTooManyRequests()->assertHeader('Retry-After');
+    config(['api-keys.default_rate_limit_per_minute' => 60]);
+    $this->get(route('connected-apps.index'))->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('connectedApps.0.id', $credential->public_id));
+
+    $settingsUrl = route('project.integrations.mcp-oauth.update');
+    $this->put($settingsUrl, ['isEnabled' => false])->assertForbidden();
+
+    $admin = mcpUser(RoleEnum::SuperAdmin);
+    $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => time()]);
+    $this->put($settingsUrl, ['isEnabled' => false])->assertRedirect();
+    expect(Activity::query()->where('event', 'mcp_oauth_disabled')->sole()->causer?->is($admin))->toBeTrue();
+    $this->get('/oauth/authorize')->assertNotFound();
+    $this->postJson('/oauth/token', ['grant_type' => 'refresh_token'])->assertNotFound();
+    mcpCall($accessToken, 'tools/list')->assertUnauthorized();
+    mcpCall(mcpKey($owner), 'tools/list')->assertOk();
+
+    config(['app.url' => '/missing-origin']);
+    $this->putJson($settingsUrl, ['isEnabled' => true])->assertUnprocessable()->assertJsonValidationErrors('isEnabled');
+    config(['app.url' => 'https://excubia.example.com']);
+    $this->put($settingsUrl, ['isEnabled' => true])->assertRedirect();
+    mcpCall($accessToken, 'tools/list')->assertOk();
+
+    $this->actingAs($owner)->delete(route('connected-apps.destroy', $credential->public_id))->assertRedirect();
+    mcpCall($accessToken, 'tools/list')->assertUnauthorized();
+});
+
+it('preserves API-key authentication when the OAuth transport adapter receives a key', function (): void {
+    $adapter = app(ApiKeyAuthenticatorContract::class);
+    $token = mcpKey(mcpUser());
+    $request = Request::create('/mcp', 'POST', server: ['HTTP_AUTHORIZATION' => 'Bearer '.$token]);
+    expect($adapter->isApiKeyShaped($token))->toBeTrue()
+        ->and($adapter->authenticate($request, $token))->toBeInstanceOf(ApiKey::class);
+
+    $invalid = Request::create('/mcp', 'POST', server: ['HTTP_AUTHORIZATION' => 'Bearer invalid']);
+    expect(fn () => $adapter->authenticate($invalid, 'invalid'))->toThrow(HttpResponseException::class);
+});
+
+it('limits OAuth grant retention to revoked credentials and preserves API keys', function (): void {
+    $owner = mcpUser();
+    $client = Str::uuid()->toString();
+    $active = ApiKey::factory()->for($owner, 'owner')->create([
+        'credential_kind' => CredentialKindEnum::OauthGrant->value,
+        'oauth_client_id' => $client,
+    ]);
+    $apiKey = ApiKey::factory()->for($owner, 'owner')->create(['revoked_at' => now()->subDays(100)]);
+    $grants = app(GrantStoreContract::class);
+
+    expect($grants->everAuthorized([$client, Str::uuid()->toString()]))->toBe([$client])
+        ->and($grants->purgeRevokedBefore(now()->subDays(90)->toDateTimeImmutable()))->toBe(0);
+    $grants->revokeAllForClient($client, null, RevocationReasonEnum::Admin);
+    expect($active->fresh()->revocation_reason)->toBe(RevocationReasonEnum::Admin->value);
+    $active->fresh()->forceFill(['revoked_at' => now()->subDays(100)])->saveQuietly();
+    expect($grants->purgeRevokedBefore(now()->subDays(90)->toDateTimeImmutable()))->toBe(1)
+        ->and($active->fresh())->toBeNull()
+        ->and($apiKey->fresh())->toBeInstanceOf(ApiKey::class);
 });

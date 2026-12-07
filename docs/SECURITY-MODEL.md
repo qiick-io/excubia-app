@@ -164,7 +164,7 @@ Ending sessions from Settings records the acting account and the number of revok
 
 ### 7b. MCP server (off by default)
 
-- `EXCUBIA_MCP_ENABLED=false` by default: `POST /mcp` answers 404 before any key is looked up (`EnsureMcpEnabledMiddleware`).
+- `EXCUBIA_MCP_ENABLED=false` is an optional transport kill switch. The administrator setting in Integrations controls OAuth admission independently of API keys.
 - Authenticated only by a personal API key with a usable resource scope (`AuthenticateApiKeyMiddleware`, 7a); outside the `web` group, so no session cookie and no CSRF: a signed-in browser cannot drive the tools.
 - The tools are the assistant's (7), run as the key's owner through `AssistantMcpToolAdapter`, limited to the tools enabled in Settings → AI. The write tools are listed and callable only for a key with the tool’s resource write scope while `EXCUBIA_AI_WRITE_ENABLED` and `EXCUBIA_MCP_WRITE_ENABLED` are on; there is no in-app approval (the key is the consent, and the client asks before each call, helped by `readOnlyHint: false`). The same allowlists apply: never push tokens, API keys, user data or file paths (covered for both surfaces by `tests/Feature/Assistant/AssistantToolsTest.php`).
 - What leaves the server: only the tool results a client asks for with a key a user created. Excubia never calls the client. Every call is in the `ai` activity log (`surface: mcp`, tool, kind, arguments, outcome; never the result).

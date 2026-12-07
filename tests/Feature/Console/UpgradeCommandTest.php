@@ -94,6 +94,7 @@ it('runs the qiick package checks', function () {
         ->expectsOutputToContain('Running audit:check')
         ->expectsOutputToContain('Running settings:check')
         ->expectsOutputToContain('AI conversation tables are available.')
+        ->expectsOutputToContain('Running mcp-oauth:check')
         ->assertSuccessful();
 });
 

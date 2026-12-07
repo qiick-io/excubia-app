@@ -140,6 +140,11 @@ qiick fleet [erasure standard](agents/erasure.md) through `ErasureOrchestratorSe
 0. In one transaction under the user's row lock, after the last-super-admin check: the
    `erasure_requests` row with the encrypted snapshot is written, and the person is locked out
    (inactive, unusable password, active and revoked session records deleted, principal erased so every API key stops).
+   Before erasing API keys, the orchestrator erases the person's MCP OAuth tokens,
+   authorization codes and replay records through the package. It anonymises retained
+   consent evidence and keeps it until its retention date. The credential itself stays
+   in the existing API key store and is made inert in the next step.
+
 1. API keys (`ApiKeysEraser`, `anonymise`): every owned key is revoked and made inert (new UUID,
    token material replaced, free text, usage and restrictions cleared); attribution on other keys
    is cleared.

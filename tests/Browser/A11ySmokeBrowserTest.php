@@ -345,3 +345,23 @@ it('has no critical or serious axe issues on the error pages in light and dark',
         }
     }
 });
+
+it('makes the AI client setting and URL accessible by keyboard', function (string $mode): void {
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+    $this->actingAs($admin);
+    $switch = Selector::getByRoleSelector('switch', ['name' => 'Allow AI clients to connect with OAuth', 'exact' => true]);
+    $url = Selector::getByRoleSelector('textbox', ['name' => 'MCP URL', 'exact' => true]);
+    $copy = Selector::getByRoleSelector('button', ['name' => 'Copy MCP URL', 'exact' => true]);
+
+    visitA11y(route('project.integrations.edit', absolute: false), $mode)
+        ->assertAttribute($switch, 'aria-checked', 'true')
+        ->keys($switch, 'Space')
+        ->assertAttribute($switch, 'aria-checked', 'false')
+        ->assertVisible($url)
+        ->assertVisible($copy)
+        ->assertSee('Claude.ai')
+        ->assertSee('ChatGPT')
+        ->assertSee('Claude Code')
+        ->assertNoAccessibilityIssues(1)
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);

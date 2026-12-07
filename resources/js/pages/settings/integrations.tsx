@@ -9,6 +9,7 @@ import AlertFilterFields from '@/components/settings/alert-filter-fields';
 import AlertWebhookSigning, {
     AlertWebhookDeliveryStatus,
 } from '@/components/settings/alert-webhook-signing';
+import { McpOAuthSection } from '@/components/settings/mcp-oauth-section';
 import type { AlertWebhookStatus } from '@/components/settings/alert-webhook-signing';
 import type {
     AlertFilter,
@@ -73,12 +74,18 @@ export default function ProjectIntegrationsSettings({
     severities,
     projects,
     projectGroups,
+    mcpOAuth,
 }: {
     project: IntegrationsSettings;
     events: string[];
     severities: string[];
     projects: AlertFilterProject[];
     projectGroups: AlertFilterProjectGroup[];
+    mcpOAuth: {
+        isEnabled: boolean;
+        hasValidIssuer: boolean;
+        url: string;
+    } | null;
 }) {
     const { t } = useTranslation();
     const [form, setForm] = useState({
@@ -167,6 +174,7 @@ export default function ProjectIntegrationsSettings({
                     variant="small"
                     title={t('settingsNavigation.items.integrations')}
                 />
+                {mcpOAuth && <McpOAuthSection {...mcpOAuth} />}
                 <Form
                     {...ProjectIntegrationsSettingsController.update.form()}
                     options={{ preserveScroll: true }}

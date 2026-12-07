@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Fails closed while the MCP server (#234) is off (`EXCUBIA_MCP_ENABLED`, false by default): the
+ * Fails closed while the MCP server (#234) is off (`EXCUBIA_MCP_ENABLED`): the
  * endpoint answers 404 before any key is looked up, as externa-core's middleware of this name.
  */
 class EnsureMcpEnabledMiddleware

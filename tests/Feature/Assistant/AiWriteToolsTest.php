@@ -128,7 +128,7 @@ it('is on by default', function () {
 
     expect($config['ai_write_enabled'])->toBeTrue()
         ->and($config['mcp_write_enabled'])->toBeTrue()
-        ->and($config['mcp_enabled'])->toBeFalse()
+        ->and($config['mcp_enabled'])->toBeTrue()
         ->and(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Write))->toBe(['update-exception-status', 'assign-items', 'dismiss-finding', 'restore-finding', 'mute-alert', 'unmute-alert', 'refresh-report']);
 });
 

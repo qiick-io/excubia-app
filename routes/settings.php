@@ -14,6 +14,7 @@ use App\Http\Controllers\Settings\ConnectedAppsController;
 use App\Http\Controllers\Settings\DismissBrowserSessionTerminationOfferController;
 use App\Http\Controllers\Settings\LocaleController;
 use App\Http\Controllers\Settings\MailSettingsController;
+use App\Http\Controllers\Settings\McpOAuthSettingsController;
 use App\Http\Controllers\Settings\PerformanceSettingsController;
 use App\Http\Controllers\Settings\PersonalDataExportController;
 use App\Http\Controllers\Settings\PreviewApiKeyAccessController;
@@ -75,10 +76,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('settings/connected-apps', [ConnectedAppsController::class, 'index'])
         ->name('connected-apps.index');
+    Route::delete('settings/connected-apps/{grantId}', [ConnectedAppsController::class, 'destroy'])
+        ->whereUuid('grantId')->name('connected-apps.destroy');
 
     // Alert channels and default severities (#22), behind `can-manage-alerts` (SettingPolicy).
     Route::middleware('can:manageAlerts,'.Setting::class)->group(function () {
         Route::get('settings/project/integrations', [ProjectIntegrationsSettingsController::class, 'edit'])->name('project.integrations.edit');
+        Route::put('settings/project/integrations/mcp-oauth', McpOAuthSettingsController::class)
+            ->middleware(['can:update,'.Setting::class, 'password.confirm'])
+            ->name('project.integrations.mcp-oauth.update');
         Route::put('settings/project/integrations', [ProjectIntegrationsSettingsController::class, 'update'])->name('project.integrations.update');
         Route::post('settings/project/integrations/test/{channel}', [ProjectIntegrationsSettingsController::class, 'sendTest'])
             ->whereIn('channel', ['webhook', 'slack', 'telegram'])
