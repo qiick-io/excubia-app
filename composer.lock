@@ -5511,12 +5511,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-mcp-oauth.git",
-                "reference": "ecbda49bee4e9babad19f7298d09f22138ca8ae5"
+                "reference": "efed71021ed630fdbdb010d56a3f6d7734fe4ee6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-mcp-oauth/zipball/ecbda49bee4e9babad19f7298d09f22138ca8ae5",
-                "reference": "ecbda49bee4e9babad19f7298d09f22138ca8ae5",
+                "url": "https://api.github.com/repos/qiick-io/laravel-mcp-oauth/zipball/efed71021ed630fdbdb010d56a3f6d7734fe4ee6",
+                "reference": "efed71021ed630fdbdb010d56a3f6d7734fe4ee6",
                 "shasum": ""
             },
             "require": {
@@ -5587,8 +5587,8 @@
                 "issues": "https://github.com/qiick-io/laravel-mcp-oauth/issues",
                 "source": "https://github.com/qiick-io/laravel-mcp-oauth"
             },
-            "time": "2026-12-07T11:46:13+00:00",
-            "published-time": "2026-12-07T11:46:18+00:00"
+            "time": "2026-12-07T12:50:34+00:00",
+            "published-time": "2026-12-07T12:53:06+00:00"
         },
         {
             "name": "qiick/laravel-oidc",
