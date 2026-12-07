@@ -54,27 +54,28 @@ class StorePushedRuntimeAction
      */
     public function execute(Project $project, string $batchId, array $aggregates, ?string $release = null, ?string $environment = null): bool
     {
-        $isNew = $this->storeOnce($project, 'runtime', $batchId, function () use ($project, $aggregates, $release, $environment): void {
+        $skipped = 0;
+        $minutes = [];
+        $series = [];
+
+        // Build identities and merge incoming duplicates before opening the transaction.
+        foreach ($aggregates as $aggregate) {
+            $type = $this->storedType($aggregate);
+
+            if ($type === null) {
+                $skipped++;
+
+                continue;
+            }
+
+            [$key, $entry, $minutes[]] = $this->entry($project, $type, $aggregate, $release);
+            $series[$key] = isset($series[$key]) ? [...$series[$key], ...$this->merged($type, $series[$key], $entry)] : $entry;
+        }
+
+        $isNew = $this->storeOnce($project, 'runtime', $batchId, function () use ($project, $aggregates, $environment, $series, $minutes, $skipped): void {
             if ($environment !== null && $environment !== $project->environment && preg_match(Project::ENVIRONMENT_PATTERN, $environment) === 1) {
                 // A query update: no model event, so no activity log entry per push.
                 Project::query()->whereKey($project->id)->update(['environment' => $environment]);
-            }
-
-            $skipped = 0;
-            $minutes = [];
-            $series = [];
-
-            foreach ($aggregates as $aggregate) {
-                $type = $this->storedType($aggregate);
-
-                if ($type === null) {
-                    $skipped++;
-
-                    continue;
-                }
-
-                [$key, $entry, $minutes[]] = $this->entry($project, $type, $aggregate, $release);
-                $series[$key] = isset($series[$key]) ? [...$series[$key], ...$this->merged($type, $series[$key], $entry)] : $entry;
             }
 
             $this->store($project, $series);
@@ -213,7 +214,11 @@ class StorePushedRuntimeAction
                 ->where('project_id', $project->id)
                 ->where(function (Builder $query) use ($chunk): void {
                     foreach ($chunk as $row) {
-                        $query->orWhere(fn (Builder $series): Builder => $series->where('type', $row['type']->value)->where('bucket', $row['bucket'])->where('dimension_key', $row['dimension_key']));
+                        $query->orWhere(fn (Builder $series): Builder => $series
+                            ->where('type', $row['type']->value)
+                            ->where('bucket', $row['bucket'])
+                            ->where('sample_rate', $row['sample_rate'])
+                            ->where('dimension_key', $row['dimension_key']));
                     }
                 })
                 ->pluck('id');
@@ -221,7 +226,11 @@ class StorePushedRuntimeAction
             // Locks only the rows found, by key: a locking read over missing rows takes gap locks
             // on MySQL, and concurrent pushes of other projects then deadlock. A series created
             // concurrently fails the insert and the batch runs again (StoresPushedBatchOnceTrait).
-            $found = $ids->isEmpty() ? [] : RuntimeAggregate::query()->whereKey($ids)->lockForUpdate()->get();
+            $found = $ids->isEmpty() ? [] : RuntimeAggregate::query()
+                ->whereKey($ids)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id', 'type', 'bucket', 'sample_rate', 'dimension_key', ...self::MERGED]);
 
             foreach ($found as $aggregate) {
                 $stored[self::seriesKey($aggregate->type, $aggregate->bucket, $aggregate->sample_rate, $aggregate->dimension_key)] = $aggregate;

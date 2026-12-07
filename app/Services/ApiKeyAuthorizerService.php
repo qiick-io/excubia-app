@@ -101,9 +101,9 @@ class ApiKeyAuthorizerService implements KeyAuthorizerContract, ScopeVocabularyC
 
         // The owner's assigned permissions only, read fresh: a key never inherits the super-admin
         // grant (qiick/laravel-access design §6). The same rule issuance and rotation apply.
-        return $this->inCredentialOrganisation($record, fn (): array => array_values(array_filter(
+        return $this->inCredentialOrganisation($record, fn (): array => array_values(array_intersect(
             $knownScopes,
-            fn (string $scope): bool => ApiKeyScopeEnum::tryFrom($scope)?->isHeldBy($owner) === true,
+            array_column(ApiKeyScopeEnum::scopesCreatorMayGrant($owner), 'value'),
         )));
     }
 

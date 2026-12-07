@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             $table->foreignId('exception_group_id')->index()->constrained()->cascadeOnDelete();
-            $table->timestamp('occurred_at');
+            $table->dateTime('occurred_at');
             $table->smallInteger('delta');
 
             $table->index(['project_id', 'occurred_at']);

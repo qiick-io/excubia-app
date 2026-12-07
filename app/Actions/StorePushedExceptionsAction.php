@@ -8,6 +8,7 @@ use App\Enums\ExceptionStatusEnum;
 use App\Models\ExceptionGroup;
 use App\Models\ExceptionOccurrence;
 use App\Models\Project;
+use App\Traits\AddsOnUpsertTrait;
 use App\Traits\StoresPushedBatchOnceTrait;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
@@ -29,7 +30,7 @@ use Illuminate\Support\Facades\Date;
  */
 class StorePushedExceptionsAction
 {
-    use StoresPushedBatchOnceTrait;
+    use AddsOnUpsertTrait, StoresPushedBatchOnceTrait;
 
     /**
      * @param  list<array<string, mixed>>  $groups  validated by StorePushedExceptionsRequest
@@ -64,7 +65,10 @@ class StorePushedExceptionsAction
             ->where('fingerprint', (string) $group['fingerprint'])
             ->where('environment', (string) $group['environment'])
             ->value('id');
-        $existing = $found === null ? null : ExceptionGroup::query()->whereKey($found)->lockForUpdate()->first();
+        $existing = $found === null ? null : ExceptionGroup::query()->whereKey($found)->lockForUpdate()->first([
+            'id', 'project_id', 'count', 'first_seen_at', 'last_seen_at', 'context_kind', 'context_name',
+            'first_release', 'last_release', 'status', 'resolved_at', 'regressed_release',
+        ]);
 
         if ($existing === null) {
             $created = ExceptionGroup::query()->create([
@@ -119,20 +123,18 @@ class StorePushedExceptionsAction
     }
 
     /**
-     * Adds a batch's count to the group's minute. The group row is locked, so this read and
-     * write cannot race another batch of the same group.
+     * Adds a batch's count to the group's minute atomically while the group is locked.
      */
     private function addOccurrences(ExceptionGroup $group, CarbonImmutable $lastSeen, int $count): void
     {
-        $bucket = $lastSeen->startOfMinute();
-        $occurrence = ExceptionOccurrence::query()->where('exception_group_id', $group->id)->where('bucket', $bucket)->first();
-
-        if ($occurrence === null) {
-            ExceptionOccurrence::query()->create(['project_id' => $group->project_id, 'exception_group_id' => $group->id, 'bucket' => $bucket, 'count' => $count]);
-
-            return;
-        }
-
-        $occurrence->forceFill(['count' => ExceptionGroup::saturatedCount($occurrence->count, $count)])->save();
+        $connection = $group->getConnection();
+        ExceptionOccurrence::query()->toBase()->upsert([
+            'project_id' => $group->project_id,
+            'exception_group_id' => $group->id,
+            'bucket' => $lastSeen->startOfMinute(),
+            'count' => $count,
+        ], ['exception_group_id', 'bucket'], [
+            'count' => $this->addOnUpsert($connection, 'exception_occurrences', 'count', ceiling: ExceptionGroup::MAX_COUNT),
+        ]);
     }
 }

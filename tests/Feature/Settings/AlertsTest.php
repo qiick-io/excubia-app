@@ -465,7 +465,8 @@ it('alerts once for a stale project and again when it reports', function () {
 
     expect($webhookEvents())->toBe(['project.stale']);
 
-    storeAlertReport($project->fresh(), []);
+    // The push may have authenticated before the scheduler marked its project stale.
+    storeAlertReport($project, []);
 
     expect($webhookEvents())->toBe(['project.stale', 'project.reporting_again'])
         ->and($project->fresh()->stale_alerted_at)->toBeNull();

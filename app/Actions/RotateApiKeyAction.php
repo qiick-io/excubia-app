@@ -44,12 +44,10 @@ final class RotateApiKeyAction
             throw new HttpException(409, __('Only an active API key can be rotated.'));
         }
 
-        foreach ($apiKey->scopes as $scopeValue) {
-            $scope = ApiKeyScopeEnum::tryFrom($scopeValue);
+        $allowedScopes = array_column(ApiKeyScopeEnum::scopesCreatorMayGrant($actor), 'value');
 
-            if ($scope === null || ! $scope->isHeldBy($actor)) {
-                throw new HttpException(409, __('This API key cannot be rotated: you no longer hold its scopes.'));
-            }
+        if (array_diff($apiKey->scopes, $allowedScopes) !== []) {
+            throw new HttpException(409, __('This API key cannot be rotated: you no longer hold its scopes.'));
         }
 
         $plainText = DB::transaction(function () use ($apiKey): string {

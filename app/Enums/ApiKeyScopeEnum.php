@@ -59,33 +59,18 @@ enum ApiKeyScopeEnum: string
     }
 
     /**
-     * Whether every permission this scope needs is within the user's owner ceiling (assigned, or
-     * any permission for a super-admin): the same ceiling the key meets on every request, so
-     * issuance, rotation and use agree.
-     */
-    public function isHeldBy(User $user): bool
-    {
-        $permissionResolver = app(EffectivePermissionResolverService::class);
-
-        foreach ($this->requiredCreatorPermissions() as $requiredPermission) {
-            if (! $permissionResolver->isWithinOwnerCeiling($user, $requiredPermission->value)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
      * Scopes the creator may put on a new key: only those whose permissions they hold now.
+     * Issuance, rotation and authentication apply the same fresh owner ceiling.
      *
      * @return list<self>
      */
     public static function scopesCreatorMayGrant(User $creator): array
     {
+        $permissions = app(EffectivePermissionResolverService::class)->ownerCeilingPermissions($creator);
+
         return array_values(array_filter(
             self::cases(),
-            fn (self $scope): bool => $scope->isHeldBy($creator),
+            fn (self $scope): bool => array_diff(array_column($scope->requiredCreatorPermissions(), 'value'), $permissions) === [],
         ));
     }
 

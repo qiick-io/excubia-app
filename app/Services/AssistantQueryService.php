@@ -12,6 +12,7 @@ use App\Http\Resources\HealthReportResource;
 use App\Models\HealthReport;
 use App\Models\Project;
 use App\Models\User;
+use Generator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Date;
@@ -28,14 +29,10 @@ class AssistantQueryService
     /** Most findings one search returns, so a tool result stays small. */
     public const SEARCH_LIMIT = 100;
 
-    /** Most exception groups one call returns (ProjectTelemetryService reads at most 100). */
-    public const EXCEPTION_GROUP_LIMIT = 100;
+    private const REPORT_SEARCH_PAGE_SIZE = 100;
 
-    /**
-     * The fields of an exception group a tool returns. Frames and previous exceptions (file
-     * paths), the fix prompt (built from the frames) and the assignee (user data) stay out.
-     */
-    private const EXCEPTION_GROUP_FIELDS = ['id', 'class', 'message', 'environment', 'context', 'count', 'range_count', 'first_seen_at', 'last_seen_at', 'first_release', 'last_release', 'regressed_release', 'status', 'resolved_at'];
+    /** The payload fields rendered by HealthReportResource. */
+    private const REPORT_SUMMARY_FIELDS = ['excubiaVersion', 'project', 'checks'];
 
     /** The fields of a scheduled task a tool returns, as the Schedule tab shows them. */
     private const SCHEDULED_TASK_FIELDS = ['task', 'expression', 'timezone', 'environments', 'is_heartbeat', 'status', 'is_low_confidence', 'last_due_at', 'next_due_at', 'last_run_at', 'last_outcome', 'status_changed_at', 'evaluated_at', 'runs'];
@@ -65,7 +62,11 @@ class AssistantQueryService
      */
     public function projects(bool $shouldIncludeReportSummary = true): array
     {
-        return array_values($this->visibleProjects()->with('latestReport')->orderBy('name')->get()
+        return array_values($this->visibleProjects()
+            ->when($shouldIncludeReportSummary, fn (Builder $projects) => $projects->with([
+                'latestReport' => fn ($reports) => $reports->select(HealthReport::SUMMARY_COLUMNS)->withReportFields(self::REPORT_SUMMARY_FIELDS),
+            ]))
+            ->orderBy('name')->get()
             ->map(fn (Project $project): array => [
                 ...$this->projectSummary($project),
                 ...($shouldIncludeReportSummary ? [
@@ -86,7 +87,7 @@ class AssistantQueryService
             return null;
         }
 
-        $report = $project->latestReport;
+        $report = $project->loadMissing('latestReport')->latestReport;
 
         return [
             'project' => $this->projectSummary($project),
@@ -115,7 +116,7 @@ class AssistantQueryService
 
         return [
             'project' => $this->projectSummary($project),
-            'upgradePlan' => $project->latestReport?->report['upgradePlan'] ?? [],
+            'upgradePlan' => $project->latestReport()->select('health_reports.id')->withReportFields(['upgradePlan'])->first()?->report['upgradePlan'] ?? [],
         ];
     }
 
@@ -132,7 +133,8 @@ class AssistantQueryService
 
         return [
             'project' => $this->projectSummary($project),
-            'reports' => $project->healthReports()->orderByDesc('received_at')->orderByDesc('id')->limit($limit)->get()
+            'reports' => $project->healthReports()->orderByDesc('received_at')->orderByDesc('id')->limit($limit)
+                ->select(HealthReport::SUMMARY_COLUMNS)->withReportFields(self::REPORT_SUMMARY_FIELDS)->get()
                 ->map(fn (HealthReport $report): array => $this->reportSummary($report))
                 ->all(),
         ];
@@ -196,7 +198,9 @@ class AssistantQueryService
         $projectSlug = $filters['project'] ?? null;
         $projects = $this->visibleProjects()
             ->when($projectSlug !== null, fn ($query) => $query->where('slug', $projectSlug))
-            ->with('latestReport')
+            ->when(! $isRange, fn (Builder $projects) => $projects->with([
+                'latestReport' => fn ($reports) => $reports->select(['health_reports.id', 'health_reports.project_id', 'received_at'])->withReportFields(['checks']),
+            ]))
             ->orderBy('name')
             ->get();
 
@@ -204,11 +208,7 @@ class AssistantQueryService
 
         foreach ($projects as $project) {
             $reports = $isRange
-                ? $project->healthReports()
-                    ->when($filters['from'] ?? null, fn ($query, $from) => $query->where('received_at', '>=', Date::parse($from)->startOfDay()))
-                    ->when($filters['to'] ?? null, fn ($query, $to) => $query->where('received_at', '<=', Date::parse($to)->endOfDay()))
-                    ->orderByDesc('received_at')
-                    ->get()
+                ? $this->reportsInRange($project, $filters['from'] ?? null, $filters['to'] ?? null)
                 : collect([$project->latestReport])->filter();
 
             foreach ($reports as $report) {
@@ -237,6 +237,33 @@ class AssistantQueryService
     }
 
     /**
+     * Read a bounded page in report order, since PDO MySQL buffers cursor results.
+     * The search can stop with the current page as soon as it finds a 101st match.
+     *
+     * @return Generator<int, HealthReport>
+     */
+    private function reportsInRange(Project $project, ?string $from, ?string $to): Generator
+    {
+        $reports = $project->healthReports()
+            ->when($from !== null, fn ($query) => $query->where('received_at', '>=', Date::parse($from)->startOfDay()))
+            ->when($to !== null, fn ($query) => $query->where('received_at', '<=', Date::parse($to)->endOfDay()))
+            ->select(['id', 'received_at'])
+            ->withReportFields(['checks'])
+            ->orderByDesc('received_at')->orderByDesc('id')
+            ->limit(self::REPORT_SEARCH_PAGE_SIZE);
+        $last = null;
+
+        do {
+            $page = (clone $reports)->when($last !== null, fn ($query) => $query->where(fn ($earlier) => $earlier
+                ->where('received_at', '<', $last?->received_at)
+                ->orWhere(fn ($tied) => $tied->where('received_at', $last?->received_at)->where('id', '<', $last?->id))))->get();
+
+            yield from $page;
+            $last = $page->last();
+        } while ($page->count() === self::REPORT_SEARCH_PAGE_SIZE);
+    }
+
+    /**
      * The exception groups of a project seen in the range (#234), open first, then the latest,
      * optionally of one status, with only EXCEPTION_GROUP_FIELDS.
      *
@@ -250,16 +277,10 @@ class AssistantQueryService
             return null;
         }
 
-        $groups = collect($this->telemetry->exceptions($project, TimeRangeData::fromPreset($range, Date::now()->toImmutable())))
-            ->when($status !== null, fn ($collection) => $collection->where('status', $status?->value))
-            ->map(fn (array $group): array => Arr::only($group, self::EXCEPTION_GROUP_FIELDS))
-            ->values()
-            ->all();
-
         return [
             'project' => $this->projectSummary($project),
             'range' => $range->value,
-            'exceptionGroups' => $groups,
+            'exceptionGroups' => $this->telemetry->exceptionSummaries($project, TimeRangeData::fromPreset($range, Date::now()->toImmutable()), $status),
         ];
     }
 
@@ -296,7 +317,7 @@ class AssistantQueryService
             return null;
         }
 
-        $schedule = $this->telemetry->schedule($project, TimeRangeData::fromPreset($range, Date::now()->toImmutable()));
+        $schedule = $this->telemetry->schedule($project, TimeRangeData::fromPreset($range, Date::now()->toImmutable()), shouldIncludeTimeline: false);
 
         return [
             'project' => $this->projectSummary($project),
@@ -315,7 +336,7 @@ class AssistantQueryService
 
     private function project(string $slug): ?Project
     {
-        return $this->visibleProjects()->with('latestReport')->where('slug', $slug)->first();
+        return $this->visibleProjects()->where('slug', $slug)->first();
     }
 
     /**

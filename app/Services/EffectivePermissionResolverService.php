@@ -88,6 +88,19 @@ class EffectivePermissionResolverService
         return $this->resolver->isWithinOwnerCeiling($user, $permission, shouldBypassCache: true);
     }
 
+    /**
+     * Read the ceiling once for an operation that needs several permissions in the same team.
+     * The caller uses the list locally and the next operation reads it fresh again.
+     *
+     * @return list<string>
+     */
+    public function ownerCeilingPermissions(User $owner): array
+    {
+        $this->resolver->forget($owner);
+
+        return $this->resolver->permissionsFor($owner);
+    }
+
     private function isApiActor(): bool
     {
         return $this->actors->current()->isApiActor();

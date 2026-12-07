@@ -20,8 +20,8 @@ return new class extends Migration
             $table->string('type');
             $table->morphs('notifiable');
             $table->json('data');
-            $table->timestamp('read_at')->nullable();
-            $table->timestamps();
+            $table->dateTime('read_at')->nullable();
+            $table->datetimes();
 
             // The daily prune deletes by age.
             $table->index('created_at');

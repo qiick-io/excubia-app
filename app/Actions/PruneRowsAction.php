@@ -5,20 +5,21 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Collection;
 
-/** Deletes old rows in bounded ID batches so retention releases locks between statements. */
+/** Deletes old rows in bounded batches so retention releases locks between statements. */
 class PruneRowsAction
 {
     public const BATCH_SIZE = 5000;
 
-    /** Reapply the retention predicate in case ingest refreshed a row after the ID read. */
+    /** Let the database use the retention index directly and evaluate the predicate at deletion. */
     public function execute(Builder $query): int
     {
         $deleted = 0;
-        $query->select('id')->chunkById(self::BATCH_SIZE, function (Collection $rows) use ($query, &$deleted): void {
-            $deleted += (clone $query)->whereIntegerInRaw('id', $rows->pluck('id')->all())->delete();
-        });
+
+        do {
+            $batch = (clone $query)->limit(self::BATCH_SIZE)->delete();
+            $deleted += $batch;
+        } while ($batch === self::BATCH_SIZE);
 
         return $deleted;
     }

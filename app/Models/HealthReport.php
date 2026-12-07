@@ -39,6 +39,39 @@ use Illuminate\Support\Carbon;
 #[Fillable(['batch_id', 'received_at', 'generated_at', 'release', 'deployed_at', 'worst_severity', 'critical_count', 'high_count', 'medium_count', 'low_count', 'info_count', 'worst_check_status', 'checks_count', 'failed_checks_count', 'report'])]
 class HealthReport extends Model
 {
+    public const array SUMMARY_COLUMNS = [
+        'health_reports.id', 'health_reports.project_id', 'received_at', 'generated_at', 'release', 'deployed_at', 'worst_severity',
+        'critical_count', 'high_count', 'medium_count', 'low_count', 'info_count',
+    ];
+
+    /**
+     * Add just the requested payload fields to an explicit column selection. Rebuilding the
+     * JSON object preserves types for both current and older report formats.
+     *
+     * @param  Builder<self>  $query
+     * @param  list<string>  $fields
+     */
+    #[Scope]
+    protected function withReportFields(Builder $query, array $fields): void
+    {
+        $driver = $query->getModel()->getConnection()->getDriverName();
+        [$object, $value] = match ($driver) {
+            'mysql', 'mariadb' => ['json_object', 'json_extract(report, ?)'],
+            'pgsql' => ['json_build_object', 'report::json -> cast(? as text)'],
+            default => ['json_object', 'json(report -> ?)'],
+        };
+        $pairs = [];
+        $bindings = [];
+
+        foreach ($fields as $field) {
+            $pairs[] = 'cast(? as '.($driver === 'pgsql' ? 'text' : 'char')."), {$value}";
+            $bindings[] = $field;
+            $bindings[] = $driver === 'pgsql' ? $field : '$.'.$field;
+        }
+
+        $query->selectRaw($object.'('.implode(', ', $pairs).') as report', $bindings);
+    }
+
     /** @return array{critical: int, high: int, medium: int, low: int, info: int} */
     public function severityCounts(): array
     {

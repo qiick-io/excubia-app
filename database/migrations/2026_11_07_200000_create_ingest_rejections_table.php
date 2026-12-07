@@ -23,7 +23,7 @@ return new class extends Migration
             // field of a 422, with list indexes replaced by `*`.
             $table->string('reason', 100);
             // The start of the hour (UTC).
-            $table->timestamp('bucket');
+            $table->dateTime('bucket');
             $table->unsignedBigInteger('count');
 
             $table->unique(['endpoint', 'status', 'reason', 'bucket'], 'ingest_rejections_identity');

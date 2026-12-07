@@ -10,7 +10,7 @@ use App\Models\ExceptionGroup;
 use App\Models\Finding;
 use App\Models\Project;
 use App\Models\User;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * The projects under "Projects" in the sidebar (#273, app-ui optional pattern
@@ -46,89 +46,57 @@ final class SidebarProjectsService
      */
     private function build(User $user): array
     {
-        $visibleProjectIds = Project::query()->visibleTo($user)->select('id');
-        $openExceptionsByProject = ExceptionGroup::query()->useWritePdo()
-            ->whereIn('project_id', $visibleProjectIds)
-            ->where('status', ExceptionStatusEnum::Open->value)
-            ->selectRaw('project_id, count(*) as aggregate')
-            ->groupBy('project_id')
-            ->pluck('aggregate', 'project_id');
-        /** @var Collection<int, Collection<int, Finding>> $activeFindingsByProject */
-        $activeFindingsByProject = Finding::query()->useWritePdo()
-            ->whereIn('project_id', $visibleProjectIds)
-            ->active()
-            ->selectRaw('project_id, severity, count(*) as aggregate')
-            ->groupBy('project_id', 'severity')
-            ->get()
-            ->groupBy('project_id');
-
-        // The scope's own `id` would be ambiguous next to the pivot table, so it filters by id.
-        $pinned = $user->pinnedProjects()
+        $visibleProjectIds = Project::query()->visibleTo($user)->select('projects.id');
+        $pinned = $this->withStatus($user->pinnedProjects()->getQuery())
             ->useWritePdo()
             ->whereIn('projects.id', $visibleProjectIds)
-            ->limit(self::PINNED_LIMIT)
-            ->get(['projects.id', 'projects.slug', 'projects.name', 'projects.logo_path']);
-        $pinnedIds = $pinned->modelKeys();
-        $troubledIds = $openExceptionsByProject->keys()->merge($activeFindingsByProject->keys())
-            ->map(fn (int|string $projectId): int => (int) $projectId)
-            ->unique()
-            ->reject(fn (int $projectId): bool => in_array($projectId, $pinnedIds, true));
-        $troubledProjects = Project::query()
-            ->visibleTo($user)
-            ->whereIn('id', $troubledIds->all())
-            ->orderBy('name')
-            ->get(['id', 'slug', 'name', 'logo_path']);
-        $critical = [];
-        $warning = [];
+            ->limit(self::PINNED_LIMIT)->get();
 
-        foreach ($troubledProjects as $project) {
-            $status = $this->statusOf($project->id, $openExceptionsByProject, $activeFindingsByProject);
-            $entry = ['slug' => $project->slug, 'name' => $project->name, 'logo_url' => $project->logoUrl(), 'status' => $status];
-
-            if ($status === 'critical') {
-                $critical[] = $entry;
-            } else {
-                $warning[] = $entry;
-            }
-        }
-
-        $pinnedEntries = [];
-
-        foreach ($pinned as $project) {
-            $pinnedEntries[] = [
-                'slug' => $project->slug,
-                'name' => $project->name,
-                'logo_url' => $project->logoUrl(),
-                'status' => $this->statusOf($project->id, $openExceptionsByProject, $activeFindingsByProject),
-            ];
-        }
+        $statuses = $this->withStatus(Project::query()->whereIn('projects.id', $visibleProjectIds)
+            ->whereNotIn('projects.id', $pinned->modelKeys()));
+        $troubled = Project::query()->fromSub($statuses, 'visible_projects')->useWritePdo()
+            ->where('attention_rank', '>', 0)
+            ->orderByDesc('attention_rank')->orderBy('name')
+            ->limit(self::ATTENTION_LIMIT)->get();
 
         return [
-            'pinned' => $pinnedEntries,
-            // Worst first, by name within a severity.
-            'needsAttention' => array_slice([...$critical, ...$warning], 0, self::ATTENTION_LIMIT),
+            'pinned' => array_map($this->entry(...), array_values($pinned->all())),
+            'needsAttention' => array_map($this->entry(...), array_values($troubled->all())),
         ];
     }
 
     /**
-     * Open exceptions or a high / critical finding make a project critical; any other active
-     * finding a warning.
+     * Existence checks stop after the first matching issue for each project.
      *
-     * @param  Collection<int|string, mixed>  $openExceptionsByProject
-     * @param  Collection<int, Collection<int, Finding>>  $activeFindingsByProject
-     * @return 'good'|'warning'|'critical'
+     * @param  Builder<Project>  $projects
+     * @return Builder<Project>
      */
-    private function statusOf(int $projectId, Collection $openExceptionsByProject, Collection $activeFindingsByProject): string
+    private function withStatus(Builder $projects): Builder
     {
-        $findings = $activeFindingsByProject->get($projectId, collect());
-        $hasCriticalFinding = $findings->contains(
-            fn (Finding $row): bool => in_array(SeverityEnum::tryFrom((string) $row->getRawOriginal('severity')), self::CRITICAL_SEVERITIES, true),
-        );
+        $exceptions = ExceptionGroup::query()->whereColumn('project_id', 'projects.id')
+            ->where('status', ExceptionStatusEnum::Open->value)->selectRaw('1');
+        $findings = Finding::query()->whereColumn('project_id', 'projects.id')->active()->selectRaw('1');
+        $critical = (clone $findings)->whereIn('severity', array_column(self::CRITICAL_SEVERITIES, 'value'));
 
-        return match (true) {
-            (int) ($openExceptionsByProject[$projectId] ?? 0) > 0, $hasCriticalFinding => 'critical',
-            $findings->isNotEmpty() => 'warning',
-            default => 'good',
-        };
+        return $projects->select(['projects.id', 'projects.slug', 'projects.name', 'projects.logo_path'])
+            ->selectRaw(
+                "case when exists ({$exceptions->toSql()}) or exists ({$critical->toSql()}) then 2 when exists ({$findings->toSql()}) then 1 else 0 end as attention_rank", // @phpstan-ignore argument.type (the three subqueries are generated by the query builder)
+                [...$exceptions->getBindings(), ...$critical->getBindings(), ...$findings->getBindings()],
+            );
+    }
+
+    /** @return array{slug: string, name: string, logo_url: string|null, status: 'good'|'warning'|'critical'} */
+    private function entry(Project $project): array
+    {
+        return [
+            'slug' => $project->slug,
+            'name' => $project->name,
+            'logo_url' => $project->logoUrl(),
+            'status' => match ((int) $project->getAttribute('attention_rank')) {
+                2 => 'critical',
+                1 => 'warning',
+                default => 'good',
+            },
+        ];
     }
 }

@@ -18,8 +18,9 @@ trait AddsOnUpsertTrait
      * @param  literal-string  $table
      * @param  literal-string  $column
      * @param  bool  $isNullable  a null side is read as zero only when the other side has a value
+     * @param  int|null  $ceiling  optional bound for non-negative counters
      */
-    private function addOnUpsert(Connection $connection, string $table, string $column, bool $isNullable = false): Expression
+    private function addOnUpsert(Connection $connection, string $table, string $column, bool $isNullable = false, ?int $ceiling = null): Expression
     {
         $stored = "{$table}.{$column}";
         $incoming = match ($connection->getDriverName()) {
@@ -27,8 +28,17 @@ trait AddsOnUpsertTrait
             default => "excluded.{$column}",
         };
 
-        return $connection->raw($isNullable
+        $sum = $isNullable
             ? "case when {$stored} is null and {$incoming} is null then null else coalesce({$stored}, 0) + coalesce({$incoming}, 0) end"
-            : "{$stored} + {$incoming}");
+            : "{$stored} + {$incoming}";
+
+        if ($ceiling !== null) {
+            /** @var literal-string $cappedSum identifiers are literals and the ceiling is an integer */
+            $cappedSum = "case when {$stored} > {$ceiling} - {$incoming} then {$ceiling} else {$sum} end";
+
+            return $connection->raw($cappedSum);
+        }
+
+        return $connection->raw($sum);
     }
 }

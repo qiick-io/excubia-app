@@ -19,10 +19,10 @@ return new class extends Migration
             $table->id();
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             $table->uuid('batch_id');
-            $table->timestamp('received_at');
-            $table->timestamp('generated_at');
+            $table->dateTime('received_at');
+            $table->dateTime('generated_at');
             $table->string('release', 100)->nullable();
-            $table->timestamp('deployed_at')->nullable();
+            $table->dateTime('deployed_at')->nullable();
             $table->string('worst_severity', 16)->nullable();
             $table->unsignedInteger('critical_count')->default(0);
             $table->unsignedInteger('high_count')->default(0);
@@ -34,7 +34,7 @@ return new class extends Migration
             $table->unsignedInteger('checks_count')->default(0);
             $table->unsignedInteger('failed_checks_count')->default(0);
             $table->json('report');
-            $table->timestamps();
+            $table->datetimes();
 
             $table->unique(['project_id', 'batch_id']);
             $table->index(['project_id', 'received_at']);

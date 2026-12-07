@@ -17,6 +17,12 @@ Commands in order, and what success looks like after each one (fleet convention 
 
 On Docker Compose the `app` entrypoint migrates, seeds permissions, runs the package checks and then `php artisan optimize` itself — that `optimize` is the pipeline cache step above, not part of `excubia:upgrade`.
 
+### Shared Laravel Cloud MySQL
+
+The 1 GB Flex cluster supports 102 backend connections shared by both applications. Budget for web replicas, queue workers, the scheduler, and deploy commands together. Check the cluster's connection, CPU, and memory graphs before increasing concurrency. The proxy can multiplex eligible reads, while writes and transactions consume backend connections. [Laravel Cloud MySQL sizing and metrics](https://laravel.com/cloud/docs/resources/databases/laravel-mysql#connection-limits)
+
+After an idle period, check `/health/ready`, submit a report, and verify that the queue heartbeat advances and the scheduler runs. The first request can take longer while the proxy wakes the database. Laravel reconnects an expired idle connection on the next query or at the start of a transaction. If a connection drops during ingestion, retry the same batch ID so the database's unique key handles an ambiguous commit. [Laravel Cloud MySQL scale to zero](https://laravel.com/cloud/docs/resources/databases/laravel-mysql#scale-to-zero)
+
 ## Rollback
 
 - **Code only** (the new release broke something, its migrations were expand-only, F21): put the previous release back, `composer install`, `php artisan optimize:clear`, `php artisan queue:restart`. The schema stays; the previous release works with it.

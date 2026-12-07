@@ -27,11 +27,12 @@ return new class extends Migration
             $table->string('subject')->nullable();
             $table->string('label')->nullable();
             // Null mutes forever.
-            $table->timestamp('until')->nullable();
+            $table->dateTime('until')->nullable();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
-            $table->timestamps();
+            $table->datetimes();
 
-            $table->index(['project_id', 'event']);
+            $table->index(['project_id', 'event', 'subject', 'until']);
+            $table->index('until');
             $table->index('user_id');
         });
 
@@ -47,7 +48,7 @@ return new class extends Migration
             $table->string('start_time', 5)->nullable();
             $table->unsignedInteger('duration_minutes')->nullable();
             $table->string('timezone', 64);
-            $table->timestamps();
+            $table->datetimes();
 
             $table->index('project_id');
         });
@@ -68,7 +69,7 @@ return new class extends Migration
             $table->json('fingerprints')->nullable();
             // Channel → queued | sent | failed.
             $table->json('deliveries');
-            $table->timestamps();
+            $table->datetimes();
 
             $table->index(['project_id', 'created_at']);
             $table->index(['project_id', 'event', 'subject', 'created_at']);
