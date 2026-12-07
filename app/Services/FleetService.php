@@ -12,12 +12,10 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
- * The Fleet pages: upgrade readiness (#19), advisory exposure (#20) and the end-of-life calendar
- * (#23) across the projects a user may see. Blockers and package risks are the open findings of
+ * Fleet upgrade readiness (#19) and advisory exposure (#20) across the projects a user may see.
+ * Blockers and package risks are the open findings of
  * the finding lifecycle (#18, #148), so a dismissed one leaves them and is listed apart with its
- * reason and last day; whether the blocker check ran, the Laravel version and the support dates
- * come from the latest stored report of every project. No new data source: package names,
- * versions, ids and dates as excubia-core sends them.
+ * reason and last day. The Laravel version and blocker check come from the latest stored report.
  *
  * @phpstan-type ProjectRef array{slug: string, name: string}
  * @phpstan-type Dismissal array{reason: string|null, until: string|null}
@@ -175,45 +173,6 @@ class FleetService
 
         usort($rows, fn (array $first, array $second): int => [SeverityEnum::from($first['severity'])->rank(), $first['package'], $first['project']['name']]
             <=> [SeverityEnum::from($second['severity'])->rank(), $second['package'], $second['project']['name']]);
-
-        return $rows;
-    }
-
-    /**
-     * One row per project with its PHP, Laravel and Node support windows (#23), sorted by the
-     * nearest end of security support (ended first); runtimes without any date are left out,
-     * and so are projects without one.
-     *
-     * @param  Collection<int, Project>  $projects  with `latestReport` loaded
-     * @return list<array{project: ProjectRef, nearestEndsOn: string|null, runtimes: list<array<string, mixed>>}>
-     */
-    public function endOfLifeCalendar(Collection $projects): array
-    {
-        $rows = [];
-
-        foreach ($projects as $project) {
-            if ($project->latestReport === null) {
-                continue;
-            }
-
-            $runtimes = [];
-
-            foreach ($this->health->runtimes($project->latestReport->report) as $name => $runtime) {
-                if ($runtime['securitySupportEndsOn'] !== null || $runtime['activeSupportEndsOn'] !== null) {
-                    $runtimes[] = ['name' => $name, ...$runtime];
-                }
-            }
-
-            if ($runtimes === []) {
-                continue;
-            }
-
-            $ends = array_filter(array_map(fn (array $runtime): ?string => $runtime['securitySupportEndsOn'] ?? $runtime['activeSupportEndsOn'], $runtimes));
-            $rows[] = ['project' => $this->reference($project), 'nearestEndsOn' => $ends === [] ? null : min($ends), 'runtimes' => $runtimes];
-        }
-
-        usort($rows, fn (array $first, array $second): int => [$first['nearestEndsOn'] ?? '9999-12-31', $first['project']['name']]
-            <=> [$second['nearestEndsOn'] ?? '9999-12-31', $second['project']['name']]);
 
         return $rows;
     }

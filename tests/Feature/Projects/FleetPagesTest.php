@@ -8,6 +8,7 @@ use App\Enums\ProjectVisibilityEnum;
 use App\Enums\RoleEnum;
 use App\Models\Finding;
 use App\Models\Project;
+use App\Models\ProjectGroup;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Date;
@@ -277,7 +278,7 @@ it('leaves dismissed findings out of the advisory exposure and lists them apart'
             ->where('dismissedAdvisories.0.package', 'swiftmailer/swiftmailer'));
 });
 
-it('shows the PHP, Laravel and Node support windows per project, soonest end first', function () {
+it('shows PHP, Laravel and Node support windows in deadline order across projects', function () {
     $shop = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
     fleetReport($shop, [], [
         'php' => fleetRuntime('8.4.3', '8.4', '2028-12-31', '2026-12-31'),
@@ -296,24 +297,146 @@ it('shows the PHP, Laravel and Node support windows per project, soonest end fir
         ->assertInertia(fn (Assert $page) => $page
             ->component('fleet/index')
             ->where('view', 'eol')
-            ->where('calendar', [
-                [
-                    'project' => ['slug' => 'legacy', 'name' => 'Legacy'],
-                    'nearestEndsOn' => '2025-12-31',
-                    'runtimes' => [
-                        ['name' => 'php', 'version' => '8.1.0', 'cycle' => '8.1', 'securitySupportEndsOn' => '2025-12-31', 'activeSupportEndsOn' => '2023-11-25'],
-                        ['name' => 'node', 'version' => '22', 'cycle' => '22', 'securitySupportEndsOn' => '2027-04-30', 'activeSupportEndsOn' => null],
-                    ],
-                ],
-                [
-                    'project' => ['slug' => 'shop', 'name' => 'Shop'],
-                    'nearestEndsOn' => '2028-03-17',
-                    'runtimes' => [
-                        ['name' => 'php', 'version' => '8.4.3', 'cycle' => '8.4', 'securitySupportEndsOn' => '2028-12-31', 'activeSupportEndsOn' => '2026-12-31'],
-                        ['name' => 'laravel', 'version' => '13.1.0', 'cycle' => '13', 'securitySupportEndsOn' => '2028-03-17', 'activeSupportEndsOn' => '2027-09-17'],
-                    ],
-                ],
-            ]));
+            ->where('calendar.filters.sort', 'deadline')
+            ->where('calendar.filters.direction', 'asc')
+            ->where('calendar.hasRows', true)
+            ->has('calendar.rows.data', 4)
+            ->where('calendar.rows.data.0', [
+                'project' => ['slug' => 'legacy', 'name' => 'Legacy', 'logoUrl' => null, 'groups' => []],
+                'name' => 'php',
+                ...fleetRuntime('8.1.0', '8.1', '2025-12-31', '2023-11-25'),
+                'deadline' => '2025-12-31',
+                'status' => 'ended',
+            ])
+            ->where('calendar.rows.data.1.name', 'node')
+            ->where('calendar.rows.data.1.status', 'ending')
+            ->where('calendar.rows.data.2.name', 'laravel')
+            ->where('calendar.rows.data.2.version', '13.1.0')
+            ->where('calendar.rows.data.2.status', 'supported')
+            ->where('calendar.rows.data.3.deadline', '2028-12-31'));
+
+    $this->get(route('fleet.view', ['view' => 'eol', 'direction' => 'desc']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('calendar.rows.data.0.deadline', '2028-12-31')
+            ->where('calendar.rows.data.3.deadline', '2025-12-31'));
+});
+
+it('combines search, project and group selections with status on individual runtimes', function () {
+    $store = Project::factory()->create(['name' => 'Store', 'slug' => 'store', 'logo_path' => 'projects/store-logo.png']);
+    $backOffice = Project::factory()->create(['name' => 'Back office', 'slug' => 'back-office']);
+    $site = Project::factory()->create(['name' => 'Site', 'slug' => 'site']);
+    $commerce = ProjectGroup::query()->create(['name' => 'Commerce']);
+    $platform = ProjectGroup::query()->create(['name' => 'Platform']);
+    $publishing = ProjectGroup::query()->create(['name' => 'Publishing']);
+    $store->projectGroups()->attach([$commerce->id, $platform->id]);
+    $backOffice->projectGroups()->attach($platform->id);
+    $site->projectGroups()->attach($publishing->id);
+
+    fleetReport($store, [], [
+        'php' => fleetRuntime('8.3.8', '8.3', '2026-12-15'),
+        'node' => fleetRuntime('22', '22', '2027-08-01'),
+    ]);
+    fleetReport($backOffice, [], ['php' => fleetRuntime('8.3.7', '8.3', '2027-01-02')]);
+    fleetReport($site, [], ['php' => fleetRuntime('8.3.6', '8.3', '2027-01-02')]);
+
+    $this->actingAs(fleetReader())->get(route('fleet.view', [
+        'view' => 'eol',
+        'search' => 'PHP 8.3',
+        'project' => 'store,back-office',
+        'group' => $commerce->public_id.','.$publishing->public_id,
+        'status' => 'ending',
+    ]))->assertInertia(fn (Assert $page) => $page
+        ->where('calendar.filters.project', ['store', 'back-office'])
+        ->where('calendar.filters.group', [$commerce->public_id, $publishing->public_id])
+        ->where('calendar.filters.status', 'ending')
+        ->has('calendar.projects', 3)
+        ->has('calendar.groups', 3)
+        ->has('calendar.rows.data', 1)
+        ->where('calendar.rows.data.0.name', 'php')
+        ->where('calendar.rows.data.0.project.slug', 'store')
+        ->where('calendar.rows.data.0.project.logoUrl', $store->logoUrl())
+        ->where('calendar.rows.data.0.project.groups', [
+            ['value' => $commerce->public_id, 'label' => 'Commerce'],
+            ['value' => $platform->public_id, 'label' => 'Platform'],
+        ])
+        ->reloadOnly('calendar', fn (Assert $reload) => $reload
+            ->missing('view')
+            ->missing('readiness')
+            ->missing('advisories')
+            ->has('calendar.rows.data', 1)));
+});
+
+it('uses inclusive UTC deadline bounds and keeps the status filter independent', function (array $filters, array $expected) {
+    $deadlines = [
+        'overdue' => ['2026-11-06', null],
+        'today' => ['2026-11-07', null],
+        'thirty' => ['2026-12-07', null],
+        'thirty-one' => ['2026-12-08', null],
+        'ninety' => ['2027-02-05', null],
+        'ninety-one' => [null, '2027-02-06'],
+        'year' => ['2027-11-07', null],
+        'later' => ['2027-11-08', null],
+    ];
+
+    foreach ($deadlines as $slug => [$security, $active]) {
+        fleetReport(Project::factory()->create(['slug' => $slug]), [], ['php' => fleetRuntime('8.3', '8.3', $security, $active)]);
+    }
+
+    $this->actingAs(fleetReader())->get(route('fleet.view', ['view' => 'eol', ...$filters]))
+        ->assertInertia(function (Assert $page) use ($expected): void {
+            $rows = $page->toArray()['props']['calendar']['rows']['data'];
+
+            expect(array_column(array_column($rows, 'project'), 'slug'))->toBe($expected);
+        });
+})->with([
+    'overdue excludes today' => [['deadline' => 'overdue'], ['overdue']],
+    'within 30 days' => [['deadline' => 'imminent'], ['today', 'thirty']],
+    'within 90 days' => [['deadline' => 'upcoming'], ['today', 'thirty', 'thirty-one', 'ninety']],
+    'within one calendar year' => [['deadline' => 'year'], ['today', 'thirty', 'thirty-one', 'ninety', 'ninety-one', 'year']],
+    'inclusive custom range' => [['deadline' => 'custom', 'from' => '2026-12-07', 'to' => '2026-12-08'], ['thirty', 'thirty-one']],
+    'unknown security status with an active deadline' => [['status' => 'unknown', 'deadline' => 'year'], ['ninety-one']],
+    'ended' => [['status' => 'ended'], ['overdue']],
+    'ending soon' => [['status' => 'ending'], ['today', 'thirty', 'thirty-one', 'ninety']],
+    'supported' => [['status' => 'supported'], ['year', 'later']],
+]);
+
+it('distinguishes no support dates from no results and ignores malformed URL filter values', function () {
+    $project = Project::factory()->create(['slug' => 'store']);
+    $this->actingAs(fleetReader())->get(route('fleet.view', ['view' => 'eol', 'search' => 'absent']))
+        ->assertInertia(fn (Assert $page) => $page->where('calendar.hasRows', false)->has('calendar.rows.data', 0));
+
+    fleetReport($project, [], ['php' => fleetRuntime('8.3', '8.3', '2026-12-31')]);
+
+    $this->get(route('fleet.view', ['view' => 'eol', 'search' => 'absent']))
+        ->assertInertia(fn (Assert $page) => $page->where('calendar.hasRows', true)->has('calendar.rows.data', 0));
+
+    $this->get(route('fleet.view', [
+        'view' => 'eol', 'deadline' => 'custom', 'from' => '2026-11-31', 'to' => '2026-12-01',
+        'status' => ['ended'], 'group' => ['malformed'], 'sort' => 'invalid',
+    ]))->assertInertia(fn (Assert $page) => $page
+        ->where('calendar.filters.deadline', 'all')
+        ->where('calendar.filters.status', null)
+        ->where('calendar.filters.group', [])
+        ->where('calendar.filters.sort', 'deadline')
+        ->has('calendar.rows.data', 1));
+});
+
+it('filters and sorts before paginating the calendar and keeps filters in its links', function () {
+    for ($position = 1; $position <= 12; $position++) {
+        fleetReport(Project::factory()->create(['name' => 'Store '.$position]), [], [
+            'php' => fleetRuntime('8.3', '8.3', '2026-12-31'),
+            'node' => fleetRuntime('22', '22', '2027-08-01'),
+        ]);
+    }
+
+    $this->actingAs(fleetReader())->get(route('fleet.view', [
+        'view' => 'eol', 'search' => 'php', 'per_page' => 10, 'sort' => 'name', 'page' => 2,
+    ]))->assertInertia(fn (Assert $page) => $page
+        ->where('calendar.rows.total', 12)
+        ->where('calendar.rows.current_page', 2)
+        ->has('calendar.rows.data', 2)
+        ->where('calendar.rows.data.0.project.name', 'Store 11')
+        ->where('calendar.rows.prev_page_url', fn (string $url): bool => str_contains($url, 'search=php')));
 });
 
 it('only shows the projects the user may see', function (string $view) {
@@ -328,7 +451,7 @@ it('only shows the projects the user may see', function (string $view) {
     $slugs = fn (Assert $page): array => match ($view) {
         'readiness' => array_column(array_column($page->toArray()['props']['readiness']['projects'], 'project'), 'slug'),
         'advisories' => array_column($page->toArray()['props']['advisories'][0]['projects'], 'slug'),
-        default => array_column(array_column($page->toArray()['props']['calendar'], 'project'), 'slug'),
+        default => array_values(array_unique(array_column(array_column($page->toArray()['props']['calendar']['rows']['data'], 'project'), 'slug'))),
     };
 
     $this->actingAs(fleetReader())->get(route('fleet.view', $view))
@@ -338,6 +461,38 @@ it('only shows the projects the user may see', function (string $view) {
     $this->actingAs(fleetAdmin())->get(route('fleet.view', $view))
         ->assertInertia(fn (Assert $page) => expect($slugs($page))->toBe(['secret', 'shop']));
 })->with(['readiness', 'advisories', 'eol']);
+
+it('scopes calendar options to visible projects and their groups on full and partial visits', function () {
+    $visible = Project::factory()->create(['name' => 'Visible', 'slug' => 'visible']);
+    $hidden = Project::factory()->create(['name' => 'Hidden', 'slug' => 'hidden', 'visibility' => ProjectVisibilityEnum::Admins]);
+    $shared = ProjectGroup::query()->create(['name' => 'Shared group']);
+    $private = ProjectGroup::query()->create(['name' => 'Private group']);
+    $visible->projectGroups()->attach($shared->id);
+    $hidden->projectGroups()->attach([$private->id, $shared->id]);
+    $runtime = ['php' => fleetRuntime('8.3', '8.3', '2026-12-31')];
+    fleetReport($visible, [], $runtime);
+    fleetReport($hidden, [], $runtime);
+
+    $url = route('fleet.view', ['view' => 'eol', 'project' => 'hidden', 'group' => $private->public_id]);
+    $this->actingAs(fleetReader())->get($url)
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('calendar.projects', [['value' => 'visible', 'label' => 'Visible']])
+            ->where('calendar.groups', [['value' => $shared->public_id, 'label' => 'Shared group']])
+            ->where('calendar.hasRows', true)
+            ->has('calendar.rows.data', 0)
+            ->reloadOnly('calendar', fn (Assert $reload) => $reload
+                ->where('calendar.projects', [['value' => 'visible', 'label' => 'Visible']])
+                ->where('calendar.groups', [['value' => $shared->public_id, 'label' => 'Shared group']])
+                ->has('calendar.rows.data', 0)));
+
+    $this->actingAs(fleetAdmin())->get($url)
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('calendar.projects', 2)
+            ->has('calendar.groups', 2)
+            ->where('calendar.groups.0.value', $private->public_id)
+            ->has('calendar.rows.data', 1)
+            ->where('calendar.rows.data.0.project.slug', 'hidden'));
+});
 
 it('requires can-show-projects', function () {
     $this->get(route('fleet.show'))->assertRedirect(route('login'));

@@ -2215,7 +2215,7 @@
             "label": "Flottenansichten",
             "readiness": "Upgrade-Bereitschaft",
             "advisories": "Advisory-Betroffenheit",
-            "eol": "EOL-Kalender"
+            "eol": "Supportende"
         },
         "empty": {
             "title": "Noch keine Projekte",
@@ -2279,6 +2279,17 @@
             "dismissedTitle": "Ausgeblendete Befunde"
         },
         "eol": {
+            "search": "Projekte und Laufzeiten suchen…",
+            "projectGroup": "Projektgruppe",
+            "deadline": "Stichtag",
+            "openProject": "{{name}} öffnen",
+            "presets": {
+                "all": "Alle Stichtage",
+                "overdue": "Überfällig",
+                "imminent": "Innerhalb von 30 Tagen",
+                "upcoming": "Innerhalb von 90 Tagen",
+                "year": "Innerhalb von 1 Jahr"
+            },
             "active": "Aktiver Support",
             "security": "Sicherheitssupport",
             "today": "Heute",
