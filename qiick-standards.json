@@ -89,6 +89,10 @@
         "unsaved-changes-guard"
     ],
     "settingsUi": {
+        "apiKeys": [
+            "resources/js/pages/settings/api-keys.tsx",
+            "resources/js/components/api-keys/api-key-create-drawer.tsx"
+        ],
         "divergences": {}
     },
     "patterns": [
