@@ -9,20 +9,19 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ## [Unreleased]
 
-### Fixed
-
-- Combobox call sites keep `name` / `required` / `aria-invalid` / `aria-describedby`, using the app-ui #414 Combobox contracts (#675).
-
 ### Added
 
 - **Activity JSON/CSV export and Groups trash** (#669): Activity exports under `CanShowActivityLogs` keep the newest rows under the 10 000-row cap, mask causers outside the organisation perimeter like the index (including soft-deleted users), expose the same public fields as the API resource (public ids, short type names), neutralize CSV formula injection, and write an `activity_exported` audit row. Soft-deleted groups list in a trash filter with restore and permanent delete (governance maps `group-restore` / `group-force-delete`). Activity and Groups empty states distinguish first-run from filtered-no-results. Screenshots under `docs/screenshots/forms-beyond-settings/` (light, dark, 390px). Instance → Mail stays pending the fleet SMTP pattern.
 
 ### Changed
 
-- Forms: replace native selects with Select / Combobox (F50): profile locale Select, time zones searchable Combobox with current zone first; API key scopes/roles and short fields use Select; menus use a trailing check mark (#675).
+- **Searchable time zones** (#675, qiick-io/app-ui#414). Forms use Combobox for time zones and Select for short lists. Single-choice menus show a trailing check mark.
+
+- **API key create uses a right drawer** (#671, qiick-io/app-ui#408): sticky header / scrolling body / sticky footer; secret still once in `ApiKeySecretDialog`. Shared `FormFooterActions` for create and settings Save. Dialog/drawer primitives match the sticky overlay layout (full height on phones); `@qiick` pin follows the app-ui #408 merge.
+
 - **Forms catalogue drift cleared for Excubia** (#667): Instance → General accepts Externa's `name` as a write alias of `app_name`; Access → Users drawer submits `role_ids` / `group_ids` (legacy `roles` names still accepted) and keeps `timezone`; Authentication & Security maps Signaculum-style discrete password flags onto the shared `password_policy` enum without storing them. Profile digest/alert fields and Integrations alert thresholds stay as documented product slots (app-ui#401 / #402). Screenshots under `docs/screenshots/forms-drift/` (light, dark, 390px).
 
-- **Product blueprint from app-ui develop** (#665): Dashboard leads the sidebar; `NavUser` shows the version · build line and **Report a Bug**; closed setup uses `@qiick/setup-closed`; Roles uses `@qiick/roles-page`; long role forms use `@qiick/unsaved-changes-guard`; Inertia route progress and error pages use the shared items; `requiredItems` lists the blueprint registry set. Screenshots under `docs/screenshots/blueprint/` (light, dark, 390px). Invitation acceptance is not adopted (users are created from the admin drawer). Organisation switching is not adopted (one membership organisation). The `@qiick` pin moves to app-ui `2ef7bc1` (select / Combobox merge #414).
+- **Product blueprint from app-ui develop** (#665): Dashboard leads the sidebar; `NavUser` shows the version · build line and **Report a Bug**; closed setup uses `@qiick/setup-closed`; Roles uses `@qiick/roles-page`; long role forms use `@qiick/unsaved-changes-guard`; Inertia route progress and error pages use the shared items; `requiredItems` lists the blueprint registry set. Screenshots under `docs/screenshots/blueprint/` (light, dark, 390px). Invitation acceptance is not adopted (users are created from the admin drawer). Organisation switching is not adopted (one membership organisation). The `@qiick` pin stays on app-ui `db58af6`.
 
 - **One fleet settings map** (#660): Account adds Connected apps (empty until MCP OAuth, #589) and keeps API keys; Jobs and System move under a System group out of Access; Sessions lives at `/settings/sessions`; Instance adds Mail (env empty state); AI splits into Models and Tools. Once any user exists, GET `/setup` always renders `auth/setup-closed` (first-project creation is outside `/setup`). Revoking an API key switches the list to All so the revoked row stays visible. Passkey empty copy and required-expiry wording align with the fleet. Standards pin follows app-ui with Mail (`db58af6`).
 

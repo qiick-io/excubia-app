@@ -29,6 +29,62 @@ it('applies the personal theme from Account profile', function () {
     $page->assertScript("() => !document.documentElement.classList.contains('dark')");
 });
 
+it('keeps the profile pickers named and focuses the required timezone control', function (string $mode): void {
+    $user = assignTestRole(User::factory()->create(['locale' => 'en', 'timezone' => 'Asia/Tokyo']), RoleEnum::Reader->value);
+    $this->actingAs($user);
+
+    $page = visitA11y(route('profile.edit', absolute: false), $mode);
+    $browserPage = $page->page();
+    $timezone = $browserPage->getByRole('combobox', ['name' => 'Timezone', 'exact' => true]);
+    expect($timezone->getAttribute('aria-required'))->toBe('true');
+
+    $page->assertScript(<<<'JS'
+        () => {
+            const trigger = document.querySelector('#timezone');
+            const form = trigger.closest('form');
+            const input = form.querySelector('input[name="timezone"]');
+            const restoreNoValidate = form.noValidate;
+            const savedValue = input.value;
+            let didSubmit = false;
+            const invalidFields = [];
+            const trackInvalid = (event) => invalidFields.push(event.target.name);
+            const cancelSubmit = (event) => {
+                didSubmit = true;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            };
+
+            form.addEventListener('submit', cancelSubmit, true);
+            form.addEventListener('invalid', trackInvalid, true);
+            try {
+                form.noValidate = false;
+                input.value = '';
+                form.requestSubmit();
+                return [didSubmit, invalidFields, document.activeElement.id];
+            } finally {
+                input.value = savedValue;
+                form.noValidate = restoreNoValidate;
+                form.removeEventListener('submit', cancelSubmit, true);
+                form.removeEventListener('invalid', trackInvalid, true);
+            }
+        }
+        JS, [false, ['timezone'], 'timezone']);
+
+    $timezone->click();
+    expect($browserPage->getByRole('option')->first()->textContent())->toBe('Asia/Tokyo');
+    $browserPage->getByRole('combobox', ['name' => 'Search', 'exact' => true])->fill('Rome');
+    $browserPage->getByRole('option', ['name' => 'Europe/Rome', 'exact' => true])->click();
+    $browserPage->locator('#locale')->click();
+    $browserPage->getByRole('option', ['name' => 'Italiano', 'exact' => true])->click();
+
+    $page->assertScript(<<<'JS'
+        () => {
+            const fields = new FormData(document.querySelector('#timezone').closest('form'));
+            return [fields.get('locale'), fields.get('timezone')];
+        }
+        JS, ['it', 'Europe/Rome'])->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
+
 it('keeps the focused Groups controls visible above the desktop Save bar', function (string $mode) {
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 

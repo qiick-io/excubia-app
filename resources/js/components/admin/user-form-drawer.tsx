@@ -348,6 +348,7 @@ export function UserFormDrawer({
                             </FieldLabel>
                             <Combobox
                                 id="user_timezone"
+                                name="timezone"
                                 options={timezoneOptions}
                                 value={form.data.timezone}
                                 onValueChange={(value) =>

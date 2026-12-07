@@ -246,11 +246,14 @@ export function ProjectFormDrawer({
                         />
 
                         {canChangeVisibility ? (
-                            <Field>
+                            <Field
+                                data-invalid={Boolean(form.errors.visibility)}
+                            >
                                 <FieldLabel htmlFor="project_visibility">
                                     {t('projects.visibility.label')}
                                 </FieldLabel>
                                 <Select
+                                    name="visibility"
                                     value={form.data.visibility}
                                     disabled={readOnly}
                                     onValueChange={(value) =>
@@ -260,7 +263,17 @@ export function ProjectFormDrawer({
                                         )
                                     }
                                 >
-                                    <SelectTrigger id="project_visibility">
+                                    <SelectTrigger
+                                        id="project_visibility"
+                                        aria-invalid={Boolean(
+                                            form.errors.visibility,
+                                        )}
+                                        aria-describedby={
+                                            form.errors.visibility
+                                                ? 'project-visibility-hint project-visibility-error'
+                                                : 'project-visibility-hint'
+                                        }
+                                    >
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -272,9 +285,12 @@ export function ProjectFormDrawer({
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
-                                <FieldDescription>
+                                <FieldDescription id="project-visibility-hint">
                                     {t('projects.visibility.hint')}
                                 </FieldDescription>
+                                <FieldError id="project-visibility-error">
+                                    {form.errors.visibility}
+                                </FieldError>
                             </Field>
                         ) : null}
                     </FieldGroup>

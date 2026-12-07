@@ -3,6 +3,7 @@ import { BellOff, MoreHorizontal, Plus, Trash2, Wrench } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Combobox } from '@/components/admin/combobox';
+import { TimePicker } from '@/components/admin/time-picker';
 import { InfoHint } from '@/components/info-hint';
 import { EmptyStatus } from '@/components/empty-status';
 import { PageLayout, TablePanel } from '@/components/layout/page-layout';
@@ -506,10 +507,13 @@ function MaintenanceWindowDrawer({
         start_time: '02:00',
         duration_minutes: '60',
     });
-    const timezones = Intl.supportedValuesOf('timeZone');
     const timezoneOptions = useMemo(
-        () => timezoneComboboxOptions(timezones, form.data.timezone),
-        [timezones, form.data.timezone],
+        () =>
+            timezoneComboboxOptions(
+                Intl.supportedValuesOf('timeZone'),
+                form.data.timezone,
+            ),
+        [form.data.timezone],
     );
 
     const submit = (): void => {
@@ -680,9 +684,8 @@ function MaintenanceWindowDrawer({
                                         {form.errors.weekdays}
                                     </FieldError>
                                 </Field>
-                                <DatePicker
-                                    isTimeOnly
-                                    id="window_start_time"
+                                <TimePicker
+                                    name="start_time"
                                     label={t('alerts.startTime')}
                                     required
                                     value={form.data.start_time}
@@ -731,6 +734,7 @@ function MaintenanceWindowDrawer({
                             </FieldLabel>
                             <Combobox
                                 id="window_timezone"
+                                name="timezone"
                                 options={timezoneOptions}
                                 value={form.data.timezone}
                                 onValueChange={(value) =>

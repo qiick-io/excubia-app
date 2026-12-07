@@ -9,7 +9,7 @@ use Database\Seeders\PermissionSeeder;
 
 require_once __DIR__.'/BrowserSeedHelpers.php';
 
-const MCP_PERMISSION_SELECT = '[data-test="api-key-create-dialog"] select';
+const MCP_PERMISSION_SELECT = '[data-test="api-key-create-dialog"] [data-slot="select-trigger"]';
 const API_KEY_EXPIRY_INPUT = '#api-key-create-form input[required]:not(#api-key-create-form-name)';
 
 /**
@@ -75,9 +75,9 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
         ->click('[data-test="api-key-create-open"]')
         ->fill('#api-key-create-form-name', 'Claude Code')
         ->assertSee('Write includes Read')
-        ->assertValue(MCP_PERMISSION_SELECT, 'read')
+        ->assertSeeIn(MCP_PERMISSION_SELECT, 'Read')
         ->keys(MCP_PERMISSION_SELECT, 'w')
-        ->assertValue(MCP_PERMISSION_SELECT, 'write')
+        ->assertSeeIn(MCP_PERMISSION_SELECT, 'Write')
         ->fill(API_KEY_EXPIRY_INPUT, $expiryText)
         ->fill('#api-key-create-form-ip_allowlist', '203.0.113.4, 10.0.0.0/8')
         ->fill('#api-key-create-form-rate_limit_per_minute', '120')
@@ -226,7 +226,7 @@ it('does not reopen the secret dialog when navigating Back after acknowledge', f
     $page = visit(route('api-keys.index', absolute: false))
         ->click('[data-test="api-key-create-open"]')
         ->fill('#api-key-create-form-name', 'Back Nav')
-        ->assertValue(MCP_PERMISSION_SELECT, 'read')
+        ->assertSeeIn(MCP_PERMISSION_SELECT, 'Read')
         ->click('[data-test="api-key-create-submit"]')
         ->waitForText('Copy the key for “Back Nav”');
 

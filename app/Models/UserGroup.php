@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\Groups\UserGroup as AccessUserGroup;
 use Qiick\Audit\Concerns\LogsActivityTrait;
@@ -55,9 +56,14 @@ class UserGroup extends AccessUserGroup
     /**
      * Soft-deleted groups for trash restore / force-delete: same organisation and
      * instance perimeter as the live binder, public_id only (404 outside the boundary).
+     * PostgreSQL rejects malformed values when comparing them to the UUID column.
      */
     public static function resolveTrashedForActor(string $publicId, ?User $actor): ?self
     {
+        if (! Str::isUuid($publicId)) {
+            return null;
+        }
+
         $team = getPermissionsTeamId();
         $query = self::query()->onlyTrashed()->where(function ($groups) use ($team, $actor): void {
             $groups->forOrganisation(is_string($team) ? $team : null);

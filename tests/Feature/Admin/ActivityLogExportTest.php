@@ -190,6 +190,32 @@ it('neutralises tab and carriage-return CSV formula prefixes', function () {
         ->and($csv)->toContain("'\rCRFORMULA");
 });
 
+it('neutralises a CSV cell that starts with a line feed then a formula', function () {
+    $admin = activityExportAdmin();
+    activity()->causedBy($admin)->event('login')->log("\n=1+1");
+
+    $csv = $this->actingAs($admin)
+        ->get(route('activity-logs.export', ['format' => 'csv']))
+        ->assertOk()
+        ->streamedContent();
+
+    expect($csv)->not->toContain("\"\n=1+1\"")
+        ->and($csv)->toContain("'\n=1+1");
+});
+
+it('excludes the export audit row from an unfiltered export', function () {
+    $admin = activityExportAdmin();
+    activity()->causedBy($admin)->event('login')->log('keep-me');
+
+    $this->actingAs($admin);
+    $rows = activityExportRows($this);
+
+    expect(collect($rows)->pluck('event')->all())
+        ->not->toContain(ActivityEventEnum::ActivityExported->value)
+        ->and(collect($rows)->pluck('description')->all())
+        ->toContain('keep-me');
+});
+
 it('labels a subject that has no name with its public id on the index', function () {
     $admin = activityExportAdmin();
     $group = new UserGroup(['name' => 'blank-label-subject']);

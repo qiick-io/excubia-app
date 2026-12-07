@@ -26,8 +26,8 @@ type ProfileLocaleFieldsProps = {
 
 /**
  * Locale Select and searchable timezone Combobox on the profile form
- * (qiick shape: same fields as externa/instituta). Combobox owns the timezone
- * hidden input so Form submit and validation semantics match a native control.
+ * (qiick shape: same fields as externa/instituta). The named controls provide
+ * the locale and timezone values to Inertia's Form.
  */
 export default function ProfileLocaleFields({
     defaultLocale,
@@ -37,19 +37,10 @@ export default function ProfileLocaleFields({
     errors,
 }: ProfileLocaleFieldsProps) {
     const { t } = useTranslation();
-    const [locale, setLocale] = useState(defaultLocale);
     const [timezone, setTimezone] = useState(defaultTimezone);
     const timezoneOptions = useMemo(
         () => timezoneComboboxOptions(timezones, timezone),
         [timezones, timezone],
-    );
-    const localeOptions = useMemo(
-        () =>
-            Object.entries(availableLocales).map(([code, label]) => ({
-                value: code,
-                label,
-            })),
-        [availableLocales],
     );
 
     return (
@@ -59,8 +50,7 @@ export default function ProfileLocaleFields({
                     {t('settings.profile.locale')}
                 </FieldLabel>
 
-                <input type="hidden" name="locale" value={locale} />
-                <Select value={locale} onValueChange={setLocale} required>
+                <Select name="locale" defaultValue={defaultLocale} required>
                     <SelectTrigger
                         id="locale"
                         className="w-full"
@@ -72,11 +62,13 @@ export default function ProfileLocaleFields({
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                        {localeOptions.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                                {option.label}
-                            </SelectItem>
-                        ))}
+                        {Object.entries(availableLocales).map(
+                            ([code, label]) => (
+                                <SelectItem key={code} value={code}>
+                                    {label}
+                                </SelectItem>
+                            ),
+                        )}
                     </SelectContent>
                 </Select>
 

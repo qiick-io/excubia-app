@@ -22,7 +22,6 @@ import type {
     FindingLifecycle,
     IssueRow,
 } from '@/types';
-import { DrawerCloseButton } from '@/components/drawer-close-button';
 import { useNumberFormat, type FormatNumber } from '@/hooks/use-number-format';
 
 /** The checks table of the excubia-core README: what each check id looks at and when it warns. */
@@ -294,7 +293,6 @@ export function FindingDrawer({
                 </DrawerFooter>
             ) : null}
             {/* Last in the DOM so a key press that opened the drawer cannot land on it. */}
-            <DrawerCloseButton />
         </DrawerContent>
     );
 }

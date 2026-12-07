@@ -34,5 +34,9 @@
         "resources/js/lib/scalar-to-string.ts"
     ],
     "ignoreDependencies": ["concurrently"],
-    "ignoreBinaries": ["oxlint"]
+    "ignoreBinaries": ["oxlint"],
+    "ignoreIssues": {
+        "resources/js/components/external-link.tsx": ["exports"],
+        "resources/js/components/form-footer-actions.tsx": ["types"]
+    }
 }

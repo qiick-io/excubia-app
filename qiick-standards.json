@@ -73,7 +73,6 @@
         "api-key-scope-picker",
         "api-key-scopes",
         "api-key-secret-dialog",
-        "combobox",
         "command-palette",
         "data-table",
         "date-picker",
@@ -85,7 +84,6 @@
         "record-id",
         "roles-page",
         "route-progress",
-        "select",
         "settings-navigation",
         "setup-closed",
         "unsaved-changes-guard"
