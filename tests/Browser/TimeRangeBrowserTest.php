@@ -29,9 +29,9 @@ it('picks a custom range with times and clears it', function () {
         // that owns today: with two months shown, on the 1st it is also an outside day of the first.
         ->click('.rdp-today:not(.rdp-outside) button')
         ->click('.rdp-today:not(.rdp-outside) button')
-        ->fill('#date-range-picker-start-time', '25:00')
+        ->fill('Start time', '25:00')
         ->assertDisabled('button:has-text("Apply")')
-        ->fill('#date-range-picker-start-time', '00:00')
+        ->fill('Start time', '00:00')
         ->click('Apply')
         ->assertQueryStringHas('from')
         ->assertQueryStringHas('to')

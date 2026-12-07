@@ -21,9 +21,12 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-    NativeSelect,
-    NativeSelectOption,
-} from '@/components/ui/native-select';
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { ProjectAvatar } from '@/components/projects/project-avatar';
 import { useReturnFocus } from '@/hooks/use-return-focus';
 import { STRING_LIMITS } from '@/lib/string-limits';
@@ -243,32 +246,51 @@ export function ProjectFormDrawer({
                         />
 
                         {canChangeVisibility ? (
-                            <Field>
+                            <Field
+                                data-invalid={Boolean(form.errors.visibility)}
+                            >
                                 <FieldLabel htmlFor="project_visibility">
                                     {t('projects.visibility.label')}
                                 </FieldLabel>
-                                <NativeSelect
-                                    id="project_visibility"
+                                <Select
+                                    name="visibility"
                                     value={form.data.visibility}
-                                    onChange={(event) =>
+                                    disabled={readOnly}
+                                    onValueChange={(value) =>
                                         form.setData(
                                             'visibility',
-                                            event.target
-                                                .value as ProjectVisibility,
+                                            value as ProjectVisibility,
                                         )
                                     }
-                                    disabled={readOnly}
                                 >
-                                    <NativeSelectOption value="everyone">
-                                        {t('projects.visibility.everyone')}
-                                    </NativeSelectOption>
-                                    <NativeSelectOption value="admins">
-                                        {t('projects.visibility.admins')}
-                                    </NativeSelectOption>
-                                </NativeSelect>
-                                <FieldDescription>
+                                    <SelectTrigger
+                                        id="project_visibility"
+                                        aria-invalid={Boolean(
+                                            form.errors.visibility,
+                                        )}
+                                        aria-describedby={
+                                            form.errors.visibility
+                                                ? 'project-visibility-hint project-visibility-error'
+                                                : 'project-visibility-hint'
+                                        }
+                                    >
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="everyone">
+                                            {t('projects.visibility.everyone')}
+                                        </SelectItem>
+                                        <SelectItem value="admins">
+                                            {t('projects.visibility.admins')}
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <FieldDescription id="project-visibility-hint">
                                     {t('projects.visibility.hint')}
                                 </FieldDescription>
+                                <FieldError id="project-visibility-error">
+                                    {form.errors.visibility}
+                                </FieldError>
                             </Field>
                         ) : null}
                     </FieldGroup>

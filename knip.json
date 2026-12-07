@@ -36,6 +36,7 @@
     "ignoreDependencies": ["concurrently"],
     "ignoreBinaries": ["oxlint"],
     "ignoreIssues": {
+        "resources/js/components/external-link.tsx": ["exports"],
         "resources/js/components/form-footer-actions.tsx": ["types"]
     }
 }

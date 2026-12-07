@@ -48,10 +48,10 @@ it('creates a weekly maintenance window with a validated time of day', function 
         ->fill('#window_name', 'Weekly maintenance')
         ->click('Weekly')
         ->click('label[for=window_weekday_1]')
-        ->fill('#window_start_time', '25:00')
+        ->fill('[name="start_time"]', '25:00')
         ->click('[role="dialog"] button[type="submit"]')
         ->assertSee('Enter a time in this format: 14:30.')
-        ->fill('#window_start_time', '09:30')
+        ->fill('[name="start_time"]', '09:30')
         ->click('[role="dialog"] button[type="submit"]')
         ->waitForText('Maintenance window added.')
         ->assertNoJavaScriptErrors();
