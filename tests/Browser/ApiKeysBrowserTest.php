@@ -53,7 +53,7 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
     $this->actingAs($user);
     $expiryDay = now()->addDays(30);
     $expiryText = $expiryDay->format('m/d/Y').' 14:30';
-    $expiryWallTime = $expiryDay->toDateString().'T14:30';
+    $expiryInstant = $expiryDay->utc()->setTime(14, 30)->toIso8601ZuluString();
 
     $page = visitA11y(route('api-keys.index', absolute: false), $scheme)
         ->resize(1280, 720)
@@ -98,7 +98,7 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
     expect($secret)->toStartWith($apiKey->key_prefix)
         ->and($secret)->toMatch(EXCUBIA_TOKEN_PATTERN)
         ->and($apiKey->scopes)->toBe(['projects:read', 'reports:write'])
-        ->and($apiKey->expires_at?->toIso8601ZuluString())->toBe($page->script("() => new Date('{$expiryWallTime}').toISOString().replace('.000Z', 'Z')"))
+        ->and($apiKey->expires_at?->toIso8601ZuluString())->toBe($expiryInstant)
         ->and($apiKey->ip_allowlist)->toBe(['203.0.113.4', '10.0.0.0/8'])
         ->and($apiKey->rate_limit_per_minute)->toBe(120);
 
@@ -107,11 +107,21 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
         ->wait(1)
         ->assertMissing('[data-test="api-key-secret-dialog"]')
         ->assertSeeIn('tbody tr:first-child', 'Claude Code')
-        ->assertSeeIn('tbody tr:first-child', 'This key')
+        ->assertSeeIn('tbody tr:first-child', 'projects: read')
+        ->assertSeeIn('tbody tr:first-child', 'reports: write')
         ->assertSeeIn('tbody tr:first-child', 'Active')
         // #422: after the one-time secret dialog, focus goes back to a Create button.
         ->assertScript("() => document.activeElement?.textContent?.includes('Create API key')", true)
         ->assertScript(historyStateHidesSecret($secret), true);
+
+    $panel = '[data-test="api-key-detail-drawer"]';
+    $row = $page->page()->locator('tbody tr')->first();
+    $row->getByText('Claude Code', true)->click();
+    $detail = $page->page()->locator($panel);
+    $detail->getByText('This key')->first()->waitFor();
+    $detail->getByText('reports: write', true)->waitFor();
+    $page->page()->locator(':focus')->press('Escape');
+    $detail->waitFor(['state' => 'detached']);
 
     $page->resize(390, 844)
         ->assertScript(<<<'JS'

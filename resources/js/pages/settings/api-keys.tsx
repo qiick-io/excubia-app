@@ -1,6 +1,6 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { DataTable } from '@/components/admin/data-table';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { ApiKeyCreateDrawer } from '@/components/api-keys/api-key-create-drawer';
+import { apiKeyExpiryBounds } from '@/components/api-keys/api-key-form';
 import type { ApiKeyFormValues } from '@/components/api-keys/api-key-form';
 import {
     ApiKeyRevokeDialog,
@@ -16,11 +17,13 @@ import {
 } from '@/components/api-keys/api-key-list-row';
 import type { ApiKeyListRow } from '@/components/api-keys/api-key-list-row';
 import type { ApiKeyScopeResource } from '@/components/api-keys/api-key-scope-picker';
+import { ApiKeyDetailDrawer } from '@/components/api-keys/api-key-detail-drawer';
 import { ApiKeySecretDialog } from '@/components/api-keys/api-key-secret-dialog';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import { isDatePickerTimeZone } from '@/lib/date-picker';
 import { apiKeyStatus } from '@/lib/api-key-scopes';
 import { normalizePaginated } from '@/lib/pagination';
 import { filterValuesToParams } from '@/lib/filter-bar';
@@ -49,53 +52,8 @@ const EMPTY_FORM: ApiKeyFormValues = {
     rate_limit_per_minute: '',
 };
 
-/** Convert an expiry instant to a minute-precision value in the device's timezone. */
-function expiryWallTime(timestamp: number): string {
-    const expiresAt = new Date(timestamp);
-    const offsetMilliseconds = expiresAt.getTimezoneOffset() * 60_000;
-
-    return new Date(timestamp - offsetMilliseconds).toISOString().slice(0, 16);
-}
-
-/** Base the form's default and bounds on the instant the dialog opens. */
-function expiryWindow(expiryDays: ApiKeyExpiryDays) {
-    const now = Date.now();
-    const dayMilliseconds = 24 * 60 * 60 * 1_000;
-    const defaultDays = Math.min(expiryDays.default, expiryDays.maximum);
-
-    return {
-        defaultExpiry: expiryWallTime(now + defaultDays * dayMilliseconds),
-        min: expiryWallTime(now + 60_000),
-        max: expiryWallTime(now + expiryDays.maximum * dayMilliseconds),
-    };
-}
-
-/**
- * The expiry picker returns wall time in the browser's timezone.
- * Displayed times (rotation grace) use the profile timezone (`auth.user.timezone`).
- * Send ISO 8601 with the browser's offset so a 09:30 pick stays 09:30 in that zone.
- */
-function datetimeLocalToIsoWithOffset(value: string): string {
-    const localDate = new Date(value);
-    const offsetMinutes = -localDate.getTimezoneOffset();
-    const sign = offsetMinutes >= 0 ? '+' : '-';
-    const absoluteMinutes = Math.abs(offsetMinutes);
-    const offsetHours = String(Math.floor(absoluteMinutes / 60)).padStart(
-        2,
-        '0',
-    );
-    const offsetMins = String(absoluteMinutes % 60).padStart(2, '0');
-    const pad = (part: number): string => String(part).padStart(2, '0');
-
-    return (
-        `${localDate.getFullYear()}-${pad(localDate.getMonth() + 1)}-${pad(localDate.getDate())}` +
-        `T${pad(localDate.getHours())}:${pad(localDate.getMinutes())}:${pad(localDate.getSeconds())}` +
-        `${sign}${offsetHours}:${offsetMins}`
-    );
-}
-
 /** The request payload: empty restrictions become null, the allowlist a list of addresses. */
-function toApiKeyPayload(values: ApiKeyFormValues) {
+function toApiKeyPayload(values: ApiKeyFormValues, expiryInstant: Date) {
     const ipAddresses = values.ip_allowlist
         .split(/[\s,]+/)
         .filter((ipAddress) => ipAddress !== '');
@@ -103,10 +61,7 @@ function toApiKeyPayload(values: ApiKeyFormValues) {
     return {
         name: values.name,
         scopes: values.scopes,
-        expires_at:
-            values.expires_at === ''
-                ? null
-                : datetimeLocalToIsoWithOffset(values.expires_at),
+        expires_at: expiryInstant.toISOString(),
         ip_allowlist: ipAddresses.length === 0 ? null : ipAddresses,
         rate_limit_per_minute:
             values.rate_limit_per_minute === ''
@@ -196,6 +151,7 @@ function ApiKeysList({
     isFirstUse,
     isListEmpty,
     openCreate,
+    onOpenKey,
 }: {
     columns: ColumnDef<ApiKeyRow>[];
     rows: ApiKeyRow[];
@@ -208,6 +164,7 @@ function ApiKeysList({
     isFirstUse: boolean;
     isListEmpty: boolean;
     openCreate?: (event: MouseEvent<HTMLButtonElement>) => void;
+    onOpenKey: (key: ApiKeyRow) => void;
 }) {
     const { t } = useTranslation();
 
@@ -239,7 +196,7 @@ function ApiKeysList({
                         openCreate && (
                             <Button type="button" onClick={openCreate}>
                                 <KeyRound className="size-4" />
-                                {t('settings.apiKeys.create')}
+                                {t('apiKeys.form.create')}
                             </Button>
                         )
                     }
@@ -261,6 +218,7 @@ function ApiKeysList({
                     columns={columns}
                     data={rows}
                     getRowId={(key) => String(key.id)}
+                    onRowClick={onOpenKey}
                     pagination={apiKeys}
                     columnPinning={{ left: ['name'], right: ['actions'] }}
                 />
@@ -295,15 +253,15 @@ export default function ApiKeysSettingsPage({
     const { t, i18n } = useTranslation();
     const { auth } = usePage().props;
     const { flash } = usePage();
-    const userTimezone = auth.user?.timezone ?? 'UTC';
+    const profileTimeZone = auth.user?.timezone ?? 'UTC';
+    const userTimezone = isDatePickerTimeZone(profileTimeZone)
+        ? profileTimeZone
+        : 'UTC';
     const apiKeys = normalizePaginated(apiKeysProp);
     const rows = apiKeys.data;
+    const [selectedKey, setSelectedKey] = useState<ApiKeyRow | null>(null);
     const [isCreateOpen, setCreateOpen] = useState(false);
-    const [expiryBounds, setExpiryBounds] = useState<{
-        min?: string;
-        max?: string;
-    }>({});
-    const [issuedApiKey, setIssuedApiKey] = useState<IssuedApiKey | null>(null);
+    const issuedApiKey: IssuedApiKey | undefined = flash.issuedApiKey;
     const [pendingRevokeKey, setPendingRevokeKey] = useState<ApiKeyRow | null>(
         null,
     );
@@ -330,12 +288,6 @@ export default function ApiKeysSettingsPage({
     // state. When keys exist but a filter matches nothing, the bar keeps every control enabled
     // and FilterBarNoResults takes the table's place instead.
     const isFirstUse = filters.totalKeys === 0 && search === '';
-
-    useEffect(() => {
-        if (flash.issuedApiKey) {
-            setIssuedApiKey(flash.issuedApiKey);
-        }
-    }, [flash.issuedApiKey]);
 
     const secret = issuedApiKey?.secret ?? null;
 
@@ -364,8 +316,11 @@ export default function ApiKeysSettingsPage({
 
     const openCreate = (event: MouseEvent<HTMLButtonElement>): void => {
         returnFocusRef.current = event.currentTarget;
-        const { defaultExpiry, ...bounds } = expiryWindow(expiryDays);
-        setExpiryBounds(bounds);
+        const { initialValue: defaultExpiry } = apiKeyExpiryBounds(new Date(), {
+            timeZone: userTimezone,
+            defaultDays: expiryDays.default,
+            maximumDays: expiryDays.maximum,
+        });
         const seeded = {
             ...EMPTY_FORM,
             scopes: scopes.includes(DEFAULT_SCOPE) ? [DEFAULT_SCOPE] : [],
@@ -377,12 +332,12 @@ export default function ApiKeysSettingsPage({
         setCreateOpen(true);
     };
 
-    const submit = (): void => {
+    const submit = (expiryInstant: Date): void => {
         if (!hasGrantableScopes) {
             return;
         }
 
-        form.transform(toApiKeyPayload);
+        form.transform((values) => toApiKeyPayload(values, expiryInstant));
         form.post(apiKeysRoutes.store.url(), {
             preserveScroll: true,
             onSuccess: () => {
@@ -444,7 +399,7 @@ export default function ApiKeysSettingsPage({
                         onClick={openCreate}
                     >
                         <KeyRound className="mr-1 size-4" />
-                        {t('settings.apiKeys.create')}
+                        {t('apiKeys.form.create')}
                     </Button>
                 )
             }
@@ -475,6 +430,7 @@ export default function ApiKeysSettingsPage({
                         isFirstUse={isFirstUse}
                         isListEmpty={isListEmpty}
                         openCreate={hasGrantableScopes ? openCreate : undefined}
+                        onOpenKey={setSelectedKey}
                     />
                 </div>
             </SettingsLayout>
@@ -484,13 +440,20 @@ export default function ApiKeysSettingsPage({
                 isOpen={isCreateOpen}
                 hasGrantableScopes={hasGrantableScopes}
                 expiryDays={expiryDays}
-                expiryBounds={expiryBounds}
+                timeZone={userTimezone}
                 resources={resources}
                 ipAllowlistError={ipAllowlistError}
                 returnFocusRef={returnFocusRef}
                 secretReturnFocusRef={secretReturnFocusRef}
                 onOpenChange={setCreateOpen}
                 onSubmit={submit}
+            />
+
+            <ApiKeyDetailDrawer
+                key={selectedKey?.id}
+                apiKey={selectedKey}
+                timeZone={userTimezone}
+                onClose={() => setSelectedKey(null)}
             />
 
             <ApiKeySecretDialog
@@ -507,8 +470,12 @@ export default function ApiKeysSettingsPage({
                         : undefined
                 }
                 onAcknowledge={() => {
-                    setIssuedApiKey(null);
-                    router.reload({ only: ['apiKeys'] });
+                    router.flash((currentFlash) => {
+                        const nextFlash = { ...currentFlash };
+                        delete nextFlash.issuedApiKey;
+
+                        return nextFlash;
+                    });
 
                     // The empty state's button is gone once a key exists: fall back to the header's.
                     const opener = secretReturnFocusRef.current;
