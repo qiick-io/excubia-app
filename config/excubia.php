@@ -149,10 +149,10 @@ return [
     |
     | The MCP server at POST /mcp (#234) is off by default: the endpoint
     | answers 404. Clients authenticate with a personal API key with the
-    | mcp:read scope. It needs no AI provider. See docs/mcp.md.
+    | resource scopes. It needs no AI provider. See docs/mcp.md.
     |
     | Once it is on, its write tools (#320) are on too, for keys that also
-    | have the mcp:write scope. EXCUBIA_MCP_WRITE_ENABLED=false keeps MCP
+    | have the tool’s resource write scope. EXCUBIA_MCP_WRITE_ENABLED=false keeps MCP
     | read-only while the assistant may still write.
     |
     */

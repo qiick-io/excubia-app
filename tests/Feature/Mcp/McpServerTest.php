@@ -12,7 +12,6 @@ use App\Enums\ProjectVisibilityEnum;
 use App\Enums\RoleEnum;
 use App\Enums\SeverityEnum;
 use App\Mcp\Adapters\AssistantMcpToolAdapter;
-use App\Mcp\Servers\ExcubiaServer;
 use App\Models\Activity;
 use App\Models\ApiKey;
 use App\Models\Project;
@@ -24,7 +23,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
 /**
- * The MCP server (#234) over HTTP: off by default, a personal API key with `mcp:read` that acts as
+ * The MCP server (#234) over HTTP: off by default, a personal API key with `projects:read` that acts as
  * its owner, the Assistant tools only, logged. The write tools (#320) are in AiWriteToolsTest.
  */
 beforeEach(function () {
@@ -44,9 +43,15 @@ function mcpUser(RoleEnum $role = RoleEnum::Reader): User
     return $user;
 }
 
-function mcpKey(User $user): string
+function mcpKey(User $user, ?array $scopes = null): string
 {
-    return app(CreateApiKeyAction::class)->execute($user, new ApiKeyData('Claude Code', [ApiKeyScopeEnum::McpRead], null));
+    return app(CreateApiKeyAction::class)->execute($user, new ApiKeyData('Claude Code', $scopes ?? [
+        ApiKeyScopeEnum::ProjectsRead,
+        ApiKeyScopeEnum::ReportsRead,
+        ApiKeyScopeEnum::FindingsRead,
+        ApiKeyScopeEnum::ExceptionsRead,
+        ApiKeyScopeEnum::RuntimeRead,
+    ], null));
 }
 
 /**
@@ -130,7 +135,7 @@ it('is off by default', function () {
     expect(require config_path('excubia.php'))->toHaveKey('mcp_enabled', false);
 });
 
-it('rejects a missing, unknown or revoked key and a key without mcp:read', function () {
+it('rejects a missing, unknown or revoked key and a key without usable resource scopes', function () {
     $user = mcpUser();
     $plainKey = mcpKey($user);
 
@@ -140,7 +145,7 @@ it('rejects a missing, unknown or revoked key and a key without mcp:read', funct
     ApiKey::query()->sole()->forceFill(['scopes' => []])->save();
     mcpCall($plainKey, 'ping')->assertForbidden();
 
-    ApiKey::query()->sole()->forceFill(['scopes' => ['mcp:read'], 'revoked_at' => now()])->save();
+    ApiKey::query()->sole()->forceFill(['scopes' => ['projects:read'], 'revoked_at' => now()])->save();
     mcpCall($plainKey, 'ping')->assertUnauthorized();
 });
 
@@ -168,13 +173,13 @@ it('answers every MCP API-key refusal with the fleet RFC 6750 shape', function (
     $missingScope = mcpCall($plainKey, 'ping')
         ->assertForbidden()
         ->assertJsonPath('error', 'insufficient_scope')
-        ->assertJsonPath('scope', 'mcp:read');
+        ->assertJsonMissingPath('scope');
     expect((string) $missingScope->headers->get('WWW-Authenticate'))
         ->toContain('error="insufficient_scope"')
-        ->toContain('scope="mcp:read"');
+        ->not->toContain('scope="projects:read"');
 
     ApiKey::query()->where('key_prefix', apiKeyPrefixOf($plainKey))->sole()
-        ->forceFill(['scopes' => ['mcp:read'], 'revoked_at' => now()])->save();
+        ->forceFill(['scopes' => ['projects:read'], 'revoked_at' => now()])->save();
     mcpCall($plainKey, 'ping')
         ->assertUnauthorized()
         ->assertJsonPath('error', 'invalid_token');
@@ -186,7 +191,7 @@ it('answers every MCP API-key refusal with the fleet RFC 6750 shape', function (
     expect((string) mcpCall($ipKey, 'ping')->headers->get('WWW-Authenticate'))->not->toContain('insufficient_scope');
 });
 
-it('lists the Assistant read tools to an mcp:read key, every one read-only, and only those enabled in Settings → AI', function () {
+it('lists the Assistant read tools to a key with every read scope, every one read-only, and only those enabled in Settings → AI', function () {
     $plainKey = mcpKey(mcpUser());
 
     $tools = collect(mcpCall($plainKey, 'tools/list')->assertOk()->json('result.tools'));
@@ -224,20 +229,29 @@ it('runs a tool as the key owner, hides admin-only projects from a reader and lo
         ->and($activity->properties['api_key_id'])->toBe(ApiKey::query()->where('owner_id', $reader->id)->value('public_id'));
 });
 
-it('returns a tool error for a user without can-show-projects and for an unknown project', function () {
+it('connects with one resource scope and refuses tools for unrelated resources', function () {
+    $plainKey = mcpKey(mcpUser(), [ApiKeyScopeEnum::ProjectsRead]);
+
+    expect(collect(mcpCall($plainKey, 'tools/list')->assertOk()->json('result.tools'))->pluck('name')->all())
+        ->toBe(['list-projects']);
+    mcpCall($plainKey, 'tools/call', ['name' => 'list-exception-groups', 'arguments' => ['project' => 'shop']], 'list-exception-groups')
+        ->assertJsonPath('error.code', -32602);
+});
+
+it('denies a key without the owner permission and returns a tool error for an unknown project', function () {
     $user = User::factory()->create();
     $user->givePermissionTo(PermissionEnum::CanUseAi->value);
     $plainKey = mcpKey($user);
 
     mcpCall($plainKey, 'tools/call', ['name' => 'list-projects', 'arguments' => []], 'list-projects')
-        ->assertOk()
-        ->assertJsonPath('result.isError', true);
+        ->assertForbidden()
+        ->assertJsonPath('error', 'insufficient_scope');
 
     mcpCall(mcpKey(mcpUser()), 'tools/call', ['name' => 'get-latest-report', 'arguments' => ['project' => 'nope']], 'get-latest-report')
         ->assertJsonPath('result.isError', true);
 });
 
-it('lets the test API reach every adapter as the acting user', function () {
+it('lets a key with reports read retrieve the upgrade plan through its adapter', function () {
     $project = Project::factory()->create(['slug' => 'shop']);
     $project->healthReports()->create([
         'batch_id' => (string) Str::uuid(),
@@ -247,8 +261,8 @@ it('lets the test API reach every adapter as the acting user', function () {
         'report' => ['schemaVersion' => 1, 'checks' => [], 'upgradePlan' => [['stepNumber' => 1, 'message' => 'composer update']]],
     ]);
 
-    ExcubiaServer::actingAs(mcpUser())
-        ->tool(new AssistantMcpToolAdapter('get-upgrade-plan', ExcubiaAssistantAgent::TOOLS['get-upgrade-plan']), ['project' => 'shop'])
+    $plainKey = mcpKey(mcpUser(), [ApiKeyScopeEnum::ReportsRead]);
+    mcpCall($plainKey, 'tools/call', ['name' => 'get-upgrade-plan', 'arguments' => ['project' => 'shop']], 'get-upgrade-plan')
         ->assertOk()
         ->assertSee('composer update');
 });

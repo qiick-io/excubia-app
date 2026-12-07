@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Enums\ApiKeyScopeEnum;
 use App\Models\ApiKey;
 use App\Models\Organisation;
 use App\Models\Principal;
@@ -210,7 +209,7 @@ class ProjectPerimeterService implements PerimeterActorResolverContract
      * A key can open the organisation's MCP endpoint even when its project result set is empty.
      * Individual project results are independently intersected with the same credential lane.
      */
-    public function allowsMcp(ApiKey $key, ApiKeyScopeEnum $scope): bool
+    public function allowsMcp(ApiKey $key, bool $isWrite): bool
     {
         $boundary = $key->organisation_id;
 
@@ -222,7 +221,7 @@ class ProjectPerimeterService implements PerimeterActorResolverContract
         $this->credential = $key;
 
         try {
-            $request = new PerimeterRequestData(self::MCP, $scope === ApiKeyScopeEnum::McpWrite ? 'write' : 'read', $boundary, new ResourceScopeData('boundary'));
+            $request = new PerimeterRequestData(self::MCP, $isWrite ? 'write' : 'read', $boundary, new ResourceScopeData('boundary'));
 
             return app(PerimeterEvaluatorService::class)->allows($request, $boundary);
         } finally {
@@ -269,12 +268,12 @@ class ProjectPerimeterService implements PerimeterActorResolverContract
     private function credentialActor(PerimeterRequestData $request, ApiKey $key): ?PerimeterActorData
     {
         $owner = $key->owner()->useWritePdo()->first();
-        $requiredScope = $request->action === 'read' ? ApiKeyScopeEnum::McpRead : ApiKeyScopeEnum::McpWrite;
 
+        // The authenticated route or MCP tool checks the resource scope. Here the
+        // credential witness and grant restrict the records that operation can reach.
         if ($owner === null || $request->organisationId === null || $key->organisation_id !== $request->organisationId
             || $owner->organisation_id !== $request->organisationId || $key->ceiling_principal_id === null
-            || $key->actor_principal_id === null || ! $key->isActive() || ! $key->hasScope($requiredScope)
-            || ! $requiredScope->isHeldBy($owner)) {
+            || $key->actor_principal_id === null || ! $key->isActive()) {
             return null;
         }
 

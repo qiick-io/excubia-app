@@ -100,8 +100,9 @@ it('uses the issuing organisation for MCP keys and refuses a foreign request bou
     $secondaryProject = Project::factory()->create([
         'name' => 'Secondary', 'slug' => 'secondary-project', 'organisation_id' => $secondaryMember->organisation_id,
     ]);
-    $primaryKey = app(CreateApiKeyAction::class)->execute($primaryMember, new ApiKeyData('Primary', [ApiKeyScopeEnum::McpRead], null));
-    $secondaryKey = app(CreateApiKeyAction::class)->execute($secondaryMember, new ApiKeyData('Secondary', [ApiKeyScopeEnum::McpRead], null));
+    $scopes = [ApiKeyScopeEnum::ProjectsRead, ApiKeyScopeEnum::ReportsRead, ApiKeyScopeEnum::FindingsRead];
+    $primaryKey = app(CreateApiKeyAction::class)->execute($primaryMember, new ApiKeyData('Primary', $scopes, null));
+    $secondaryKey = app(CreateApiKeyAction::class)->execute($secondaryMember, new ApiKeyData('Secondary', $scopes, null));
 
     $secondary = perimeterMcpRequest($secondaryKey)->assertOk();
     expect(array_column(json_decode((string) $secondary->json('result.content.0.text'), true, flags: JSON_THROW_ON_ERROR)['projects'], 'slug'))
@@ -136,7 +137,7 @@ it('keeps hidden projects unobservable across the production surfaces', function
     $visible = Project::factory()->create(['name' => 'Perimeter Front', 'slug' => 'perimeter-front']);
     $hidden = Project::factory()->create(['name' => 'Perimeter Hidden', 'slug' => 'perimeter-hidden', 'visibility' => ProjectVisibilityEnum::Admins]);
     $sibling = Project::factory()->create(['name' => 'Perimeter Front', 'slug' => 'perimeter-front', 'organisation_id' => $other->id]);
-    $plainKey = app(CreateApiKeyAction::class)->execute($reader, new ApiKeyData('Perimeter', [ApiKeyScopeEnum::McpRead], null));
+    $plainKey = app(CreateApiKeyAction::class)->execute($reader, new ApiKeyData('Perimeter', [ApiKeyScopeEnum::ProjectsRead], null));
     $pushToken = app(RotateProjectTokenAction::class)->execute($visible);
     $reader->pinnedProjects()->attach([$visible->id, $hidden->id, $sibling->id], ['position' => 1]);
     $reader->notifyNow(new AlertNotification(
@@ -211,7 +212,7 @@ it('passes the package ceiling probe through the live MCP authentication and pro
     $owner = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $project = Project::factory()->create(['name' => 'Owned by this organisation']);
     Project::factory()->create(['name' => 'Owned by the other organisation', 'organisation_id' => $other->id]);
-    $plainKey = app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData('Probe', [ApiKeyScopeEnum::McpRead], null));
+    $plainKey = app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData('Probe', [ApiKeyScopeEnum::ProjectsRead], null));
     $key = ApiKey::query()->sole();
     $otherCeiling = app(PrincipalDirectory::class)->createService('ceiling', $other->id, 'Other ceiling');
     $grantPublicId = DB::table('resource_grants')->where('principal_id', $key->ceiling_principal_id)->value('public_id');
@@ -394,7 +395,7 @@ it('does not show activity about another organisation users to an admin', functi
 it('drops admin-only projects from a key once its owner is demoted', function (): void {
     $owner = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $private = Project::factory()->create(['name' => 'Admins only', 'visibility' => ProjectVisibilityEnum::Admins]);
-    $plainKey = app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData('Demotion', [ApiKeyScopeEnum::McpRead], null));
+    $plainKey = app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData('Demotion', [ApiKeyScopeEnum::ProjectsRead], null));
     $before = array_column(json_decode((string) perimeterMcpRequest($plainKey)->assertOk()->json('result.content.0.text'), true)['projects'], 'name');
     expect($before)->toContain($private->name);
     syncTestRoles($owner, RoleEnum::Reader->value);

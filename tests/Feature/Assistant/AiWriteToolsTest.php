@@ -37,7 +37,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * The write tools of the Assistant and the MCP server (#320): each one through the Assistant and
- * through `/mcp`, the refusals (an `mcp:read` key, the switches off, a missing permission, a
+ * through `/mcp`, the refusals (an `projects:read` key, the switches off, a missing permission, a
  * project the user cannot see), the in-app approval (approve, reject, "always" for the chat) and
  * the activity entries. The provider is faked; nothing leaves the test.
  */
@@ -87,9 +87,9 @@ function runWriteTool(string $name, User $user, array $arguments): array
 /**
  * @param  list<ApiKeyScopeEnum>  $scopes
  */
-function writerKey(User $user, array $scopes = [ApiKeyScopeEnum::McpRead, ApiKeyScopeEnum::McpWrite]): string
+function writerKey(User $user, ?array $scopes = null): string
 {
-    return app(CreateApiKeyAction::class)->execute($user, new ApiKeyData('Claude Code', $scopes, null));
+    return app(CreateApiKeyAction::class)->execute($user, new ApiKeyData('Claude Code', $scopes ?? ApiKeyScopeEnum::scopesCreatorMayGrant($user), null));
 }
 
 /**
@@ -280,12 +280,12 @@ it('turns every write off with EXCUBIA_AI_WRITE_ENABLED=false, in the assistant 
         ->and(writerMcpToolNames(writerKey($admin)))->toBe(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Read));
 });
 
-it('serves the write tools over MCP only to an mcp:write key while EXCUBIA_MCP_WRITE_ENABLED is on', function () {
+it('serves the write tools over MCP only with their resource scope and the write switch on', function () {
     config(['excubia.mcp_enabled' => true]);
     $shop = Project::factory()->create(['slug' => 'shop']);
     $group = writerException($shop, 'a');
     $admin = writerUser();
-    $readKey = writerKey($admin, [ApiKeyScopeEnum::McpRead]);
+    $readKey = writerKey($admin, array_values(array_filter(ApiKeyScopeEnum::cases(), fn (ApiKeyScopeEnum $scope): bool => ! $scope->isWrite())));
     $writeKey = writerKey($admin);
 
     $tools = collect(writerMcp($writeKey, 'tools/list')->assertOk()->json('result.tools'))->keyBy('name');
@@ -329,7 +329,7 @@ it('returns a target validation error for non-string mute targets over MCP', fun
     'array' => [['rule']],
 ]);
 
-it('runs every write tool over MCP with an mcp:write key', function (string $name, array $arguments) {
+it('runs every write tool over MCP with its resource write scope', function (string $name, array $arguments) {
     config(['excubia.mcp_enabled' => true]);
     $shop = Project::factory()->create(['slug' => 'shop']);
     Project::factory()->create(['slug' => 'excubia', 'is_system' => true]);
@@ -572,7 +572,7 @@ it('offers a super-admin alone every scope, so they can create a key without ano
     expect(ApiKeyScopeEnum::scopesCreatorMayGrant($superAdmin))->toBe(ApiKeyScopeEnum::cases());
 
     $this->actingAs($superAdmin)
-        ->post(route('api-keys.store'), ['name' => 'Agent', 'scopes' => ['mcp:read'], 'expires_at' => now()->addDays(30)->toIso8601String()])
+        ->post(route('api-keys.store'), ['name' => 'Agent', 'scopes' => ['projects:read'], 'expires_at' => now()->addDays(30)->toIso8601String()])
         ->assertSessionHasNoErrors();
 });
 

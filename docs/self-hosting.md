@@ -677,7 +677,7 @@ The app version, the excubia-core installed in the app, and the core constraint 
 
 ## MCP server (optional)
 
-Off by default. With `EXCUBIA_MCP_ENABLED=true`, AI clients such as Claude Code, Cursor and Claude Desktop read Excubia's data at `POST /mcp` with a personal API key (Settings → API keys, scope `mcp:read`), and with a key that also has `mcp:write`, use the write tools (on by default, `EXCUBIA_MCP_WRITE_ENABLED`). It needs no AI provider. Setup, the tools and the limits: [docs/mcp.md](mcp.md).
+Off by default. With `EXCUBIA_MCP_ENABLED=true`, AI clients such as Claude Code, Cursor and Claude Desktop read Excubia's data at `POST /mcp` with a personal API key (Settings → API keys, choose each resource the client needs). Each tool checks the resource scope and the owner’s permissions. Selecting Write allows that resource’s write tools (on by default, `EXCUBIA_MCP_WRITE_ENABLED`). It needs no AI provider. Setup, the tools and the limits: [docs/mcp.md](mcp.md).
 
 ## AI assistant (optional)
 

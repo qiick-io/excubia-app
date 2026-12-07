@@ -9,32 +9,53 @@ use App\Services\EffectivePermissionResolverService;
 
 /**
  * What a personal API key may be used for (#315, #351): `<resource>:(read|write)` only.
- * `mcp:read` reaches the MCP server and its read tools; `mcp:write` adds the write tools (#320)
- * and implies `mcp:read`. Backing values are stored in `api_keys.scopes`: never change one
- * without a data migration.
+ * The scopes describe the resources available to personal API keys. Project push routes
+ * have their own project-bound ingestion credentials.
  *
  * A key never holds a scope its creator lacks, and at use time its effective access is the
  * intersection of the stored scopes with the owner's current permissions (fleet rule).
  */
 enum ApiKeyScopeEnum: string
 {
-    case McpRead = 'mcp:read';
-    case McpWrite = 'mcp:write';
+    case ProjectsRead = 'projects:read';
+    case ReportsRead = 'reports:read';
+    case ReportsWrite = 'reports:write';
+    case ExceptionsRead = 'exceptions:read';
+    case ExceptionsWrite = 'exceptions:write';
+    case FindingsRead = 'findings:read';
+    case FindingsWrite = 'findings:write';
+    case RuntimeRead = 'runtime:read';
+    case AlertsWrite = 'alerts:write';
+    case MaintenanceWindowsWrite = 'maintenance-windows:write';
 
     /** Fleet vocabulary: a resource noun and read or write, nothing else. `D` refuses a trailing newline. */
     public const PATTERN = '/^[a-z][a-z0-9-]*:(read|write)$/D';
 
     /**
-     * Permissions a user must hold to issue or keep using a key with this scope. `write` needs
-     * the same ceiling as `read` today: both mcp scopes are the AI surface (`can-use-ai`).
+     * The owner must use AI, see projects and hold the applicable ProjectPolicy permission.
      *
      * @return list<PermissionEnum>
      */
     public function requiredCreatorPermissions(): array
     {
-        return match ($this) {
-            self::McpRead, self::McpWrite => [PermissionEnum::CanUseAi],
+        $writePermission = match ($this) {
+            self::ReportsWrite => PermissionEnum::CanRunChecks,
+            self::ExceptionsWrite => PermissionEnum::CanManageExceptions,
+            self::FindingsWrite => PermissionEnum::CanDismissFindings,
+            self::AlertsWrite, self::MaintenanceWindowsWrite => PermissionEnum::CanManageAlerts,
+            default => null,
         };
+
+        return [
+            PermissionEnum::CanUseAi,
+            PermissionEnum::CanShowProjects,
+            ...($writePermission === null ? [] : [$writePermission]),
+        ];
+    }
+
+    public function isWrite(): bool
+    {
+        return str_ends_with($this->value, ':write');
     }
 
     /**
@@ -79,9 +100,9 @@ enum ApiKeyScopeEnum: string
         $highestByResource = [];
 
         foreach ($scopes as $scope) {
-            [$resource, $action] = explode(':', $scope->value, 2);
+            [$resource] = explode(':', $scope->value, 2);
 
-            if ($action === 'write' || ! isset($highestByResource[$resource])) {
+            if ($scope->isWrite() || ! isset($highestByResource[$resource])) {
                 $highestByResource[$resource] = $scope;
             }
         }

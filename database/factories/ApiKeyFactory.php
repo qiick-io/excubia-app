@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 use Qiick\ApiKeys\TokenCodec;
 
 /**
- * A personal API key with the `mcp:read` scope. The plain key is not kept: tests that send a key
+ * A personal API key with the `projects:read` scope. The plain key is not kept: tests that send a key
  * create it through CreateApiKeyAction.
  *
  * @extends Factory<ApiKey>
@@ -36,7 +36,7 @@ class ApiKeyFactory extends Factory
                 ->where('user_id', $attributes['owner_id'])
                 ->value('id'),
             'created_by' => fn (array $attributes): mixed => $attributes['owner_id'],
-            'scopes' => [ApiKeyScopeEnum::McpRead->value],
+            'scopes' => [ApiKeyScopeEnum::ProjectsRead->value],
         ];
     }
 }

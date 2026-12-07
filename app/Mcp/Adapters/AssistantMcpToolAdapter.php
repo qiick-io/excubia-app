@@ -9,8 +9,8 @@ use App\Ai\Tools\AssistantTool;
 use App\Enums\AiToolKindEnum;
 use App\Models\ApiKey;
 use App\Models\User;
-use App\Services\AiToolWriteGateService;
-use App\Services\SettingsRepositoryService;
+use App\Services\ApiKeyAuthorizerService;
+use App\Services\McpToolAccessService;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Http\Request as HttpRequest;
 use Illuminate\Support\Str;
@@ -18,6 +18,7 @@ use Laravel\Ai\Tools\Request as AssistantToolRequest;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Tool;
+use Qiick\ApiKeys\ScopeSet;
 
 /**
  * One Assistant tool served over MCP (#234), as externa-core's `RegistryMcpToolAdapter` bridges its
@@ -27,7 +28,7 @@ use Laravel\Mcp\Server\Tool;
  * ProjectPolicy abilities of the write tools) and the same field allowlists.
  *
  * Only the tools enabled in Settings → AI are listed. A write tool (#320) is listed and callable
- * only for a key with the `mcp:write` scope while `EXCUBIA_AI_WRITE_ENABLED` and
+ * only for a key with the resource's write scope while `EXCUBIA_AI_WRITE_ENABLED` and
  * `EXCUBIA_MCP_WRITE_ENABLED` are on (AiToolWriteGateService); creating such a key is the user's
  * consent and the client asks before each call, so there is no in-app approval. The annotations
  * follow the tool's kind. The tool writes every call to the `ai` activity log with `surface: mcp`.
@@ -97,16 +98,14 @@ final class AssistantMcpToolAdapter extends Tool
             : ['readOnlyHint' => false, 'destructiveHint' => false];
     }
 
-    public function shouldRegister(SettingsRepositoryService $settings, AiToolWriteGateService $writeGate, HttpRequest $httpRequest): bool
+    public function shouldRegister(McpToolAccessService $access, ApiKeyAuthorizerService $authorizer, HttpRequest $httpRequest): bool
     {
-        if (! in_array($this->toolName, $settings->aiEnabledTools(), true)) {
-            return false;
-        }
-
         $apiKey = $httpRequest->attributes->get(ApiKey::class);
+        $granted = $httpRequest->attributes->get(ScopeSet::class);
 
-        return $this->toolClass::kind() === AiToolKindEnum::Read
-            || $writeGate->isMcpWriteAllowed($apiKey instanceof ApiKey ? $apiKey : null);
+        return $apiKey instanceof ApiKey && $granted instanceof ScopeSet
+            && $access->allowsTool($this->toolName, $granted)
+            && ($this->toolClass::kind() === AiToolKindEnum::Read || $authorizer->allowsMcp($apiKey, true));
     }
 
     public function handle(Request $request): Response
@@ -115,6 +114,16 @@ final class AssistantMcpToolAdapter extends Tool
 
         if (! $user instanceof User) {
             return Response::error('Not authenticated.');
+        }
+
+        $httpRequest = request();
+        $granted = $httpRequest->attributes->get(ScopeSet::class);
+        $access = app(McpToolAccessService::class);
+
+        if (! $granted instanceof ScopeSet
+            || ! $this->shouldRegister($access, app(ApiKeyAuthorizerService::class), $httpRequest)
+            || ! $access->allowsTool($this->toolName, $granted, $request->all())) {
+            return Response::error('This key cannot use the tool on that resource.');
         }
 
         $result = (string) $this->assistantTool($user)->handle(new AssistantToolRequest($request->all()));

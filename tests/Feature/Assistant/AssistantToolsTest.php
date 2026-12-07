@@ -305,7 +305,10 @@ it('never puts tokens, API keys, user data or file paths in what the MCP tools r
     ['project' => $shop, 'token' => $token, 'assignee' => $assignee] = leakyProject();
     $user = toolUser();
     $user->forceFill(['email' => 'reader@example.test'])->save();
-    $apiKey = app(CreateApiKeyAction::class)->execute($user, new ApiKeyData('Claude Code', [ApiKeyScopeEnum::McpRead], null));
+    $apiKey = app(CreateApiKeyAction::class)->execute($user, new ApiKeyData('Claude Code', [
+        ApiKeyScopeEnum::ProjectsRead, ApiKeyScopeEnum::ReportsRead, ApiKeyScopeEnum::ExceptionsRead,
+        ApiKeyScopeEnum::FindingsRead, ApiKeyScopeEnum::RuntimeRead,
+    ], null));
     $headers = ['Accept' => 'application/json, text/event-stream', 'MCP-Protocol-Version' => '2026-07-28', 'Authorization' => 'Bearer '.$apiKey];
     $meta = ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => new stdClass, 'io.modelcontextprotocol/clientInfo' => ['name' => 'excubia-pest', 'version' => '1.0.0']];
 
@@ -359,7 +362,10 @@ it('never puts tokens, API keys, user data or file paths in what the write tools
     Project::factory()->create(['slug' => 'excubia', 'is_system' => true]);
     $admin = toolUser(RoleEnum::Admin);
     $admin->forceFill(['email' => 'reader@example.test'])->save();
-    $apiKey = app(CreateApiKeyAction::class)->execute($admin, new ApiKeyData('Claude Code', [ApiKeyScopeEnum::McpRead, ApiKeyScopeEnum::McpWrite], null));
+    $apiKey = app(CreateApiKeyAction::class)->execute($admin, new ApiKeyData('Claude Code', [
+        ApiKeyScopeEnum::ReportsWrite, ApiKeyScopeEnum::ExceptionsWrite, ApiKeyScopeEnum::FindingsWrite,
+        ApiKeyScopeEnum::AlertsWrite, ApiKeyScopeEnum::MaintenanceWindowsWrite,
+    ], null));
     $headers = ['Accept' => 'application/json, text/event-stream', 'MCP-Protocol-Version' => '2026-07-28', 'Authorization' => 'Bearer '.$apiKey];
     $meta = ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => new stdClass, 'io.modelcontextprotocol/clientInfo' => ['name' => 'excubia-pest', 'version' => '1.0.0']];
     $outputs = [];

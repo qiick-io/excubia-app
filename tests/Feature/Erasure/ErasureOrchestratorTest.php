@@ -53,7 +53,7 @@ function failUserIdentitiesWhile(ArrayObject $flag): void
 function erasableUser(): User
 {
     $user = User::factory()->create(['email' => 'erase-me@example.test', 'username' => 'erase-me', 'first_name' => 'Erasmus', 'last_name' => 'Gone']);
-    app(CreateApiKeyAction::class)->execute($user, new ApiKeyData('Erasmus laptop', [ApiKeyScopeEnum::McpRead], null));
+    app(CreateApiKeyAction::class)->execute($user, new ApiKeyData('Erasmus laptop', [ApiKeyScopeEnum::ProjectsRead], null));
 
     return $user;
 }
@@ -312,7 +312,7 @@ it('refuses a profile update and a new key that were authorised before the erasu
 
     $this->actingAs($user)->patch(route('profile.update'), ['first_name' => 'Back', 'email' => 'back@example.test', 'locale' => 'en', 'timezone' => 'UTC'])->assertForbidden();
 
-    expect(fn () => app(CreateApiKeyAction::class)->execute($user, new ApiKeyData('Late key', [ApiKeyScopeEnum::McpRead], null)))
+    expect(fn () => app(CreateApiKeyAction::class)->execute($user, new ApiKeyData('Late key', [ApiKeyScopeEnum::ProjectsRead], null)))
         ->toThrow(AuthorizationException::class);
     expect(ApiKey::query()->count())->toBe(1);
 });

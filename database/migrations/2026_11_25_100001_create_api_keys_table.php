@@ -60,6 +60,7 @@ return new class extends Migration
             $table->foreignUuid('actor_principal_id')->nullable()->index()->constrained('principals')->restrictOnDelete();
             $table->unsignedInteger('ceiling_version')->default(1);
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+            // Beta keys use explicit resource scopes. Existing beta installations reissue keys after the reset.
             $table->json('scopes');
             $table->json('ip_allowlist')->nullable();
             $table->json('restrictions')->nullable();

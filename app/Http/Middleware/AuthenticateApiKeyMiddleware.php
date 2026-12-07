@@ -23,6 +23,7 @@ use Qiick\ApiKeys\Exceptions\ApiKeyRejectionException;
 use Qiick\ApiKeys\Http\BearerTokenExtractor;
 use Qiick\ApiKeys\Http\KeyContextFactory;
 use Qiick\ApiKeys\Scope;
+use Qiick\ApiKeys\ScopeSet;
 use Qiick\ApiKeys\TokenCodec;
 use Qiick\Audit\AuditContext;
 use Symfony\Component\HttpFoundation\Response;
@@ -30,7 +31,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Authenticates a request by a personal API key (#315, #351) as `Authorization: Bearer <token>`,
  * bound to the dedicated `api_key` guard (never the `web` session guard). Use with the scope the
- * route needs: `AuthenticateApiKeyMiddleware::class.':mcp:read'`.
+ * route needs, or omit it on the MCP transport so individual tools check their own scopes.
  *
  * qiick/laravel-api-keys does the work: the failed-attempt brake per client IP, lookup by the
  * public prefix and `hash_equals` on SHA-256 of the full token (and the previous hash inside the
@@ -51,13 +52,13 @@ class AuthenticateApiKeyMiddleware
 
     /**
      * @param  Closure(Request): (Response)  $next
-     * @param  string  $scope  an ApiKeyScopeEnum value the key must carry
+     * @param  string|null  $scope  an ApiKeyScopeEnum value the key must carry, if specified
      */
-    public function handle(Request $request, Closure $next, string $scope): Response
+    public function handle(Request $request, Closure $next, ?string $scope = null): Response
     {
-        $requiredScope = Scope::tryFromString($scope);
+        $requiredScope = $scope === null ? null : Scope::tryFromString($scope);
 
-        if ($requiredScope === null) {
+        if ($scope !== null && $requiredScope === null) {
             return ApiKeyRejectionException::noUsableScopes()->render();
         }
 
@@ -82,6 +83,7 @@ class AuthenticateApiKeyMiddleware
         // mint a session. shouldUse makes Auth::user() (and laravel/mcp) resolve the owner; User::
         // getDefaultGuardName() keeps Spatie on `web`. Restore the previous default afterwards.
         $request->attributes->set(ApiKey::class, $apiKey);
+        $request->attributes->set(ScopeSet::class, $authentication->grantedScopes);
         Auth::guard('api_key')->setUser($owner);
         $previousGuard = Auth::getDefaultDriver();
         Auth::shouldUse('api_key');
@@ -109,7 +111,7 @@ class AuthenticateApiKeyMiddleware
     }
 
     /** The unqualified MCP route may select the issuer after a verified binding refusal in the installation fallback. */
-    private function authenticate(Request $request, Scope $requiredScope, string|int|null $currentTeam): AuthenticationResult
+    private function authenticate(Request $request, ?Scope $requiredScope, string|int|null $currentTeam): AuthenticationResult
     {
         // Empty and incorrect secrets go through the package's failed-attempt brake as usual.
         $presentedToken = $this->bearerTokenExtractor->fromRequest($request) ?? '';

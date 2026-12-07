@@ -45,7 +45,7 @@ test('creating an api key writes owner_principal_id from the owner user', functi
 
     $plain = app(CreateApiKeyAction::class)->execute(
         $owner,
-        new ApiKeyData('CI', [ApiKeyScopeEnum::McpRead], null),
+        new ApiKeyData('CI', [ApiKeyScopeEnum::ProjectsRead], null),
     );
 
     $apiKey = ApiKey::query()->sole();
@@ -63,7 +63,7 @@ test('deleting a user revokes its api keys and deactivates its principal without
 
     app(CreateApiKeyAction::class)->execute(
         $owner,
-        new ApiKeyData('CI', [ApiKeyScopeEnum::McpRead], null),
+        new ApiKeyData('CI', [ApiKeyScopeEnum::ProjectsRead], null),
     );
     $apiKey = ApiKey::query()->sole();
 

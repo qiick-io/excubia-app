@@ -2,10 +2,10 @@
 
 Excubia can serve its data to AI clients such as Claude Code, Cursor and Claude Desktop through
 the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). The server is **off by
-default**. A client connects with a personal API key and sees exactly what the key's owner sees in
-Excubia: the same projects (projects restricted to admins stay hidden from non-admins) and nothing
-else. A key with the `mcp:write` scope can also use the [write tools](#write-tools) (resolve or
-assign exceptions, dismiss findings, mute alerts…), with its owner's permissions.
+default**. A client connects with a personal API key holding any resource scope. Each tool
+checks the scope for its operation and the owner's current permissions and project access.
+For example, `exceptions:write` allows the exception tools in projects the owner may access
+and manage exceptions for.
 Assistant conversations and their pending approvals are available only in the signed-in web assistant.
 
 Nothing leaves your server unless a client that a user has given a key to asks for it. Excubia
@@ -31,15 +31,13 @@ client brings its own model.
 
 1. Sign in to Excubia and open **Settings → API keys**.
 2. Click **Create API key**, name it after the client (for example "Claude Code on my laptop"),
-   and choose **Read** or **Write** under **AI clients (MCP server)**. **Read** is the default
-   when available. **Write** includes Read and enables the [write tools](#write-tools).
-   You can also pick an expiry date. To change scopes later, create a new key and revoke the old one.
+   and choose **Read** or **Write** for each resource the client needs. Write includes Read
+   for that resource. The live summary shows what the key may do with your current permissions.
+   Set an expiry. To change scopes later, create a new key and revoke the old one.
 3. Copy the key (`exc_live_…` or `exc_test_…`). It is shown once; Excubia stores only a hash of it.
 
-Your account needs an explicit assignment of `can-use-ai`. In **Users**, assign the account a
-role that grants this permission, such as **Admin** or a dedicated role. A **Super Admin** can
-add that role to their own account. When your account has no MCP scope to grant, the selector
-and Create button are disabled.
+Your account must hold `can-use-ai` and `can-show-projects`. The available write scopes also
+require the respective project's management permission. The picker shows which levels you can grant.
 
 The key uses your assigned permissions within the organisation where it was issued. MCP selects
 that organisation from the verified key. To see projects over MCP, you also need `can-show-projects`
@@ -124,7 +122,17 @@ tool off for both. `tools/list` returns every tool in one page.
 
 ### Read tools
 
-Every key with `mcp:read` sees these. They carry the hints `readOnlyHint` and `idempotentHint`.
+Each read tool is listed only when the key grants its resource scope. They carry
+`readOnlyHint` and `idempotentHint`.
+
+| Scope                              | Tools                                                                          |
+| ---------------------------------- | ------------------------------------------------------------------------------ |
+| `projects:read`                    | `list-projects`. The optional latest report summary also needs `reports:read`. |
+| `reports:read`                     | `get-report-history`, `get-upgrade-plan`.                                      |
+| `reports:read` and `findings:read` | `get-latest-report`, `compare-reports`.                                        |
+| `findings:read`                    | `search-findings`.                                                             |
+| `exceptions:read`                  | `list-exception-groups`.                                                       |
+| `runtime:read`                     | `get-runtime-summary`, `get-schedule-status`.                                  |
 
 | Tool                    | What it returns                                                                                                 |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -143,12 +151,16 @@ Every key with `mcp:read` sees these. They carry the hints `readOnlyHint` and `i
 
 ### Write tools
 
-Listed only for a key with **`mcp:write`**, and only while `EXCUBIA_AI_WRITE_ENABLED` and
-`EXCUBIA_MCP_WRITE_ENABLED` are on (both default `true`). An `mcp:read` key never sees them in
-`tools/list`, and calling one answers an unknown-tool error. They carry `readOnlyHint: false` and
-`destructiveHint: false`: they change data, delete nothing, and the client asks you before each
-call. Creating the key with `mcp:write` is your consent, so Excubia asks for no approval of its
-own (the in-app assistant does).
+Listed for keys with the corresponding resource write scope while `EXCUBIA_AI_WRITE_ENABLED`
+and `EXCUBIA_MCP_WRITE_ENABLED` are on (both default `true`). Choosing that scope grants consent
+for those writes. The client asks before each call. Tools that handle several resources check
+the scope for the chosen target:
+
+- `exceptions:write` updates exception status and assigns exception groups.
+- `findings:write` dismisses, restores and assigns findings.
+- `alerts:write` mutes and unmutes alert rules.
+- `maintenance-windows:write` opens and closes maintenance windows.
+- `reports:write` refreshes the system project report.
 
 Each tool runs the same action as the button in the UI, with your permissions on a project you can
 see: a reader without `can-manage-exceptions` cannot resolve an exception over MCP either.
@@ -171,7 +183,7 @@ API keys, users, roles or settings.
 - `EXCUBIA_MCP_WRITE_ENABLED=false`: MCP is read-only for every key; the assistant may still write.
 - `EXCUBIA_AI_WRITE_ENABLED=false`: no write anywhere, in the assistant or over MCP.
 - **Settings → AI → Tools**: untick single tools, for the assistant and MCP.
-- Or give the client a key without `mcp:write`.
+- Give the client only the read scopes it needs.
 
 Clear the config cache after changing `.env` (`php artisan config:clear`, or `excubia:upgrade`).
 
@@ -184,7 +196,7 @@ test for both the assistant and the MCP server.
 ## Limits and errors
 
 - `401`: the key is missing, unknown, revoked or expired, or its owner is deactivated.
-- `403`: the key lacks the `mcp:read` scope. (A missing `mcp:write` hides the write tools instead.)
+- `403`: the key has no usable resource scope. A tool whose resource scope is missing is hidden and cannot be called.
 - `404`: `EXCUBIA_MCP_ENABLED` is not `true`.
 - `403 request_not_allowed`: the key's request restrictions refuse this request.
 - `429`: more than 20 failed attempts per minute from one IP (`API_KEYS_FAILED_ATTEMPTS_PER_MINUTE`;

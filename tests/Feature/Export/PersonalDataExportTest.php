@@ -40,7 +40,7 @@ function exportSubject(): User
         'two_factor_confirmed_at' => now(),
         'remember_token' => 'REMEMBER-TOKEN-VALUE',
     ]);
-    app(CreateApiKeyAction::class)->execute($user, new ApiKeyData('Exporta laptop', [ApiKeyScopeEnum::McpRead], null));
+    app(CreateApiKeyAction::class)->execute($user, new ApiKeyData('Exporta laptop', [ApiKeyScopeEnum::ProjectsRead], null));
     DB::table('sessions')->insert(['id' => 'SESSION-ID-VALUE', 'user_id' => $user->id, 'ip_address' => '198.51.100.8', 'user_agent' => 'Firefox', 'payload' => 'PAYLOAD', 'last_activity' => now()->timestamp]);
     DB::table('password_reset_tokens')->insert(['email' => $user->email, 'token' => 'RESET-TOKEN-DIGEST', 'created_at' => now()]);
 
@@ -50,7 +50,7 @@ function exportSubject(): User
 function otherPerson(): User
 {
     $other = User::factory()->create(['email' => 'someone-else@example.test', 'first_name' => 'Otherina', 'last_login_ip' => '203.0.113.99']);
-    app(CreateApiKeyAction::class)->execute($other, new ApiKeyData('Otherina key', [ApiKeyScopeEnum::McpRead], null));
+    app(CreateApiKeyAction::class)->execute($other, new ApiKeyData('Otherina key', [ApiKeyScopeEnum::ProjectsRead], null));
     DB::table('sessions')->insert(['id' => 'OTHER-SESSION', 'user_id' => $other->id, 'ip_address' => '203.0.113.98', 'user_agent' => 'Opera', 'payload' => 'PAYLOAD', 'last_activity' => now()->timestamp]);
 
     return $other;

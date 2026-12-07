@@ -32,7 +32,7 @@ use Qiick\Access\Laravel\AccessContext;
  */
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
-    Route::middleware(AuthenticateApiKeyMiddleware::class.':mcp:read')
+    Route::middleware(AuthenticateApiKeyMiddleware::class.':projects:read')
         ->get('/__test/access-gate', fn () => response()->json([
             'can_show_system' => Gate::allows(PermissionEnum::CanShowSystem->value),
             'can_view_projects' => Gate::allows('viewAny', Project::class),
@@ -41,7 +41,7 @@ beforeEach(function () {
 
 function accessKeyFor(User $owner): string
 {
-    return app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData('Access', [ApiKeyScopeEnum::McpRead], null));
+    return app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData('Access', [ApiKeyScopeEnum::ProjectsRead], null));
 }
 
 it('gives a super-admin web session every permission ability', function () {
@@ -65,7 +65,7 @@ it('gives the key of a super-admin alone every permission, never the super-admin
     // Decision 2026-11-26: a super-admin's key ceiling is every PermissionEnum case.
     $owner = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $plainKey = accessKeyFor($owner);
-    Route::middleware(AuthenticateApiKeyMiddleware::class.':mcp:read')
+    Route::middleware(AuthenticateApiKeyMiddleware::class.':projects:read')
         ->get('/__test/access-undefined', fn () => response()->json(['allowed' => Gate::allows('not-a-permission')]));
 
     // Policies see the permissions; a Gate ability by name stays closed to keys.
@@ -103,7 +103,7 @@ it('reactivates an offboarded member and requires a newly approved credential', 
     expect($owner->principal()->sole()->deactivated_at)->toBeNull();
     $this->withToken($plainKey)->getJson('/__test/access-gate')->assertForbidden();
 
-    $newKey = app(CreateApiKeyAction::class)->execute($owner->fresh(), new ApiKeyData('Reapproved', [ApiKeyScopeEnum::McpRead], null));
+    $newKey = app(CreateApiKeyAction::class)->execute($owner->fresh(), new ApiKeyData('Reapproved', [ApiKeyScopeEnum::ProjectsRead], null));
     $this->withToken($newKey)->getJson('/__test/access-gate')->assertOk();
 });
 
