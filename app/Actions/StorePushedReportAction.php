@@ -57,27 +57,29 @@ class StorePushedReportAction
             unset($report['environment']);
         }
 
+        // Extract the report's immutable values before the transaction takes any row locks.
+        $attributes = [
+            'batch_id' => $batchId,
+            // Before core 1.0.0-beta.1 the envelope's sentAt was built right after the scan.
+            'generated_at' => is_string($report['generatedAt'] ?? null) ? Date::parse($report['generatedAt']) : $sentAt,
+            'release' => is_string($report['release'] ?? null) ? $report['release'] : null,
+            'deployed_at' => is_string($report['deployedAt'] ?? null) ? Date::parse($report['deployedAt']) : null,
+            'report' => $report,
+            ...$this->summary($report),
+            ...$this->reportHealth->checkSummary($report),
+        ];
+
         try {
-            return DB::transaction(function () use ($project, $batchId, $sentAt, $report): HealthReport {
+            return DB::transaction(function () use ($project, $attributes, $report): HealthReport {
+                // Serialize reports by project before reading the previous report or updating
+                // findings. A retried transaction must read the stale marker and environment afresh.
+                $project = Project::query()->lockForUpdate()->findOrFail($project->id);
                 $receivedAt = Date::now();
-
-                // Reports from excubia-core before 1.0.0-beta.1 have no generatedAt: the
-                // envelope's sentAt (built right after the scan) stands in for it.
-                $generatedAt = is_string($report['generatedAt'] ?? null) ? Date::parse($report['generatedAt']) : $sentAt;
-
-                $previous = $project->healthReports()->latest('received_at')->latest('id')->first();
+                $previous = $project->healthReports()->latest('received_at')->latest('id')
+                    ->select('id')->withReportFields(['checks'])->first();
                 $wasStale = $project->stale_alerted_at !== null;
 
-                $healthReport = $project->healthReports()->create([
-                    'batch_id' => $batchId,
-                    'received_at' => $receivedAt,
-                    'generated_at' => $generatedAt,
-                    'release' => is_string($report['release'] ?? null) ? $report['release'] : null,
-                    'deployed_at' => is_string($report['deployedAt'] ?? null) ? Date::parse($report['deployedAt']) : null,
-                    'report' => $report,
-                    ...$this->summary($report),
-                    ...$this->reportHealth->checkSummary($report),
-                ]);
+                $healthReport = $project->healthReports()->create([...$attributes, 'received_at' => $receivedAt]);
 
                 // A push without `schedule` (older cores, the standalone CLI) keeps the last inventory (#110).
                 if (is_array($report['schedule'] ?? null)) {

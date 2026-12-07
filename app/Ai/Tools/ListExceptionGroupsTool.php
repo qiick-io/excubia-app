@@ -7,6 +7,7 @@ namespace App\Ai\Tools;
 use App\Enums\ExceptionStatusEnum;
 use App\Enums\TimeRangeEnum;
 use App\Services\AssistantQueryService;
+use App\Services\ProjectTelemetryService;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Validation\Rule;
 use Laravel\Ai\Tools\Request;
@@ -19,7 +20,7 @@ class ListExceptionGroupsTool extends AssistantTool
 {
     public function description(): Stringable|string
     {
-        return 'List the exception groups of one project seen in a time range (default the last 24 hours), open first, then the latest: class, message, environment, where it happened (route, job or command), occurrences in the range and in total, first and last seen, the releases, and the status. Stack frames are not included. At most '.AssistantQueryService::EXCEPTION_GROUP_LIMIT.' groups.';
+        return 'List the exception groups of one project seen in a time range (default the last 24 hours), open first, then the latest: class, message, environment, where it happened (route, job or command), occurrences in the range and in total, first and last seen, the releases, and the status. Stack frames are not included. At most '.ProjectTelemetryService::EXCEPTION_GROUP_LIMIT.' groups.';
     }
 
     public function schema(JsonSchema $schema): array

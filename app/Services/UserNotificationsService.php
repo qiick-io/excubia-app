@@ -33,7 +33,7 @@ class UserNotificationsService
                 'type' => $notification->type,
                 'data' => $notification->data,
                 'read_at' => $notification->read_at?->toIso8601String(),
-                'created_at' => $notification->created_at?->toIso8601String(),
+                'created_at' => $notification->getAttribute('created_at')?->toIso8601String(),
             ])->all()),
             'current_page' => $paginator->currentPage(),
             'last_page' => $paginator->lastPage(),

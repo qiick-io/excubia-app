@@ -124,12 +124,6 @@
                 "reason": "The API-key owner ceiling (design \u00a76, decision 2026-11-26): assigned permissions, or the PermissionEnum cases for a super-admin, read fresh.",
                 "decision": "docs/adoption-plan.md",
                 "review_by": "2027-03-01"
-            },
-            {
-                "site": "App\\Enums\\ApiKeyScopeEnum::isHeldBy",
-                "reason": "Which scopes a key may carry and keep: checked at issuance, rotation and on every request, before any policy subject exists.",
-                "decision": "docs/adoption-plan.md",
-                "review_by": "2027-03-01"
             }
         ]
     },

@@ -70,7 +70,6 @@ class ReportAlertsService
         }
 
         $new = $changes->new;
-        $assignees = $this->assigneesByFingerprint($project, [...$new, ...$changes->resolved]);
         $isImmediate = fn (array $finding): bool => ($finding['status'] ?? null) === 'fail'
             && in_array($finding['checkId'] ?? null, CheckCategoryEnum::IMMEDIATE_ALERT_CHECK_IDS, true);
 
@@ -82,11 +81,15 @@ class ReportAlertsService
             return;
         }
 
-        foreach (array_slice(array_values(array_filter($new, fn (array $finding): bool => ! $isImmediate($finding))), 0, self::FINDINGS_LIMIT) as $finding) {
+        $newAlerts = array_slice(array_values(array_filter($new, fn (array $finding): bool => ! $isImmediate($finding))), 0, self::FINDINGS_LIMIT);
+        $resolvedAlerts = array_slice($changes->resolved, 0, self::FINDINGS_LIMIT);
+        $assignees = $this->assigneesByFingerprint($project, [...$newAlerts, ...$resolvedAlerts]);
+
+        foreach ($newAlerts as $finding) {
             $this->alerts->dispatch(AlertEventEnum::FindingNew, $project, $this->summary($finding, $assignees), $this->details($finding, $assignees), SeverityEnum::tryFrom((string) ($finding['severity'] ?? '')), $this->findings->identity($finding), subjectPublicId: $this->assigneeOf($finding, $assignees)?->public_id);
         }
 
-        foreach (array_slice($changes->resolved, 0, self::FINDINGS_LIMIT) as $finding) {
+        foreach ($resolvedAlerts as $finding) {
             $this->alerts->dispatch(AlertEventEnum::FindingResolved, $project, $this->summary($finding, $assignees), $this->details($finding, $assignees), subject: $this->findings->identity($finding), subjectPublicId: $this->assigneeOf($finding, $assignees)?->public_id);
         }
 
@@ -120,7 +123,7 @@ class ReportAlertsService
             ->whereIn('fingerprint', $fingerprints)
             ->whereNotNull('assigned_user_id')
             ->with('assignee:id,public_id,first_name,last_name')
-            ->get();
+            ->get(['fingerprint', 'assigned_user_id']);
 
         foreach ($assignedFindings as $assignedFinding) {
             if ($assignedFinding->assignee instanceof User) {

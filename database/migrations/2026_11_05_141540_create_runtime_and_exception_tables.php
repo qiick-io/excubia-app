@@ -24,7 +24,7 @@ return new class extends Migration
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             $table->string('type', 16);
             $table->uuid('batch_id');
-            $table->timestamp('received_at');
+            $table->dateTime('received_at');
 
             $table->unique(['project_id', 'type', 'batch_id']);
             $table->index('received_at');
@@ -35,7 +35,7 @@ return new class extends Migration
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             // Only the types this app knows are stored (#111); 32 leaves room for longer names.
             $table->string('type', 32);
-            $table->timestamp('bucket');
+            $table->dateTime('bucket');
             $table->decimal('sample_rate', 5, 4);
             $table->char('dimension_key', 64);
             $table->json('dimensions');
@@ -49,14 +49,16 @@ return new class extends Migration
             $table->json('metrics')->nullable();
             $table->json('histogram')->nullable();
             $table->string('release', 100)->nullable();
-            $table->timestamps();
+            $table->datetimes();
 
             $table->unique(['project_id', 'type', 'bucket', 'sample_rate', 'dimension_key'], 'runtime_aggregates_identity');
             // Covers the per-bucket sums of the charts and the dashboard (#113): MySQL and
             // PostgreSQL read them from the index without visiting the rows.
             $table->index(['project_id', 'type', 'bucket', 'sample_rate', 'count', 'error_count'], 'runtime_aggregates_buckets');
             // The daily retention prune deletes by bucket across every project.
-            $table->index('bucket');
+            $table->index(['bucket', 'project_id']);
+            // The folder locks the rows of one project and hour across every runtime type.
+            $table->index(['project_id', 'bucket']);
         });
 
         Schema::create('runtime_hourly_rollups', function (Blueprint $table): void {
@@ -64,7 +66,7 @@ return new class extends Migration
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             $table->string('type', 32);
             // The start of the hour (UTC).
-            $table->timestamp('bucket');
+            $table->dateTime('bucket');
             $table->decimal('sample_rate', 5, 4);
             $table->unsignedBigInteger('count');
             $table->unsignedBigInteger('error_count');
@@ -80,34 +82,36 @@ return new class extends Migration
             $table->char('fingerprint', 64);
             $table->string('environment', 64);
             $table->string('class');
-            $table->text('message');
+            $table->string('message', 1000);
             $table->json('frames');
             $table->json('previous');
             $table->string('context_kind', 16);
             $table->string('context_name');
             $table->unsignedBigInteger('count');
-            $table->timestamp('first_seen_at');
-            $table->timestamp('last_seen_at');
+            $table->dateTime('first_seen_at');
+            $table->dateTime('last_seen_at');
             // The batch releases of the first and latest occurrence, and the release a resolved
             // group came back in (#106). Null when the core sent no release.
             $table->string('first_release', 100)->nullable();
             $table->string('last_release', 100)->nullable();
             $table->string('regressed_release', 100)->nullable();
             $table->string('status', 16)->default('open');
-            $table->timestamp('resolved_at')->nullable();
+            $table->dateTime('resolved_at')->nullable();
             // Who is on it (#254): optional assignee; a deleted user leaves the group unassigned.
             $table->foreignId('assigned_user_id')->nullable()->index()->constrained('users')->nullOnDelete();
-            $table->timestamps();
+            $table->datetimes();
 
             $table->unique(['project_id', 'fingerprint', 'environment']);
             $table->index(['project_id', 'last_seen_at']);
+            $table->index(['project_id', 'status', 'last_seen_at']);
+            $table->index('last_seen_at');
         });
 
         Schema::create('exception_occurrences', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             $table->foreignId('exception_group_id')->constrained()->cascadeOnDelete();
-            $table->timestamp('bucket');
+            $table->dateTime('bucket');
             $table->unsignedBigInteger('count');
 
             $table->unique(['exception_group_id', 'bucket']);

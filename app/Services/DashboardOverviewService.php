@@ -151,7 +151,10 @@ class DashboardOverviewService
             ->whereIntegerInRaw('projects.id', $projects->pluck('id')->all())
             ->selectSub($latestReportId, 'id');
 
-        return HealthReport::query()->whereIn('id', $baselineIds)->get();
+        return HealthReport::query()->joinSub($baselineIds, 'baseline_ids', 'baseline_ids.id', '=', 'health_reports.id')
+            ->select(HealthReport::SUMMARY_COLUMNS)
+            ->withReportFields(['project'])
+            ->get();
     }
 
     /**
@@ -432,14 +435,16 @@ class DashboardOverviewService
      */
     private function telemetry(Collection $projects, CarbonImmutable $today, int $periodDays): array
     {
-        $ids = $projects->pluck('id');
+        $projectIds = array_values($projects->pluck('id')->all());
         $from = $today->subDays($periodDays);
-        $hasRuntime = RuntimeAggregate::query()->whereIn('project_id', $ids)->exists();
-        $hasExceptions = ExceptionGroup::query()->whereIn('project_id', $ids)->exists();
-        $projectIds = array_values($ids->all());
-        $requests = $hasRuntime ? $this->history->requestWindow($projectIds, $from, $today->addMinute()) : null;
-        $previous = $hasRuntime ? $this->history->previousRequestWindow($projectIds, $from->subDays($periodDays), $from, $today) : null;
-        $open = ExceptionGroup::query()->whereIn('project_id', $ids)->where('status', ExceptionStatusEnum::Open->value);
+        $requests = $this->history->requestWindow($projectIds, $from, $today->addMinute());
+        $hasRuntime = $requests !== null || RuntimeAggregate::query()->whereIntegerInRaw('project_id', $projectIds)->exists();
+        $previous = $requests === null ? null : $this->history->previousRequestWindow($projectIds, $from->subDays($periodDays), $from, $today);
+        $exceptions = ExceptionGroup::query()->whereIntegerInRaw('project_id', $projectIds);
+        $open = ExceptionStatusEnum::Open->value;
+        $exceptionCounts = (clone $exceptions)->toBase()
+            ->selectRaw('count(*) as total, sum(case when status = ? then 1 else 0 end) as open_count, sum(case when status = ? and first_seen_at >= ? then 1 else 0 end) as new_count', [$open, $open, $from])
+            ->first();
         $names = $projects->pluck('name', 'id');
         $slugs = $projects->pluck('slug', 'id');
 
@@ -447,12 +452,14 @@ class DashboardOverviewService
             'runtime' => $hasRuntime ? [
                 'requests' => $requests['requests'] ?? 0,
                 'errors' => $requests['errors'] ?? 0,
-                'previousRequests' => $requests === null ? null : ($previous['requests'] ?? null),
+                'previousRequests' => $previous['requests'] ?? null,
             ] : null,
-            'exceptions' => $hasExceptions ? [
-                'open' => (clone $open)->count(),
-                'new' => (clone $open)->where('first_seen_at', '>=', $from)->count(),
-                'top' => array_values((clone $open)->orderByDesc('last_seen_at')->limit(self::TOP_EXCEPTIONS_LIMIT)->get()
+            'exceptions' => (int) $exceptionCounts?->total > 0 ? [
+                'open' => (int) $exceptionCounts?->open_count,
+                'new' => (int) $exceptionCounts?->new_count,
+                'top' => array_values($exceptions->where('status', $open)->orderByDesc('last_seen_at')
+                    ->limit(self::TOP_EXCEPTIONS_LIMIT)
+                    ->get(['id', 'project_id', 'class', 'message', 'count', 'last_seen_at', 'context_name'])
                     ->map(fn (ExceptionGroup $group): array => [
                         'id' => $group->id,
                         'class' => $group->class,

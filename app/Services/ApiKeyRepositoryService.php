@@ -81,6 +81,13 @@ class ApiKeyRepositoryService implements ApiKeyRepositoryContract
         ];
 
         try {
+            // Once stamped, the key can only lose the timestamp by being revoked and erased.
+            if ($record->lastUsedAt() !== null) {
+                ApiKey::query()->whereKey($record->id())->whereNull('revoked_at')->toBase()->update($stamp);
+
+                return;
+            }
+
             DB::transaction(function () use ($record, $stamp): void {
                 // Never on a revoked key: a request authorised before an erasure revoked (and
                 // anonymised) the key must not write its IP and user agent back.

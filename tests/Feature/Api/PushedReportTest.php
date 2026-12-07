@@ -107,6 +107,16 @@ it('stores a valid push with its summary and updates last_report_at', function (
     $this->assertDatabaseCount('resource_grants', $grantCount);
 });
 
+it('round trips a report generated after the MySQL TIMESTAMP limit', function () {
+    [, $token] = pushingProject();
+    $envelope = pushEnvelope();
+    $envelope['report']['generatedAt'] = '2040-01-19T03:14:08Z';
+
+    pushReport($token, $envelope)->assertCreated();
+
+    expect(HealthReport::query()->sole()->generated_at->toIso8601ZuluString())->toBe('2040-01-19T03:14:08Z');
+});
+
 it('stores a clean report without a worst severity', function () {
     [, $token] = pushingProject();
     $envelope = pushEnvelope();

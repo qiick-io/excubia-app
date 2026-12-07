@@ -33,15 +33,15 @@ return new class extends Migration
             // Written by excubia:evaluate-schedules.
             $table->string('status', 16)->default('pending');
             $table->boolean('is_low_confidence')->default(false);
-            $table->timestamp('last_due_at')->nullable();
-            $table->timestamp('next_due_at')->nullable();
-            $table->timestamp('last_run_at')->nullable();
+            $table->dateTime('last_due_at')->nullable();
+            $table->dateTime('next_due_at')->nullable();
+            $table->dateTime('last_run_at')->nullable();
             $table->string('last_outcome', 16)->nullable();
-            $table->timestamp('status_changed_at')->nullable();
+            $table->dateTime('status_changed_at')->nullable();
             // The problem status already alerted (#22), cleared when the task is fine again.
             $table->string('alerted_status', 16)->nullable();
-            $table->timestamp('evaluated_at')->nullable();
-            $table->timestamps();
+            $table->dateTime('evaluated_at')->nullable();
+            $table->datetimes();
 
             $table->unique(['project_id', 'task_id']);
         });
@@ -50,12 +50,12 @@ return new class extends Migration
             $table->id();
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             $table->char('task_id', 64);
-            $table->timestamp('bucket');
+            $table->dateTime('bucket');
             $table->string('outcome', 16);
             $table->unsignedBigInteger('count');
             // The lowest sample rate of the aggregates merged into this row.
             $table->decimal('sample_rate', 5, 4);
-            $table->timestamps();
+            $table->datetimes();
 
             $table->unique(['project_id', 'task_id', 'bucket', 'outcome']);
             $table->index(['project_id', 'bucket']);

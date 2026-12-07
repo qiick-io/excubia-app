@@ -88,6 +88,22 @@ class ProjectPerimeterService implements PerimeterActorResolverContract
      */
     public function constrain(Builder $projects, ?User $member, string $action = 'read'): void
     {
+        if ($member !== null && AccessContext::current()?->isApiActor() !== true) {
+            $principal = $member->principal()->useWritePdo()->first(['id', 'organisation_id']);
+
+            if ($principal?->organisation_id === null) {
+                $projects->whereRaw('1 = 0');
+
+                return;
+            }
+
+            $this->asInternalActor(new PerimeterActorData(
+                $principal->id, $principal->organisation_id, 'web', audiences: $this->memberAudiences($member),
+            ), fn () => $this->apply($projects, $principal->organisation_id, $action));
+
+            return;
+        }
+
         $organisationId = $member?->organisation_id;
         $this->asMember($member, fn () => $this->apply($projects, $organisationId, $action));
     }
@@ -157,10 +173,13 @@ class ProjectPerimeterService implements PerimeterActorResolverContract
     {
         $request = new PerimeterRequestData(self::PROJECT, $action, $organisationId, new ResourceScopeData('boundary'));
         $authorized = app(PerimeterEvaluatorService::class)->constraintFor($request)->query()
-            ->selectRaw('1')->whereColumn('access_authorized.record_key', 'projects.id')
-            ->whereColumn('access_authorized.boundary_key', 'projects.organisation_id');
+            ->select('access_authorized.record_key');
 
-        return $projects->useWritePdo()->whereExists($authorized);
+        // Project IDs are unique across organisations. The explicit boundary predicate lets
+        // MySQL use the organisation/slug and organisation/name indexes on route and list reads.
+        return $projects->useWritePdo()
+            ->where('projects.organisation_id', $organisationId)
+            ->whereIn('projects.id', $authorized);
     }
 
     public function canAccessProject(User $member, Project $project, string $action): bool

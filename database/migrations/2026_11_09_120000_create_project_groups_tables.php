@@ -26,14 +26,14 @@ return new class extends Migration
                 ->constrained('organisations')->restrictOnDelete();
             $table->string('name');
             $table->unique(['organisation_id', 'name']);
-            $table->text('description')->nullable();
-            $table->timestamps();
+            $table->string('description', 1000)->nullable();
+            $table->datetimes();
         });
 
         Schema::create('project_group_project', function (Blueprint $table): void {
             $table->foreignId('project_group_id')->constrained('project_groups')->cascadeOnDelete();
             $table->foreignId('project_id')->constrained('projects')->cascadeOnDelete();
-            $table->timestamps();
+            $table->datetimes();
 
             $table->unique(['project_group_id', 'project_id']);
             $table->index('project_id');
