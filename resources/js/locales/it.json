@@ -204,7 +204,14 @@
             "orYouCan": "oppure puoi "
         },
         "setup": {
-            "head": "Configura Excubia",
+            "title": "Configura Excubia",
+            "checkingLink": "Verifica del link di configurazione…",
+            "getLink": "Sul server, esegui php artisan excubia:setup-link e apri il link che stampa. Il link funziona una sola volta e scade dopo un’ora.",
+            "requiredHint": "I campi contrassegnati con * sono obbligatori.",
+            "organisationName": "Nome dell’organizzazione (facoltativo)",
+            "organisationNameHint": "Puoi modificarlo in seguito nelle impostazioni.",
+            "invalidLink": "Il link di configurazione non è valido o è scaduto.",
+            "submit": "Crea organizzazione e account proprietario",
             "stepOf": "Passo {{step}} di {{total}}",
             "notice": {
                 "title": "Excubia non è ancora configurato",
@@ -304,6 +311,7 @@
             "passkeysNeedHttps": "Le passkey richiedono HTTPS."
         },
         "project": {
+            "organisationName": "Nome dell’organizzazione",
             "generalDescription": "Identità del progetto e link di supporto",
             "name": "Nome progetto",
             "defaultLanguage": "Lingua predefinita",

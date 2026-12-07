@@ -35,6 +35,14 @@ class SetupTokenService
         return $token;
     }
 
+    /** The setup form and empty submissions use the same installation name. */
+    public function defaultOrganisationName(): string
+    {
+        $instanceName = str(config()->string('app.name'))->trim()->substr(0, 255)->toString();
+
+        return $instanceName !== '' ? $instanceName : 'Excubia';
+    }
+
     public function isValid(mixed $token): bool
     {
         $expectedHash = Cache::get(self::CACHE_KEY);

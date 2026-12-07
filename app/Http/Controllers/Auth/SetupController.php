@@ -7,8 +7,11 @@ namespace App\Http\Controllers\Auth;
 use App\Actions\CreateFirstAdminAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreFirstAdminRequest;
+use App\Http\Requests\ValidateSetupLinkRequest;
 use App\Models\User;
+use App\Services\SetupTokenService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
@@ -21,19 +24,25 @@ use Inertia\Response;
  */
 class SetupController extends Controller
 {
-    public function show(): Response
+    public function show(SetupTokenService $setupTokens): Response
     {
-        if (! User::query()->exists()) {
+        if (! User::query()->useWritePdo()->exists()) {
             // The one-time token stays in the link's `#token=` fragment: the browser reads it and
             // posts it with the form, so no GET (and no previous-URL session entry) carries it.
             return Inertia::render('auth/setup', [
                 'step' => 'admin',
+                'defaultOrganisationName' => $setupTokens->defaultOrganisationName(),
                 'passwordRules' => Password::defaults()->toPasswordRulesString(),
             ]);
         }
 
         // Closed setup is its own page: never a 403 and never reopen the wizard.
         return Inertia::render('auth/setup-closed');
+    }
+
+    public function validateLink(ValidateSetupLinkRequest $request): HttpResponse
+    {
+        return response()->noContent();
     }
 
     public function storeAdmin(StoreFirstAdminRequest $request, CreateFirstAdminAction $createFirstAdmin): RedirectResponse
@@ -44,6 +53,7 @@ class SetupController extends Controller
             $request->string('email')->toString(),
             $request->string('password')->toString(),
             $request->string('setup_token')->toString(),
+            $request->organisationName(),
         );
 
         abort_if($user === null, 403);
