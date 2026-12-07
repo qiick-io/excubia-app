@@ -284,6 +284,21 @@ it('tells the MCP client that result strings are project data, not instructions'
         ->and($result)->toHaveKey('projects');
 });
 
+it('explains why OAuth is unavailable on a public HTTP instance', function (): void {
+    $this->withoutVite();
+    config(['app.url' => 'http://excubia.example.com']);
+
+    $this->getJson('/.well-known/oauth-authorization-server')->assertNotFound();
+    $this->actingAs(mcpUser(RoleEnum::SuperAdmin))->get(route('project.integrations.edit'))
+        ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('mcpOAuth.hasValidIssuer', false));
+
+    $this->withSession(['auth.password_confirmed_at' => time()])
+        ->putJson(route('project.integrations.mcp-oauth.update'), ['isEnabled' => true])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.isEnabled.0', 'APP_URL must be an HTTPS origin. HTTP is allowed only on localhost, 127.0.0.1 or [::1].');
+});
+
 it('connects a new client without key provisioning and blocks its token while the admin switch is off', function (): void {
     $this->withoutVite();
     config(['app.url' => 'https://excubia.example.com']);

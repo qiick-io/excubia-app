@@ -81,7 +81,11 @@ export default function ProjectIntegrationsSettings({
     severities: string[];
     projects: AlertFilterProject[];
     projectGroups: AlertFilterProjectGroup[];
-    mcpOAuth: { isEnabled: boolean; url: string } | null;
+    mcpOAuth: {
+        isEnabled: boolean;
+        hasValidIssuer: boolean;
+        url: string;
+    } | null;
 }) {
     const { t } = useTranslation();
     const [form, setForm] = useState({

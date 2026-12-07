@@ -74,6 +74,7 @@ class ProjectIntegrationsSettingsController extends Controller
             ],
             'mcpOAuth' => $request->user()?->can('update', Setting::class) ? [
                 'isEnabled' => app(McpOAuthSettingsService::class)->isEnabled(),
+                'hasValidIssuer' => app(McpOAuthServer::class)->hasAbsoluteIssuer(),
                 'url' => app(McpOAuthServer::class)->resourceIdentifier(),
             ] : null,
             'events' => AlertEventEnum::selectableValues(),
