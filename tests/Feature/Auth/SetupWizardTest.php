@@ -85,10 +85,10 @@ it('checks the setup token again under the creation lock and uses it once', func
     $createFirstAdmin = app(CreateFirstAdminAction::class);
 
     // A token replaced (or expired) after the request was authorized creates nobody.
-    expect($createFirstAdmin->execute('Ada', null, 'ada@example.com', 'correct-horse-battery', 'replaced-token'))->toBeNull()
+    expect($createFirstAdmin->execute('Ada', null, 'ada@example.com', 'correct-horse-battery', 'replaced-token', 'First Studio'))->toBeNull()
         ->and(User::query()->exists())->toBeFalse();
 
-    expect($createFirstAdmin->execute('Ada', null, 'ada@example.com', 'correct-horse-battery', $token))->not->toBeNull()
+    expect($createFirstAdmin->execute('Ada', null, 'ada@example.com', 'correct-horse-battery', $token, 'First Studio'))->not->toBeNull()
         ->and(app(SetupTokenService::class)->isValid($token))->toBeFalse();
 });
 
@@ -149,8 +149,19 @@ it('redeems the Artisan setup link over HTTP after a fresh deployment', function
     $this->post(route('setup.admin.store'), [...$input, '_token' => session()->token()])->assertForbidden();
 });
 
-it('creates the first admin as super-admin, logs them in and shows setup-closed afterwards', function () {
-    $this->post(route('setup.admin.store'), setupAdminInput())
+it('verifies a setup link without consuming it', function (): void {
+    $token = app(SetupTokenService::class)->issue();
+
+    $this->postJson(route('setup.validate'), ['setup_token' => 'invalid'])->assertForbidden();
+    $this->postJson(route('setup.validate'), ['setup_token' => $token])->assertNoContent();
+
+    $this->travel(61)->minutes();
+    $this->postJson(route('setup.validate'), ['setup_token' => $token])->assertForbidden();
+});
+
+it('creates the first admin as super-admin, logs them in and shows setup-closed afterwards', function (array $organisationInput, string $expectedName): void {
+    config(['app.name' => 'Instance Studio']);
+    $this->post(route('setup.admin.store'), setupAdminInput($organisationInput))
         ->assertRedirect(route('setup.show'));
 
     $user = User::query()->sole();
@@ -160,10 +171,17 @@ it('creates the first admin as super-admin, logs them in and shows setup-closed 
         ->and($user->hasVerifiedEmail())->toBeTrue()
         ->and($user->is_active)->toBeTrue();
     $this->assertAuthenticatedAs($user);
+    $this->assertDatabaseHas('organisations', ['id' => Organisation::DEFAULT_ID, 'name' => $expectedName]);
+    $this->assertDatabaseCount('organisations', 1);
 
-    $this->get(route('setup.show'))
+    $this->get(route('setup.show'))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('auth/setup-closed'));
-});
+})->with([
+    'custom name' => [['organisation_name' => 'First Studio'], 'First Studio'],
+    'blank name' => [['organisation_name' => ''], 'Instance Studio'],
+    'whitespace name' => [['organisation_name' => '   '], 'Instance Studio'],
+    'omitted name' => [[], 'Instance Studio'],
+]);
 
 it('validates the admin step', function () {
     $this->post(route('setup.admin.store'), setupAdminInput(['email' => 'not-an-email', 'password_confirmation' => 'other']))

@@ -1,4 +1,5 @@
-import { Form, Head } from '@inertiajs/react';
+// Source: https://github.com/qiick-io/app-ui/blob/develop/docs/auth.md#first-run-setup
+import { Form, Head, useHttp } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import PasswordInput from '@/components/password-input';
@@ -13,175 +14,250 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import AuthLayout from '@/layouts/auth-layout';
-import { store as storeAdmin } from '@/routes/setup/admin';
+import { validate } from '@/routes/setup';
+import { store } from '@/routes/setup/admin';
 
-type Props = { step: 'admin'; passwordRules: string };
-
-/**
- * First-run wizard (#116): create the first admin through the one-time setup link.
- * Once any user exists, GET /setup renders auth/setup-closed instead of this page.
- */
-export default function Setup({ passwordRules }: Props) {
+/** First-run account form using the Excubia auth setup pattern and a fragment-only link. */
+export default function Setup({
+    defaultOrganisationName,
+    passwordRules,
+}: {
+    defaultOrganisationName: string;
+    passwordRules: string;
+}) {
     const { t } = useTranslation();
+    const { cancel, processing, submit, transform } = useHttp<{
+        setup_token: string;
+    }>();
+    const [setupToken, setSetupToken] = useState<string | null>(null);
+    const [hasRejectedLink, setHasRejectedLink] = useState(false);
+
+    useEffect(() => {
+        let isMounted = true;
+
+        function verifyFragment() {
+            const fragment = window.location.hash;
+            const token = new URLSearchParams(fragment.slice(1)).get('token');
+            cancel();
+
+            if (!token) {
+                setSetupToken(null);
+
+                return;
+            }
+
+            const isCurrentLink = () =>
+                isMounted && window.location.hash === fragment;
+
+            transform(() => ({ setup_token: token }));
+            void submit(validate(), {
+                onStart: () => {
+                    setSetupToken(null);
+                    setHasRejectedLink(false);
+                },
+                onHttpException: (response) => {
+                    if (isCurrentLink() && response.status === 403) {
+                        setHasRejectedLink(true);
+                    }
+                },
+                onSuccess: () => {
+                    if (isCurrentLink()) {
+                        setSetupToken(token);
+                    }
+                },
+                onFinish: () => {
+                    if (isCurrentLink()) {
+                        window.history.replaceState(
+                            window.history.state,
+                            '',
+                            window.location.pathname + window.location.search,
+                        );
+                    }
+                },
+            }).catch(() => {
+                // Rejected or unreachable links leave the operator instructions visible.
+            });
+        }
+
+        verifyFragment();
+        window.addEventListener('hashchange', verifyFragment);
+
+        return () => {
+            isMounted = false;
+            window.removeEventListener('hashchange', verifyFragment);
+            cancel();
+        };
+    }, [cancel, submit, transform]);
 
     return (
-        <AuthLayout
-            title={t('auth.setup.admin.title')}
-            description={t('auth.setup.admin.description')}
-        >
-            <Head title={t('auth.setup.head')} />
-            <AdminStep passwordRules={passwordRules} />
+        <AuthLayout title={t('auth.setup.title')} description="">
+            <Head title={t('auth.setup.title')} />
+            {setupToken ? (
+                <FirstOwnerForm
+                    setupToken={setupToken}
+                    defaultOrganisationName={defaultOrganisationName}
+                    passwordRules={passwordRules}
+                />
+            ) : (
+                <div
+                    className="space-y-2 text-sm text-muted-foreground"
+                    role="status"
+                >
+                    {hasRejectedLink && <p>{t('auth.setup.invalidLink')}</p>}
+                    <p>
+                        {processing
+                            ? t('auth.setup.checkingLink')
+                            : t('auth.setup.getLink')}
+                    </p>
+                </div>
+            )}
         </AuthLayout>
     );
 }
 
-/** The one-time token of `excubia:setup-link`, from the `#token=` fragment the server never sees. */
-function readSetupToken(): string {
-    return (
-        new URLSearchParams(window.location.hash.slice(1)).get('token') ?? ''
-    );
-}
-
-/**
- * The first account, created as super-admin and logged in. The one-time setup link's
- * token rides along in the form: the server creates the account only for its holder. Without
- * it, the step explains how to get the link.
- */
-function AdminStep({ passwordRules }: { passwordRules: string }) {
+/** Uses the same field and password controls as the other auth pages. */
+function FirstOwnerForm({
+    setupToken,
+    defaultOrganisationName,
+    passwordRules,
+}: {
+    setupToken: string;
+    defaultOrganisationName: string;
+    passwordRules: string;
+}) {
     const { t } = useTranslation();
-    // Read after mount: the fragment exists only in the browser.
-    const [setupToken, setSetupToken] = useState('');
-
-    useEffect(() => setSetupToken(readSetupToken()), []);
-
-    if (setupToken === '') {
-        return (
-            <p className="text-sm text-muted-foreground">
-                {t('auth.setup.locked.description')}
-            </p>
-        );
-    }
 
     return (
         <Form
-            {...storeAdmin.form()}
+            {...store.form()}
+            transform={(formData) => ({ ...formData, setup_token: setupToken })}
             resetOnSuccess={['password', 'password_confirmation']}
             noValidate
         >
-            {({ processing, errors }) => (
+            {({ errors, processing }) => (
                 <FieldGroup className="gap-6">
-                    <input
-                        type="hidden"
-                        name="setup_token"
-                        value={setupToken}
+                    <p className="text-sm text-muted-foreground">
+                        {t('auth.setup.requiredHint')}
+                    </p>
+                    <SetupField
+                        name="organisation_name"
+                        label={t('auth.setup.organisationName')}
+                        autoComplete="organization"
+                        defaultValue={defaultOrganisationName}
+                        description={t('auth.setup.organisationNameHint')}
+                        error={errors.organisation_name}
                     />
-                    <TextField
+                    <SetupField
                         name="first_name"
                         label={t('common.firstName')}
                         autoComplete="given-name"
                         error={errors.first_name}
                         isRequired
-                        hasAutoFocus
                     />
-                    <TextField
+                    <SetupField
                         name="last_name"
                         label={t('common.lastName')}
                         autoComplete="family-name"
                         error={errors.last_name}
                     />
-                    <TextField
+                    <SetupField
                         name="email"
-                        type="email"
                         label={t('common.emailAddress')}
-                        autoComplete="email"
+                        type="email"
+                        autoComplete="username"
                         error={errors.email}
                         isRequired
                     />
-                    <Field data-invalid={errors.password ? true : undefined}>
-                        <FieldLabel htmlFor="password">
-                            {t('common.password')}
-                        </FieldLabel>
-                        <PasswordInput
-                            id="password"
-                            name="password"
-                            required
-                            autoComplete="new-password"
-                            passwordrules={passwordRules}
-                            aria-invalid={errors.password ? true : undefined}
-                            aria-describedby={
-                                errors.password ? 'password-error' : undefined
-                            }
-                        />
-                        <FieldError id="password-error">
-                            {errors.password}
-                        </FieldError>
-                    </Field>
-                    <Field>
-                        <FieldLabel htmlFor="password_confirmation">
-                            {t('common.confirmPassword')}
-                        </FieldLabel>
-                        <PasswordInput
-                            id="password_confirmation"
-                            name="password_confirmation"
-                            required
-                            autoComplete="new-password"
-                        />
-                    </Field>
-                    <SubmitButton
-                        label={t('auth.setup.admin.submit')}
-                        isProcessing={processing}
+                    <SetupField
+                        name="password"
+                        label={t('common.password')}
+                        type="password"
+                        autoComplete="new-password"
+                        passwordRules={passwordRules}
+                        error={errors.password}
+                        isRequired
                     />
+                    <SetupField
+                        name="password_confirmation"
+                        label={t('common.confirmPassword')}
+                        type="password"
+                        autoComplete="new-password"
+                        error={errors.password_confirmation}
+                        isRequired
+                    />
+                    <Button
+                        type="submit"
+                        className="w-full"
+                        disabled={processing}
+                        data-test="create-first-owner"
+                    >
+                        {processing && <Spinner />}
+                        {t('auth.setup.submit')}
+                    </Button>
                 </FieldGroup>
             )}
         </Form>
     );
 }
 
-type TextFieldProps = {
-    name: string;
-    label: string;
-    type?: 'text' | 'email';
-    autoComplete?: string;
-    description?: string;
-    error?: string;
-    isRequired?: boolean;
-    hasAutoFocus?: boolean;
-};
-
-/**
- * One labelled text input with its validation error, wired for screen readers.
- */
-function TextField({
+/** Associates each control with its validation error and appropriate autofill purpose. */
+function SetupField({
     name,
     label,
-    type = 'text',
+    type,
     autoComplete,
-    description,
+    passwordRules,
     error,
-    isRequired = false,
-    hasAutoFocus = false,
-}: TextFieldProps) {
+    defaultValue,
+    description,
+    isRequired,
+}: {
+    name: string;
+    label: string;
+    type?: 'email' | 'password';
+    autoComplete: string;
+    passwordRules?: string;
+    error?: string;
+    defaultValue?: string;
+    description?: string;
+    isRequired?: boolean;
+}) {
+    const isEmail = type === 'email';
     const describedBy = [
-        description ? `${name}-description` : null,
-        error ? `${name}-error` : null,
+        description ? `${name}-description` : undefined,
+        error ? `${name}-error` : undefined,
     ]
         .filter(Boolean)
         .join(' ');
+    const inputProps = {
+        id: name,
+        name,
+        autoComplete,
+        required: isRequired,
+        'aria-invalid': error ? true : undefined,
+        'aria-describedby': describedBy || undefined,
+    };
 
     return (
         <Field data-invalid={error ? true : undefined}>
-            <FieldLabel htmlFor={name}>{label}</FieldLabel>
-            <Input
-                id={name}
-                name={name}
-                type={type}
-                required={isRequired}
-                // eslint-disable-next-line jsx-a11y/no-autofocus -- focus primary field when the step opens
-                autoFocus={hasAutoFocus}
-                autoComplete={autoComplete}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={describedBy || undefined}
-            />
+            <FieldLabel htmlFor={name}>
+                {label}
+                {isRequired && ' *'}
+            </FieldLabel>
+            {type === 'password' ? (
+                <PasswordInput
+                    {...inputProps}
+                    {...{ passwordrules: passwordRules }}
+                />
+            ) : (
+                <Input
+                    {...inputProps}
+                    type={isEmail ? 'email' : 'text'}
+                    defaultValue={defaultValue}
+                    autoCapitalize={isEmail ? 'none' : undefined}
+                    spellCheck={isEmail ? false : undefined}
+                />
+            )}
             {description && (
                 <FieldDescription id={`${name}-description`}>
                     {description}
@@ -189,35 +265,5 @@ function TextField({
             )}
             <FieldError id={`${name}-error`}>{error}</FieldError>
         </Field>
-    );
-}
-
-/**
- * Full-width submit button with the busy state of the auth forms.
- */
-function SubmitButton({
-    label,
-    isProcessing,
-}: {
-    label: string;
-    isProcessing: boolean;
-}) {
-    const { t } = useTranslation();
-
-    return (
-        <Button
-            type="submit"
-            className="w-full"
-            disabled={isProcessing}
-            aria-busy={isProcessing || undefined}
-        >
-            {isProcessing && <Spinner />}
-            {isProcessing ? (
-                <span className="sr-only" role="status">
-                    {t('a11y.loading')}
-                </span>
-            ) : null}
-            {label}
-        </Button>
     );
 }

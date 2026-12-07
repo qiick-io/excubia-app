@@ -48,7 +48,10 @@ Route::get('branding/{asset}', [BrandingController::class, 'show'])
 
 // First-run wizard (#116): the admin step only while no user exists; then setup-closed.
 Route::get('setup', [SetupController::class, 'show'])->name('setup.show');
-Route::post('setup/admin', [SetupController::class, 'storeAdmin'])->middleware('throttle:6,1')->name('setup.admin.store');
+Route::middleware('throttle:6,1')->group(function (): void {
+    Route::post('setup/validate', [SetupController::class, 'validateLink'])->name('setup.validate');
+    Route::post('setup/admin', [SetupController::class, 'storeAdmin'])->name('setup.admin.store');
+});
 
 // SSO (auth/oidc/redirect, callback and backchannel-logout) is registered by qiick/laravel-oidc
 // (#356), throttled in config/oidc.php.

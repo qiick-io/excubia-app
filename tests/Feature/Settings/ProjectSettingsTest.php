@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\RoleEnum;
 use App\Enums\ThemePresetEnum;
+use App\Models\Organisation;
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
 use App\Services\ThemePresetService;
@@ -130,6 +131,18 @@ it('shows defaults from config until a value is saved', function () {
             ->where('project.oidc_enabled', false)
             ->where('project.has_oidc_client_secret', false)
             ->where('passwordPolicies', SettingsRepositoryService::PASSWORD_POLICIES));
+});
+
+it('renames the installation organisation without replacing it', function (): void {
+    $manager = projectSettingsManager();
+    $this->actingAs($manager)->put(route('project.update'), generalSettingsPayload(['organisation_name' => 'Renamed Studio']))
+        ->assertRedirect(route('project.edit'));
+    $this->actingAs($manager)->put(route('project.update'), generalSettingsPayload())
+        ->assertRedirect(route('project.edit'));
+
+    $this->assertDatabaseHas('organisations', ['id' => Organisation::DEFAULT_ID, 'name' => 'Renamed Studio']);
+    $this->actingAs($manager)->get(route('project.edit'))
+        ->assertInertia(fn (Assert $page) => $page->where('organisationName', 'Renamed Studio'));
 });
 
 it('saves the general settings and the app uses them', function () {

@@ -10,6 +10,7 @@ use App\Enums\AiToolKindEnum;
 use App\Enums\AlertEventEnum;
 use App\Enums\SeverityEnum;
 use App\Enums\ThemePresetEnum;
+use App\Models\Organisation;
 use App\Models\Setting;
 use App\Rules\ContextSpecificPasswordRule;
 use App\Services\Mcp\McpOAuthSettingsService;
@@ -742,5 +743,11 @@ class SettingsRepositoryService
         $value = $this->all()[$key];
 
         return max($min, min($max, is_numeric($value) ? (int) $value : (int) $this->defaults()[$key]));
+    }
+
+    /** The name is stored on the installation organisation, outside the settings bag. */
+    public function installationOrganisationName(): string
+    {
+        return Organisation::query()->findOrFail(Organisation::DEFAULT_ID)->name;
     }
 }

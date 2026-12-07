@@ -51,6 +51,7 @@ class UpdateProjectSettingsRequest extends FormRequest
     public function rules(): array
     {
         $rules = [
+            'organisation_name' => ['sometimes', 'required', 'string', 'max:255'],
             'app_name' => ['nullable', 'string', 'max:100'],
             // Accepted alias of app_name; ignored once prepareForValidation has copied it.
             'name' => ['nullable', 'string', 'max:100'],
