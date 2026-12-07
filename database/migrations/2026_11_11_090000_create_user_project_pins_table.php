@@ -19,7 +19,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('project_id')->constrained('projects')->cascadeOnDelete();
             $table->unsignedInteger('position')->default(0);
-            $table->timestamps();
+            $table->datetimes();
 
             $table->unique(['user_id', 'project_id']);
             $table->index('project_id');

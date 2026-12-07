@@ -238,6 +238,38 @@ it('connects with one resource scope and refuses tools for unrelated resources',
         ->assertJsonPath('error.code', -32602);
 });
 
+it('reads the owner ceiling once for all scopes and avoids report reads without report access', function () {
+    config(['api-keys.usage_throttle_seconds' => 0]);
+    $reader = mcpUser();
+    $project = Project::factory()->create();
+    $project->healthReports()->create([
+        'batch_id' => (string) Str::uuid(),
+        'received_at' => now(),
+        'generated_at' => now(),
+        'report' => ['checks' => []],
+    ]);
+    $key = mcpKey($reader);
+    $projectsOnlyKey = mcpKey($reader, [ApiKeyScopeEnum::ProjectsRead]);
+    $roleQueries = $reportQueries = $usageUpdates = 0;
+    DB::listen(function ($query) use (&$roleQueries, &$reportQueries, &$usageUpdates): void {
+        $roleQueries += (int) str_contains($query->sql, 'model_has_roles');
+        $reportQueries += (int) str_contains($query->sql, 'health_reports');
+        $usageUpdates += (int) (str_starts_with($query->sql, 'update') && str_contains($query->sql, 'last_used_at'));
+    });
+
+    $params = ['name' => 'list-projects', 'arguments' => []];
+    mcpCall($key, 'tools/call', $params, 'list-projects')->assertOk()->assertJsonPath('result.isError', false);
+    expect($roleQueries)->toBeLessThan(12);
+
+    mcpCall($projectsOnlyKey, 'tools/call', $params, 'list-projects')->assertOk()->assertJsonPath('result.isError', false);
+    $reportQueries = $usageUpdates = 0;
+    $result = mcpToolResult(mcpCall($projectsOnlyKey, 'tools/call', $params, 'list-projects')->assertOk());
+
+    expect($result['projects'][0])->not->toHaveKey('latestReport')
+        ->and($reportQueries)->toBe(0)
+        ->and($usageUpdates)->toBe(1);
+});
+
 it('denies a key without the owner permission and returns a tool error for an unknown project', function () {
     $user = User::factory()->create();
     $user->givePermissionTo(PermissionEnum::CanUseAi->value);

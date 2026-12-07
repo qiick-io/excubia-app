@@ -26,21 +26,21 @@ return new class extends Migration
             // open or resolved (FindingStatusEnum).
             $table->string('status', 16);
             $table->json('finding');
-            $table->timestamp('first_seen_at');
-            $table->timestamp('last_seen_at');
-            $table->timestamp('resolved_at')->nullable();
+            $table->dateTime('first_seen_at');
+            $table->dateTime('last_seen_at');
+            $table->dateTime('resolved_at')->nullable();
             $table->unsignedInteger('reopened_count')->default(0);
-            $table->timestamp('dismissed_at')->nullable();
+            $table->dateTime('dismissed_at')->nullable();
             // Inclusive, as the `until` of an excubia.json ignore rule.
             $table->date('dismissed_until')->nullable();
             $table->string('dismissed_reason', 500)->nullable();
             $table->foreignId('dismissed_by_user_id')->nullable()->constrained('users')->nullOnDelete();
             // Who is on it (#254): optional assignee; a deleted user leaves the finding unassigned.
             $table->foreignId('assigned_user_id')->nullable()->index()->constrained('users')->nullOnDelete();
-            $table->timestamps();
+            $table->datetimes();
 
             $table->unique(['project_id', 'fingerprint']);
-            $table->index(['project_id', 'status']);
+            $table->index(['project_id', 'status', 'severity']);
             $table->index('dismissed_by_user_id');
         });
 
@@ -54,7 +54,7 @@ return new class extends Migration
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
             $table->string('reason', 500)->nullable();
             $table->date('until')->nullable();
-            $table->timestamp('occurred_at');
+            $table->dateTime('occurred_at');
             // Who is on it (#254): assignee recorded on an assignment event.
             $table->foreignId('assigned_user_id')->nullable()->index()->constrained('users')->nullOnDelete();
 

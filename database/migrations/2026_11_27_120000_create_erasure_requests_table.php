@@ -32,12 +32,12 @@ return new class extends Migration
             $table->unsignedBigInteger('user_id')->nullable()->index();
             // The executor that holds the case and until when: a crashed one's lease runs out.
             $table->string('claim_token', 64)->nullable();
-            $table->timestamp('claimed_until')->nullable();
+            $table->dateTime('claimed_until')->nullable();
             $table->unsignedInteger('attempts')->default(0);
             $table->string('last_error_code', 64)->nullable();
-            $table->timestamp('requested_at');
-            $table->timestamp('completed_at')->nullable();
-            $table->timestamps();
+            $table->dateTime('requested_at');
+            $table->dateTime('completed_at')->nullable();
+            $table->datetimes();
         });
     }
 

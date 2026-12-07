@@ -24,6 +24,8 @@ class ProjectReportHistoryService
     public function paginate(Project $project, int $perPage): array
     {
         return $project->healthReports()
+            ->select(HealthReport::SUMMARY_COLUMNS)
+            ->withReportFields(['excubiaVersion'])
             ->orderByDesc('received_at')
             ->orderByDesc('id')
             ->paginate($perPage)

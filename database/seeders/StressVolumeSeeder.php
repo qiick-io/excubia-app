@@ -330,6 +330,7 @@ final class StressVolumeSeeder extends Seeder
     private function seedActivity(int $projectId, CarbonImmutable $anchor, array $userIds): void
     {
         $this->insertBatches('activity_log', 50, fn (int $activityNumber): array => [
+            'public_id' => (string) Str::uuid7(),
             'log_name' => 'projects',
             'description' => 'updated',
             'event' => 'updated',

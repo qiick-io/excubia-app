@@ -26,6 +26,8 @@ use Illuminate\Database\Query\JoinClause;
  */
 class ProjectTelemetryService
 {
+    public const int EXCEPTION_GROUP_LIMIT = 100;
+
     public function __construct(private readonly TimeSeriesService $timeSeries) {}
 
     /**
@@ -39,24 +41,46 @@ class ProjectTelemetryService
      */
     public function exceptions(Project $project, ?TimeRangeData $range = null): array
     {
-        $from = $range?->from;
-        $until = $range?->until;
-        $groups = $project->exceptionGroups()
+        $groups = $this->recentExceptionGroups($project, $range)
             ->with('assignee:id,first_name,last_name')
-            ->when($from !== null, fn ($query) => $query
-                ->where('last_seen_at', '>=', $from)
-                ->where('first_seen_at', '<=', $until)
-                ->withSum(['occurrences as range_count' => fn ($occurrences) => $occurrences->whereBetween('bucket', [$from, $until])], 'count'))
-            ->orderByRaw('case status when ? then 0 when ? then 1 else 2 end', [ExceptionStatusEnum::Open->value, ExceptionStatusEnum::Resolved->value])
-            ->orderByDesc('last_seen_at')
-            ->orderByDesc('id')
-            ->limit(100)
             ->get();
-        if ($range === null || $from === null) {
+
+        if ($range === null) {
             return array_values(ExceptionGroupResource::collection($groups)->resolve());
         }
 
         return $this->exceptionRows($groups, $range);
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function exceptionSummaries(Project $project, TimeRangeData $range, ?ExceptionStatusEnum $status): array
+    {
+        return array_values($this->recentExceptionGroups($project, $range, $status, ExceptionGroupResource::SUMMARY_COLUMNS)
+            ->get()
+            ->map(fn (ExceptionGroup $group): array => [
+                ...(new ExceptionGroupResource($group))->summary(),
+                'range_count' => (int) $group->range_count,
+            ])->all());
+    }
+
+    /**
+     * @param  list<string>  $columns
+     * @return Builder<ExceptionGroup>
+     */
+    private function recentExceptionGroups(Project $project, ?TimeRangeData $range, ?ExceptionStatusEnum $status = null, array $columns = ['exception_groups.*']): Builder
+    {
+        return $project->exceptionGroups()->getQuery()->select($columns)
+            ->when($range !== null, fn (Builder $groups) => $groups
+                ->where('last_seen_at', '>=', $range?->from)
+                ->where('first_seen_at', '<=', $range?->until)
+                ->withSum(['occurrences as range_count' => fn ($occurrences) => $occurrences->whereBetween('bucket', [$range?->from, $range?->until])], 'count'))
+            ->when($status !== null, fn (Builder $groups) => $groups->where('status', $status?->value),
+                fn (Builder $groups) => $groups->orderByRaw(
+                    'case status when ? then 0 when ? then 1 else 2 end', [ExceptionStatusEnum::Open->value, ExceptionStatusEnum::Resolved->value],
+                ))
+            ->orderByDesc('last_seen_at')
+            ->orderByDesc('id')
+            ->limit(self::EXCEPTION_GROUP_LIMIT);
     }
 
     /** @return array{groups: array<string, mixed>, filters: array<string, mixed>, counts: array{all: int, open: int, mine: int, new: int}, environments: list<string>} */
@@ -205,7 +229,7 @@ class ProjectTelemetryService
      *
      * @return array{tasks: list<array<string, mixed>>, timeline: list<array<string, int|string>>}
      */
-    public function schedule(Project $project, TimeRangeData $range): array
+    public function schedule(Project $project, TimeRangeData $range, bool $shouldIncludeTimeline = true): array
     {
         $runs = fn () => ScheduledTaskRun::query()->where('project_id', $project->id)->where('bucket', '>=', $range->from)->where('bucket', '<=', $range->until)->toBase();
         $sums = [];
@@ -229,6 +253,6 @@ class ProjectTelemetryService
             ];
         }
 
-        return ['tasks' => $tasks, 'timeline' => $this->timeSeries->points($runs(), 'bucket', $sums, $range)];
+        return ['tasks' => $tasks, 'timeline' => $shouldIncludeTimeline ? $this->timeSeries->points($runs(), 'bucket', $sums, $range) : []];
     }
 }

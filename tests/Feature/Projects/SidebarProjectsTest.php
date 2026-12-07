@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\SidebarProjectsService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
@@ -99,9 +100,14 @@ it('lists troubled projects that are not pinned, critical first, capped at five'
     Project::factory()->create(['name' => 'Clean', 'slug' => 'clean']);
     $this->actingAs($admin)->post(route('projects.pin.store', $pinned->slug));
 
+    $rankQueries = 0;
+    DB::listen(function ($query) use (&$rankQueries): void {
+        $rankQueries += (int) str_contains($query->sql, 'as attention_rank');
+    });
     $sidebar = app(SidebarProjectsService::class)->forUser($admin);
 
-    expect($sidebar['pinned'])->toBe([['slug' => 'pinned', 'name' => 'Pinned', 'logo_url' => null, 'status' => 'critical']])
+    expect($rankQueries)->toBe(2)
+        ->and($sidebar['pinned'])->toBe([['slug' => 'pinned', 'name' => 'Pinned', 'logo_url' => null, 'status' => 'critical']])
         ->and($sidebar['needsAttention'])->toBe([
             ['slug' => 'zebra', 'name' => 'Zebra', 'logo_url' => null, 'status' => 'critical'],
             ['slug' => 'aardvark', 'name' => 'Aardvark', 'logo_url' => null, 'status' => 'warning'],
@@ -126,6 +132,13 @@ it('drops a deleted project from the sidebar at once', function () {
 
     $this->actingAs($admin)->get(route('projects.index'))
         ->assertInertia(fn (Assert $page) => $page->where('sidebarProjects.needsAttention', []));
+});
+
+it('denies project visibility when an account has no principal', function () {
+    $user = User::factory()->createQuietly();
+    Project::factory()->create(['visibility' => ProjectVisibilityEnum::Everyone]);
+
+    expect(Project::query()->visibleTo($user)->exists())->toBeFalse();
 });
 
 it('drops a project from every user\'s cached sidebar when it becomes hidden', function () {

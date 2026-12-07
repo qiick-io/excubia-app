@@ -28,6 +28,7 @@ class ProjectAssigneeService
     public function optionsFor(Project $project): array
     {
         return array_values(User::query()
+            ->inOrganisation($project->organisation_id)
             ->where('is_active', true)
             ->orderBy('first_name')
             ->orderBy('last_name')

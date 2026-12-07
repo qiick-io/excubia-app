@@ -53,8 +53,11 @@ it('indexes the columns the daily retention prune deletes by', function (string 
     ['runtime_hourly_rollups', 'bucket'],
     ['scheduled_task_runs', 'bucket'],
     ['exception_occurrences', 'bucket'],
+    ['exception_groups', 'last_seen_at'],
     ['pushed_batches', 'received_at'],
     ['alert_logs', 'created_at'],
+    ['alert_mutes', 'until'],
+    ['failed_jobs', 'failed_at'],
     ['ai_usage_days', 'day'],
     ['ingest_rejections', 'bucket'],
 ]);

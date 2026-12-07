@@ -29,7 +29,7 @@ return new class extends Migration
             $table->id(); // permission id
             $table->string('name');
             $table->string('guard_name');
-            $table->timestamps();
+            $table->datetimes();
 
             $table->unique(['name', 'guard_name']);
         });
@@ -45,7 +45,7 @@ return new class extends Migration
             }
             $table->string('name');
             $table->string('guard_name');
-            $table->timestamps();
+            $table->datetimes();
             if ($teams || config('permission.testing')) {
                 $table->unique([$columnNames['team_foreign_key'], 'name', 'guard_name']);
             } else {

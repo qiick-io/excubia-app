@@ -83,7 +83,7 @@ class FindingsTrendService
     public function snapshots(array $projectIds, CarbonImmutable $from, CarbonImmutable $until, bool $shouldIncludeChecks = false): array
     {
         $ranked = HealthReport::query()
-            ->whereIn('project_id', $projectIds)
+            ->whereIntegerInRaw('project_id', $projectIds)
             ->whereBetween('received_at', [$from, $until])
             ->selectRaw('id, row_number() over (partition by project_id, date(received_at) order by received_at desc, id desc) as daily_rank');
         $daily = DB::query()->fromSub($ranked, 'ranked_reports')->where('daily_rank', 1)->select('id');
@@ -95,11 +95,13 @@ class FindingsTrendService
             ->limit(1)
             ->select('id');
         $baseline = Project::query()->whereKey($projectIds)->selectSub($previous, 'id')->toBase();
+        // The baseline and daily IDs cannot overlap. Joining them once lets MySQL drive the
+        // report lookup from that small set instead of reevaluating an IN/UNION per report.
         $snapshots = HealthReport::query()
-            ->select(['id', 'project_id', 'received_at', 'critical_count', 'high_count', 'medium_count', 'low_count', 'info_count'])
-            ->whereIn('id', $daily->unionAll($baseline))
+            ->joinSub($daily->unionAll($baseline), 'snapshot_ids', 'snapshot_ids.id', '=', 'health_reports.id')
+            ->select(['health_reports.id', 'project_id', 'received_at', 'critical_count', 'high_count', 'medium_count', 'low_count', 'info_count'])
             ->orderBy('received_at')
-            ->orderBy('id');
+            ->orderBy('health_reports.id');
 
         if ($shouldIncludeChecks) {
             $passCount = match ($snapshots->getModel()->getConnection()->getDriverName()) {

@@ -172,7 +172,7 @@ class PersonalDataExportService
                     'type' => class_basename($notification->type),
                     'data' => (string) $notification->getRawOriginal('data'),
                     'read_at' => $this->instant($notification->read_at),
-                    'created_at' => $this->instant($notification->created_at),
+                    'created_at' => $this->instant($notification->getAttribute('created_at')),
                 ])->all()),
             // Alerts that name the person (an assignee), found by public id as the erasure does.
             'alert_logs' => $this->store(self::OBSERVED, DB::table('alert_logs')->useWritePdo()->joinSub($projects, 'projects', 'projects.id', '=', 'alert_logs.project_id')

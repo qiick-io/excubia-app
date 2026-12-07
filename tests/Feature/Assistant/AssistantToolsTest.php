@@ -29,6 +29,7 @@ use App\Models\RuntimeAggregate;
 use App\Models\ScheduledTask;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Ai\Tools\Request;
@@ -142,13 +143,45 @@ it('compares the latest two reports and returns the history', function () {
 
     $user = toolUser();
     $comparison = runTool(CompareReportsTool::class, $user, ['project' => 'shop']);
+    $explicitComparison = runTool(CompareReportsTool::class, $user, ['project' => 'shop', 'from_report_id' => $older->id, 'to_report_id' => $newer->id]);
     $history = runTool(GetReportHistoryTool::class, $user, ['project' => 'shop', 'limit' => 5]);
 
     expect($comparison['from']['id'])->toBe($older->id)
         ->and($comparison['to']['id'])->toBe($newer->id)
         ->and(collect($comparison['new'])->pluck('subject')->all())->toBe(['symfony/http-kernel'])
         ->and(collect($comparison['resolved'])->pluck('subject')->all())->toBe(['monolog/monolog'])
+        ->and($explicitComparison)->toBe($comparison)
         ->and(collect($history['reports'])->pluck('id')->all())->toBe([$newer->id, $older->id]);
+});
+
+it('reads dated findings in bounded pages without losing reports tied on receive time', function () {
+    $project = Project::factory()->create();
+    $user = toolUser();
+    $receivedAt = '2026-11-02 08:00:00';
+    $match = toolReport($project, $receivedAt, [toolFinding('vendor/needle', 'low')]);
+
+    for ($number = 0; $number < 100; $number++) {
+        toolReport($project, $receivedAt, [toolFinding('vendor/other', 'low')]);
+    }
+
+    $historyQueries = [];
+    DB::listen(function ($query) use (&$historyQueries): void {
+        if (str_starts_with($query->sql, 'select') && str_contains($query->sql, 'health_reports')) {
+            $historyQueries[] = $query->sql;
+        }
+    });
+
+    $result = runTool(SearchFindingsTool::class, $user, ['from' => '2026-11-02', 'package' => 'needle']);
+
+    expect(array_column($result['findings'], 'reportId'))->toBe([$match->id])
+        ->and($result['isTruncated'])->toBeFalse()
+        ->and($historyQueries)->toHaveCount(2)
+        ->and(implode("\n", $historyQueries))->not->toContain('select *');
+
+    $truncated = runTool(SearchFindingsTool::class, $user, ['from' => '2026-11-02']);
+
+    expect($truncated['findings'])->toHaveCount(100)
+        ->and($truncated['isTruncated'])->toBeTrue();
 });
 
 it('returns the exception groups, the runtime summary and the schedule status of a project', function () {
@@ -175,6 +208,28 @@ it('returns the exception groups, the runtime summary and the schedule status of
 
     Project::factory()->create(['slug' => 'quiet']);
     expect(runTool(GetRuntimeSummaryTool::class, $user, ['project' => 'quiet'])['runtime'])->toBeNull();
+});
+
+it('applies the exception status filter before the tool result limit', function () {
+    ['project' => $project] = leakyProject();
+    $attributes = $project->exceptionGroups()->sole()->getAttributes();
+    unset($attributes['id']);
+    $rows = [];
+
+    foreach (range(1, 100) as $number) {
+        $rows[] = [...$attributes, 'fingerprint' => hash('sha256', "open-{$number}")];
+    }
+
+    DB::table('exception_groups')->insert($rows);
+    $resolvedId = DB::table('exception_groups')->insertGetId([
+        ...$attributes,
+        'fingerprint' => hash('sha256', 'resolved'),
+        'status' => 'resolved',
+    ]);
+
+    $result = runTool(ListExceptionGroupsTool::class, toolUser(), ['project' => 'shop', 'status' => 'resolved']);
+
+    expect(array_column($result['exceptionGroups'], 'id'))->toBe([(int) $resolvedId]);
 });
 
 it('answers a missing project with an error the model can act on', function (string $tool) {

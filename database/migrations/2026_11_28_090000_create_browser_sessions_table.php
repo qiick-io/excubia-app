@@ -21,10 +21,10 @@ return new class extends Migration
             $table->string('ip_address', 45)->nullable();
             $table->string('user_agent_summary', 128)->nullable();
             $table->boolean('is_remembered')->default(false);
-            $table->timestamp('authenticated_at');
-            $table->timestamp('last_activity_at');
+            $table->dateTime('authenticated_at');
+            $table->dateTime('last_activity_at');
             $table->dateTime('expires_at')->index();
-            $table->timestamp('revoked_at')->nullable()->index();
+            $table->dateTime('revoked_at')->nullable()->index();
 
             $table->index(['user_id', 'expires_at']);
         });
