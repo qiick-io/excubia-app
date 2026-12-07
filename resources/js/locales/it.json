@@ -2215,7 +2215,7 @@
             "label": "Viste della flotta",
             "readiness": "Prontezza upgrade",
             "advisories": "Esposizione advisory",
-            "eol": "Calendario EOL"
+            "eol": "Fine del supporto"
         },
         "empty": {
             "title": "Nessun progetto",
@@ -2279,6 +2279,17 @@
             "dismissedTitle": "Problemi ignorati"
         },
         "eol": {
+            "search": "Cerca progetti e runtime…",
+            "projectGroup": "Gruppo di progetti",
+            "deadline": "Scadenza",
+            "openProject": "Apri {{name}}",
+            "presets": {
+                "all": "Tutte le scadenze",
+                "overdue": "Scadute",
+                "imminent": "Entro 30 giorni",
+                "upcoming": "Entro 90 giorni",
+                "year": "Entro 1 anno"
+            },
             "active": "Supporto attivo",
             "security": "Supporto di sicurezza",
             "today": "Oggi",

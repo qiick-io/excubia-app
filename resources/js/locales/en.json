@@ -2215,7 +2215,7 @@
             "label": "Fleet views",
             "readiness": "Upgrade readiness",
             "advisories": "Advisory exposure",
-            "eol": "EOL calendar"
+            "eol": "End of life"
         },
         "empty": {
             "title": "No projects yet",
@@ -2279,6 +2279,17 @@
             "dismissedTitle": "Dismissed findings"
         },
         "eol": {
+            "search": "Search projects and runtimes…",
+            "projectGroup": "Project group",
+            "deadline": "Deadline",
+            "openProject": "Open {{name}}",
+            "presets": {
+                "all": "All deadlines",
+                "overdue": "Overdue",
+                "imminent": "Within 30 days",
+                "upcoming": "Within 90 days",
+                "year": "Within 1 year"
+            },
             "active": "Active support",
             "security": "Security support",
             "today": "Today",

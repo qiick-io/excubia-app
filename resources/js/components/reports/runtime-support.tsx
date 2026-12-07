@@ -48,8 +48,20 @@ export function RuntimeSupportBadge({
 }: {
     runtime: RuntimeVersion | null;
 }) {
+    return (
+        <RuntimeSupportStatusBadge
+            status={supportStatus(runtime?.security_support_ends_on)}
+        />
+    );
+}
+
+/** Renders a support status already resolved by the server, as on the Fleet calendar. */
+export function RuntimeSupportStatusBadge({
+    status,
+}: {
+    status: SupportStatus;
+}) {
     const { t } = useTranslation();
-    const status = supportStatus(runtime?.security_support_ends_on);
 
     return (
         <Badge variant={STATUS_VARIANTS[status]}>

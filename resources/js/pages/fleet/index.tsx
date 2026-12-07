@@ -8,17 +8,13 @@ import {
     ShieldAlert,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { Fragment, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { DataTable } from '@/components/admin/data-table';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
-import { PageLayout, TablePanel } from '@/components/layout/page-layout';
-import {
-    RuntimeSupportBadge,
-    supportStatus,
-} from '@/components/reports/runtime-support';
+import { PageLayout } from '@/components/layout/page-layout';
 import { SeverityBadge } from '@/components/reports/severity-badge';
 import { KpiTile } from '@/components/charts/kpi-tile';
 import { KpiRatio } from '@/components/dashboard/kpi-history';
@@ -26,21 +22,14 @@ import { InfoHint } from '@/components/info-hint';
 import { TableCellDetails } from '@/components/table-cell-details';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
-import { cn } from '@/lib/utils';
 import fleetRoutes from '@/routes/fleet';
 import projectsRoutes from '@/routes/projects';
-import type { BreadcrumbItem, RuntimeName, Severity } from '@/types';
+import type { BreadcrumbItem, Severity } from '@/types';
 import { useDateFormat } from '@/lib/date-format';
+import { CalendarView } from '@/components/fleet/calendar-view';
+import type { FleetCalendar } from '@/components/fleet/calendar-view';
 
 type FleetView = 'readiness' | 'advisories' | 'eol';
 
@@ -104,21 +93,6 @@ type DismissedExposure = {
     dismissal: Dismissal;
 };
 
-type CalendarRuntime = {
-    name: RuntimeName;
-    version: string | null;
-    cycle: string | null;
-    activeSupportEndsOn: string | null;
-    securitySupportEndsOn: string | null;
-};
-
-/** `FleetService::endOfLifeCalendar()` (#23). */
-type CalendarRow = {
-    project: ProjectRef;
-    nearestEndsOn: string | null;
-    runtimes: CalendarRuntime[];
-};
-
 const VIEWS: FleetView[] = ['readiness', 'advisories', 'eol'];
 
 const VIEW_ICONS: Record<FleetView, LucideIcon> = {
@@ -142,18 +116,18 @@ const EXPOSURE_KINDS: ExposureKind[] = ['advisory', 'abandoned', 'stale'];
  */
 export default function FleetIndex({
     view,
-    readiness,
-    advisories,
-    dismissedAdvisories,
-    search,
-    calendar,
+    readiness = null,
+    advisories = null,
+    dismissedAdvisories = null,
+    search = '',
+    calendar = null,
 }: {
     view: FleetView;
-    readiness: Readiness | null;
-    advisories: Exposure[] | null;
-    dismissedAdvisories: DismissedExposure[] | null;
-    search: string;
-    calendar: CalendarRow[] | null;
+    readiness?: Readiness | null;
+    advisories?: Exposure[] | null;
+    dismissedAdvisories?: DismissedExposure[] | null;
+    search?: string;
+    calendar?: FleetCalendar | null;
 }) {
     const { t } = useTranslation();
     const breadcrumbs: BreadcrumbItem[] = useMemo(
@@ -177,15 +151,13 @@ export default function FleetIndex({
                     dismissedRows={dismissedAdvisories ?? []}
                     initialSearch={search}
                 />
-            ) : (
+            ) : view === 'eol' && calendar !== null ? (
+                <CalendarView calendar={calendar} />
+            ) : view === 'readiness' && readiness !== null ? (
                 <PageLayout scrollContent>
-                    {view === 'readiness' && readiness !== null ? (
-                        <ReadinessView readiness={readiness} />
-                    ) : view === 'eol' && calendar !== null ? (
-                        <CalendarView rows={calendar} />
-                    ) : null}
+                    <ReadinessView readiness={readiness} />
                 </PageLayout>
-            )}
+            ) : null}
         </AppLayout>
     );
 }
@@ -882,246 +854,5 @@ function AdvisoriesView({
                 exposure
             )}
         </PageLayout>
-    );
-}
-
-const DAY_MS = 86_400_000;
-
-function dayOf(date: string): number {
-    return Date.parse(`${date}T00:00:00Z`);
-}
-
-/**
- * The calendar window: from 1 January of last year to 31 December of the year of the latest
- * end date (at least next year), so the today marker always sits inside it.
- */
-function calendarWindow(rows: CalendarRow[]): {
-    start: number;
-    end: number;
-    years: number[];
-} {
-    const currentYear = new Date().getUTCFullYear();
-    const dates = rows.flatMap((row) =>
-        row.runtimes.flatMap((runtime) =>
-            [runtime.activeSupportEndsOn, runtime.securitySupportEndsOn].filter(
-                (date): date is string => date !== null,
-            ),
-        ),
-    );
-    const lastYear = Math.max(
-        currentYear + 1,
-        ...dates.map((date) => Number(date.slice(0, 4))),
-    );
-    const years = Array.from(
-        { length: lastYear - currentYear + 2 },
-        (_, offset) => currentYear - 1 + offset,
-    );
-
-    return {
-        start: Date.UTC(currentYear - 1, 0, 1),
-        end: Date.UTC(lastYear, 11, 31) + DAY_MS,
-        years,
-    };
-}
-
-/**
- * End-of-life calendar (#23): one group of rows per project, soonest end first, with bars for
- * active support (until its end) and security support (from the end of active support), and a
- * today marker. The dates and status are also in their own columns: the bars are decorative.
- */
-function CalendarView({ rows }: { rows: CalendarRow[] }) {
-    const { t } = useTranslation();
-    const timeline = useMemo(() => calendarWindow(rows), [rows]);
-
-    if (rows.length === 0) {
-        return (
-            <PageEmptyState
-                icon={CalendarClock}
-                title={t('fleet.eol.emptyTitle')}
-                description={t('fleet.eol.emptyDescription')}
-            />
-        );
-    }
-
-    const span = timeline.end - timeline.start;
-    const percent = (time: number): number =>
-        Math.min(100, Math.max(0, ((time - timeline.start) / span) * 100));
-    const today = percent(Date.now());
-
-    return (
-        <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5">
-                    <span
-                        className="h-2.5 w-4 rounded-sm bg-primary"
-                        aria-hidden
-                    />
-                    {t('fleet.eol.active')}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                    <span
-                        className="h-2.5 w-4 rounded-sm border border-primary bg-primary/30"
-                        aria-hidden
-                    />
-                    {t('fleet.eol.security')}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                    <span className="h-3 w-0.5 bg-foreground" aria-hidden />
-                    {t('fleet.eol.today')}
-                </span>
-            </div>
-            <TablePanel>
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>{t('fleet.project')}</TableHead>
-                            <TableHead>{t('report.runtime.name')}</TableHead>
-                            <TableHead>{t('fleet.eol.activeUntil')}</TableHead>
-                            <TableHead>
-                                {t('report.runtime.securityUntil')}
-                            </TableHead>
-                            <TableHead>{t('fleet.status')}</TableHead>
-                            <TableHead className="w-1/2 min-w-80">
-                                <div className="relative h-4" aria-hidden>
-                                    {timeline.years.map((year) => (
-                                        <span
-                                            key={year}
-                                            className="absolute -translate-x-1/2 text-xs font-normal text-muted-foreground tabular-nums"
-                                            style={{
-                                                left: `${percent(Date.UTC(year, 0, 1))}%`,
-                                            }}
-                                        >
-                                            {year}
-                                        </span>
-                                    ))}
-                                </div>
-                                <span className="sr-only">
-                                    {t('fleet.eol.timeline')}
-                                </span>
-                            </TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {rows.map((row) => (
-                            <Fragment key={row.project.slug}>
-                                {row.runtimes.map((runtime, position) => {
-                                    const activeEnd =
-                                        runtime.activeSupportEndsOn !== null
-                                            ? percent(
-                                                  dayOf(
-                                                      runtime.activeSupportEndsOn,
-                                                  ),
-                                              )
-                                            : null;
-                                    const securityEnd =
-                                        runtime.securitySupportEndsOn !== null
-                                            ? percent(
-                                                  dayOf(
-                                                      runtime.securitySupportEndsOn,
-                                                  ),
-                                              )
-                                            : null;
-                                    const isEnded =
-                                        supportStatus(
-                                            runtime.securitySupportEndsOn,
-                                        ) === 'ended';
-
-                                    return (
-                                        <TableRow
-                                            key={runtime.name}
-                                            className={cn(
-                                                position > 0 && 'border-t-0',
-                                            )}
-                                        >
-                                            {position === 0 ? (
-                                                <TableCell
-                                                    rowSpan={
-                                                        row.runtimes.length
-                                                    }
-                                                    className="align-top"
-                                                >
-                                                    <ProjectLink
-                                                        project={row.project}
-                                                    />
-                                                </TableCell>
-                                            ) : null}
-                                            <TableCell>
-                                                {t(
-                                                    `report.runtime.${runtime.name}`,
-                                                )}{' '}
-                                                <span className="font-mono text-xs">
-                                                    {runtime.version ??
-                                                        runtime.cycle ??
-                                                        '—'}
-                                                </span>
-                                            </TableCell>
-                                            <TableCell className="text-xs tabular-nums">
-                                                {runtime.activeSupportEndsOn ??
-                                                    '—'}
-                                            </TableCell>
-                                            <TableCell
-                                                className={cn(
-                                                    'text-xs tabular-nums',
-                                                    isEnded &&
-                                                        'text-destructive',
-                                                )}
-                                            >
-                                                {runtime.securitySupportEndsOn ??
-                                                    '—'}
-                                            </TableCell>
-                                            <TableCell>
-                                                <RuntimeSupportBadge
-                                                    runtime={{
-                                                        version:
-                                                            runtime.version,
-                                                        cycle: runtime.cycle,
-                                                        security_support_ends_on:
-                                                            runtime.securitySupportEndsOn,
-                                                        active_support_ends_on:
-                                                            runtime.activeSupportEndsOn,
-                                                    }}
-                                                />
-                                            </TableCell>
-                                            <TableCell>
-                                                <div
-                                                    className="relative h-4 rounded-sm bg-muted"
-                                                    aria-hidden
-                                                >
-                                                    {activeEnd !== null ? (
-                                                        <span
-                                                            className="absolute inset-y-0 left-0 rounded-l-sm bg-primary"
-                                                            style={{
-                                                                width: `${activeEnd}%`,
-                                                            }}
-                                                        />
-                                                    ) : null}
-                                                    {securityEnd !== null &&
-                                                    securityEnd >
-                                                        (activeEnd ?? 0) ? (
-                                                        <span
-                                                            className="absolute inset-y-0 rounded-r-sm border border-primary bg-primary/30"
-                                                            style={{
-                                                                left: `${activeEnd ?? 0}%`,
-                                                                width: `${securityEnd - (activeEnd ?? 0)}%`,
-                                                            }}
-                                                        />
-                                                    ) : null}
-                                                    <span
-                                                        className="absolute -inset-y-1 w-0.5 bg-foreground"
-                                                        style={{
-                                                            left: `${today}%`,
-                                                        }}
-                                                    />
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                    );
-                                })}
-                            </Fragment>
-                        ))}
-                    </TableBody>
-                </Table>
-            </TablePanel>
-        </div>
     );
 }
