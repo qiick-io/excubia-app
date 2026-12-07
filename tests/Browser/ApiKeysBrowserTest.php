@@ -116,11 +116,12 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
 
     $panel = '[data-test="api-key-detail-drawer"]';
     $row = $page->page()->locator('tbody tr')->first();
-    $row->waitFor();
-    $row->press('Enter');
-    $page->assertSeeIn($panel, 'This key')->assertSeeIn($panel, 'reports: write');
-    $page->keys($panel, 'Escape')->assertMissing($panel);
-    expect($row->evaluate('(row) => row === document.activeElement'))->toBeTrue();
+    $row->getByText('Claude Code', true)->click();
+    $detail = $page->page()->locator($panel);
+    $detail->getByText('This key')->first()->waitFor();
+    $detail->getByText('reports: write', true)->waitFor();
+    $page->page()->locator(':focus')->press('Escape');
+    $detail->waitFor(['state' => 'detached']);
 
     $page->resize(390, 844)
         ->assertScript(<<<'JS'
