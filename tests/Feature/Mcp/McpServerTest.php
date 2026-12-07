@@ -21,6 +21,7 @@ use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -292,7 +293,8 @@ it('connects a new client without key provisioning and blocks its token while th
     mcpCall(null, 'ping')->assertUnauthorized()
         ->assertHeader('WWW-Authenticate', 'Bearer realm="mcp", scope="mcp:use", resource_metadata="https://excubia.example.com/.well-known/oauth-protected-resource/mcp"');
     $this->getJson('/.well-known/oauth-protected-resource/mcp')->assertOk()->assertJsonPath('resource', $resource);
-    $this->artisan('mcp-oauth:check')->assertSuccessful();
+    $checkStatus = Artisan::call('mcp-oauth:check');
+    expect($checkStatus)->toBe(0, Artisan::output());
     expect(DB::table('oauth_signing_keys')->count())->toBe(1);
 
     $client = $this->postJson('/oauth/register', [

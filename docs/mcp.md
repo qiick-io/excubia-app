@@ -10,7 +10,8 @@ No server-side AI provider is required.
 OAuth is enabled by default. In **Settings → Integrations → AI clients**, copy the
 MCP URL from an administrator account. Use the same HTTPS URL in your client.
 
-- **Claude.ai**: in **Customize → Connectors**, add a custom connector, paste the URL and select OAuth.
+- **Claude.ai**: in **Customize → Connectors**, add a custom connector and paste the URL.
+  If prompted for a registration method, select **Automatic registration (DCR)**.
 - **ChatGPT**: in **Plugins → Add custom MCP server**, paste the URL and select OAuth.
 - **Claude Code**: run `claude mcp add --transport http excubia https://excubia.example.com/mcp`,
   then open `/mcp` to sign in.
@@ -28,6 +29,10 @@ encrypted signing key ring in the shared application database when a key pair
 has not been provisioned. Replicas use the same database and APP_KEY. Read the
 [package's upgrade guide](https://github.com/qiick-io/laravel-mcp-oauth/blob/develop/UPGRADING.md)
 before rotating an application or signing key.
+
+On MySQL, run migrations with a database role that can create the OAuth client
+ownership trigger when binary logging is active. The deployment check verifies
+that the trigger was installed. See the [MySQL trigger requirements](https://dev.mysql.com/doc/refman/8.0/en/create-trigger.html).
 
 ## Create an API key
 

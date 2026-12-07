@@ -359,6 +359,17 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: npm run build
 
+      # The disposable MySQL service keeps binary logging on by default.
+      # Allow the normal test database user to install the OAuth ownership trigger.
+      - name: Allow trigger installation in the MySQL test database
+        if: steps.gate.outputs.run == 'true' && matrix.connection == 'mysql'
+        env:
+          DATABASE_CONTAINER: ${{ job.services.database.id }}
+        run: >-
+          docker exec "$DATABASE_CONTAINER" sh -c
+          'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --user=root --execute
+          "SET GLOBAL log_bin_trust_function_creators = 1"'
+
       # The DB_* job variables override the SQLite defaults of phpunit.xml.
       - name: Pest
         if: steps.gate.outputs.run == 'true'
