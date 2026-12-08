@@ -288,6 +288,23 @@ it('caps Set all to Maximum available at each grantable ceiling', function () {
         ->assertSeeIn(REPORT_PERMISSION_SELECT, 'No access');
 });
 
+it('starts the create drawer on Name and opens field help by tap at 390px', function () {
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+
+    visit(route('api-keys.index', absolute: false))
+        ->resize(390, 844)
+        ->click('[data-test="api-key-create-open"]')
+        ->assertVisible('[data-test="api-key-form"]')
+        ->assertScript('() => document.activeElement?.id === "api-key-create-form-name"', true)
+        ->assertDontSee('Say what uses the key')
+        ->click('[data-test="api-key-create-dialog"] button[aria-label="About the key name"]')
+        ->assertSee('Say what uses the key')
+        ->assertScript('() => { const box = document.querySelector(\'[data-slot="popover-content"]\').getBoundingClientRect(); return box.left >= 0 && box.right <= window.innerWidth; }', true)
+        ->keys('[data-slot="popover-content"]', 'Escape')
+        ->assertDontSee('Say what uses the key')
+        ->assertNoJavaScriptErrors();
+});
+
 it('returns focus to the create button when the create dialog closes', function () {
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
