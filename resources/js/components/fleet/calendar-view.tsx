@@ -236,11 +236,14 @@ export function CalendarView({ calendar }: { calendar: FleetCalendar }) {
                     title={t('common.name')}
                 />
             ),
-            meta: { cellClassName: 'max-w-40' },
+            meta: { cellClassName: 'max-w-40', isRowHeader: true },
             cell: ({ row }) => {
                 const { project } = row.original;
+                const isFirstProjectRow =
+                    row.index === 0 ||
+                    rows.data[row.index - 1]?.project.slug !== project.slug;
 
-                return (
+                return isFirstProjectRow ? (
                     <Link
                         href={projectsRoutes.show.url(project.slug)}
                         className="flex min-w-0 items-center gap-2 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -259,6 +262,8 @@ export function CalendarView({ calendar }: { calendar: FleetCalendar }) {
                                 .join(', ')}
                         />
                     </Link>
+                ) : (
+                    <span className="sr-only">{project.name}</span>
                 );
             },
         },

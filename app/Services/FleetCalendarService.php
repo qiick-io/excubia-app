@@ -33,6 +33,8 @@ class FleetCalendarService
     /**
      * Options come from visible project memberships before filtering, so changing one field
      * keeps the other options available and never exposes a group with only hidden projects.
+     * Rows stay grouped by project so the table shows each project once: the sort orders the
+     * runtimes inside a project, then the projects by their first (best) runtime.
      *
      * @param  Collection<int, Project>  $projects  with latestReport and projectGroups loaded
      * @return array{rows: LengthAwarePaginator<int, covariant CalendarRow>, filters: FleetCalendarQueryData, hasRows: bool, projects: list<Option>, groups: list<Option>, today: string, timelineEndsOn: string}
@@ -86,15 +88,38 @@ class FleetCalendarService
             default => [null, null],
         };
         $matches = array_values(array_filter($rows, fn (array $row): bool => $this->matches($row, $filters, $from, $to)));
-        usort($matches, function (array $first, array $second) use ($filters): int {
+        $projectRows = [];
+
+        foreach ($matches as $row) {
+            $projectRows[$row['project']['slug']][] = $row;
+        }
+
+        foreach ($projectRows as &$runtimeRows) {
+            usort($runtimeRows, function (array $first, array $second) use ($filters): int {
+                $sort = $filters->sort === 'name'
+                    ? strnatcasecmp($first['name'], $second['name'])
+                    : $first['deadline'] <=> $second['deadline'];
+
+                return ($filters->direction === 'desc' ? -$sort : $sort)
+                    ?: strnatcasecmp($first['name'], $second['name']);
+            });
+        }
+
+        unset($runtimeRows);
+
+        $projectGroups = array_values($projectRows);
+        usort($projectGroups, function (array $firstRows, array $secondRows) use ($filters): int {
+            $first = $firstRows[0];
+            $second = $secondRows[0];
             $sort = $filters->sort === 'name'
                 ? strnatcasecmp($first['project']['name'], $second['project']['name'])
                 : $first['deadline'] <=> $second['deadline'];
 
             return ($filters->direction === 'desc' ? -$sort : $sort)
-                ?: ([$first['deadline'], $first['project']['slug'], $first['name']]
-                    <=> [$second['deadline'], $second['project']['slug'], $second['name']]);
+                ?: strnatcasecmp($first['project']['slug'], $second['project']['slug']);
         });
+
+        $matches = array_merge(...$projectGroups);
         usort($groupOptions, fn (array $first, array $second): int => strnatcasecmp($first['label'], $second['label']));
 
         $page = min($filters->page, max(1, (int) ceil(count($matches) / $filters->perPage)));
