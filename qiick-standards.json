@@ -3,7 +3,9 @@
     "ref": "2ef7bc11a524012adfd854dc6ac907fba60e2699",
     "uiPreset": "Genziana",
     "php": true,
-    "frontendRoots": ["resources/js"],
+    "frontendRoots": [
+        "resources/js"
+    ],
     "oxlint": true,
     "app": true,
     "uiParity": {
@@ -23,12 +25,7 @@
                                 "isReadOnly": false,
                                 "value": "",
                                 "placeholder": null,
-                                "descriptions": [
-                                    {
-                                        "text": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
-                                        "key": null
-                                    }
-                                ]
+                                "descriptions": []
                             },
                             {
                                 "label": "Owner",
@@ -52,6 +49,16 @@
                                 "isRequired": true,
                                 "isReadOnly": false,
                                 "value": "Parity reader",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Set all to",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "Choose a level",
                                 "placeholder": null,
                                 "descriptions": []
                             },
@@ -113,12 +120,7 @@
                                 "isReadOnly": false,
                                 "value": "",
                                 "placeholder": "203.0.113.4, 10.0.0.0/8",
-                                "descriptions": [
-                                    {
-                                        "text": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
-                                        "key": null
-                                    }
-                                ]
+                                "descriptions": []
                             },
                             {
                                 "label": "Requests per minute",
@@ -128,12 +130,7 @@
                                 "isReadOnly": false,
                                 "value": "",
                                 "placeholder": null,
-                                "descriptions": [
-                                    {
-                                        "text": "Requests above this limit are refused with 429 until the minute is over.",
-                                        "key": null
-                                    }
-                                ]
+                                "descriptions": []
                             }
                         ],
                         "actual": [
@@ -145,12 +142,17 @@
                                 "isReadOnly": false,
                                 "value": "",
                                 "placeholder": null,
-                                "descriptions": [
-                                    {
-                                        "text": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
-                                        "key": null
-                                    }
-                                ]
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Set all to",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "Choose a level",
+                                "placeholder": null,
+                                "descriptions": []
                             },
                             {
                                 "label": "Projects",
@@ -160,7 +162,12 @@
                                 "isReadOnly": false,
                                 "value": "Read",
                                 "placeholder": null,
-                                "descriptions": []
+                                "descriptions": [
+                                    {
+                                        "text": "Highest you can grant: Read.",
+                                        "key": null
+                                    }
+                                ]
                             },
                             {
                                 "label": "Reports",
@@ -200,7 +207,12 @@
                                 "isReadOnly": false,
                                 "value": "No access",
                                 "placeholder": null,
-                                "descriptions": []
+                                "descriptions": [
+                                    {
+                                        "text": "Highest you can grant: Read.",
+                                        "key": null
+                                    }
+                                ]
                             },
                             {
                                 "label": "Alerts",
@@ -245,12 +257,7 @@
                                 "isReadOnly": false,
                                 "value": "",
                                 "placeholder": "203.0.113.4, 10.0.0.0/8",
-                                "descriptions": [
-                                    {
-                                        "text": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
-                                        "key": null
-                                    }
-                                ]
+                                "descriptions": []
                             },
                             {
                                 "label": "Requests per minute",
@@ -260,146 +267,45 @@
                                 "isReadOnly": false,
                                 "value": "",
                                 "placeholder": null,
-                                "descriptions": [
-                                    {
-                                        "text": "Requests above this limit are refused with 429 until the minute is over.",
-                                        "key": null
-                                    }
-                                ]
+                                "descriptions": []
                             }
                         ]
                     },
-                    "/helperText": {
-                        "expected": [
-                            {
-                                "text": "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
-                                "key": null
-                            },
-                            {
-                                "text": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
-                                "key": null
-                            },
-                            {
-                                "text": "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
-                                "key": null
-                            },
-                            {
-                                "text": "Permissions *",
-                                "key": null
-                            },
-                            {
-                                "text": "What the key can do with each resource. Write includes read.",
-                                "key": null
-                            },
-                            {
-                                "text": "Leave empty to allow every collection the role can access. Scopes only narrow access.",
-                                "key": null
-                            },
-                            {
-                                "text": "Format: 11/24/2026 14:30 (America/New_York).",
-                                "key": null
-                            },
-                            {
-                                "text": "The key stops working at this time. Choose an expiry within 365 days.",
-                                "key": null
-                            },
-                            {
-                                "text": "Restrictions",
-                                "key": null
-                            },
-                            {
-                                "text": "Optional limits on how the key can be used.",
-                                "key": null
-                            },
-                            {
-                                "text": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
-                                "key": null
-                            },
-                            {
-                                "text": "Requests above this limit are refused with 429 until the minute is over.",
-                                "key": null
-                            }
-                        ],
-                        "actual": [
-                            {
-                                "text": "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
-                                "key": null
-                            },
-                            {
-                                "text": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
-                                "key": null
-                            },
-                            {
-                                "text": "Permissions *",
-                                "key": null
-                            },
-                            {
-                                "text": "What the key can do with each resource. Write includes read.",
-                                "key": null
-                            },
-                            {
-                                "text": "Format: 11/24/2026 14:30 (America/New_York).",
-                                "key": null
-                            },
-                            {
-                                "text": "The key stops working at this time. Choose an expiry within 365 days.",
-                                "key": null
-                            },
-                            {
-                                "text": "Restrictions",
-                                "key": null
-                            },
-                            {
-                                "text": "Optional limits on how the key can be used.",
-                                "key": null
-                            },
-                            {
-                                "text": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
-                                "key": null
-                            },
-                            {
-                                "text": "Requests above this limit are refused with 429 until the minute is over.",
-                                "key": null
-                            }
-                        ]
+                    "/helperText/1/text": {
+                        "expected": "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
+                        "actual": "Permissions *"
                     },
-                    "/paragraphs": {
-                        "expected": [
-                            "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
-                            "Fields marked with * are required.",
-                            "Say what uses the key, so it can be found when it has to be rotated or revoked.",
-                            "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
-                            "What the key can do with each resource. Write includes read.",
-                            "Leave empty to allow every collection the role can access. Scopes only narrow access.",
-                            "This key has no effective access.",
-                            "It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
-                            "Format: 11/24/2026 14:30 (America/New_York).",
-                            "The key stops working at this time. Choose an expiry within 365 days.",
-                            "Optional limits on how the key can be used.",
-                            "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
-                            "Requests above this limit are refused with 429 until the minute is over."
-                        ],
-                        "actual": [
-                            "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
-                            "Fields marked with * are required.",
-                            "Say what uses the key, so it can be found when it has to be rotated or revoked.",
-                            "What the key can do with each resource. Write includes read.",
-                            "This key can list projects in projects its owner can access.",
-                            "It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings.",
-                            "Format: 11/24/2026 14:30 (America/New_York).",
-                            "The key stops working at this time. Choose an expiry within 365 days.",
-                            "Optional limits on how the key can be used.",
-                            "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
-                            "Requests above this limit are refused with 429 until the minute is over."
-                        ]
+                    "/helperText/2/text": {
+                        "expected": "Permissions *",
+                        "actual": "Highest you can grant: Read."
                     },
-                    "/footerActions/1/isDisabled": {
-                        "expected": true,
-                        "actual": false
+                    "/helperText/3/text": {
+                        "expected": "Leave empty to allow every collection the role can access. Scopes only narrow access.",
+                        "actual": "Highest you can grant: Read."
+                    },
+                    "/paragraphs/2": {
+                        "expected": "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
+                        "actual": "Highest you can grant: Read."
+                    },
+                    "/paragraphs/3": {
+                        "expected": "Leave empty to allow every collection the role can access. Scopes only narrow access.",
+                        "actual": "Highest you can grant: Read."
+                    },
+                    "/paragraphs/4": {
+                        "expected": "This key has no effective access.",
+                        "actual": "This key can list projects in projects its owner can access."
+                    },
+                    "/paragraphs/5": {
+                        "expected": "It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
+                        "actual": "It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings."
                     },
                     "/statusMessages/0": {
                         "expected": "This key has no effective access. It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
                         "actual": "This key can list projects in projects its owner can access. It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings."
+                    },
+                    "/footerActions/1/isDisabled": {
+                        "expected": true,
+                        "actual": false
                     }
                 }
             },
@@ -645,12 +551,7 @@
                                 "isReadOnly": false,
                                 "value": "Parity integration",
                                 "placeholder": null,
-                                "descriptions": [
-                                    {
-                                        "text": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
-                                        "key": null
-                                    }
-                                ]
+                                "descriptions": []
                             },
                             {
                                 "label": "Owner",
@@ -674,6 +575,16 @@
                                 "isRequired": true,
                                 "isReadOnly": false,
                                 "value": "Parity reader",
+                                "placeholder": null,
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Set all to",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "Choose a level",
                                 "placeholder": null,
                                 "descriptions": []
                             },
@@ -735,12 +646,7 @@
                                 "isReadOnly": false,
                                 "value": "",
                                 "placeholder": "203.0.113.4, 10.0.0.0/8",
-                                "descriptions": [
-                                    {
-                                        "text": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
-                                        "key": null
-                                    }
-                                ]
+                                "descriptions": []
                             },
                             {
                                 "label": "Requests per minute",
@@ -750,12 +656,7 @@
                                 "isReadOnly": false,
                                 "value": "",
                                 "placeholder": null,
-                                "descriptions": [
-                                    {
-                                        "text": "Requests above this limit are refused with 429 until the minute is over.",
-                                        "key": null
-                                    }
-                                ]
+                                "descriptions": []
                             }
                         ],
                         "actual": [
@@ -767,12 +668,17 @@
                                 "isReadOnly": false,
                                 "value": "Parity integration",
                                 "placeholder": null,
-                                "descriptions": [
-                                    {
-                                        "text": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
-                                        "key": null
-                                    }
-                                ]
+                                "descriptions": []
+                            },
+                            {
+                                "label": "Set all to",
+                                "kind": "select",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "Choose a level",
+                                "placeholder": null,
+                                "descriptions": []
                             },
                             {
                                 "label": "Projects",
@@ -782,7 +688,12 @@
                                 "isReadOnly": false,
                                 "value": "Read",
                                 "placeholder": null,
-                                "descriptions": []
+                                "descriptions": [
+                                    {
+                                        "text": "Highest you can grant: Read.",
+                                        "key": null
+                                    }
+                                ]
                             },
                             {
                                 "label": "Reports",
@@ -822,7 +733,12 @@
                                 "isReadOnly": false,
                                 "value": "No access",
                                 "placeholder": null,
-                                "descriptions": []
+                                "descriptions": [
+                                    {
+                                        "text": "Highest you can grant: Read.",
+                                        "key": null
+                                    }
+                                ]
                             },
                             {
                                 "label": "Alerts",
@@ -867,12 +783,7 @@
                                 "isReadOnly": false,
                                 "value": "",
                                 "placeholder": "203.0.113.4, 10.0.0.0/8",
-                                "descriptions": [
-                                    {
-                                        "text": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
-                                        "key": null
-                                    }
-                                ]
+                                "descriptions": []
                             },
                             {
                                 "label": "Requests per minute",
@@ -882,138 +793,37 @@
                                 "isReadOnly": false,
                                 "value": "",
                                 "placeholder": null,
-                                "descriptions": [
-                                    {
-                                        "text": "Requests above this limit are refused with 429 until the minute is over.",
-                                        "key": null
-                                    }
-                                ]
+                                "descriptions": []
                             }
                         ]
                     },
-                    "/helperText": {
-                        "expected": [
-                            {
-                                "text": "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
-                                "key": null
-                            },
-                            {
-                                "text": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
-                                "key": null
-                            },
-                            {
-                                "text": "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
-                                "key": null
-                            },
-                            {
-                                "text": "Permissions *",
-                                "key": null
-                            },
-                            {
-                                "text": "What the key can do with each resource. Write includes read.",
-                                "key": null
-                            },
-                            {
-                                "text": "Leave empty to allow every collection the role can access. Scopes only narrow access.",
-                                "key": null
-                            },
-                            {
-                                "text": "Format: 11/24/2026 14:30 (America/New_York).",
-                                "key": null
-                            },
-                            {
-                                "text": "The key stops working at this time. Choose an expiry within 365 days.",
-                                "key": null
-                            },
-                            {
-                                "text": "Restrictions",
-                                "key": null
-                            },
-                            {
-                                "text": "Optional limits on how the key can be used.",
-                                "key": null
-                            },
-                            {
-                                "text": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
-                                "key": null
-                            },
-                            {
-                                "text": "Requests above this limit are refused with 429 until the minute is over.",
-                                "key": null
-                            }
-                        ],
-                        "actual": [
-                            {
-                                "text": "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
-                                "key": null
-                            },
-                            {
-                                "text": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
-                                "key": null
-                            },
-                            {
-                                "text": "Permissions *",
-                                "key": null
-                            },
-                            {
-                                "text": "What the key can do with each resource. Write includes read.",
-                                "key": null
-                            },
-                            {
-                                "text": "Format: 11/24/2026 14:30 (America/New_York).",
-                                "key": null
-                            },
-                            {
-                                "text": "The key stops working at this time. Choose an expiry within 365 days.",
-                                "key": null
-                            },
-                            {
-                                "text": "Restrictions",
-                                "key": null
-                            },
-                            {
-                                "text": "Optional limits on how the key can be used.",
-                                "key": null
-                            },
-                            {
-                                "text": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
-                                "key": null
-                            },
-                            {
-                                "text": "Requests above this limit are refused with 429 until the minute is over.",
-                                "key": null
-                            }
-                        ]
+                    "/helperText/1/text": {
+                        "expected": "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
+                        "actual": "Permissions *"
                     },
-                    "/paragraphs": {
-                        "expected": [
-                            "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
-                            "Fields marked with * are required.",
-                            "Say what uses the key, so it can be found when it has to be rotated or revoked.",
-                            "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
-                            "What the key can do with each resource. Write includes read.",
-                            "Leave empty to allow every collection the role can access. Scopes only narrow access.",
-                            "This key has no effective access.",
-                            "It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
-                            "Format: 11/24/2026 14:30 (America/New_York).",
-                            "The key stops working at this time. Choose an expiry within 365 days.",
-                            "Optional limits on how the key can be used.",
-                            "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
-                            "Requests above this limit are refused with 429 until the minute is over."
-                        ],
-                        "actual": [
-                            "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
-                            "Fields marked with * are required.",
-                            "Say what uses the key, so it can be found when it has to be rotated or revoked.",
-                            "What the key can do with each resource. Write includes read.",
-                            "This key can list projects in projects its owner can access.",
-                            "It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings.",
-                            "Format: 11/24/2026 14:30 (America/New_York).",
-                            "The key stops working at this time. Choose an expiry within 365 days.",
-                            "Optional limits on how the key can be used.",
-                            "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
-                            "Requests above this limit are refused with 429 until the minute is over."
-                        ]
+                    "/helperText/2/text": {
+                        "expected": "Permissions *",
+                        "actual": "Highest you can grant: Read."
+                    },
+                    "/helperText/3/text": {
+                        "expected": "Leave empty to allow every collection the role can access. Scopes only narrow access.",
+                        "actual": "Highest you can grant: Read."
+                    },
+                    "/paragraphs/2": {
+                        "expected": "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
+                        "actual": "Highest you can grant: Read."
+                    },
+                    "/paragraphs/3": {
+                        "expected": "Leave empty to allow every collection the role can access. Scopes only narrow access.",
+                        "actual": "Highest you can grant: Read."
+                    },
+                    "/paragraphs/4": {
+                        "expected": "This key has no effective access.",
+                        "actual": "This key can list projects in projects its owner can access."
+                    },
+                    "/paragraphs/5": {
+                        "expected": "It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
+                        "actual": "It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings."
                     },
                     "/statusMessages/0": {
                         "expected": "This key has no effective access. It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
@@ -1166,7 +976,11 @@
                 "review_by": "2027-01-31",
                 "changes": {
                     "/titles": {
-                        "expected": ["Settings", "General", "Reporting URLs"],
+                        "expected": [
+                            "Settings",
+                            "General",
+                            "Reporting URLs"
+                        ],
                         "actual": [
                             "Settings",
                             "General",
@@ -1457,7 +1271,10 @@
                             "Admin language",
                             "Content languages"
                         ],
-                        "actual": ["Settings", "Localization"]
+                        "actual": [
+                            "Settings",
+                            "Localization"
+                        ]
                     },
                     "/fields": {
                         "expected": [
@@ -1896,7 +1713,9 @@
                     },
                     "/titles": {
                         "expected": [],
-                        "actual": ["Set up Excubia"]
+                        "actual": [
+                            "Set up Excubia"
+                        ]
                     },
                     "/paragraphs/1": {
                         "expected": "On the server, run php artisan externa:setup-link and open the link it prints. The link works once and expires after one hour.",
@@ -2455,7 +2274,7 @@
             },
             {
                 "site": "App\\Services\\EffectivePermissionResolverService::isWithinOwnerCeiling",
-                "reason": "The API-key owner ceiling (design \u00a76, decision 2026-11-26): assigned permissions, or the PermissionEnum cases for a super-admin, read fresh.",
+                "reason": "The API-key owner ceiling (design §6, decision 2026-11-26): assigned permissions, or the PermissionEnum cases for a super-admin, read fresh.",
                 "decision": "docs/adoption-plan.md",
                 "review_by": "2027-03-01"
             }
@@ -2509,7 +2328,7 @@
                 "review_by": "2027-05-01"
             },
             "F48": {
-                "reason": "Native date/time inputs remain in Instance \u2192 Integrations until the shared picker covers that form; tracked separately from the settings-map pin bump (#660).",
+                "reason": "Native date/time inputs remain in Instance → Integrations until the shared picker covers that form; tracked separately from the settings-map pin bump (#660).",
                 "decision": "https://github.com/qiick-io/app-ui/pull/397",
                 "review_by": "2027-05-01"
             },
