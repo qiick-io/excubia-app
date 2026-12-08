@@ -562,6 +562,10 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: npm run build
 
+      - name: Rendered UI parity
+        if: steps.gate.outputs.run == 'true'
+        uses: qiick-io/app-ui/.github/actions/browser-parity@cbc798c6b6fb6cac8326b1c0de986d7444c7e29b # app-ui #427
+
       - name: Axe smoke and API keys (PR → develop, no UI change)
         if: steps.gate.outputs.run == 'true' && github.event_name == 'pull_request' && github.base_ref == 'develop' && needs.changes.outputs.browser != 'true'
         run: vendor/bin/pest tests/Browser/A11ySmokeBrowserTest.php tests/Browser/ApiKeysBrowserTest.php

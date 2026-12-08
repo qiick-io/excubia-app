@@ -205,6 +205,7 @@
         },
         "setup": {
             "title": "Set up Excubia",
+            "description": "Create the first organisation and its owner.",
             "checkingLink": "Checking the setup link…",
             "getLink": "On the server, run php artisan excubia:setup-link and open the link it prints. The link works once and expires after one hour.",
             "requiredHint": "Fields marked with * are required.",

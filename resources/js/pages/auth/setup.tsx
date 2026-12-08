@@ -90,7 +90,10 @@ export default function Setup({
     }, [cancel, submit, transform]);
 
     return (
-        <AuthLayout title={t('auth.setup.title')} description="">
+        <AuthLayout
+            title={t('auth.setup.title')}
+            description={setupToken ? t('auth.setup.description') : ''}
+        >
             <Head title={t('auth.setup.title')} />
             {setupToken ? (
                 <FirstOwnerForm
