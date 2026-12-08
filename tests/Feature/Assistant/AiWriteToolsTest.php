@@ -9,6 +9,7 @@ use App\Data\ApiKeyData;
 use App\Enums\AiToolKindEnum;
 use App\Enums\ApiKeyScopeEnum;
 use App\Enums\ExceptionStatusEnum;
+use App\Enums\FindingDismissalKindEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\ProjectVisibilityEnum;
 use App\Enums\RoleEnum;
@@ -186,19 +187,44 @@ it('dismisses, snoozes and restores a finding by its fingerprint from SearchFind
     $finding = writerFinding($shop);
     $admin = writerUser();
     $until = now()->addWeek()->toDateString();
+    $target = ['project' => 'shop', 'fingerprint' => $finding->fingerprint, 'kind' => 'false_positive'];
 
-    expect(runWriteTool('dismiss-finding', $admin, ['project' => 'shop', 'fingerprint' => $finding->fingerprint, 'reason' => 'Dev only', 'until' => $until]))
-        ->toBe(['project' => 'shop', 'fingerprint' => $finding->fingerprint, 'isDismissed' => true, 'until' => $until])
+    expect(runWriteTool('dismiss-finding', $admin, [...$target, 'reason' => 'Dev only', 'until' => $until]))
+        ->toBe(['project' => 'shop', 'fingerprint' => $finding->fingerprint, 'isDismissed' => true, 'kind' => 'false_positive', 'until' => $until])
+        ->and($finding->fresh()->dismissed_kind)->toBe(FindingDismissalKindEnum::FalsePositive)
         ->and($finding->fresh()->dismissed_reason)->toBe('Dev only')
         ->and($finding->fresh()->dismissed_until?->toDateString())->toBe($until)
-        ->and(runWriteTool('dismiss-finding', $admin, ['project' => 'shop', 'fingerprint' => $finding->fingerprint, 'reason' => '']))->toHaveKey('error')
-        ->and(runWriteTool('dismiss-finding', $admin, ['project' => 'shop', 'fingerprint' => $finding->fingerprint, 'reason' => 'x', 'until' => '2020-01-01']))->toHaveKey('error')
-        ->and(runWriteTool('dismiss-finding', $admin, ['project' => 'shop', 'fingerprint' => str_repeat('0', 64), 'reason' => 'x']))->toHaveKey('error');
+        ->and(runWriteTool('dismiss-finding', $admin, [...$target, 'reason' => '']))->toHaveKey('error')
+        ->and(runWriteTool('dismiss-finding', $admin, [...$target, 'reason' => 'x', 'until' => '2020-01-01']))->toHaveKey('error')
+        ->and(runWriteTool('dismiss-finding', $admin, [...$target, 'fingerprint' => str_repeat('0', 64), 'reason' => 'x']))->toHaveKey('error');
 
     expect(runWriteTool('restore-finding', $admin, ['project' => 'shop', 'fingerprint' => $finding->fingerprint])['isDismissed'])->toBeFalse()
         ->and($finding->fresh()->dismissed_at)->toBeNull()
         ->and($finding->events()->pluck('event')->map->value->all())->toBe(['dismissed', 'undismissed'])
         ->and(runWriteTool('restore-finding', $admin, ['project' => 'shop', 'fingerprint' => $finding->fingerprint]))->toHaveKey('note');
+});
+
+it('advertises and validates the required dismissal kind over MCP', function () {
+    config(['excubia.mcp_enabled' => true]);
+    $shop = Project::factory()->create(['slug' => 'shop']);
+    $finding = writerFinding($shop);
+    $key = writerKey(writerUser(), [ApiKeyScopeEnum::FindingsWrite]);
+    $tools = writerMcp($key, 'tools/list')->assertOk()->json('result.tools');
+    $schema = collect($tools)->firstWhere('name', 'dismiss-finding')['inputSchema'];
+
+    expect($schema['required'])->toContain('kind')
+        ->and($schema['properties']['kind']['enum'])->toBe(['accepted_risk', 'false_positive', 'fixed_elsewhere']);
+
+    $arguments = ['project' => 'shop', 'fingerprint' => $finding->fingerprint, 'reason' => 'Accepted for now'];
+
+    foreach ([[], ['kind' => 'unknown'], ['kind' => ['accepted_risk']]] as $kindInput) {
+        writerMcp($key, 'tools/call', ['name' => 'dismiss-finding', 'arguments' => [...$arguments, ...$kindInput]], 'dismiss-finding')
+            ->assertOk()
+            ->assertJsonPath('result.isError', true)
+            ->assertJsonPath('result.content.0.text', fn (string $text): bool => str_contains($text, 'kind'));
+    }
+
+    expect($finding->fresh()->dismissed_at)->toBeNull()->and($finding->events()->exists())->toBeFalse();
 });
 
 it('gives SearchFindings results the fingerprint the finding tools take', function () {
@@ -347,7 +373,7 @@ it('runs every write tool over MCP with its resource write scope', function (str
 })->with([
     'update-exception-status' => ['update-exception-status', ['project' => 'shop', 'ids' => ['{group}'], 'status' => 'ignored']],
     'assign-items' => ['assign-items', ['project' => 'shop', 'exception_group_ids' => ['{group}'], 'assignee' => 'me']],
-    'dismiss-finding' => ['dismiss-finding', ['project' => 'shop', 'fingerprint' => '{fingerprint}', 'reason' => 'Dev only']],
+    'dismiss-finding' => ['dismiss-finding', ['project' => 'shop', 'fingerprint' => '{fingerprint}', 'kind' => 'false_positive', 'reason' => 'Dev only']],
     'restore-finding' => ['restore-finding', ['project' => 'shop', 'fingerprint' => '{fingerprint}']],
     'mute-alert' => ['mute-alert', ['project' => 'shop', 'target' => 'rule', 'event' => 'project.stale', 'duration' => '1h']],
     'unmute-alert' => ['unmute-alert', ['project' => 'shop', 'target' => 'maintenance_window', 'maintenance_window_id' => '{window}']],

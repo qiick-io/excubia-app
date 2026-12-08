@@ -1,6 +1,3 @@
-import { router, useForm } from '@inertiajs/react';
-import { BellOff, Undo2 } from 'lucide-react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CopySnippet } from '@/components/projects/copy-snippet';
 import {
@@ -8,26 +5,11 @@ import {
     type AssigneeOption,
 } from '@/components/reports/assignee-select';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import {
-    Field,
-    FieldDescription,
-    FieldError,
-    FieldGroup,
-    FieldLabel,
-} from '@/components/ui/field';
-import { Textarea } from '@/components/ui/textarea';
-import { DatePicker } from '@/components/admin/date-picker';
-import { hasInvalidDateDraft } from '@/lib/date-format';
+import { FindingDismissalDialog } from '@/components/reports/finding-dismissal-dialog';
 import { useClipboard } from '@/hooks/use-clipboard';
 import projectsRoutes from '@/routes/projects';
 import type { FindingLifecycle, IssueRow } from '@/types';
 import { useDateFormat } from '@/lib/date-format';
-
-/** Today as `YYYY-MM-DD` in UTC, the earliest last day the server accepts for a dismissal. */
-function today(): string {
-    return new Date().toISOString().slice(0, 10);
-}
 
 /**
  * The status badges of a finding across reports (#18): dismissed, how often it came back.
@@ -57,8 +39,7 @@ export function LifecycleBadges({
 /**
  * The lifecycle part of the finding drawer (#18): who is on it (#254), first and last seen, when a report fixed it,
  * the active dismissal with its excubia.json ignore rule, the history, and (with
- * `can-dismiss-findings`) an inline form to dismiss it with a reason and an optional last day,
- * or a button to remove the dismissal.
+ * `can-dismiss-findings`) controls to dismiss or restore it.
  */
 export function FindingLifecycleSection({
     finding,
@@ -76,9 +57,7 @@ export function FindingLifecycleSection({
 }) {
     const { t } = useTranslation();
     const dates = useDateFormat();
-    const [isDismissing, setIsDismissing] = useState(false);
     const [copiedText, copy] = useClipboard();
-    const form = useForm({ is_dismissed: true, reason: '', until: '' });
     const url = projectsRoutes.findings.update.url({
         project: projectId,
         finding: lifecycle.id,
@@ -150,128 +129,20 @@ export function FindingLifecycleSection({
                                 : ''}
                             :
                         </span>{' '}
+                        {dismissal.kind !== null
+                            ? `${t(`findings.dismissalKinds.${dismissal.kind}`)} · `
+                            : ''}
                         {dismissal.reason}
                     </p>
                 ) : null}
-                {canDismiss && !isDismissing ? (
+                {canDismiss ? (
                     <div className="flex flex-wrap gap-2">
-                        {dismissal === null ? (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setIsDismissing(true)}
-                            >
-                                <BellOff className="size-4" />
-                                {t('findings.dismiss')}
-                            </Button>
-                        ) : (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() =>
-                                    router.patch(
-                                        url,
-                                        { is_dismissed: false },
-                                        {
-                                            preserveScroll: true,
-                                            preserveState: true,
-                                        },
-                                    )
-                                }
-                            >
-                                <Undo2 className="size-4" />
-                                {t('findings.undismiss')}
-                            </Button>
-                        )}
+                        <FindingDismissalDialog
+                            findingId={lifecycle.id}
+                            isDismissed={dismissal !== null}
+                            url={url}
+                        />
                     </div>
-                ) : null}
-                {isDismissing ? (
-                    <form
-                        className="flex flex-col gap-3 rounded-md border p-3"
-                        aria-label={t('findings.dismissTitle')}
-                        noValidate
-                        onSubmit={(event) => {
-                            event.preventDefault();
-
-                            // An invalid typed date stays in the picker with its error (app-ui date-picker).
-                            if (hasInvalidDateDraft(event.currentTarget)) {
-                                return;
-                            }
-
-                            form.patch(url, {
-                                preserveScroll: true,
-                                preserveState: true,
-                                onSuccess: () => {
-                                    form.reset();
-                                    setIsDismissing(false);
-                                },
-                            });
-                        }}
-                    >
-                        <p className="text-sm text-muted-foreground">
-                            {t('findings.dismissDescription')}
-                        </p>
-                        <FieldGroup className="gap-3">
-                            <Field
-                                data-invalid={
-                                    form.errors.reason ? true : undefined
-                                }
-                            >
-                                <FieldLabel htmlFor="finding_dismiss_reason">
-                                    {t('findings.reason')}
-                                </FieldLabel>
-                                <Textarea
-                                    id="finding_dismiss_reason"
-                                    value={form.data.reason}
-                                    maxLength={500}
-                                    required
-                                    placeholder={t(
-                                        'findings.reasonPlaceholder',
-                                    )}
-                                    onChange={(event) =>
-                                        form.setData(
-                                            'reason',
-                                            event.target.value,
-                                        )
-                                    }
-                                    aria-invalid={
-                                        form.errors.reason ? true : undefined
-                                    }
-                                />
-                                <FieldError>{form.errors.reason}</FieldError>
-                            </Field>
-                            <div className="grid gap-2">
-                                <DatePicker
-                                    label={t('findings.until')}
-                                    value={form.data.until || null}
-                                    onChange={(value) =>
-                                        form.setData('until', value ?? '')
-                                    }
-                                    min={today()}
-                                    error={form.errors.until}
-                                />
-                                <FieldDescription>
-                                    {t('findings.untilHint')}
-                                </FieldDescription>
-                            </div>
-                        </FieldGroup>
-                        <div className="flex flex-wrap justify-end gap-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => {
-                                    form.reset();
-                                    form.clearErrors();
-                                    setIsDismissing(false);
-                                }}
-                            >
-                                {t('findings.cancel')}
-                            </Button>
-                            <Button type="submit" disabled={form.processing}>
-                                {t('findings.confirmDismiss')}
-                            </Button>
-                        </div>
-                    </form>
                 ) : null}
                 {ignoreRule !== null ? (
                     <div className="flex flex-col gap-1">
@@ -310,6 +181,7 @@ export function FindingLifecycleSection({
                             event.assignee !== null ||
                             event.by !== null ||
                             event.until !== null ||
+                            event.dismissalKind !== null ||
                             event.reason !== null ? (
                                 <span className="text-xs break-words text-muted-foreground">
                                     {[
@@ -332,6 +204,11 @@ export function FindingLifecycleSection({
                                             ? t('findings.untilDate', {
                                                   date: dates.day(event.until),
                                               })
+                                            : null,
+                                        event.dismissalKind !== null
+                                            ? t(
+                                                  `findings.dismissalKinds.${event.dismissalKind}`,
+                                              )
                                             : null,
                                         event.reason,
                                     ]

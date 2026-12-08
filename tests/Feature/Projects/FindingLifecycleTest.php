@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Actions\RotateProjectTokenAction;
+use App\Enums\FindingDismissalKindEnum;
+use App\Enums\FindingEventEnum;
 use App\Enums\RoleEnum;
 use App\Models\Activity;
 use App\Models\AlertLog;
@@ -33,9 +35,9 @@ function lifecycleUser(RoleEnum $role = RoleEnum::Admin): User
 }
 
 /**
- * Pushes a report through `POST /api/reports`: `[checkId => [[subject, severity], …]]`.
+ * Pushes a report through `POST /api/reports`: `[checkId => [[subject, severity, details?], …]]`.
  *
- * @param  array<string, list<array{0: string, 1: string}>>  $checks
+ * @param  array<string, list<array{0: string, 1: string, 2?: array<string, mixed>}>>  $checks
  */
 function pushLifecycleReport(string $token, array $checks): void
 {
@@ -53,6 +55,7 @@ function pushLifecycleReport(string $token, array $checks): void
                     'checkId' => $checkId, 'severity' => $finding[1], 'status' => 'fail', 'subject' => $finding[0],
                     'message' => 'Known vulnerability', 'fixHint' => 'composer update '.$finding[0], 'evidenceUrl' => null,
                     'fingerprint' => hash('sha256', $checkId."\0".$finding[0]."\0"),
+                    'details' => $finding[2] ?? [],
                 ], $findings),
             ], array_keys($checks), $checks),
             'upgradePlan' => [],
@@ -132,18 +135,19 @@ it('lists open findings from unchecked checks and resolved ones on the Findings 
         ->assertInertia(fn (Assert $page) => $page->where('findings', []));
 });
 
-it('dismisses a finding with a reason and a last day, mutes its alerts and removes the dismissal', function () {
+it('dismisses a finding with each kind, preserves its history and mutes its alerts until restored', function (FindingDismissalKindEnum $kind) {
     [$project, $token] = lifecycleProject();
     pushLifecycleReport($token, ['composer-audit' => [['a/a', 'critical'], ['b/b', 'low']]]);
     $finding = Finding::query()->where('fingerprint', hash('sha256', "composer-audit\0a/a\0"))->sole();
     $admin = lifecycleUser();
 
     $this->actingAs($admin)
-        ->patch(route('projects.findings.update', [$project, $finding]), ['is_dismissed' => true, 'reason' => 'Not reachable from user input', 'until' => '2026-12-31'])
+        ->patch(route('projects.findings.update', [$project, $finding]), ['is_dismissed' => true, 'kind' => $kind->value, 'reason' => 'Not reachable from user input', 'until' => '2026-12-31'])
         ->assertRedirect()
         ->assertInertiaFlash('toast.type', 'success');
 
     expect($finding->fresh())->dismissed_reason->toBe('Not reachable from user input')
+        ->dismissed_kind->toBe($kind)
         ->dismissed_until->toDateString()->toBe('2026-12-31')
         ->dismissed_by_user_id->toBe($admin->id);
 
@@ -160,19 +164,22 @@ it('dismisses a finding with a reason and a last day, mutes its alerts and remov
             ->where('findings.0.subject', 'a/a')
             ->where('findings.0.lifecycle.status', 'dismissed')
             ->where('findings.0.lifecycle.reopenedCount', 1)
+            ->where('findings.0.lifecycle.dismissal.kind', $kind->value)
             ->where('findings.0.lifecycle.dismissal.reason', 'Not reachable from user input')
             ->where('findings.0.lifecycle.dismissal.until', '2026-12-31')
             ->where('findings.0.lifecycle.dismissal.by', 'Ada Lovelace')
             ->where('findings.0.lifecycle.history.1.event', 'dismissed')
+            ->where('findings.0.lifecycle.history.1.dismissalKind', $kind->value)
             ->where('findings.0.lifecycle.history.1.by', 'Ada Lovelace'));
 
     $this->actingAs($admin)
         ->patch(route('projects.findings.update', [$project, $finding]), ['is_dismissed' => false])
         ->assertRedirect();
 
-    expect($finding->fresh())->dismissed_at->toBeNull()->dismissed_reason->toBeNull()
+    expect($finding->fresh())->dismissed_at->toBeNull()->dismissed_reason->toBeNull()->dismissed_kind->toBeNull()
+        ->dismissed_severity->toBeNull()->dismissed_details_hash->toBeNull()
         ->and($finding->events()->pluck('event')->map->value->all())->toBe(['opened', 'dismissed', 'resolved', 'reopened', 'undismissed']);
-});
+})->with(FindingDismissalKindEnum::cases());
 
 it('needs can-dismiss-findings, a reason, a last day from today on and a finding of the project', function () {
     [$project, $token] = lifecycleProject();
@@ -190,7 +197,10 @@ it('needs can-dismiss-findings, a reason, a last day from today on and a finding
 
     $this->actingAs(lifecycleUser())
         ->patch(route('projects.findings.update', [$project, $finding]), ['is_dismissed' => true, 'reason' => '', 'until' => '2026-11-04'])
-        ->assertSessionHasErrors(['reason', 'until']);
+        ->assertSessionHasErrors(['kind', 'reason', 'until']);
+
+    $this->patch(route('projects.findings.update', [$project, $finding]), ['is_dismissed' => true, 'kind' => 'unknown', 'reason' => 'Accepted'])
+        ->assertSessionHasErrors('kind');
 
     expect($finding->fresh()->dismissed_at)->toBeNull();
 });
@@ -201,10 +211,73 @@ it('writes dismissing and restoring a finding to the activity log', function () 
     $finding = Finding::query()->sole();
     $admin = lifecycleUser();
 
-    $this->actingAs($admin)->patch(route('projects.findings.update', [$project, $finding]), ['is_dismissed' => true, 'reason' => 'Not reachable from user input', 'until' => '2026-12-31']);
+    $this->actingAs($admin)->patch(route('projects.findings.update', [$project, $finding]), ['is_dismissed' => true, 'kind' => 'accepted_risk', 'reason' => 'Not reachable from user input', 'until' => '2026-12-31']);
     $this->actingAs($admin)->patch(route('projects.findings.update', [$project, $finding]), ['is_dismissed' => false]);
 
     // #431: dismissals were only in the finding's own history.
     expect(Activity::query()->whereIn('event', ['finding_dismissed', 'finding_restored'])->orderBy('id')->pluck('event')->all())
         ->toBe(['finding_dismissed', 'finding_restored']);
+    expect(Activity::query()->where('event', 'finding_dismissed')->sole()->properties->get('dismissal_kind'))->toBe('accepted_risk');
+});
+
+it('resurfaces a finding once on worsening or changed affected details and alerts as for a new finding', function (string $severity, array $details, string $reason) {
+    [$project, $token] = lifecycleProject();
+    $originalDetails = ['package' => 'a/a', 'lockedVersion' => '1.0.0', 'affectedVersions' => '<2.0.0'];
+    pushLifecycleReport($token, ['composer-audit' => [['a/a', 'high', $originalDetails]]]);
+    $finding = Finding::query()->sole();
+
+    $this->actingAs(lifecycleUser())->patch(route('projects.findings.update', [$project, $finding]), [
+        'is_dismissed' => true, 'kind' => 'accepted_risk', 'reason' => 'Accepted at the current exposure',
+    ])->assertSessionHasNoErrors();
+
+    // Key order and a severity dip don't change the state the user originally accepted.
+    pushLifecycleReport($token, ['composer-audit' => [['a/a', 'low', array_reverse($originalDetails, true)]]]);
+    pushLifecycleReport($token, ['composer-audit' => [['a/a', 'high', $originalDetails]]]);
+
+    expect(alertEvents())->toBe([])
+        ->and($finding->fresh()->dismissed_kind)->toBe(FindingDismissalKindEnum::AcceptedRisk)
+        ->and($finding->events()->count())->toBe(2);
+
+    pushLifecycleReport($token, ['composer-audit' => [['a/a', $severity, [...$originalDetails, ...$details]]]]);
+    pushLifecycleReport($token, ['composer-audit' => [['a/a', $severity, [...$originalDetails, ...$details]]]]);
+
+    $event = $finding->events()->where('event', FindingEventEnum::Resurfaced)->sole();
+    $activity = Activity::query()->where('event', 'finding_resurfaced')->sole();
+
+    expect($finding->fresh())->dismissed_at->toBeNull()->dismissed_kind->toBeNull()->severity->toBe($severity)
+        ->and($finding->events()->count())->toBe(3)
+        ->and($event)->reason->toBe($reason)->dismissal_kind->toBe(FindingDismissalKindEnum::AcceptedRisk)->user_id->toBeNull()
+        ->and($event->health_report_id)->not->toBeNull()
+        ->and($activity->properties->get('dismissal_kind'))->toBe('accepted_risk')
+        ->and($activity->causer_id)->toBeNull()
+        ->and(alertEvents())->toBe(['finding.new', 'project.worsened']);
+})->with([
+    'severity' => ['critical', [], 'resurfaced: severity increased from high to critical'],
+    'locked version' => ['high', ['lockedVersion' => '1.1.0'], 'resurfaced: affected details changed'],
+    'affected package' => ['high', ['package' => 'b/b'], 'resurfaced: affected details changed'],
+    'affected range' => ['high', ['affectedVersions' => '<2.1.0'], 'resurfaced: affected details changed'],
+]);
+
+it('returns a snoozed finding after its inclusive last day and alerts once on the next report that sees it', function () {
+    [$project, $token] = lifecycleProject();
+    $checks = ['composer-audit' => [['a/a', 'high']]];
+    pushLifecycleReport($token, $checks);
+    $finding = Finding::query()->sole();
+
+    $this->actingAs(lifecycleUser())->patch(route('projects.findings.update', [$project, $finding]), [
+        'is_dismissed' => true, 'kind' => 'fixed_elsewhere', 'reason' => 'Waiting for rollout', 'until' => '2026-11-06',
+    ])->assertSessionHasNoErrors();
+
+    Date::setTestNow('2026-11-06 23:59:00');
+    pushLifecycleReport($token, $checks);
+    expect(alertEvents())->toBe([]);
+
+    Date::setTestNow('2026-11-07 00:01:00');
+    expect($project->findings()->active()->exists())->toBeTrue();
+    pushLifecycleReport($token, $checks);
+    pushLifecycleReport($token, $checks);
+
+    expect($finding->fresh()->dismissed_at)->toBeNull()
+        ->and($finding->events()->where('event', FindingEventEnum::Resurfaced)->sole()->reason)->toBe('resurfaced: snooze expired')
+        ->and(alertEvents())->toBe(['finding.new']);
 });

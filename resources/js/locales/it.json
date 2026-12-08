@@ -807,6 +807,7 @@
             "maintenance_window_deleted": "Finestra di manutenzione rimossa",
             "finding_dismissed": "Problema ignorato",
             "finding_restored": "Problema ripristinato",
+            "finding_resurfaced": "Problema ricomparso",
             "project_groups_synced": "Gruppi di progetti sincronizzati",
             "activity_exported": "Attività esportata"
         },
@@ -2369,6 +2370,7 @@
             "reopened": "Tornato",
             "dismissed": "Ignorato",
             "undismissed": "Ignora rimosso",
+            "resurfaced": "Ricomparso",
             "assigned": "Assegnato",
             "unassigned": "Assegnazione rimossa"
         },
@@ -2379,11 +2381,19 @@
         "dismissedForGood": "Ignorato senza scadenza",
         "dismiss": "Ignora",
         "dismissTitle": "Ignora questo problema",
-        "dismissDescription": "Un problema ignorato non genera avvisi ed è escluso dalla gravità peggiore e dal riepilogo settimanale. Si risolve e torna comunque con i report.",
+        "dismissDescription": "L’archiviazione silenzia gli avvisi finché il problema non peggiora, cambiano i dettagli interessati o termina la sospensione.",
+        "dismissalKind": "Tipo di archiviazione",
+        "chooseDismissalKind": "Scegli un tipo di archiviazione",
+        "requiredHint": "I campi contrassegnati con * sono obbligatori.",
+        "dismissalKinds": {
+            "accepted_risk": "Rischio accettato",
+            "false_positive": "Falso positivo",
+            "fixed_elsewhere": "Risolto altrove"
+        },
         "reason": "Motivo",
         "reasonPlaceholder": "Perché questo problema non va corretto",
         "until": "Ignorato fino al (facoltativo)",
-        "untilHint": "L'ultimo giorno in cui vale. Lascialo vuoto per ignorarlo senza scadenza.",
+        "untilHint": "Lascia vuoto per archiviare senza una data di fine.",
         "confirmDismiss": "Ignora problema",
         "cancel": "Annulla",
         "undismiss": "Rimuovi ignora",

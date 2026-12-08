@@ -15,6 +15,7 @@ enum FindingEventEnum: string
     case Reopened = 'reopened';
     case Dismissed = 'dismissed';
     case Undismissed = 'undismissed';
+    case Resurfaced = 'resurfaced';
     case Assigned = 'assigned';
     case Unassigned = 'unassigned';
 }

@@ -183,7 +183,7 @@ function plausibleBody(?AlertLog $alert): array
 {
     return [
         'name' => 'Renamed', 'slug' => 'renamed', 'is_enabled' => true, 'visibility' => 'everyone',
-        'status' => 'ignored', 'is_dismissed' => true, 'reason' => 'Accepted risk',
+        'status' => 'ignored', 'is_dismissed' => true, 'kind' => 'accepted_risk', 'reason' => 'Accepted risk',
         'alert_id' => $alert?->id, 'scope' => 'rule', 'duration' => '1h',
         'recurrence' => 'weekly', 'timezone' => 'UTC', 'weekdays' => [1], 'start_time' => '02:00', 'duration_minutes' => 30,
         'message' => 'hello', 'ids' => [], 'permissions' => [], 'roles' => ['reader'], 'users' => [],

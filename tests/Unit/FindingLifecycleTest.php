@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Actions\SyncFindingLifecycleAction;
 use App\Actions\UpdateFindingDismissalAction;
 use App\Data\FindingChangesData;
+use App\Data\FindingDismissalData;
+use App\Enums\FindingDismissalKindEnum;
 use App\Enums\FindingStatusEnum;
 use App\Enums\SeverityEnum;
 use App\Models\Finding;
@@ -191,7 +193,7 @@ it('leaves dismissed findings out of the changes and the worst severity until th
     $project = Project::factory()->create();
     pushLifecycle($project, ['composer-audit' => [['a/a', 'critical'], ['b/b', 'low']]]);
 
-    app(UpdateFindingDismissalAction::class)->execute(findingFor($project, 'a/a'), User::factory()->create(), 'Not reachable', Date::parse('2026-11-03'));
+    app(UpdateFindingDismissalAction::class)->execute(findingFor($project, 'a/a'), User::factory()->create(), new FindingDismissalData(FindingDismissalKindEnum::FalsePositive, 'Not reachable', Date::parse('2026-11-03')));
 
     $resolving = pushLifecycle($project, ['composer-audit' => [['b/b', 'low']]]);
     $reopening = pushLifecycle($project, ['composer-audit' => [['a/a', 'critical'], ['b/b', 'low']]]);

@@ -1,7 +1,7 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { router } from '@inertiajs/react';
 import { ExternalLink, ListChecks, Sparkles, UserCheck } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
     DataTable,
@@ -10,25 +10,12 @@ import {
 } from '@/components/admin/data-table';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
-import type { FilterBarView } from '@/components/admin/filter-bar';
-import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
 import { PageLayout } from '@/components/layout/page-layout';
+import { checkLabel, FindingDrawer } from '@/components/reports/check-details';
 import {
-    CHECK_CATEGORIES,
-    checkLabel,
-    FindingDrawer,
-} from '@/components/reports/check-details';
-import {
-    assigneeFilterDefinition,
     AssigneeRowActions,
     assigneeColumn,
-    isAssignedToMeLinked,
-    matchesAssigneeFilter,
     saveAssignee,
-    sortByAssignee,
-    useAssigneeFilter,
-    useAssigneeSort,
-    useCurrentUserId,
     type AssigneeOption,
 } from '@/components/reports/assignee-select';
 import { LifecycleBadges } from '@/components/reports/finding-lifecycle';
@@ -38,40 +25,17 @@ import {
     FixActions,
     useCopyWithToast,
 } from '@/components/reports/fix-actions';
-import { SEVERITIES, SeverityBadge } from '@/components/reports/severity-badge';
+import { SeverityBadge } from '@/components/reports/severity-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Drawer } from '@/components/ui/drawer';
 import { useDrawerDeepLink } from '@/hooks/use-drawer-deep-link';
 import { useListShortcuts } from '@/hooks/use-list-shortcuts';
-import {
-    getQueryParam,
-    locationPageUrl,
-    patchLocationQuery,
-} from '@/lib/admin-query-params';
-import { isFirstSeenWithinLastDay, savedViewHref } from '@/lib/inbox-views';
 import projectsRoutes from '@/routes/projects';
-import type { CheckCategory, IssueRow, LifecycleRow, Severity } from '@/types';
+import type { IssueRow, LifecycleRow } from '@/types';
 import { relativeTime, findingKey } from '@/lib/report-format';
 import { useDateFormat } from '@/lib/date-format';
-
-type FindingStatusFilter = LifecycleRow['lifecycle']['status'] | 'all';
-
-const FINDING_STATUS_FILTERS: readonly FindingStatusFilter[] = [
-    'open',
-    'dismissed',
-    'resolved',
-    'all',
-];
-
-/** The Findings tab's status filter from `?status=` (#276), open by default. */
-function findingStatusFromUrl(): FindingStatusFilter {
-    const value = getQueryParam(locationPageUrl(), 'status');
-
-    return FINDING_STATUS_FILTERS.includes(value as FindingStatusFilter)
-        ? (value as FindingStatusFilter)
-        : 'open';
-}
+import { useFindingFilters } from '@/components/projects/use-finding-filters';
 
 /**
  * The findings across reports (#18), problems first, as an admin list: search and filters
@@ -99,30 +63,24 @@ export function FindingsView({
 }) {
     const { t, i18n } = useTranslation();
     const dates = useDateFormat();
-    const [status, setStatusFilter] =
-        useState<FindingStatusFilter>(findingStatusFromUrl);
-    const currentUserId = useCurrentUserId();
-    const [isMine, setIsMineFilter] = useState(isAssignedToMeLinked);
-    const [assigneeFilter, setAssigneeFilter] = useAssigneeFilter();
-    const [sort, setSort] = useAssigneeSort();
-    const [isNewOnly, setIsNewOnly] = useState(
-        () => getQueryParam(locationPageUrl(), 'new') === '24h',
-    );
-    // The filters live in the URL (#276), so a saved view is a link and a view can be shared.
-    const setStatus = (value: FindingStatusFilter): void => {
-        setStatusFilter(value);
-        patchLocationQuery({ status: value === 'open' ? null : value });
-    };
-    const setIsMine = (value: boolean): void => {
-        setIsMineFilter(value);
-        patchLocationQuery({ assigned: value ? 'me' : null });
-    };
+    const {
+        status,
+        currentUserId,
+        sort,
+        setSort,
+        search,
+        setSearch,
+        savedViews,
+        activeSavedViewId,
+        findingFilters,
+        findingFilterValues,
+        applyFindingFilters,
+        clearAllFilters,
+        filtered,
+        hasActiveFilters,
+    } = useFindingFilters(rows, assignees);
     const copyWithToast = useCopyWithToast();
     const [selected, setSelected] = useState<string[]>([]);
-    const [search, setSearch] = useState('');
-    const [severity, setSeverity] = useState<Severity | 'all'>('all');
-    const [category, setCategory] = useState<CheckCategory | 'all'>('all');
-    const [checkId, setCheckId] = useState('all');
     const [openKey, setOpenKey] = useState<string | null>(null);
     // `?finding=` holds the row key, or the fingerprint the global search links with (#619).
     const openFinding =
@@ -133,168 +91,6 @@ export function FindingsView({
         editParam: 'finding',
         onEdit: setOpenKey,
     });
-
-    const checks = useMemo(
-        () =>
-            [
-                ...new Map(
-                    rows.map((row) => [
-                        row.checkId,
-                        checkLabel(t, row.checkId, row.checkName),
-                    ]),
-                ),
-            ].map(([id, name]) => ({ id, name })),
-        [rows, t],
-    );
-    const categories = CHECK_CATEGORIES.filter((item) =>
-        rows.some((row) => row.category === item),
-    );
-
-    const needle = search.trim().toLowerCase();
-    const matching = rows.filter(
-        (row) =>
-            (status === 'all' || row.lifecycle.status === status) &&
-            (!isMine || row.lifecycle.assignee?.id === currentUserId) &&
-            matchesAssigneeFilter(row.lifecycle.assignee, assigneeFilter) &&
-            (!isNewOnly ||
-                isFirstSeenWithinLastDay(row.lifecycle.firstSeenAt)) &&
-            (severity === 'all' || row.severity === severity) &&
-            (category === 'all' || row.category === category) &&
-            (checkId === 'all' || row.checkId === checkId) &&
-            (needle === '' ||
-                `${row.subject} ${row.message} ${row.advisoryId ?? ''}`
-                    .toLowerCase()
-                    .includes(needle)),
-    );
-    const filtered = sortByAssignee(
-        matching,
-        sort,
-        (row) => row.lifecycle.assignee,
-    );
-    const hasActiveFilters =
-        needle !== '' ||
-        (status !== 'open' && status !== 'resolved') ||
-        isMine ||
-        assigneeFilter.length > 0 ||
-        isNewOnly ||
-        severity !== 'all' ||
-        category !== 'all' ||
-        checkId !== 'all';
-
-    const openRows = rows.filter((row) => row.lifecycle.status === 'open');
-    const savedViews: FilterBarView[] = [
-        {
-            id: 'open',
-            label: t('findings.views.open'),
-            href: savedViewHref({}),
-            count: openRows.length,
-        },
-        {
-            id: 'mine',
-            label: t('findings.views.mine'),
-            href: savedViewHref({ assigned: 'me' }),
-            count: openRows.filter(
-                (row) => row.lifecycle.assignee?.id === currentUserId,
-            ).length,
-        },
-        {
-            id: 'new',
-            label: t('findings.views.new'),
-            href: savedViewHref({ new: '24h' }),
-            count: openRows.filter((row) =>
-                isFirstSeenWithinLastDay(row.lifecycle.firstSeenAt),
-            ).length,
-        },
-    ];
-    const hasOtherFilters =
-        status !== 'open' ||
-        needle !== '' ||
-        assigneeFilter.length > 0 ||
-        severity !== 'all' ||
-        category !== 'all' ||
-        checkId !== 'all';
-    const activeSavedViewId = hasOtherFilters
-        ? undefined
-        : isMine && !isNewOnly
-          ? 'mine'
-          : isNewOnly && !isMine
-            ? 'new'
-            : !isMine && !isNewOnly
-              ? 'open'
-              : undefined;
-    // Every filter is a field of the filter bar (app-ui hard rule 9); the list filters in the
-    // browser, and status, assignee, assigned to me and new stay in the URL (#276).
-    const findingFilters: FilterDefinition[] = [
-        {
-            key: 'status',
-            label: t('findings.statusFilter'),
-            type: 'select',
-            defaultValue: 'open',
-            options: FINDING_STATUS_FILTERS.map((item) => ({
-                value: item,
-                label: t(`findings.status.${item}`),
-            })),
-        },
-        assigneeFilterDefinition(
-            { column: t('assignee.column'), none: t('assignee.none') },
-            assignees,
-            rows.map((row) => row.lifecycle.assignee),
-        ),
-        { key: 'mine', label: t('assignee.mine'), type: 'boolean' },
-        { key: 'new', label: t('findings.views.new'), type: 'boolean' },
-        {
-            key: 'severity',
-            label: t('report.severityLabel'),
-            type: 'select',
-            options: SEVERITIES.map((item) => ({
-                value: item,
-                label: t(`report.severity.${item}`),
-            })),
-        },
-        {
-            key: 'category',
-            label: t('checks.categoryLabel'),
-            type: 'select',
-            options: categories.map((item) => ({
-                value: item,
-                label: t(`checks.category.${item}`),
-            })),
-        },
-        {
-            key: 'check',
-            label: t('report.check'),
-            type: 'select',
-            options: checks.map((check) => ({
-                value: check.id,
-                label: check.name,
-            })),
-        },
-    ];
-    const findingFilterValues: FilterValues = {
-        status,
-        assignee: assigneeFilter,
-        mine: isMine,
-        new: isNewOnly,
-        severity: severity === 'all' ? undefined : severity,
-        category: category === 'all' ? undefined : category,
-        check: checkId === 'all' ? undefined : checkId,
-    };
-    const applyFindingFilters = (next: FilterValues): void => {
-        const nextAssignees = Array.isArray(next.assignee) ? next.assignee : [];
-        const isNextNewOnly = next.new === true;
-
-        setStatus((next.status as FindingStatusFilter | undefined) ?? 'open');
-        setIsMine(next.mine === true);
-        setIsNewOnly(isNextNewOnly);
-        patchLocationQuery({ new: isNextNewOnly ? '24h' : null });
-        setSeverity((next.severity as Severity | undefined) ?? 'all');
-        setCategory((next.category as CheckCategory | undefined) ?? 'all');
-        setCheckId(typeof next.check === 'string' ? next.check : 'all');
-
-        if (nextAssignees.join(',') !== assigneeFilter.join(',')) {
-            setAssigneeFilter(nextAssignees);
-        }
-    };
 
     // Keyboard triage (#277): j / k, Enter, x, a assign to me.
     const listShortcuts = useListShortcuts({
@@ -537,19 +333,6 @@ export function FindingsView({
             },
         },
     ];
-
-    // The empty state's Clear all filters: every finding filter and the search back to the defaults.
-    const clearAllFilters = (): void => {
-        setSearch('');
-        setIsMine(false);
-        setAssigneeFilter([]);
-        setIsNewOnly(false);
-        patchLocationQuery({ new: null });
-        setStatus('open');
-        setSeverity('all');
-        setCategory('all');
-        setCheckId('all');
-    };
 
     return (
         <Drawer

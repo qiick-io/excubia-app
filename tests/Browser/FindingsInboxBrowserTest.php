@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\FindingDismissalKindEnum;
 use App\Enums\RoleEnum;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
@@ -38,4 +39,43 @@ it('assigns the selected findings to me and finds them under Assigned to me', fu
         ->assertNoJavaScriptErrors();
 
     expect($page->script("() => document.querySelectorAll('tbody tr').length"))->toBe(1);
+})->with(['light', 'dark']);
+
+it('classifies a dismissal from the finding drawer and filters by its kind', function (string $scheme) {
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+    $this->actingAs($admin);
+    $project = seededA11yProject();
+    $finding = $project->findings()->where('check_id', 'composer-audit')->sole();
+    $path = route('projects.view', [$project->slug, 'findings'], false);
+
+    $page = $scheme === 'dark'
+        ? visit($path.'?finding='.$finding->fingerprint)->inDarkMode()
+        : visit($path.'?finding='.$finding->fingerprint)->inLightMode();
+    $dialog = '[role="dialog"]:has([data-slot="dialog-title"]:text-is("Dismiss this finding"))';
+    $kind = $dialog.' [role="combobox"]';
+
+    $page->click('button:text-is("Dismiss")')
+        ->assertVisible($kind)
+        ->fill($dialog.' textarea', 'The check matched the wrong package')
+        ->click('button:text-is("Dismiss finding")')
+        ->assertSeeIn($dialog, 'Choose a dismissal kind.')
+        ->assertScript("() => document.activeElement.getAttribute('role')", 'combobox')
+        ->keys($kind, 'Space')
+        ->keys('[role="option"]:has-text("False positive")', 'Enter')
+        ->click('button:text-is("Dismiss finding")')
+        ->assertSee('Remove dismissal')
+        ->assertSeeIn('[data-slot="drawer-content"] ol', 'False positive')
+        ->assertNoJavaScriptErrors();
+
+    expect($finding->fresh()->dismissed_kind)->toBe(FindingDismissalKindEnum::FalsePositive);
+
+    $page->click('[data-test="drawer-close"]')
+        ->click('button:has-text("Filters")')
+        ->click('[role="option"]:has-text("Dismissal kind")')
+        ->click('[role="option"]:has-text("False positive")')
+        ->assertQueryStringHas('status', 'dismissed')
+        ->assertQueryStringHas('dismissal_kind', 'false_positive')
+        ->assertVisible('tbody tr:has-text("guzzlehttp/guzzle")')
+        ->assertScript("() => document.querySelectorAll('tbody tr').length", 1)
+        ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);

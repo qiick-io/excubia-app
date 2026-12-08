@@ -401,7 +401,7 @@ function writeToolCalls(Project $shop): array
     return [
         'update-exception-status' => ['project' => 'shop', 'ids' => [$groupId], 'status' => 'resolved'],
         'assign-items' => ['project' => 'shop', 'exception_group_ids' => [$groupId], 'assignee' => 'assignee@example.test'],
-        'dismiss-finding' => ['project' => 'shop', 'fingerprint' => $finding->fingerprint, 'reason' => 'Not used in production', 'until' => now()->addWeek()->toDateString()],
+        'dismiss-finding' => ['project' => 'shop', 'fingerprint' => $finding->fingerprint, 'kind' => 'accepted_risk', 'reason' => 'Not used in production', 'until' => now()->addWeek()->toDateString()],
         'restore-finding' => ['project' => 'shop', 'fingerprint' => $finding->fingerprint],
         'mute-alert' => ['project' => 'shop', 'target' => 'rule', 'event' => 'finding.new', 'duration' => '24h'],
         'unmute-alert' => ['project' => 'shop', 'target' => 'maintenance_window', 'maintenance_window_id' => $windowId],

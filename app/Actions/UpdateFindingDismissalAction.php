@@ -4,51 +4,69 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Data\FindingDismissalData;
 use App\Enums\ActivityEventEnum;
 use App\Enums\FindingEventEnum;
+use App\Enums\SeverityEnum;
 use App\Models\Finding;
+use App\Models\Project;
 use App\Models\User;
-use Carbon\CarbonInterface;
+use App\Services\FindingLifecycleService;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Dismisses a finding with a reason and an optional last day (#18), with the fields of an
- * excubia.json ignore rule, or removes its dismissal (`$reason` null). A dismissed finding keeps
- * its lifecycle (it still resolves and reopens) but raises no finding alerts and leaves the worst
- * severity and the digest. Records a `finding_events` row with the user.
+ * Records a user's dismissal or restoration. The dismissal captures the current finding state
+ * so a later report can resurface it when the severity or affected details change.
  */
 class UpdateFindingDismissalAction
 {
-    public function execute(Finding $finding, User $actor, ?string $reason, ?CarbonInterface $until = null): Finding
-    {
-        return DB::transaction(function () use ($finding, $actor, $reason, $until): Finding {
-            $now = Date::now();
-            $isDismissal = $reason !== null;
+    public function __construct(private FindingLifecycleService $lifecycle) {}
 
-            $finding->forceFill([
-                'dismissed_at' => $isDismissal ? $now : null,
-                'dismissed_until' => $isDismissal ? $until?->toDateString() : null,
-                'dismissed_reason' => $reason,
-                'dismissed_by_user_id' => $isDismissal ? $actor->id : null,
-            ])->save();
+    public function execute(Finding $finding, User $actor, ?FindingDismissalData $dismissal): Finding
+    {
+        return DB::transaction(function () use ($finding, $actor, $dismissal): Finding {
+            // Report ingestion takes the same project lock before reading or changing findings.
+            $project = Project::query()->lockForUpdate()->findOrFail($finding->project_id);
+            $finding = $project->findings()->findOrFail($finding->id);
+            $now = Date::now();
+            $kind = $dismissal === null ? $finding->dismissed_kind : $dismissal->kind;
+            $until = $dismissal?->until?->toDateString();
+
+            if ($dismissal === null) {
+                $finding->clearDismissal();
+            } else {
+                $finding->forceFill([
+                    'dismissed_at' => $now,
+                    'dismissed_until' => $until,
+                    'dismissed_kind' => $dismissal->kind,
+                    'dismissed_reason' => $dismissal->reason,
+                    'dismissed_severity' => SeverityEnum::from($finding->severity),
+                    'dismissed_details_hash' => $this->lifecycle->materialDetailsHash($finding->finding),
+                    'dismissed_by_user_id' => $actor->id,
+                ]);
+            }
+
+            $finding->save();
 
             $finding->events()->create([
-                'event' => $isDismissal ? FindingEventEnum::Dismissed : FindingEventEnum::Undismissed,
+                'event' => $dismissal === null ? FindingEventEnum::Undismissed : FindingEventEnum::Dismissed,
                 'user_id' => $actor->id,
-                'reason' => $reason,
-                'until' => $isDismissal ? $until?->toDateString() : null,
+                'dismissal_kind' => $kind,
+                'reason' => $dismissal?->reason,
+                'until' => $until,
                 'occurred_at' => $now,
             ]);
 
             // Also in the activity log (#431), on the project (see MuteAlertAction); the reason
             // stays in the finding's own history.
+            $event = $dismissal === null ? ActivityEventEnum::FindingRestored : ActivityEventEnum::FindingDismissed;
             activity()
-                ->performedOn($finding->loadMissing('project')->project ?? $finding)
+                ->performedOn($project)
                 ->causedBy($actor)
-                ->event(($isDismissal ? ActivityEventEnum::FindingDismissed : ActivityEventEnum::FindingRestored)->value)
-                ->withProperties(['finding_id' => $finding->id, 'check_id' => $finding->check_id, 'until' => $isDismissal ? $until?->toDateString() : null])
-                ->log(($isDismissal ? ActivityEventEnum::FindingDismissed : ActivityEventEnum::FindingRestored)->value);
+                ->event($event->value)
+                ->withProperties(['finding_id' => $finding->id, 'check_id' => $finding->check_id, 'dismissal_kind' => $kind?->value, 'until' => $until])
+                ->log($event->value);
 
             return $finding;
         });

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Actions\SyncFindingLifecycleAction;
 use App\Actions\UpdateFindingDismissalAction;
+use App\Data\FindingDismissalData;
+use App\Enums\FindingDismissalKindEnum;
 use App\Enums\ProjectVisibilityEnum;
 use App\Enums\RoleEnum;
 use App\Models\Finding;
@@ -86,7 +88,11 @@ function fleetReport(Project $project, array $checks, array $runtimes = [], stri
 function fleetDismiss(Project $project, string $subject, string $reason, ?string $until = null): void
 {
     $finding = Finding::query()->whereBelongsTo($project)->get()->firstWhere(fn (Finding $finding): bool => $finding->finding['subject'] === $subject);
-    app(UpdateFindingDismissalAction::class)->execute($finding, fleetAdmin(), $reason, $until === null ? null : Date::parse($until));
+    app(UpdateFindingDismissalAction::class)->execute($finding, fleetAdmin(), new FindingDismissalData(
+        FindingDismissalKindEnum::AcceptedRisk,
+        $reason,
+        $until === null ? null : Date::parse($until),
+    ));
 }
 
 /**

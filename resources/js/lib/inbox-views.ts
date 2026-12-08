@@ -15,6 +15,7 @@ const INBOX_FILTER_KEYS = [
     'new',
     'exception',
     'finding',
+    'dismissal_kind',
     'search',
     'assignee',
     'page',

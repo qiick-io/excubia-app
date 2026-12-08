@@ -812,6 +812,7 @@
             "maintenance_window_deleted": "Maintenance window removed",
             "finding_dismissed": "Finding dismissed",
             "finding_restored": "Finding restored",
+            "finding_resurfaced": "Finding resurfaced",
             "project_groups_synced": "Project groups synced"
         },
         "logs": {
@@ -2369,6 +2370,7 @@
             "reopened": "Came back",
             "dismissed": "Dismissed",
             "undismissed": "Dismissal removed",
+            "resurfaced": "Resurfaced",
             "assigned": "Assigned",
             "unassigned": "Unassigned"
         },
@@ -2379,11 +2381,19 @@
         "dismissedForGood": "Dismissed with no end date",
         "dismiss": "Dismiss",
         "dismissTitle": "Dismiss this finding",
-        "dismissDescription": "A dismissed finding raises no alerts and leaves the worst severity and the weekly digest. It still resolves and comes back with the reports.",
+        "dismissDescription": "A dismissal silences alerts until the finding gets worse, its affected details change or the snooze ends.",
+        "dismissalKind": "Dismissal kind",
+        "chooseDismissalKind": "Choose a dismissal kind",
+        "requiredHint": "Fields marked * are required.",
+        "dismissalKinds": {
+            "accepted_risk": "Accepted risk",
+            "false_positive": "False positive",
+            "fixed_elsewhere": "Fixed elsewhere"
+        },
         "reason": "Reason",
         "reasonPlaceholder": "Why this finding does not need a fix",
         "until": "Dismissed until (optional)",
-        "untilHint": "The last day the dismissal holds. Leave it empty to dismiss it for good.",
+        "untilHint": "Leave it empty to dismiss without an end date.",
         "confirmDismiss": "Dismiss finding",
         "cancel": "Cancel",
         "undismiss": "Remove dismissal",

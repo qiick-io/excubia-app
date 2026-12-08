@@ -206,17 +206,10 @@ class ProjectReportController extends Controller
      */
     public function updateFinding(UpdateFindingDismissalRequest $request, Project $project, Finding $finding, UpdateFindingDismissalAction $updateDismissal, #[CurrentUser] User $actor): RedirectResponse
     {
-        $isDismissed = $request->boolean('is_dismissed');
-        $until = $request->date('until', 'Y-m-d');
+        $dismissal = $request->dismissal();
+        $updateDismissal->execute($finding, $actor, $dismissal);
 
-        $updateDismissal->execute(
-            $finding,
-            $actor,
-            $isDismissed ? $request->string('reason')->trim()->toString() : null,
-            $isDismissed ? $until : null,
-        );
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => $isDismissed ? __('Finding dismissed.') : __('Dismissal removed.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $dismissal !== null ? __('Finding dismissed.') : __('Dismissal removed.')]);
 
         return back();
     }
