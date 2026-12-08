@@ -3,9 +3,7 @@
     "ref": "2ef7bc11a524012adfd854dc6ac907fba60e2699",
     "uiPreset": "Genziana",
     "php": true,
-    "frontendRoots": [
-        "resources/js"
-    ],
+    "frontendRoots": ["resources/js"],
     "oxlint": true,
     "app": true,
     "uiParity": {
@@ -976,11 +974,7 @@
                 "review_by": "2027-01-31",
                 "changes": {
                     "/titles": {
-                        "expected": [
-                            "Settings",
-                            "General",
-                            "Reporting URLs"
-                        ],
+                        "expected": ["Settings", "General", "Reporting URLs"],
                         "actual": [
                             "Settings",
                             "General",
@@ -1271,10 +1265,7 @@
                             "Admin language",
                             "Content languages"
                         ],
-                        "actual": [
-                            "Settings",
-                            "Localization"
-                        ]
+                        "actual": ["Settings", "Localization"]
                     },
                     "/fields": {
                         "expected": [
@@ -1713,9 +1704,7 @@
                     },
                     "/titles": {
                         "expected": [],
-                        "actual": [
-                            "Set up Excubia"
-                        ]
+                        "actual": ["Set up Excubia"]
                     },
                     "/paragraphs/1": {
                         "expected": "On the server, run php artisan externa:setup-link and open the link it prints. The link works once and expires after one hour.",
