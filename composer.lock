@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "02960a9b4871c2e6e0bad1ac10d4adc4",
+    "content-hash": "265e426c3bd15db87f152119f6f9ddf0",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -5051,12 +5051,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/excubia-core.git",
-                "reference": "09786e60a241e69fe4cd46b15e3e2844df6af182"
+                "reference": "08e0ff5d09edf56b586675eaf912baf78d1aedd1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/excubia-core/zipball/09786e60a241e69fe4cd46b15e3e2844df6af182",
-                "reference": "09786e60a241e69fe4cd46b15e3e2844df6af182",
+                "url": "https://api.github.com/repos/qiick-io/excubia-core/zipball/08e0ff5d09edf56b586675eaf912baf78d1aedd1",
+                "reference": "08e0ff5d09edf56b586675eaf912baf78d1aedd1",
                 "shasum": ""
             },
             "require": {
@@ -5122,8 +5122,8 @@
                 "issues": "https://github.com/qiick-io/excubia-core/issues",
                 "source": "https://github.com/qiick-io/excubia-core"
             },
-            "time": "2026-12-05T12:55:46+00:00",
-            "published-time": "2026-12-05T12:55:51+00:00"
+            "time": "2026-12-07T17:59:33+00:00",
+            "published-time": "2026-12-07T17:59:38+00:00"
         },
         {
             "name": "qiick/laravel-access",

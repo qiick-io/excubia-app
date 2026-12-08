@@ -19,6 +19,7 @@ import type {
     FocusEvent,
     HTMLAttributes,
     KeyboardEvent,
+    MouseEvent,
     ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -47,8 +48,10 @@ declare module '@tanstack/react-table' {
     interface ColumnMeta<TData extends RowData, TValue> {
         /** Classes for the column's `<th>`. */
         headerClassName?: string;
-        /** Classes for each of the column's `<td>`. */
+        /** Classes for each cell in the column. */
         cellClassName?: string;
+        /** Render each cell in this column as a row header (`<th scope="row">`). */
+        isRowHeader?: boolean;
         /** Clicks inside the cell do not reach `onRowClick` (checkboxes, row actions). */
         isRowClickIgnored?: boolean;
     }
@@ -407,33 +410,50 @@ export function DataTable<TData>({
                                         {row.getVisibleCells().map((cell) => {
                                             const meta =
                                                 cell.column.columnDef.meta;
+                                            const cellContent = flexRender(
+                                                cell.column.columnDef.cell,
+                                                cell.getContext(),
+                                            );
+                                            const cellClassName = cn(
+                                                'h-10',
+                                                meta?.cellClassName,
+                                            );
+                                            const handleCellClick =
+                                                meta?.isRowClickIgnored
+                                                    ? (
+                                                          event: MouseEvent<HTMLTableCellElement>,
+                                                      ) =>
+                                                          event.stopPropagation()
+                                                    : undefined;
+                                            const pinnedProps = pinnedCellProps(
+                                                cell.column,
+                                                rightPinnedWidth,
+                                            );
 
-                                            return (
+                                            return meta?.isRowHeader ? (
+                                                <TableHead
+                                                    key={cell.id}
+                                                    scope="row"
+                                                    className={cn(
+                                                        cellClassName,
+                                                        'font-normal',
+                                                    )}
+                                                    onClick={handleCellClick}
+                                                    {...pinnedProps}
+                                                >
+                                                    {cellContent}
+                                                </TableHead>
+                                            ) : (
                                                 <TableCell
                                                     key={cell.id}
                                                     // h-10 is a minimum for table cells: text-only rows
                                                     // reach the shared 41px row (40 + border), like rows
                                                     // with a 24px avatar or icon-sm control.
-                                                    className={cn(
-                                                        'h-10',
-                                                        meta?.cellClassName,
-                                                    )}
-                                                    onClick={
-                                                        meta?.isRowClickIgnored
-                                                            ? (event) =>
-                                                                  event.stopPropagation()
-                                                            : undefined
-                                                    }
-                                                    {...pinnedCellProps(
-                                                        cell.column,
-                                                        rightPinnedWidth,
-                                                    )}
+                                                    className={cellClassName}
+                                                    onClick={handleCellClick}
+                                                    {...pinnedProps}
                                                 >
-                                                    {flexRender(
-                                                        cell.column.columnDef
-                                                            .cell,
-                                                        cell.getContext(),
-                                                    )}
+                                                    {cellContent}
                                                 </TableCell>
                                             );
                                         })}

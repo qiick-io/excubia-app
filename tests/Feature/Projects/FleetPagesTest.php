@@ -327,6 +327,43 @@ it('shows PHP, Laravel and Node support windows in deadline order across project
             ->where('calendar.rows.data.3.deadline', '2025-12-31'));
 });
 
+it('keeps every project runtime together for each calendar sort', function () {
+    $alpha = Project::factory()->create(['name' => 'Alpha', 'slug' => 'alpha']);
+    fleetReport($alpha, [], [
+        'php' => fleetRuntime('8.3.1', '8.3', '2026-12-01'),
+        'laravel' => fleetRuntime('13.0.1', '13', '2026-12-10'),
+        'node' => fleetRuntime('22.1.0', '22', '2026-12-20'),
+    ]);
+    $beta = Project::factory()->create(['name' => 'Beta', 'slug' => 'beta']);
+    fleetReport($beta, [], [
+        'php' => fleetRuntime('8.3.2', '8.3', '2026-12-02'),
+        'laravel' => fleetRuntime('13.0.2', '13', '2026-12-03'),
+        'node' => fleetRuntime('22.2.0', '22', '2026-12-04'),
+    ]);
+
+    $sorts = [
+        ['deadline', 'asc', ['alpha', 'alpha', 'alpha', 'beta', 'beta', 'beta'], ['php', 'laravel', 'node', 'php', 'laravel', 'node']],
+        ['deadline', 'desc', ['alpha', 'alpha', 'alpha', 'beta', 'beta', 'beta'], ['node', 'laravel', 'php', 'node', 'laravel', 'php']],
+        ['name', 'asc', ['alpha', 'alpha', 'alpha', 'beta', 'beta', 'beta'], ['laravel', 'node', 'php', 'laravel', 'node', 'php']],
+        ['name', 'desc', ['beta', 'beta', 'beta', 'alpha', 'alpha', 'alpha'], ['php', 'node', 'laravel', 'php', 'node', 'laravel']],
+    ];
+
+    $this->actingAs(fleetReader());
+
+    foreach ($sorts as [$sort, $direction, $expectedProjects, $expectedRuntimes]) {
+        $this->get(route('fleet.view', [
+            'view' => 'eol',
+            'sort' => $sort,
+            'direction' => $direction,
+        ]))->assertInertia(function (Assert $page) use ($expectedProjects, $expectedRuntimes): void {
+            $rows = $page->toArray()['props']['calendar']['rows']['data'];
+
+            expect(array_column(array_column($rows, 'project'), 'slug'))->toBe($expectedProjects)
+                ->and(array_column($rows, 'name'))->toBe($expectedRuntimes);
+        });
+    }
+});
+
 it('combines search, project and group selections with status on individual runtimes', function () {
     $store = Project::factory()->create(['name' => 'Store', 'slug' => 'store', 'logo_path' => 'projects/store-logo.png']);
     $backOffice = Project::factory()->create(['name' => 'Back office', 'slug' => 'back-office']);

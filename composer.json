@@ -22,7 +22,7 @@
         "laravel/passport": "13.x-dev#727568215b6c1423f890059c25a1320a44b392af",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
-        "qiick/excubia-core": "dev-develop#09786e60a241e69fe4cd46b15e3e2844df6af182 as 1.0.0-rc.2",
+        "qiick/excubia-core": "dev-develop#08e0ff5d09edf56b586675eaf912baf78d1aedd1 as 1.0.0-rc.2",
         "qiick/laravel-access": "dev-develop#09940067093ca726b4f4de3fb38cc4c07ccb3be0 as 0.1.0-beta.4",
         "qiick/laravel-ai-conversations": "dev-develop#769e3f97f4c5c13077f8bb43361b6a66c1301d25 as 0.1.0-beta",
         "qiick/laravel-api-keys": "dev-develop#c42b6796f076e2820c2b62a757923efd32bb7dcb as 0.3.0-beta.5",

@@ -65,3 +65,67 @@ it('keeps the calendar filters, URL and pinned columns usable', function (string
             JS, true)
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
+
+it('shows each project once while keeping its runtime rows together', function (string $mode) {
+    $this->seed(PermissionSeeder::class);
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value));
+
+    foreach ([
+        'alpha' => ['Alpha', ['2026-12-01', '2026-12-10', '2026-12-20']],
+        'beta' => ['Beta', ['2026-12-02', '2026-12-03', '2026-12-04']],
+    ] as $slug => [$name, $deadlines]) {
+        Project::factory()->create([
+            'name' => $name,
+            'slug' => $slug,
+        ])->healthReports()->create([
+            'batch_id' => (string) Str::uuid(),
+            'received_at' => now(),
+            'generated_at' => now(),
+            'report' => [
+                'project' => [
+                    'php' => ['version' => '8.3', 'securitySupportEndsOn' => $deadlines[0]],
+                    'laravel' => ['version' => '13', 'securitySupportEndsOn' => $deadlines[1]],
+                    'node' => ['version' => '22', 'securitySupportEndsOn' => $deadlines[2]],
+                ],
+            ],
+        ]);
+    }
+
+    $page = visitA11y(route('fleet.view', 'eol', false), $mode)
+        ->resize(1280, 900)
+        ->assertScript(<<<'JS'
+            () => {
+                const rows = [...document.querySelectorAll('tbody tr')];
+                const projectStarts = rows
+                    .map((row) => row.querySelector('th[scope="row"] a'))
+                    .filter(Boolean)
+                    .map((link) => new URL(link.href).pathname.split('/').at(-1));
+
+                return rows.length === 6
+                    && projectStarts.join(',') === 'alpha,beta'
+                    && rows.filter((row) => row.querySelector('[data-test="project-avatar"]')).length === 2
+                    && rows.slice(1, 3).every((row) => row.querySelector('th[scope="row"] .sr-only'))
+                    && rows.slice(4, 6).every((row) => row.querySelector('th[scope="row"] .sr-only'));
+            }
+            JS, true)
+        ->assertNoJavaScriptErrors()
+        ->screenshot(fullPage: false, filename: "eol-calendar-grouped-{$mode}");
+
+    $page->page()->locator('[data-test="column-sort-deadline"]')->press('Enter');
+    $page->page()->getByRole('menuitem', ['name' => 'Sort descending'])->press('Enter');
+
+    $page->assertQueryStringHas('direction', 'desc')
+        ->assertAttribute('thead th[aria-sort="descending"]', 'aria-sort', 'descending')
+        ->assertScript(<<<'JS'
+            () => {
+                const rows = [...document.querySelectorAll('tbody tr')];
+                const projectStarts = rows
+                    .map((row) => row.querySelector('th[scope="row"] a'))
+                    .filter(Boolean)
+                    .map((link) => new URL(link.href).pathname.split('/').at(-1));
+
+                return rows.length === 6 && projectStarts.join(',') === 'alpha,beta';
+            }
+            JS, true)
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
