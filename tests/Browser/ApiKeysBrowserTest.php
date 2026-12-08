@@ -273,12 +273,14 @@ it('caps Set all to Maximum available at each grantable ceiling', function () {
     config(['excubia.mcp_enabled' => true]);
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
+    // Projects top out at Read even for SuperAdmin; reports can reach Write.
     visit(route('api-keys.index', absolute: false))
         ->click('[data-test="api-key-create-open"]')
         ->assertVisible('[data-test="api-key-set-all"]')
         ->click('[data-test="api-key-set-all"]')
         ->click('[role="option"]:has-text("Maximum available")')
-        ->assertSeeIn(PROJECT_PERMISSION_SELECT, 'Write')
+        ->assertSeeIn(PROJECT_PERMISSION_SELECT, 'Read')
+        ->assertSee('Highest you can grant: Read.')
         ->assertSeeIn(REPORT_PERMISSION_SELECT, 'Write')
         ->click('[data-test="api-key-set-all"]')
         ->click('[role="option"]:has-text("No access")')
