@@ -76,7 +76,11 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
             JS, true)
         ->click('[data-test="api-key-create-open"]')
         ->fill('#api-key-create-form-name', 'Claude Code')
-        ->assertSee('Write includes Read')
+        ->assertSee('Key details')
+        ->assertSee('Permissions')
+        ->assertSee('Set all to')
+        ->assertSee('Expiry')
+        ->assertSee('Restrictions')
         ->assertSeeIn(PROJECT_PERMISSION_SELECT, 'Read')
         ->waitForText('This key can list projects')
         ->keys(REPORT_PERMISSION_SELECT, 'w')
@@ -263,6 +267,23 @@ it('does not reopen the secret dialog when navigating Back after acknowledge', f
         ->assertMissing('[data-test="api-key-secret-dialog"]')
         ->assertScript(historyStateHidesSecret($secret), true)
         ->assertNoJavaScriptErrors();
+});
+
+it('caps Set all to Maximum available at each grantable ceiling', function () {
+    config(['excubia.mcp_enabled' => true]);
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+
+    visit(route('api-keys.index', absolute: false))
+        ->click('[data-test="api-key-create-open"]')
+        ->assertVisible('[data-test="api-key-set-all"]')
+        ->click('[data-test="api-key-set-all"]')
+        ->click('[role="option"]:has-text("Maximum available")')
+        ->assertSeeIn(PROJECT_PERMISSION_SELECT, 'Write')
+        ->assertSeeIn(REPORT_PERMISSION_SELECT, 'Write')
+        ->click('[data-test="api-key-set-all"]')
+        ->click('[role="option"]:has-text("No access")')
+        ->assertSeeIn(PROJECT_PERMISSION_SELECT, 'No access')
+        ->assertSeeIn(REPORT_PERMISSION_SELECT, 'No access');
 });
 
 it('returns focus to the create button when the create dialog closes', function () {
