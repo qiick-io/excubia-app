@@ -108,7 +108,8 @@ it('shows each project once while keeping its runtime rows together', function (
                     && rows.slice(4, 6).every((row) => row.querySelector('th[scope="row"] .sr-only'));
             }
             JS, true)
-        ->assertNoJavaScriptErrors();
+        ->assertNoJavaScriptErrors()
+        ->screenshot(fullPage: false, filename: "eol-calendar-grouped-{$mode}");
 
     $page->page()->locator('[data-test="column-sort-deadline"]')->press('Enter');
     $page->page()->getByRole('menuitem', ['name' => 'Sort descending'])->press('Enter');

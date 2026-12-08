@@ -33,6 +33,8 @@ class FleetCalendarService
     /**
      * Options come from visible project memberships before filtering, so changing one field
      * keeps the other options available and never exposes a group with only hidden projects.
+     * Rows stay grouped by project so the table shows each project once: the sort orders the
+     * runtimes inside a project, then the projects by their first (best) runtime.
      *
      * @param  Collection<int, Project>  $projects  with latestReport and projectGroups loaded
      * @return array{rows: LengthAwarePaginator<int, covariant CalendarRow>, filters: FleetCalendarQueryData, hasRows: bool, projects: list<Option>, groups: list<Option>, today: string, timelineEndsOn: string}
@@ -117,14 +119,7 @@ class FleetCalendarService
                 ?: strnatcasecmp($first['project']['slug'], $second['project']['slug']);
         });
 
-        $matches = [];
-
-        foreach ($projectGroups as $runtimeRows) {
-            foreach ($runtimeRows as $row) {
-                $matches[] = $row;
-            }
-        }
-
+        $matches = array_merge(...$projectGroups);
         usort($groupOptions, fn (array $first, array $second): int => strnatcasecmp($first['label'], $second['label']));
 
         $page = min($filters->page, max(1, (int) ceil(count($matches) / $filters->perPage)));
