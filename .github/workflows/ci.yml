@@ -564,7 +564,7 @@ jobs:
 
       - name: Rendered UI parity
         if: steps.gate.outputs.run == 'true'
-        uses: qiick-io/app-ui/.github/actions/browser-parity@cbc798c6b6fb6cac8326b1c0de986d7444c7e29b # app-ui #427
+        uses: qiick-io/app-ui/.github/actions/browser-parity@35b0072b687685c85d3961993884ecae11a1616b # app-ui develop after #429
 
       - name: Axe smoke and API keys (PR → develop, no UI change)
         if: steps.gate.outputs.run == 'true' && github.event_name == 'pull_request' && github.base_ref == 'develop' && needs.changes.outputs.browser != 'true'

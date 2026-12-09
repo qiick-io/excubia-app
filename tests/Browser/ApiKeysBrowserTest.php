@@ -76,7 +76,11 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
             JS, true)
         ->click('[data-test="api-key-create-open"]')
         ->fill('#api-key-create-form-name', 'Claude Code')
-        ->assertSee('Write includes Read')
+        ->assertSee('Key details')
+        ->assertSee('Permissions')
+        ->assertSee('Set all to')
+        ->assertSee('Expiry')
+        ->assertSee('Restrictions')
         ->assertSeeIn(PROJECT_PERMISSION_SELECT, 'Read')
         ->waitForText('This key can list projects')
         ->keys(REPORT_PERMISSION_SELECT, 'w')
@@ -262,6 +266,42 @@ it('does not reopen the secret dialog when navigating Back after acknowledge', f
         ->wait(1)
         ->assertMissing('[data-test="api-key-secret-dialog"]')
         ->assertScript(historyStateHidesSecret($secret), true)
+        ->assertNoJavaScriptErrors();
+});
+
+it('caps Set all to Maximum available at each grantable ceiling', function () {
+    config(['excubia.mcp_enabled' => true]);
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+
+    // Projects top out at Read even for SuperAdmin; reports can reach Write.
+    visit(route('api-keys.index', absolute: false))
+        ->click('[data-test="api-key-create-open"]')
+        ->assertVisible('[data-test="api-key-set-all"]')
+        ->click('[data-test="api-key-set-all"]')
+        ->click('[role="option"]:has-text("Maximum available")')
+        ->assertSeeIn(PROJECT_PERMISSION_SELECT, 'Read')
+        ->assertSee('Highest you can grant: Read.')
+        ->assertSeeIn(REPORT_PERMISSION_SELECT, 'Write')
+        ->click('[data-test="api-key-set-all"]')
+        ->click('[role="option"]:has-text("No access")')
+        ->assertSeeIn(PROJECT_PERMISSION_SELECT, 'No access')
+        ->assertSeeIn(REPORT_PERMISSION_SELECT, 'No access');
+});
+
+it('starts the create drawer on Name and opens field help by tap at 390px', function () {
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+
+    visit(route('api-keys.index', absolute: false))
+        ->resize(390, 844)
+        ->click('[data-test="api-key-create-open"]')
+        ->assertVisible('[data-test="api-key-form"]')
+        ->assertScript('() => document.activeElement?.id === "api-key-create-form-name"', true)
+        ->assertDontSee('Say what uses the key')
+        ->click('[data-test="api-key-create-dialog"] button[aria-label="About the key name"]')
+        ->assertSee('Say what uses the key')
+        ->assertScript('() => { const box = document.querySelector(\'[data-slot="popover-content"]\').getBoundingClientRect(); return box.left >= 0 && box.right <= window.innerWidth; }', true)
+        ->keys('[data-slot="popover-content"]', 'Escape')
+        ->assertDontSee('Say what uses the key')
         ->assertNoJavaScriptErrors();
 });
 
