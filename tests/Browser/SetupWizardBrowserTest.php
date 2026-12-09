@@ -8,7 +8,7 @@ use App\Services\SetupTokenService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Validation\Rules\Password;
 
-it('reveals the first-owner form only for a valid fragment and completes setup', function (string $scheme): void {
+it('reveals the first-owner form only for a valid fragment and completes setup', function (string $scheme, bool $isHistoryReplaced): void {
     config(['app.name' => 'Instance Studio']);
     $this->seed(PermissionSeeder::class);
     Password::defaults(fn (): Password => Password::min(12)->mixedCase()->numbers());
@@ -24,6 +24,15 @@ it('reveals the first-owner form only for a valid fragment and completes setup',
         ->assertMissing('#organisation_name');
 
     $token = app(SetupTokenService::class)->issue();
+    if ($isHistoryReplaced) {
+        // Reproduce Inertia's queued history write before the validation response arrives.
+        $page->script(<<<'JS'
+            () => window.addEventListener('hashchange', () => {
+                window.history.replaceState(window.history.state, '', window.location.pathname);
+            }, { once: true })
+            JS);
+    }
+
     // Pest's test server rewrites visit URLs without fragments. Paste the link into the same tab.
     $page->script('window.location.hash = '.json_encode('token='.$token, JSON_THROW_ON_ERROR));
     $page->assertSee('Organisation name (optional)')
@@ -41,4 +50,4 @@ it('reveals the first-owner form only for a valid fragment and completes setup',
 
     expect(User::query()->sole()->email)->toBe('ada@example.test')
         ->and(Organisation::query()->sole()->name)->toBe('First Studio');
-})->with(['light', 'dark']);
+})->with(['light', 'dark'])->with(['ordinary history' => false, 'history replaced during verification' => true]);

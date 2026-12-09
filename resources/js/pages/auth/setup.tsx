@@ -33,9 +33,10 @@ export default function Setup({
     const [hasRejectedLink, setHasRejectedLink] = useState(false);
 
     useEffect(() => {
-        let isMounted = true;
+        let latestVerification = 0;
 
         function verifyFragment() {
+            const verification = ++latestVerification;
             const fragment = window.location.hash;
             const token = new URLSearchParams(fragment.slice(1)).get('token');
             cancel();
@@ -46,8 +47,15 @@ export default function Setup({
                 return;
             }
 
-            const isCurrentLink = () =>
-                isMounted && window.location.hash === fragment;
+            const isCurrentLink = () => {
+                const currentFragment = window.location.hash;
+
+                // Inertia can replace the history entry and clear the hash while validation is pending.
+                return (
+                    verification === latestVerification &&
+                    (currentFragment === '' || currentFragment === fragment)
+                );
+            };
 
             transform(() => ({ setup_token: token }));
             void submit(validate(), {
@@ -66,7 +74,7 @@ export default function Setup({
                     }
                 },
                 onFinish: () => {
-                    if (isCurrentLink()) {
+                    if (isCurrentLink() && window.location.hash !== '') {
                         window.history.replaceState(
                             window.history.state,
                             '',
@@ -83,7 +91,7 @@ export default function Setup({
         window.addEventListener('hashchange', verifyFragment);
 
         return () => {
-            isMounted = false;
+            latestVerification++;
             window.removeEventListener('hashchange', verifyFragment);
             cancel();
         };
