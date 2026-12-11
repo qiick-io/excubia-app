@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import { CardTableScroll } from '@/components/layout/card-table-scroll';
 import { KpiTile, kpiDeltaOf } from '@/components/charts/kpi-tile';
+import { localizeKpiDelta } from '@/lib/kpi-delta';
 import {
     historySparkline,
     OpenExceptionsKpi,
@@ -34,10 +35,10 @@ export function RequestsKpi({
     const errorRate =
         runtime.requests > 0 ? (runtime.errors / runtime.requests) * 100 : 0;
 
-    const delta = kpiDeltaOf(
+    const delta = localizeKpiDelta(
+        kpiDeltaOf(runtime.requests, runtime.previousRequests, null),
         runtime.requests,
         runtime.previousRequests,
-        null,
         formatNumber,
     );
     const summary = t('dashboard.telemetry.errors', {
