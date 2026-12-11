@@ -9,9 +9,11 @@ use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Notifications\ResetPasswordNotification;
+use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -473,4 +475,18 @@ it('lists the roles the user may grant for the role picker', function () {
         ->toBe([RoleEnum::Reader->value]);
 
     $this->actingAs(managedUser())->getJson(route('users.assignable-roles'))->assertForbidden();
+});
+
+it('sends one breach range request per password when an admin creates or updates a user', function () {
+    app(SettingsRepositoryService::class)->save(['breach_check' => true]);
+    Http::fake(['https://api.pwnedpasswords.com/range/*' => Http::response('')]);
+    $admin = managedUser(RoleEnum::Admin);
+    $reader = managedUser();
+
+    $this->actingAs($admin)->post(route('users.store'), userPayload())->assertSessionHasNoErrors();
+    Http::assertSentCount(1);
+
+    $this->put(route('users.update', $reader), userPayload(['email' => $reader->email, 'password' => 'another-long-passphrase']))
+        ->assertSessionHasNoErrors();
+    Http::assertSentCount(2);
 });

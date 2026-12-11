@@ -25,9 +25,8 @@ class ProjectSecuritySettingsController extends Controller
     public function edit(): Response
     {
         return Inertia::render('settings/authentication-security', [
-            'project' => $this->settings->forEditOnly([
-                'password_policy',
-                'password_breach_check',
+            'project' => [...$this->settings->forEditOnly([
+                'breach_check',
                 'login_max_attempts',
                 'two_factor_required',
                 'oidc_enabled',
@@ -39,6 +38,9 @@ class ProjectSecuritySettingsController extends Controller
                 'oidc_auto_link',
                 'oidc_only',
             ]),
+                // The effective policy: a saved weak or medium one applies as strong.
+                'password_policy' => $this->settings->passwordPolicy()->value,
+            ],
             'passwordPolicies' => SettingsRepositoryService::PASSWORD_POLICIES,
             'oidcCallbackUrl' => route('oidc.callback'),
             'oidcBackchannelLogoutUrl' => route('oidc.backchannel-logout'),

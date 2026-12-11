@@ -10,6 +10,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
+use Qiick\Access\Enums\PasswordPolicyEnum;
 
 /**
  * Validates the Authentication & security page (password policy and breach check, login
@@ -23,6 +24,20 @@ class UpdateProjectSecuritySettingsRequest extends FormRequest
 {
     use AuthorizesProjectSettingsTrait;
 
+    /** Policies Excubia no longer offers; an older form or API client still sends them. */
+    private const array LEGACY_PASSWORD_POLICIES = ['weak', 'medium'];
+
+    /**
+     * A legacy weak or medium value is saved as strong, the policy it already applies as
+     * (SettingsRepositoryService::passwordPolicy()), so an unchanged older form still saves.
+     */
+    protected function prepareForValidation(): void
+    {
+        if (in_array($this->input('password_policy'), self::LEGACY_PASSWORD_POLICIES, true)) {
+            $this->merge(['password_policy' => PasswordPolicyEnum::Strong->value]);
+        }
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -30,7 +45,7 @@ class UpdateProjectSecuritySettingsRequest extends FormRequest
     {
         return [
             'password_policy' => ['required', Rule::in(SettingsRepositoryService::PASSWORD_POLICIES)],
-            'password_breach_check' => ['required', 'boolean'],
+            'breach_check' => ['required', 'boolean'],
             'login_max_attempts' => ['required', 'integer', 'between:1,100'],
             'two_factor_required' => ['required', 'boolean'],
             'oidc_enabled' => ['boolean'],
@@ -67,7 +82,7 @@ class UpdateProjectSecuritySettingsRequest extends FormRequest
     {
         return [
             'password_policy' => $this->string('password_policy')->toString(),
-            'password_breach_check' => $this->boolean('password_breach_check'),
+            'breach_check' => $this->boolean('breach_check'),
             'login_max_attempts' => $this->integer('login_max_attempts'),
             'two_factor_required' => $this->boolean('two_factor_required'),
             'oidc_enabled' => $this->boolean('oidc_enabled'),

@@ -34,7 +34,7 @@ import { edit as editProfile } from '@/routes/profile';
 type SecurityProjectSettings = Pick<
     ProjectSettingsForm,
     | 'password_policy'
-    | 'password_breach_check'
+    | 'breach_check'
     | 'login_max_attempts'
     | 'two_factor_required'
     | 'oidc_enabled'
@@ -61,7 +61,7 @@ const SSO_TOGGLE_NAMES = [
 ] as const;
 
 type SsoToggleName = (typeof SSO_TOGGLE_NAMES)[number];
-type ToggleName = SsoToggleName | 'password_breach_check';
+type ToggleName = SsoToggleName | 'breach_check';
 
 const SSO_TOGGLE_TEXTS = {
     oidc_auto_link: {
@@ -123,7 +123,7 @@ function ToggleField({
 function buildFormState(project: SecurityProjectSettings) {
     return {
         password_policy: project.password_policy,
-        password_breach_check: project.password_breach_check,
+        breach_check: project.breach_check,
         login_max_attempts: project.login_max_attempts,
         two_factor_required: project.two_factor_required,
         oidc_enabled: project.oidc_enabled ?? false,
@@ -184,8 +184,8 @@ export default function ProjectSecuritySettingsPage({
                             />
                             <input
                                 type="hidden"
-                                name="password_breach_check"
-                                value={form.password_breach_check ? '1' : '0'}
+                                name="breach_check"
+                                value={form.breach_check ? '1' : '0'}
                             />
                             <input
                                 type="hidden"
@@ -309,19 +309,19 @@ export default function ProjectSecuritySettingsPage({
                                     </Field>
 
                                     <ToggleField
-                                        name="password_breach_check"
+                                        name="breach_check"
                                         label={t(
                                             'settings.project.passwordBreachCheck',
                                         )}
                                         hint={t(
                                             'settings.project.passwordBreachCheckHint',
                                         )}
-                                        checked={form.password_breach_check}
-                                        error={errors.password_breach_check}
+                                        checked={form.breach_check}
+                                        error={errors.breach_check}
                                         onCheckedChange={(checked) =>
                                             setForm((current) => ({
                                                 ...current,
-                                                password_breach_check: checked,
+                                                breach_check: checked,
                                             }))
                                         }
                                     />

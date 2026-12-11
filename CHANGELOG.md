@@ -39,7 +39,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Upgrade notes
 
-- **Passwords and the access schema** (qiick-io/laravel-access#148). **Needs a fresh database** (`migrate:fresh --seed`): the `roles` create migration gains `public_id` and the package's grant tables changed. Run `php artisan access:check` on every host: it fails without Argon2id in PHP. Saved Weak and Medium policies read as Strong. The Have I Been Pwned check is off until an administrator turns it on. `db:seed` no longer creates a local admin with the password `password`: set `INITIAL_SUPER_ADMIN_PASSWORD` to a passphrase of 15 or more characters, or use `/setup`. `BCRYPT_ROUNDS` is no longer read; the package hashes with Argon2id.
+- **Passwords and the access schema** (qiick-io/laravel-access#148). **Needs a fresh database** (`migrate:fresh --seed`): the `roles` create migration gains `public_id` and the package's grant tables changed. Run `php artisan access:check` on every host: it fails without Argon2id in PHP. Saved Weak and Medium policies read, show and save as Strong. No preparation release: the reset leaves no bcrypt hash behind. The Have I Been Pwned check is off until an administrator turns it on. `db:seed` no longer creates a local admin with the password `password`: set `INITIAL_SUPER_ADMIN_PASSWORD` to a passphrase of 15 or more characters, or use `/setup`. `BCRYPT_ROUNDS` is no longer read; the package hashes with Argon2id.
 
 - **Finding dismissals** (#693). The MCP `dismiss-finding` tool now requires a `kind` argument. The findings create migration changes with this upgrade and requires a fresh database in the next grouped beta reset.
 

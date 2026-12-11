@@ -108,7 +108,7 @@ class SettingsRepositoryService
         'public_favicon' => 'string',
         'sidebar_modules' => 'json',
         'password_policy' => 'string',
-        'password_breach_check' => 'bool',
+        'breach_check' => 'bool',
         'login_max_attempts' => 'int',
         'two_factor_required' => 'bool',
         'reports_kept_per_project' => 'int',
@@ -187,8 +187,9 @@ class SettingsRepositoryService
             'public_favicon' => null,
             'sidebar_modules' => null,
             'password_policy' => PasswordPolicyEnum::Strong->value,
-            // Have I Been Pwned range check: off by default, since it sends a hash prefix out.
-            'password_breach_check' => false,
+            // Have I Been Pwned range check: off by default, since it sends a hash prefix out. The key
+            // avoids "password", which the audit secret floor would redact in the settings history.
+            'breach_check' => false,
             'login_max_attempts' => 5,
             'two_factor_required' => false,
             'reports_kept_per_project' => config('excubia.reports_kept_per_project'),
@@ -468,7 +469,7 @@ class SettingsRepositoryService
 
     public function isPasswordBreachCheckEnabled(): bool
     {
-        return (bool) $this->all()['password_breach_check'];
+        return (bool) $this->all()['breach_check'];
     }
 
     /**

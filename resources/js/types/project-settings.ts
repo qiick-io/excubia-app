@@ -38,7 +38,7 @@ export type ProjectSettingsForm = {
     default_appearance: DefaultAppearance;
     sidebar_modules: SidebarModuleSetting[];
     password_policy: PasswordPolicy;
-    password_breach_check: boolean;
+    breach_check: boolean;
     login_max_attempts: number;
     two_factor_required: boolean;
     oidc_enabled: boolean;

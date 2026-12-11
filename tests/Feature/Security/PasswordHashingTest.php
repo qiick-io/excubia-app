@@ -6,6 +6,7 @@ use App\Actions\CreateUserAction;
 use App\Enums\RoleEnum;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -67,4 +68,24 @@ it('validates and hashes the password of a user created outside a form request',
     expect(User::query()->count())->toBe(1)
         ->and(storedPasswordAlgorithm($user))->toBe('argon2id')
         ->and(Hash::check('chestnut moon flowers', $user->password))->toBeTrue();
+});
+
+it('stops a legacy sign-in whose rehash would overwrite a password reset committed meanwhile', function () {
+    $user = User::factory()->create();
+    DB::table('users')->where('id', $user->id)->update(['password' => password_hash('legacy passphrase', PASSWORD_BCRYPT)]);
+    $resetHash = Hash::make('the reset passphrase');
+    // The reset commits right after the sign-in read the account, so the hash it verifies is stale.
+    $isReset = false;
+    DB::listen(function (QueryExecuted $query) use ($user, $resetHash, &$isReset): void {
+        if (! $isReset && str_starts_with($query->sql, 'select') && str_contains($query->sql, '"users"') && str_contains($query->sql, '"email"')) {
+            $isReset = true;
+            DB::table('users')->where('id', $user->id)->update(['password' => $resetHash]);
+        }
+    });
+
+    $this->post(route('login'), ['email' => $user->email, 'password' => 'legacy passphrase'])
+        ->assertSessionHasErrors();
+
+    $this->assertGuest();
+    expect(DB::table('users')->where('id', $user->id)->value('password'))->toBe($resetHash);
 });

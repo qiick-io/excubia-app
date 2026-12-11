@@ -33,6 +33,7 @@ use App\Services\EnvironmentMaintenanceModeService;
 use App\Services\ErasureOrchestratorService;
 use App\Services\JobMonitorQueryService;
 use App\Services\LocalePreferencesService;
+use App\Services\MemoisedUncompromisedVerifierService;
 use App\Services\OidcBreakGlassPolicyService;
 use App\Services\OidcSecondFactorChallengeService;
 use App\Services\OidcSettingsRepositoryService;
@@ -44,6 +45,7 @@ use App\Services\SettingsRepositoryService;
 use App\Services\SystemHealthService;
 use App\Services\TwoFactorRequirementService;
 use App\Settings\ExcubiaSettingsSchema;
+use ArrayObject;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
@@ -51,6 +53,7 @@ use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\FileBasedMaintenanceMode;
 use Illuminate\Foundation\MaintenanceModeManager;
@@ -126,6 +129,12 @@ class AppServiceProvider extends ServiceProvider
         // one request or job, so a queue worker never keeps a stale value.
         $this->app->scoped(SettingsRepositoryService::class);
         $this->app->tag([ExcubiaSettingsSchema::class], SettingsSchemaContract::class);
+        // Registered after qiick/laravel-access, so this wraps its Have I Been Pwned verifier.
+        $this->app->scoped(MemoisedUncompromisedVerifierService::VERDICTS, fn (): ArrayObject => new ArrayObject);
+        $this->app->extend(
+            UncompromisedVerifier::class,
+            fn (UncompromisedVerifier $verifier, Application $app): MemoisedUncompromisedVerifierService => new MemoisedUncompromisedVerifierService($verifier, $app),
+        );
         // The `excubia` maintenance driver (config/app.php): the file one, plus EXCUBIA_MAINTENANCE_SECRET.
         $this->app->afterResolving(MaintenanceModeManager::class, fn (MaintenanceModeManager $manager) => $manager->extend(
             'excubia',
