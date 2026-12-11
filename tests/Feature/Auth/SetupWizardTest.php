@@ -128,10 +128,13 @@ it('redeems the Artisan setup link over HTTP after a fresh deployment', function
     $input = setupAdminInput(['setup_token' => $token, '_token' => $csrfToken]);
     $this->post(route('setup.admin.store'), [...$input, 'setup_token' => 'invalid'])->assertForbidden();
 
-    $this->post(route('setup.admin.store'), $input)->assertRedirect(route('setup.show'));
+    $this->post(route('setup.admin.store'), $input)->assertRedirect(route('dashboard'));
 
     $user = User::query()->sole();
     $this->assertAuthenticatedAs($user);
+    // The owner's session opens the app itself, not the closed setup page.
+    $this->get(route('dashboard'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('dashboard'));
     expect($user->getRoleNames()->all())->toBe([RoleEnum::SuperAdmin->value])
         ->and(app(SetupTokenService::class)->isValid($token))->toBeFalse();
     $this->assertDatabaseHas('activity_log', ['event' => 'role-sync', 'organisation_id' => Organisation::DEFAULT_ID]);
@@ -162,7 +165,7 @@ it('verifies a setup link without consuming it', function (): void {
 it('creates the first admin as super-admin, logs them in and shows setup-closed afterwards', function (array $organisationInput, string $expectedName): void {
     config(['app.name' => 'Instance Studio']);
     $this->post(route('setup.admin.store'), setupAdminInput($organisationInput))
-        ->assertRedirect(route('setup.show'));
+        ->assertRedirect(route('dashboard'));
 
     $user = User::query()->sole();
 

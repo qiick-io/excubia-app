@@ -44,8 +44,8 @@ it('reveals the first-owner form only for a valid fragment and completes setup',
         ->type('password', 'A-random-Password42!')
         ->type('password_confirmation', 'A-random-Password42!')
         ->press('Create organisation and owner')
-        ->waitForText('Already set up')
-        ->assertPathIs(route('setup.show', absolute: false))
+        ->assertPathIs(route('dashboard', absolute: false))
+        ->assertDontSee('Already set up')
         ->assertNoJavaScriptErrors();
 
     expect(User::query()->sole()->email)->toBe('ada@example.test')

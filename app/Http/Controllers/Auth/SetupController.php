@@ -61,6 +61,7 @@ class SetupController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        return to_route('setup.show');
+        // The new owner lands in the app; GET /setup is the closed page for everyone from now on.
+        return to_route('dashboard');
     }
 }
