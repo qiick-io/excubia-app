@@ -1,5 +1,6 @@
 import { Sparkline } from '@/components/charts/sparkline';
 import { KpiTile, kpiDeltaOf } from '@/components/charts/kpi-tile';
+import { localizeKpiDelta } from '@/lib/kpi-delta';
 import { useTranslation } from 'react-i18next';
 import { useNumberFormat } from '@/hooks/use-number-format';
 import type { KpiHistory } from '@/types/dashboard';
@@ -47,10 +48,10 @@ export function OpenExceptionsKpi({
 }) {
     const { t } = useTranslation();
     const formatNumber = useNumberFormat();
-    const delta = kpiDeltaOf(
+    const delta = localizeKpiDelta(
+        kpiDeltaOf(history.current, history.previous ?? null, false),
         history.current,
         history.previous ?? null,
-        false,
         formatNumber,
     );
 

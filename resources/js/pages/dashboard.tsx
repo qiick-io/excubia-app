@@ -6,6 +6,7 @@ import { useNumberFormat } from '@/hooks/use-number-format';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { PageLayout } from '@/components/layout/page-layout';
 import { KpiTile, kpiDeltaOf } from '@/components/charts/kpi-tile';
+import { localizeKpiDelta } from '@/lib/kpi-delta';
 import { KpiRatio } from '@/components/dashboard/kpi-history';
 import { FleetFindings } from '@/components/dashboard/fleet-findings';
 import { ReportCompositions } from '@/components/dashboard/report-compositions';
@@ -337,10 +338,14 @@ export default function Dashboard({
                                 },
                             })}
                             value={formatNumber(kpis.atRisk.value)}
-                            delta={kpiDeltaOf(
+                            delta={localizeKpiDelta(
+                                kpiDeltaOf(
+                                    kpis.atRisk.value,
+                                    kpis.atRisk.previous,
+                                    false,
+                                ),
                                 kpis.atRisk.value,
                                 kpis.atRisk.previous,
-                                false,
                                 formatNumber,
                             )}
                             secondary={
@@ -358,10 +363,14 @@ export default function Dashboard({
                                 },
                             })}
                             value={formatNumber(kpis.endOfSupport.value)}
-                            delta={kpiDeltaOf(
+                            delta={localizeKpiDelta(
+                                kpiDeltaOf(
+                                    kpis.endOfSupport.value,
+                                    kpis.endOfSupport.previous,
+                                    false,
+                                ),
                                 kpis.endOfSupport.value,
                                 kpis.endOfSupport.previous,
-                                false,
                                 formatNumber,
                             )}
                             secondary={

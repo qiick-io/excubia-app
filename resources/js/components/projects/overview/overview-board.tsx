@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { KpiTile, kpiDeltaOf } from '@/components/charts/kpi-tile';
+import { localizeKpiDelta } from '@/lib/kpi-delta';
 import {
     historySparkline,
     KpiRatio,
@@ -60,19 +61,23 @@ export function OverviewBoard({
     const averageMs = runtime?.requests.averageMs;
     const compareSnapshot = t('charts.previousSnapshot', { count: 30 });
     const compareRange = t('charts.previousRange');
-    const checksDelta = kpiDeltaOf(
+    const checksDelta = localizeKpiDelta(
+        kpiDeltaOf(checks.pass, history.checks?.previous ?? null, true),
         checks.pass,
         history.checks?.previous ?? null,
-        true,
         formatNumber,
     );
     const exceptions = history.exceptions;
     const requestDelta =
         requestCount > 0
-            ? kpiDeltaOf(
+            ? localizeKpiDelta(
+                  kpiDeltaOf(
+                      requestCount,
+                      history.requests?.previous ?? null,
+                      null,
+                  ),
                   requestCount,
                   history.requests?.previous ?? null,
-                  null,
                   formatNumber,
               )
             : null;

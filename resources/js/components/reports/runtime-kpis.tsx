@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { KpiTile, kpiDeltaOf } from '@/components/charts/kpi-tile';
+import { localizeKpiDelta } from '@/lib/kpi-delta';
 import { historySparkline } from '@/components/dashboard/kpi-history';
 import { useRangeTabUrl } from '@/components/reports/time-range-picker';
 import { RUNTIME_ROUTES_ID } from '@/components/reports/runtime-routes-card';
@@ -34,20 +35,28 @@ export function RuntimeKpis({
         requests.count > 0 ? (requests.errors / requests.count) * 100 : 0;
     const requestsDelta =
         requests.count > 0
-            ? kpiDeltaOf(
+            ? localizeKpiDelta(
+                  kpiDeltaOf(
+                      requests.count,
+                      history.requests?.previous ?? null,
+                      null,
+                  ),
                   requests.count,
                   history.requests?.previous ?? null,
-                  null,
                   formatNumber,
               )
             : null;
     const latencyDelta =
         requests.averageMs === null
             ? null
-            : kpiDeltaOf(
+            : localizeKpiDelta(
+                  kpiDeltaOf(
+                      requests.averageMs,
+                      history.latency?.previous ?? null,
+                      false,
+                  ),
                   requests.averageMs,
                   history.latency?.previous ?? null,
-                  false,
                   formatNumber,
               );
 
