@@ -305,7 +305,7 @@ it('leaves projects restricted to admins out of the trend', function () {
     pushedReport($hidden, '2026-11-05 07:00:00', SeverityEnum::Critical, ['critical_count' => 3]);
 
     $this->actingAs(reportReader())->get(route('dashboard'))
-        ->assertInertia(fn (Assert $page) => $page->has('trend', 0)->where('overview.kpis.findings.total', 0));
+        ->assertInertia(fn (Assert $page) => $page->has('trend', 0)->where('overview.kpis.findings.counts.critical', 0));
 });
 
 it('starts the dashboard trend at the first report inside the period', function () {
@@ -337,7 +337,6 @@ it('keeps dashboard queries flat for 200 visible projects', function () {
 
         try {
             $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
-                ->where('overview.kpis.findings.previous', 3)
                 ->where('overview.kpis.atRisk.previous', 0));
 
             return count(DB::getQueryLog());
@@ -374,8 +373,10 @@ it('builds the issue-first overview for all projects or one, with the previous p
     $this->actingAs(reportReader())->get(route('dashboard'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('scope', ['project' => null, 'group' => null, 'period' => 14, 'isAssignedToMe' => false])
-            ->where('overview.kpis.findings.total', 4)
-            ->where('overview.kpis.findings.previous', 1)
+            ->where('overview.kpis.findings.counts.high', 4)
+            ->missing('overview.kpis.findings.total')
+            ->missing('overview.kpis.findings.previous')
+            ->missing('kpiHistory.findings')
             ->where('overview.kpis.atRisk.value', 2)
             ->where('overview.kpis.atRisk.previous', 1)
             ->where('overview.kpis.endOfSupport.value', 1)
@@ -395,8 +396,8 @@ it('builds the issue-first overview for all projects or one, with the previous p
         ->assertInertia(fn (Assert $page) => $page
             ->where('scope', ['project' => 'blog', 'group' => null, 'period' => 7, 'isAssignedToMe' => false])
             ->has('projects', 2)
-            ->where('overview.kpis.findings.total', 2)
-            ->where('overview.kpis.findings.previous', null)
+            ->where('overview.kpis.findings.counts.high', 2)
+            ->where('overview.kpis.atRisk.previous', null)
             ->where('overview.topIssues.0.projects.0.slug', 'blog')
             ->has('overview.configuration', 1)
             // Blog's only report is today's, so its trend has a single day (#295).

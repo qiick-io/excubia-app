@@ -56,9 +56,25 @@ final class ProjectListService
         return $projects
             ->when($filters->project !== [], fn (Builder $query) => $query->whereIn('projects.slug', $filters->project))
             ->when($filters->group !== [], fn (Builder $query) => $query->whereHas('projectGroups', fn (Builder $groups) => $groups->whereIn('project_groups.public_id', $filters->group)))
-            ->when($filters->severity !== [], fn (Builder $query) => $query->whereHas('latestReport', fn (Builder $reports) => $reports->whereIn('worst_severity', $filters->severity)))
+            ->when($filters->severity !== [], fn (Builder $query) => $this->filterLatestSeverity($query, $filters->severity))
             ->when($filters->staleness === 'stale', fn (Builder $query) => $query
                 ->where(fn (Builder $project) => $project->whereNull('last_report_at')->orWhere('last_report_at', '<', $this->staleness->cutoff())));
+    }
+
+    /**
+     * Compare the indexed latest row once for all selected severities.
+     *
+     * @param  Builder<Project>  $projects
+     * @param  list<string>  $severities
+     * @return Builder<Project>
+     */
+    private function filterLatestSeverity(Builder $projects, array $severities): Builder
+    {
+        $latestWithSeverity = HealthReport::query()
+            ->where('health_reports.id', $this->latestReportColumn()->select('id'))
+            ->whereIn('worst_severity', $severities);
+
+        return $projects->whereExists($latestWithSeverity);
     }
 
     /** @return array{project: list<array{value: string, label: string}>, group: list<array{value: string, label: string}>} */

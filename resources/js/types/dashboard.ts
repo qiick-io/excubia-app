@@ -17,7 +17,6 @@ export type KpiHistory = {
 
 /** Scope-specific history sent to the dashboard and project tabs. */
 export type DashboardHistory = {
-    findings?: KpiHistory;
     checks?: KpiHistory;
     exceptions?: KpiHistory & { current: number };
     requests?: KpiHistory;
@@ -77,8 +76,6 @@ export type Overview = {
         findings: {
             open: number;
             counts: Record<Severity, number>;
-            total: number;
-            previous: number | null;
         };
         atRisk: { value: number; previous: number | null };
         endOfSupport: { value: number; previous: number | null };

@@ -74,7 +74,7 @@ class AiUsageService
             'pricesUpdatedOn' => $this->prices->updatedOn(),
             'totals' => [...$this->totals($calls), ...$this->runtime->percentiles($calls)],
             'timeline' => $this->timeline($project, $calls, $range),
-            'models' => $this->breakdown($calls, fn (array $one): array => ['provider' => $one['dimensions']['provider'] ?? '', 'model' => $one['dimensions']['model'] ?? ''], limit: null),
+            'models' => $this->breakdown($calls, fn (array $one): array => ['provider' => $one['dimensions']['provider'] ?? '', 'model' => $one['dimensions']['model'] ?? '']),
             'providers' => $this->breakdown($calls, fn (array $one): array => ['provider' => $one['dimensions']['provider'] ?? '']),
             // Operations other than agent runs have no agent: they are listed by operation.
             'agents' => $this->breakdown($calls, fn (array $one): array => ['agent' => $one['dimensions']['agent'] ?? null, 'operation' => $one['dimensions']['operation'] ?? '']),
@@ -185,14 +185,14 @@ class AiUsageService
      * @param  callable(Series): array<string, string|null>  $key
      * @return list<array<string, mixed>>
      */
-    private function breakdown(Collection $series, callable $key, ?int $limit = self::TABLE_LIMIT): array
+    private function breakdown(Collection $series, callable $key): array
     {
-        $rows = $series
+        return array_values($series
             ->groupBy(fn (array $one): string => (string) json_encode($key($one)))
             ->map(fn (Collection $group): array => [...$key($group->firstOrFail()), ...$this->totals($group), ...$this->runtime->percentiles($group)])
-            ->sort(fn (array $left, array $right): int => [$right['cost'] ?? -1, $right['count']] <=> [$left['cost'] ?? -1, $left['count']]);
-
-        return array_values(($limit === null ? $rows : $rows->take($limit))->all());
+            ->sort(fn (array $left, array $right): int => [$right['cost'] ?? -1, $right['count']] <=> [$left['cost'] ?? -1, $left['count']])
+            ->take(self::TABLE_LIMIT)
+            ->all());
     }
 
     /**

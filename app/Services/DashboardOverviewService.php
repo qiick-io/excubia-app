@@ -106,8 +106,6 @@ class DashboardOverviewService
                 'findings' => [
                     'open' => Finding::query()->whereIntegerInRaw('project_id', $projects->pluck('id'))->active()->count(),
                     'counts' => $this->counts($current),
-                    'total' => array_sum($this->counts($current)),
-                    'previous' => $previous->isEmpty() ? null : array_sum($this->counts($previous)),
                 ],
                 'atRisk' => [
                     'value' => $this->atRisk($current),

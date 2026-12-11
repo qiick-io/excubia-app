@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Actions\UpdateExceptionStatusAction;
 use App\Actions\UpdateFindingDismissalAction;
 use App\Console\Commands\DownsampleRuntimeCommand;
+use App\Data\RuntimeRoutesQueryData;
 use App\Data\TimeRangeData;
 use App\Enums\ExceptionStatusEnum;
 use App\Enums\PermissionEnum;
@@ -87,7 +88,6 @@ class ProjectReportController extends Controller
         $period = $request->integer('period', strict: true);
         $dashboardPeriod = $view === 'runtime' && in_array($period, TimeRangeData::DASHBOARD_PERIODS, true) ? $period : null;
         $range = match (true) {
-            $dashboardPeriod !== null => TimeRangeData::forDashboardPeriod($dashboardPeriod, $now),
             // All retained groups are shown, with a bounded recent occurrence chart in the drawer.
             $exceptionFilters?->isAllTime === true => TimeRangeData::fromPreset(TimeRangeEnum::TwoWeeks, $now),
             $hasRange => TimeRangeData::fromQuery(
@@ -97,6 +97,7 @@ class ProjectReportController extends Controller
                 $now,
                 app(SettingsRepositoryService::class)->runtimeRetentionDays(),
                 max(DownsampleRuntimeCommand::MINIMUM_MINUTE_HOURS, (int) config('excubia.runtime_minute_hours')),
+                $dashboardPeriod,
             ),
             default => TimeRangeData::fromPreset(TimeRangeEnum::DEFAULT, $now),
         };
@@ -150,7 +151,7 @@ class ProjectReportController extends Controller
             'range' => $range->value(),
             'kpiHistory' => fn (): array => match ($view) {
                 null => [
-                    ...app(DashboardHistoryService::class)->reports($project, $now),
+                    'checks' => app(DashboardHistoryService::class)->checks($project, $now),
                     ...app(DashboardHistoryService::class)->requests([$project->id], $now, $range),
                     'exceptions' => app(DashboardHistoryService::class)->exceptions([$project->id], $now),
                 ],
@@ -163,7 +164,7 @@ class ProjectReportController extends Controller
                 'earliest' => $now->subDays(app(SettingsRepositoryService::class)->runtimeRetentionDays())->toIso8601ZuluString(),
                 ...($dashboardPeriod === null ? [] : ['dashboardPeriod' => $dashboardPeriod]),
             ],
-            'runtime' => fn (): ?array => $view === 'runtime' ? $runtime->summary($project, $range) : null,
+            'runtime' => fn (): ?array => $view === 'runtime' ? $runtime->summary($project, $range, RuntimeRoutesQueryData::fromQuery($request->query())) : null,
             'overviewRuntime' => fn (): ?array => $view === null ? $runtime->overview($project, $range) : null,
             // AI usage and estimated cost (#129), only on its tab.
             'ai' => fn (): ?array => $view === 'ai' ? app(AiUsageService::class)->summary($project, $range) : null,

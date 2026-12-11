@@ -66,10 +66,6 @@ class DashboardController extends Controller
         // `?assigned=me` narrows the top issues to the user's findings (#332), as on the lists.
         $isAssignedToMe = $request->query('assigned') === 'me';
         $scoped = fn (): Collection => ($selected === null ? $projects : $projects->where('id', $selected->id)->values())->loadMissing('latestReport');
-        $findingsHistory = null;
-        $dailyFindings = function () use (&$findingsHistory, $scoped, $period, $trend): array {
-            return $findingsHistory ??= $trend->daily($scoped(), max($period, DashboardHistoryService::DAYS));
-        };
 
         return Inertia::render('dashboard', [
             'canViewProjects' => true,
@@ -77,18 +73,14 @@ class DashboardController extends Controller
             'projectGroups' => fn (): array => $projectGroups->map(fn (ProjectGroup $projectGroup): array => ['id' => $projectGroup->id, 'publicId' => $projectGroup->public_id, 'name' => $projectGroup->name])->all(),
             'scope' => ['project' => $selected?->slug, 'group' => $group?->id, 'period' => $period, 'isAssignedToMe' => $isAssignedToMe],
             'overview' => fn (): array => $overview->overview($scoped(), $period, $isAssignedToMe ? $request->user() : null),
-            'trend' => fn (): array => array_slice($dailyFindings(), -$period),
-            'kpiHistory' => function () use ($scoped, $dailyFindings, $period): array {
+            'trend' => fn (): array => $trend->daily($scoped(), $period),
+            'kpiHistory' => function () use ($scoped, $period): array {
                 $now = CarbonImmutable::instance(Date::now());
                 $projects = $scoped();
                 $projectIds = array_values($projects->pluck('id')->all());
                 $history = app(DashboardHistoryService::class);
 
                 return [
-                    'findings' => ['values' => array_map(
-                        fn (array $point): int => $point['critical'] + $point['high'] + $point['medium'] + $point['low'] + $point['info'],
-                        array_slice($dailyFindings(), -DashboardHistoryService::DAYS),
-                    )],
                     ...$history->requests($projectIds, $now),
                     'exceptions' => $history->exceptions($projectIds, $now, $period),
                 ];

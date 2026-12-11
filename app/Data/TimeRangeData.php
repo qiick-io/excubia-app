@@ -63,9 +63,17 @@ final readonly class TimeRangeData
      * The range of a page's query: a valid custom span (`from` and `to`), else the preset of
      * `range`, else the default preset.
      */
-    public static function fromQuery(?string $range, ?string $from, ?string $to, CarbonImmutable $now, int $retentionDays, int $minuteHours): self
+    public static function fromQuery(?string $range, ?string $from, ?string $to, CarbonImmutable $now, int $retentionDays, int $minuteHours, ?int $dashboardPeriod = null): self
     {
-        $custom = $from !== null && $to !== null ? self::custom($from, $to, $now, $retentionDays, $minuteHours) : null;
+        if ($dashboardPeriod !== null) {
+            $start = $now->subDays($dashboardPeriod)
+                ->max(self::earliestStart($now, $now, $retentionDays))
+                ->ceilMinute();
+            // A rolling period has a precise lower bound, even when its chart uses larger buckets.
+            $custom = self::validatedSpan($start, $now, $now, $retentionDays, $minuteHours, shouldAlignStart: false);
+        } else {
+            $custom = $from !== null && $to !== null ? self::custom($from, $to, $now, $retentionDays, $minuteHours) : null;
+        }
 
         return $custom ?? self::fromPreset(TimeRangeEnum::tryFrom((string) $range) ?? TimeRangeEnum::DEFAULT, $now);
     }
@@ -85,10 +93,16 @@ final readonly class TimeRangeData
             return null;
         }
 
+        return self::validatedSpan($start, $end, $now, $retentionDays, $minuteHours);
+    }
+
+    /** A span is valid only inside both the maximum window and the stored retention. */
+    private static function validatedSpan(CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $now, int $retentionDays, int $minuteHours, bool $shouldAlignStart = true): ?self
+    {
         $end = $end->min($now);
         $seconds = $end->getTimestamp() - $start->getTimestamp();
 
-        if ($seconds <= 0 || $seconds > self::MAXIMUM_SECONDS || $start->lessThan($now->subDays($retentionDays))) {
+        if ($seconds <= 0 || $start->lessThan(self::earliestStart($end, $now, $retentionDays))) {
             return null;
         }
 
@@ -106,10 +120,18 @@ final readonly class TimeRangeData
             $bucketSeconds = max($bucketSeconds, 3600);
         }
 
-        $startTimestamp = $start->getTimestamp();
+        if ($shouldAlignStart) {
+            $timestamp = $start->getTimestamp();
+            $start = CarbonImmutable::createFromTimestampUTC($timestamp - $timestamp % $bucketSeconds);
+        }
 
         // `to` itself is excluded: the window ends one second before it.
-        return new self(null, CarbonImmutable::createFromTimestampUTC($startTimestamp - $startTimestamp % $bucketSeconds), $end->subSecond(), $bucketSeconds);
+        return new self(null, $start, $end->subSecond(), $bucketSeconds);
+    }
+
+    private static function earliestStart(CarbonImmutable $end, CarbonImmutable $now, int $retentionDays): CarbonImmutable
+    {
+        return $end->subSeconds(self::MAXIMUM_SECONDS)->max($now->subDays($retentionDays));
     }
 
     /** The length the range stands for in seconds: the preset's, or the custom span's. */

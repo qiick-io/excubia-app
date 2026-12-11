@@ -38,7 +38,7 @@ export function RuntimeRoutesCard({
 }) {
     const { t } = useTranslation();
     const { url } = usePage();
-    const visit = useFilterBarVisit({ only: ['view'] });
+    const visit = useFilterBarVisit({ only: ['runtime', 'rangeWindow'] });
     const [search, setSearch] = useState('');
     const isErrorsOnly = getQueryParam(url, 'server_errors') === '1';
     const sortId =
@@ -48,20 +48,11 @@ export function RuntimeRoutesCard({
     const direction =
         getQueryParam(url, 'route_direction') === 'asc' ? 'asc' : 'desc';
     const searchTerm = search.trim().toLowerCase();
-    const visible = rows.filter(
-        (row) =>
-            (!isErrorsOnly || row.errors > 0) &&
-            `${String(row.method)} ${String(row.route)}`
-                .toLowerCase()
-                .includes(searchTerm),
+    const visible = rows.filter((row) =>
+        `${String(row.method)} ${String(row.route)}`
+            .toLowerCase()
+            .includes(searchTerm),
     );
-    const metric = METRICS[sortId];
-    visible.sort((first, second) => {
-        const one = first[metric] ?? -Infinity;
-        const other = second[metric] ?? -Infinity;
-
-        return direction === 'asc' ? one - other : other - one;
-    });
 
     const titles: Record<SortField, string> = {
         count: t('runtime.count'),

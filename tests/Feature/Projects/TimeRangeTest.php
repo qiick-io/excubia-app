@@ -15,6 +15,8 @@ use App\Models\RuntimeAggregate;
 use App\Models\ScheduledTask;
 use App\Models\ScheduledTaskRun;
 use App\Models\User;
+use App\Services\ProjectRuntimeService;
+use App\Services\SettingsRepositoryService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Date;
@@ -92,37 +94,80 @@ function rangeExceptionGroup(string $fingerprint, int $count, string $lastSeen):
     ];
 }
 
-it('matches the dashboard request total with all routes after the first hour has been consolidated', function (): void {
-    $numberOfRoutes = 21;
-    $samples = [];
-    foreach (range(1, $numberOfRoutes) as $index) {
-        $samples[] = [
-            'type' => 'request', 'bucket' => '2026-10-12T12:30:00Z', 'sampleRate' => 1,
-            'route' => "checkout.{$index}", 'method' => 'POST', 'statusClass' => '2xx',
-            'count' => 2, 'errorCount' => 0, 'totalMs' => 40, 'maxMs' => 30,
-        ];
-    }
-
-    $samples[] = [...$samples[0], 'bucket' => '2026-10-06T11:59:00Z', 'count' => 100];
-    $samples[] = [...$samples[0], 'bucket' => '2026-10-06T12:05:00Z', 'count' => 3];
-    $samples[] = [...$samples[0], 'bucket' => '2026-10-06T12:50:00Z', 'count' => 5];
+it('matches a dashboard period inside the runtime bounds after the first hour has been consolidated', function (): void {
+    $sample = [
+        'type' => 'request', 'sampleRate' => 1, 'route' => 'checkout', 'method' => 'POST', 'statusClass' => '2xx',
+        'errorCount' => 0, 'totalMs' => 40, 'maxMs' => 30,
+    ];
+    $samples = [
+        [...$sample, 'bucket' => '2026-11-04T12:30:00Z', 'count' => 42],
+        [...$sample, 'bucket' => '2026-10-29T11:59:00Z', 'count' => 100],
+        [...$sample, 'bucket' => '2026-10-29T12:05:00Z', 'count' => 3],
+        [...$sample, 'bucket' => '2026-10-29T12:50:00Z', 'count' => 5],
+    ];
     app(StorePushedRuntimeAction::class)->execute($this->project, Str::uuid()->toString(), $samples);
 
-    $dashboard = route('dashboard', ['project' => 'shop', 'period' => 30]);
-    $runtime = route('projects.view', ['shop', 'runtime', 'period' => 30]);
+    $dashboard = route('dashboard', ['project' => 'shop', 'period' => 7]);
+    $runtime = route('projects.view', ['shop', 'runtime', 'period' => 7]);
     $this->get($dashboard)->assertInertia(fn (Assert $page) => $page->where('overview.runtime.requests', 47));
     $this->get($runtime)->assertInertia(fn (Assert $page) => $page->where('runtime.requests.count', 47));
 
-    app(DownsampleRuntimeAction::class)->execute(CarbonImmutable::parse('2026-10-06T13:00:00Z'));
+    app(DownsampleRuntimeAction::class)->execute(CarbonImmutable::parse('2026-10-29T13:00:00Z'));
 
     $this->get($dashboard)->assertInertia(fn (Assert $page) => $page->where('overview.runtime.requests', 50));
     $this->get($runtime)
         ->assertInertia(fn (Assert $page) => $page
-            ->where('rangeWindow.dashboardPeriod', 30)
+            ->where('rangeWindow.dashboardPeriod', 7)
             ->where('runtime.requests.count', 50)
-            ->has('runtime.requests.routes', $numberOfRoutes)
+            ->has('runtime.requests.routes', 1)
             ->where('runtime.requests.timeline.0.ok', 8)
-            ->where('runtime.requests.timeline.6.ok', 42));
+            ->where('runtime.requests.timeline.24.ok', 42));
+});
+
+it('caps dashboard drill-down windows at the maximum and retention and advertises the covered dates', function (int $period, int $retention, string $from, int $requests): void {
+    app(SettingsRepositoryService::class)->setMany(['runtime_retention_days' => $retention]);
+    rangeRequest($this->project, '2026-10-22 12:29:00', 100);
+    rangeRequest($this->project, '2026-10-22 12:30:00', 40);
+    rangeRequest($this->project, '2026-11-02 12:29:00', 20);
+    rangeRequest($this->project, '2026-11-02 12:30:00', 5);
+
+    $this->get(route('projects.view', ['shop', 'runtime', 'period' => $period]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('rangeWindow.dashboardPeriod', $period)
+            ->where('rangeWindow.from', $from)
+            ->where('rangeWindow.to', '2026-11-05T12:30:00Z')
+            ->where('runtime.requests.count', $requests));
+})->with([
+    'maximum window' => [30, 60, '2026-10-22T12:30:00Z', 65],
+    'shorter retention' => [90, 3, '2026-11-02T12:30:00Z', 5],
+]);
+
+it('applies the route KPI filters and ordering before limiting the table', function (): void {
+    $limit = ProjectRuntimeService::TABLE_LIMIT;
+    $sample = ['type' => 'request', 'bucket' => '2026-11-05T12:25:00Z', 'sampleRate' => 1, 'method' => 'GET'];
+    $samples = array_map(fn (int $index): array => [
+        ...$sample, 'route' => "busy.{$index}", 'statusClass' => '2xx',
+        'count' => 10, 'errorCount' => 0, 'totalMs' => 100, 'maxMs' => 10,
+    ], range(1, $limit + 1));
+    $samples[] = [...$sample, 'route' => 'rare', 'statusClass' => '5xx', 'count' => 1, 'errorCount' => 1, 'totalMs' => 900, 'maxMs' => 900];
+    $samples[] = [...$sample, 'route' => 'rare', 'statusClass' => '2xx', 'count' => 1, 'errorCount' => 0, 'totalMs' => 10, 'maxMs' => 10];
+    app(StorePushedRuntimeAction::class)->execute($this->project, Str::uuid()->toString(), $samples);
+    $scope = ['shop', 'runtime'];
+
+    $this->get(route('projects.view', $scope))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('runtime.requests.count', ($limit + 1) * 10 + 2)
+            ->has('runtime.requests.routes', $limit)
+            ->where('runtime.requests.routes', fn ($routes) => ! collect($routes)->pluck('route')->contains('rare')));
+    $this->get(route('projects.view', [...$scope, 'server_errors' => '1']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('runtime.requests.routes', 1)
+            ->where('runtime.requests.routes.0.route', 'rare')
+            ->where('runtime.requests.routes.0.count', 2));
+    $this->get(route('projects.view', [...$scope, 'route_sort' => 'max_ms']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('runtime.requests.routes', $limit)
+            ->where('runtime.requests.routes.0.route', 'rare'));
 });
 
 it('shows old open exception groups counted by the KPI when the list is opened for all time', function (): void {

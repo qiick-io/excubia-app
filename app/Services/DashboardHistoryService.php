@@ -33,35 +33,31 @@ class DashboardHistoryService
         private readonly SettingsRepositoryService $settings,
     ) {}
 
-    /** @return array{findings: History, checks: History} */
-    public function reports(Project $project, CarbonImmutable $now): array
+    /** @return History The project overview's passing-check history. */
+    public function checks(Project $project, CarbonImmutable $now): array
     {
         $from = $now->utc()->startOfDay()->subDays(self::DAYS);
         $reports = $this->trends->snapshots([$project->id], $from, $now, shouldIncludeChecks: true);
-        $findings = ['values' => [], 'previous' => null];
         $checks = ['values' => [], 'previous' => null];
-        $findingsCount = $checkCount = null;
+        $checkCount = null;
         $reportIndex = 0;
 
         for ($day = $from; $day->lte($now); $day = $day->addDay()) {
             while (isset($reports[$reportIndex]) && $reports[$reportIndex]->received_at->lt($day->addDay())) {
                 $report = $reports[$reportIndex++];
-                $findingsCount = $report->critical_count + $report->high_count + $report->medium_count + $report->low_count + $report->info_count;
                 $checkCount = (int) $report->getAttribute('snapshot_pass_count');
             }
 
             if ($day->eq($from)) {
-                $findings['previous'] = $findingsCount;
                 $checks['previous'] = $checkCount;
 
                 continue;
             }
 
-            $findings['values'][] = $findingsCount;
             $checks['values'][] = $checkCount;
         }
 
-        return ['findings' => $findings, 'checks' => $checks];
+        return $checks;
     }
 
     /**

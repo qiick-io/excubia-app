@@ -14,29 +14,26 @@ use Illuminate\Support\Str;
 it('uses the latest report for each UTC day, carries snapshots forward and ignores future reports', function (): void {
     $project = Project::factory()->create();
     $now = CarbonImmutable::parse('2026-11-27T13:00:00Z');
-    $store = function (CarbonImmutable $received, int $findings, int $passes) use ($project): void {
+    $store = function (CarbonImmutable $received, int $passes) use ($project): void {
         $project->healthReports()->create([
             'batch_id' => Str::uuid()->toString(),
             'received_at' => $received,
             'generated_at' => $received,
-            'high_count' => $findings,
             'report' => ['checks' => array_fill(0, $passes, ['status' => 'pass'])],
         ]);
     };
 
-    $store($now->subDays(31), 12, 2);
-    $store($now->subDays(2), 20, 1);
-    $store($now->subDays(2), 5, 4);
-    $store($now, 0, 5);
-    $store($now->addHour(), 99, 99);
+    $store($now->subDays(31), 2);
+    $store($now->subDays(2), 1);
+    $store($now->subDays(2), 4);
+    $store($now, 5);
+    $store($now->addHour(), 99);
 
-    $history = app(DashboardHistoryService::class)->reports($project, $now);
+    $history = app(DashboardHistoryService::class)->checks($project, $now);
 
-    expect($history['findings']['previous'])->toBe(12)
-        ->and($history['checks']['previous'])->toBe(2)
-        ->and($history['findings']['values'])->toHaveCount(30)
-        ->and(array_slice($history['findings']['values'], -4))->toBe([12, 5, 5, 0])
-        ->and(array_slice($history['checks']['values'], -4))->toBe([2, 4, 4, 5]);
+    expect($history['previous'])->toBe(2)
+        ->and($history['values'])->toHaveCount(30)
+        ->and(array_slice($history['values'], -4))->toBe([2, 4, 4, 5]);
 });
 
 it('replays the retained open-group changes without attributing history to another project', function (): void {
@@ -109,7 +106,7 @@ it('returns no comparison or observed values when the project has no data', func
     $history = app(DashboardHistoryService::class);
     $missing = ['values' => array_fill(0, 30, null), 'previous' => null];
 
-    expect($history->reports($project, $now))->toBe(['findings' => $missing, 'checks' => $missing])
+    expect($history->checks($project, $now))->toBe($missing)
         ->and($history->requests([$project->id], $now))->toBe(['requests' => $missing, 'latency' => $missing])
         ->and($history->exceptions([$project->id], $now))->toBe(['current' => 0, 'previous' => null, 'values' => []]);
 });
