@@ -20,6 +20,10 @@ import {
     deployMarkers,
 } from '@/components/reports/time-range-picker';
 import { RuntimeKpis } from '@/components/reports/runtime-kpis';
+import {
+    RUNTIME_ROUTES_ID as ROUTES_ID,
+    RuntimeRoutesCard,
+} from '@/components/reports/runtime-routes-card';
 import type { DashboardHistory } from '@/types/dashboard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -59,7 +63,6 @@ export const RUNTIME_GUIDE_URL =
 
 /** Log levels that count as errors, as in ProjectRuntimeService. */
 /** Anchors of the tables behind the charts (#249). */
-const ROUTES_ID = 'runtime-routes';
 const LOG_LEVELS_ID = 'runtime-log-levels';
 const JOBS_ID = 'runtime-jobs';
 
@@ -158,6 +161,7 @@ export function RuntimeView({
 
             <RuntimeKpis
                 runtime={runtime}
+                slug={slug}
                 history={kpiHistory}
                 rangeLabel={rangeTexts.headline}
                 formatCount={format.count}
@@ -276,21 +280,11 @@ export function RuntimeView({
             {/* Timed tables (count, errors, average, p50 to p99, max) need the full width: side
                 by side, their percentiles scroll out of sight even at 1440px (#194). */}
             <section className="grid grid-cols-1 gap-4">
-                <RuntimeCard
-                    id={ROUTES_ID}
-                    title={t('runtime.routes')}
-                    configKey="runtime.requests"
+                <RuntimeRoutesCard
                     rows={requests.routes}
-                    name={(row) => (
-                        <Name
-                            primary={String(row.route)}
-                            secondary={String(row.method)}
-                            isSecondaryMono
-                        />
-                    )}
-                    columns={timedColumns(requests.routes, format, t, {
-                        errors: t('runtime.serverErrors'),
-                    })}
+                    formatCount={format.count}
+                    formatMs={format.ms}
+                    empty={<NoData configKey="runtime.requests" />}
                 />
                 <RuntimeCard
                     title={t('runtime.outgoingHttp')}

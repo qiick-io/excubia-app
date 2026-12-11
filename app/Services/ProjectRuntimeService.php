@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Data\RuntimeRoutesQueryData;
 use App\Data\TimeRangeData;
 use App\Enums\RuntimeTypeEnum;
 use App\Enums\TimeRangeEnum;
@@ -111,7 +112,7 @@ class ProjectRuntimeService
     /**
      * @return array<string, mixed>|null null when the project never pushed runtime data
      */
-    public function summary(Project $project, ?TimeRangeData $range = null): ?array
+    public function summary(Project $project, ?TimeRangeData $range = null, ?RuntimeRoutesQueryData $routeFilters = null): ?array
     {
         if (! $this->hasRuntime($project)) {
             return null;
@@ -123,7 +124,7 @@ class ProjectRuntimeService
         $series = $this->series($project, $from, array_filter(RuntimeTypeEnum::cases(), fn (RuntimeTypeEnum $type): bool => ! in_array($type, self::AI_TYPES, true)), $range->until->addSecond());
         $byType = $series->groupBy('type');
         $of = fn (RuntimeTypeEnum $type): Collection => $byType->get($type->value, collect());
-        $tables = $this->runtimeTables($byType);
+        $tables = $this->runtimeTables($byType, $routeFilters);
 
         return [
             'range' => $range->value(),
@@ -215,12 +216,12 @@ class ProjectRuntimeService
      * @param  Collection<string, Collection<int, Series>>  $byType
      * @return array{requests: array<string, mixed>, slowQueries: array<mixed>, jobs: array<mixed>, scheduledTasks: array<mixed>, outgoingHttp: array<mixed>, queueWait: array<mixed>, commands: array<mixed>, cache: array<mixed>, mail: array<mixed>, notifications: array<mixed>}
      */
-    private function runtimeTables(Collection $byType): array
+    private function runtimeTables(Collection $byType, ?RuntimeRoutesQueryData $routeFilters = null): array
     {
         $of = fn (RuntimeTypeEnum $type): Collection => $byType->get($type->value, collect());
 
         return [
-            'requests' => $this->requestTotals($of(RuntimeTypeEnum::Request)),
+            'requests' => $this->requestTotals($of(RuntimeTypeEnum::Request), $routeFilters),
             'slowQueries' => $this->timedTable($of(RuntimeTypeEnum::SlowQuery), ['sql', 'connection']),
             'jobs' => $this->timedTable($of(RuntimeTypeEnum::Job), ['job', 'queue']),
             'scheduledTasks' => $this->timedTable($of(RuntimeTypeEnum::ScheduledTask), ['task']),
@@ -237,11 +238,11 @@ class ProjectRuntimeService
      * @param  Collection<int, Series>  $requests
      * @return array<string, mixed>
      */
-    private function requestTotals(Collection $requests): array
+    private function requestTotals(Collection $requests, ?RuntimeRoutesQueryData $routeFilters = null): array
     {
         return [
             ...$this->totals($requests),
-            'routes' => $this->timedTable($requests, ['route', 'method']),
+            'routes' => $this->timedTable($requests, ['route', 'method'], $routeFilters),
         ];
     }
 
@@ -555,11 +556,12 @@ class ProjectRuntimeService
      * @param  Collection<int, Series>  $series
      * @param  list<string>  $dimensions
      * @param  callable(Collection<int, Series>): array<string, mixed>  $row
+     * @param  (callable(array<string, mixed>): bool)|null  $filter
      * @return list<array<string, mixed>>
      */
-    private function table(Collection $series, array $dimensions, callable $row, string $sortBy = 'count'): array
+    private function table(Collection $series, array $dimensions, callable $row, string $sortBy = 'count', bool $isDescending = true, ?callable $filter = null): array
     {
-        return array_values($series
+        $rows = $series
             ->groupBy(fn (array $one): string => implode("\0", array_map(fn (string $dimension): string => $one['dimensions'][$dimension] ?? '', $dimensions)))
             ->map(function (Collection $group) use ($dimensions, $row): array {
                 /** @var Series $first */
@@ -570,10 +572,10 @@ class ProjectRuntimeService
                     ...$row($group),
                     'lastAt' => $group->max('lastAt')?->toIso8601ZuluString(),
                 ];
-            })
-            ->sortByDesc($sortBy)
-            ->take(self::TABLE_LIMIT)
-            ->all());
+            });
+        $matches = $filter === null ? $rows : $rows->filter($filter);
+
+        return array_values($matches->sortBy($sortBy, SORT_REGULAR, $isDescending)->take(self::TABLE_LIMIT)->all());
     }
 
     /**
@@ -584,7 +586,7 @@ class ProjectRuntimeService
      * @param  list<string>  $dimensions
      * @return list<array<string, mixed>>
      */
-    public function timedTable(Collection $series, array $dimensions): array
+    public function timedTable(Collection $series, array $dimensions, ?RuntimeRoutesQueryData $routeFilters = null): array
     {
         return $this->table($series, $dimensions, fn (Collection $group): array => [
             ...$this->totals($group),
@@ -593,7 +595,11 @@ class ProjectRuntimeService
                 ->filter(fn (Collection $rows, string $outcome): bool => $outcome !== '')
                 ->map(fn (Collection $rows): int => $this->estimate($rows, fn (array $one): float => $one['count']))
                 ->all(),
-        ]);
+        ],
+            sortBy: $routeFilters->sortColumn ?? 'count',
+            isDescending: $routeFilters->isDescending ?? true,
+            filter: $routeFilters?->isErrorsOnly === true ? fn (array $row): bool => $row['errors'] > 0 : null,
+        );
     }
 
     /**

@@ -1898,6 +1898,7 @@
         }
     },
     "timeRange": {
+        "allTime": "Gesamter Zeitraum",
         "label": "Zeitraum",
         "option": {
             "1h": "1 Std.",
@@ -2336,6 +2337,7 @@
                 "overdue": "Überfällig",
                 "imminent": "Innerhalb von 30 Tagen",
                 "upcoming": "Innerhalb von 90 Tagen",
+                "near-or-ended": "Überfällig oder innerhalb von 180 Tagen",
                 "year": "Innerhalb von 1 Jahr"
             },
             "active": "Aktiver Support",

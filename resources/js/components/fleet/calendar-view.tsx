@@ -70,6 +70,7 @@ const DEADLINE_PRESETS = [
     'overdue',
     'imminent',
     'upcoming',
+    'near-or-ended',
     'year',
 ] as const;
 const DEFAULT_DEADLINE = 'all';

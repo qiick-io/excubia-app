@@ -1,8 +1,15 @@
-import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
+import { Link } from '@inertiajs/react';
+import type { FormatNumber } from '@/hooks/use-number-format';
+import {
+    ArrowDownRight,
+    ArrowUpRight,
+    ChevronRight,
+    Minus,
+} from 'lucide-react';
+import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { trendOf } from '@/components/stat-card';
 import { Card } from '@/components/ui/card';
-import type { FormatNumber } from '@/hooks/use-number-format';
 import { cn } from '@/lib/utils';
 
 /**
@@ -65,6 +72,7 @@ const DELTA_TONE_CLASS = {
  * previous period, one short secondary line, and optionally a 30-day `Sparkline` that
  * bleeds to the tile's edges. The arrow and the sign carry the direction, the colour
  * only adds whether it is good news, so colour never carries the reading alone.
+ * A linked tile gives the reader one target for the records behind the number.
  */
 export function KpiTile({
     label,
@@ -72,6 +80,7 @@ export function KpiTile({
     delta,
     secondary,
     chart,
+    href,
     className,
 }: {
     label: string;
@@ -82,16 +91,51 @@ export function KpiTile({
     secondary?: ReactNode;
     /** A `Sparkline` of the last 30 days; leave it out when there is no trend to show. */
     chart?: ReactNode;
+    /** Destination filtered to the records this number represents. */
+    href?: string;
     className?: string;
 }) {
+    const tileId = useId();
+    const labelId = href ? `${tileId}-label` : undefined;
+    const valueId = href ? `${tileId}-value` : undefined;
     const DeltaIcon = delta ? DELTA_ICON[delta.direction] : null;
 
     return (
-        <Card className={cn('gap-0 overflow-hidden py-0', className)}>
+        <Card
+            className={cn(
+                'gap-0 overflow-hidden py-0',
+                href &&
+                    'relative hover:bg-accent/50 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring',
+                className,
+            )}
+        >
+            {href ? (
+                <Link
+                    href={href}
+                    aria-labelledby={`${labelId} ${valueId}`}
+                    className="after:absolute after:inset-0 after:z-10 after:rounded-xl focus-visible:outline-hidden"
+                >
+                    <ChevronRight
+                        className="absolute top-4 right-4 size-4 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                </Link>
+            ) : null}
             <div className="flex flex-col gap-1 p-4 pb-3">
-                <div className="text-sm text-muted-foreground">{label}</div>
+                <div
+                    id={labelId}
+                    className={cn(
+                        'text-sm text-muted-foreground',
+                        href && 'pr-6',
+                    )}
+                >
+                    {label}
+                </div>
                 <div className="flex flex-wrap items-baseline gap-x-2">
-                    <div className="text-3xl font-semibold tracking-tight tabular-nums">
+                    <div
+                        id={valueId}
+                        className="text-3xl font-semibold tracking-tight tabular-nums"
+                    >
                         {value}
                     </div>
                     {delta && DeltaIcon ? (

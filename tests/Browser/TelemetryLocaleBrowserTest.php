@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Actions\StorePushedRuntimeAction;
 use App\Enums\RoleEnum;
+use App\Models\Project;
 use App\Models\RuntimeAggregate;
 use App\Models\User;
+use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Str;
 
@@ -31,14 +34,6 @@ it('uses the UI locale for telemetry decimals and estimated AI spend with an Eng
     $this->actingAs(assignTestRole(User::factory()->create(['locale' => 'de']), RoleEnum::SuperAdmin->value));
     $project = seededA11yProject();
     $project->forceFill(['ai_monthly_budget' => 1234.50])->save();
-    $report = $project->healthReports()->firstOrFail();
-    $report->forceFill(['high_count' => 21])->save();
-    $report->replicate()->forceFill([
-        'batch_id' => (string) Str::uuid(),
-        'received_at' => now()->subDays(40),
-        'generated_at' => now()->subDays(40),
-        'high_count' => 20,
-    ])->save();
     RuntimeAggregate::query()->create([
         'project_id' => $project->id,
         'type' => 'cache',
@@ -67,8 +62,17 @@ it('uses the UI locale for telemetry decimals and estimated AI spend with an Eng
         ->assertDontSee('2,048.5')
         ->assertNoJavaScriptErrors();
 
-    visit(route('dashboard', absolute: false))->withLocale('en-US')
-        ->assertSee('+5,0')
+    $traffic = Project::factory()->create();
+    $now = now();
+    app(SettingsRepositoryService::class)->setMany(['runtime_retention_days' => 30]);
+    $requests = ['type' => 'request', 'route' => 'home', 'method' => 'GET', 'statusClass' => '2xx', 'sampleRate' => 1, 'errorCount' => 0];
+    app(StorePushedRuntimeAction::class)->execute($traffic, Str::uuid()->toString(), [
+        [...$requests, 'bucket' => $now->subDay()->startOfHour()->toIso8601ZuluString(), 'count' => 105],
+        [...$requests, 'bucket' => $now->subDays(15)->startOfHour()->toIso8601ZuluString(), 'count' => 100],
+    ]);
+
+    visit(route('dashboard', ['project' => $traffic->slug], false))->withLocale('en-US')
+        ->assertSeeIn('[data-slot="card"]:has(a[href$="/runtime?period=14#runtime-routes"])', '+5,0')
         ->assertDontSee('+5.0%')
         ->assertNoJavaScriptErrors();
 });

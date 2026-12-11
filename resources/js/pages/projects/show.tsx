@@ -291,6 +291,7 @@ export default function ProjectShow({
                     ) : (
                         <OverviewView
                             project={project}
+                            openFindings={viewCounts?.findings.count ?? 0}
                             latest={latest}
                             kpiHistory={kpiHistory}
                             deploys={overviewDeploys}

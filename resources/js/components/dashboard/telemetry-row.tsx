@@ -17,11 +17,13 @@ import type { DashboardHistory, KpiHistory, Overview } from '@/types/dashboard';
  * numbers row when there are no exceptions, so it never sits alone on a row of its own (#328).
  */
 export function RequestsKpi({
+    href,
     runtime,
     history,
     periodLabel,
     className,
 }: {
+    href?: string;
     runtime: NonNullable<Overview['runtime']>;
     history: KpiHistory | undefined;
     periodLabel: string;
@@ -47,6 +49,7 @@ export function RequestsKpi({
 
     return (
         <KpiTile
+            href={href}
             className={className}
             label={t('dashboard.telemetry.requests')}
             value={formatNumber(runtime.requests)}
@@ -63,12 +66,16 @@ export function RequestsKpi({
  * there are exceptions; without requests the exceptions tile takes the whole row (#328).
  */
 export function TelemetryRow({
+    slug,
+    requestsHref,
     runtime,
     exceptions,
     history,
     periodLabel,
     periodDays,
 }: {
+    slug?: string;
+    requestsHref?: string;
     runtime: Overview['runtime'];
     exceptions: NonNullable<Overview['exceptions']>;
     history: DashboardHistory;
@@ -82,12 +89,14 @@ export function TelemetryRow({
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {runtime ? (
                 <RequestsKpi
+                    href={requestsHref}
                     runtime={runtime}
                     history={history.requests}
                     periodLabel={periodLabel}
                 />
             ) : null}
             <OpenExceptionsKpi
+                slug={slug}
                 comparisonDays={periodDays}
                 className={runtime ? undefined : 'sm:col-span-2'}
                 history={

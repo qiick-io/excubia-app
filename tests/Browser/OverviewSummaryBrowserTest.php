@@ -81,7 +81,9 @@ it('shows one runtime empty state and only the failing checks on the overview', 
         ->assertDontSee('No data in this range.')
         ->assertSee('Composer audit')
         ->assertDontSee('Custom check')
-        ->click('button:has-text("All checks")')
+        ->click('#report-checks button:has-text("Filters")')
+        ->click('[role="option"]:has-text("Status")')
+        ->click('[role="option"]:has-text("All checks")')
         ->assertSee('Custom check')
         ->assertNoJavaScriptErrors();
 
@@ -153,7 +155,8 @@ it('shows the Board and the labelled composition counts in either theme', functi
         ->assertSee('Open exceptions')
         ->assertSee('Open findings by severity')
         ->assertSee('Check outcomes')
-        ->assertScript("() => document.querySelectorAll('[data-slot=\"chart\"][aria-hidden=\"true\"] path.recharts-area-curve').length", 4)
+        ->assertScript("() => document.querySelectorAll('[data-slot=\"chart\"][aria-hidden=\"true\"] path.recharts-area-curve').length", 3)
+        ->assertPresent('section[aria-label^="Key metrics"] a[href$="/findings?status=open"]')
         ->assertScript("() => document.querySelectorAll('ul[aria-label=\"Open findings by severity\"] li').length", 5)
         ->assertScript("() => document.querySelectorAll('ul[aria-label=\"Check outcomes\"] li').length", 4)
         ->assertNoJavaScriptErrors()
@@ -165,5 +168,20 @@ it('shows the Board and the labelled composition counts in either theme', functi
     $fleet = $scheme === 'dark' ? visit($dashboard)->inDarkMode() : visit($dashboard)->inLightMode();
     $fleet->assertSee('Findings over time')
         ->assertScript("() => Array.from(document.querySelectorAll('button[aria-pressed]')).some((button) => button.textContent.trim() === 'Open findings 19')", true)
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
+
+it('opens the passing checks on the overview from its KPI tile', function (string $scheme): void {
+    $project = overviewProject('shop', now());
+    $path = route('projects.show', $project->slug, false);
+    $page = $scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode();
+    $href = $path.'?checks=pass#report-checks';
+
+    $page->assertPresent('a[href="'.$href.'"]')
+        ->keys('a[href="'.$href.'"]', 'Enter')
+        ->assertQueryStringHas('checks', 'pass')
+        ->assertFragmentIs('report-checks')
+        ->assertSeeIn('#report-checks tbody', 'Custom check')
+        ->assertDontSeeIn('#report-checks tbody', 'Composer audit')
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);

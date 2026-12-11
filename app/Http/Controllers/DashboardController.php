@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Data\TimeRangeData;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
 use App\Models\ProjectGroup;
@@ -30,15 +31,12 @@ use Inertia\Response;
  */
 class DashboardController extends Controller
 {
-    /** @var list<int> */
-    public const PERIODS = [7, 14, 30, 90];
-
     public const DEFAULT_PERIOD = 14;
 
     public function index(Request $request, DashboardOverviewService $overview, FindingsTrendService $trend, HealthStatusService $health): Response
     {
         $canViewProjects = (bool) $request->user()?->can('viewAny', Project::class);
-        $period = in_array($request->integer('period'), self::PERIODS, true) ? $request->integer('period') : self::DEFAULT_PERIOD;
+        $period = in_array($request->integer('period'), TimeRangeData::DASHBOARD_PERIODS, true) ? $request->integer('period') : self::DEFAULT_PERIOD;
 
         if (! $canViewProjects) {
             return Inertia::render('dashboard', [
@@ -57,7 +55,7 @@ class DashboardController extends Controller
         $projectGroups = ProjectGroup::query()
             ->whereHas('projects', fn ($groupProjects) => $groupProjects->visibleTo($request->user()))
             ->orderBy('name')
-            ->get(['id', 'name']);
+            ->get(['id', 'public_id', 'name']);
         $group = $projectGroups->firstWhere('id', $request->integer('group'));
         $projects = Project::query()
             ->visibleTo($request->user())
@@ -68,29 +66,21 @@ class DashboardController extends Controller
         // `?assigned=me` narrows the top issues to the user's findings (#332), as on the lists.
         $isAssignedToMe = $request->query('assigned') === 'me';
         $scoped = fn (): Collection => ($selected === null ? $projects : $projects->where('id', $selected->id)->values())->loadMissing('latestReport');
-        $findingsHistory = null;
-        $dailyFindings = function () use (&$findingsHistory, $scoped, $period, $trend): array {
-            return $findingsHistory ??= $trend->daily($scoped(), max($period, DashboardHistoryService::DAYS));
-        };
 
         return Inertia::render('dashboard', [
             'canViewProjects' => true,
             'projects' => fn (): array => ProjectResource::collection($projects->loadMissing('latestReport'))->resolve(),
-            'projectGroups' => fn (): array => $projectGroups->map(fn (ProjectGroup $projectGroup): array => ['id' => $projectGroup->id, 'name' => $projectGroup->name])->all(),
+            'projectGroups' => fn (): array => $projectGroups->map(fn (ProjectGroup $projectGroup): array => ['id' => $projectGroup->id, 'publicId' => $projectGroup->public_id, 'name' => $projectGroup->name])->all(),
             'scope' => ['project' => $selected?->slug, 'group' => $group?->id, 'period' => $period, 'isAssignedToMe' => $isAssignedToMe],
             'overview' => fn (): array => $overview->overview($scoped(), $period, $isAssignedToMe ? $request->user() : null),
-            'trend' => fn (): array => array_slice($dailyFindings(), -$period),
-            'kpiHistory' => function () use ($scoped, $dailyFindings, $period): array {
+            'trend' => fn (): array => $trend->daily($scoped(), $period),
+            'kpiHistory' => function () use ($scoped, $period): array {
                 $now = CarbonImmutable::instance(Date::now());
                 $projects = $scoped();
                 $projectIds = array_values($projects->pluck('id')->all());
                 $history = app(DashboardHistoryService::class);
 
                 return [
-                    'findings' => ['values' => array_map(
-                        fn (array $point): int => $point['critical'] + $point['high'] + $point['medium'] + $point['low'] + $point['info'],
-                        array_slice($dailyFindings(), -DashboardHistoryService::DAYS),
-                    )],
                     ...$history->requests($projectIds, $now),
                     'exceptions' => $history->exceptions($projectIds, $now, $period),
                 ];

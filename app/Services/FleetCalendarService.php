@@ -26,8 +26,6 @@ class FleetCalendarService
 
     private const UPCOMING_DAYS = 90;
 
-    private const ENDING_SOON_DAYS = 180;
-
     public function __construct(private ReportHealthService $health) {}
 
     /**
@@ -83,6 +81,7 @@ class FleetCalendarService
             'overdue' => [null, $today->subDay()->toDateString()],
             'imminent' => [$today->toDateString(), $today->addDays(self::IMMINENT_DAYS)->toDateString()],
             'upcoming' => [$today->toDateString(), $today->addDays(self::UPCOMING_DAYS)->toDateString()],
+            'near-or-ended' => [null, $today->addDays(RuntimeSupportStatusEnum::ENDING_SOON_DAYS)->toDateString()],
             'year' => [$today->toDateString(), $today->addYearNoOverflow()->toDateString()],
             'custom' => [$filters->from, $filters->to],
             default => [null, null],
@@ -150,7 +149,7 @@ class FleetCalendarService
         return match (true) {
             $securityEndsOn === null => RuntimeSupportStatusEnum::Unknown,
             $securityEndsOn < $today->toDateString() => RuntimeSupportStatusEnum::Ended,
-            $securityEndsOn <= $today->addDays(self::ENDING_SOON_DAYS)->toDateString() => RuntimeSupportStatusEnum::Ending,
+            $securityEndsOn <= $today->addDays(RuntimeSupportStatusEnum::ENDING_SOON_DAYS)->toDateString() => RuntimeSupportStatusEnum::Ending,
             default => RuntimeSupportStatusEnum::Supported,
         };
     }
@@ -164,6 +163,7 @@ class FleetCalendarService
         if (($filters->project !== [] && ! in_array($project['slug'], $filters->project, true))
             || ($filters->group !== [] && array_intersect($filters->group, array_column($groups, 'value')) === [])
             || ($filters->status !== null && $row['status'] !== $filters->status)
+            || ($filters->deadline === 'near-or-ended' && $row['securitySupportEndsOn'] === null)
             || ($from !== null && $row['deadline'] < $from)
             || ($to !== null && $row['deadline'] > $to)) {
             return false;

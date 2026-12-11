@@ -451,6 +451,7 @@ export type TimeRangeWindow = {
     to: string;
     bucketSeconds: number;
     earliest: string;
+    dashboardPeriod?: number;
 };
 
 /**

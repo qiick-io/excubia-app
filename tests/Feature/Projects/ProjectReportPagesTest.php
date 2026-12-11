@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Actions\SyncFindingLifecycleAction;
 use App\Enums\RoleEnum;
 use App\Enums\SeverityEnum;
 use App\Http\Controllers\ProjectReportController;
 use App\Models\HealthReport;
 use App\Models\Project;
+use App\Models\ProjectGroup;
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
@@ -104,6 +106,68 @@ it('shows the latest report and its upgrade plan on the overview', function () {
             ->where('report.upgradePlan.0.message', 'composer update guzzlehttp/guzzle')
             ->missing('reports')
             ->missing('historyChart'));
+});
+
+it('counts active lifecycle findings even when their check is absent from the latest report', function (): void {
+    $project = Project::factory()->create(['slug' => 'shop']);
+    $first = pushedReport($project, '2026-11-04 08:00:00', SeverityEnum::High, ['high_count' => 1]);
+    $sync = app(SyncFindingLifecycleAction::class);
+    $sync->execute($project, $first);
+    $latest = pushedReport($project, '2026-11-05 08:00:00');
+    $latest->update(['report' => ['checks' => [['checkId' => 'env-example-sync', 'status' => 'pass', 'findings' => []]]]]);
+    $sync->execute($project, $latest);
+    $active = $project->findings()->sole();
+
+    foreach (['dismissed', 'expired', 'resolved'] as $state) {
+        $extra = $active->replicate();
+        $extra->forceFill([
+            'fingerprint' => hash('sha256', $state),
+            'finding' => [...$active->finding, 'subject' => $state],
+            'status' => $state === 'resolved' ? 'resolved' : 'open',
+            'resolved_at' => $state === 'resolved' ? now() : null,
+            'dismissed_at' => $state === 'resolved' ? null : now()->subDays(3),
+            'dismissed_until' => $state === 'expired' ? now()->subDay() : null,
+        ])->save();
+    }
+
+    $this->actingAs(reportReader());
+    $this->get(route('projects.show', $project->slug))
+        ->assertInertia(fn (Assert $page) => $page->where('viewCounts.findings.count', 2));
+    $this->get(route('dashboard', ['project' => $project->slug]))
+        ->assertInertia(fn (Assert $page) => $page->where('overview.kpis.findings.open', 2));
+    $this->get(route('projects.view', [$project->slug, 'findings', 'status' => 'open']))
+        ->assertInertia(function (Assert $page): void {
+            $open = collect($page->toArray()['props']['findings'])->where('lifecycle.status', 'open');
+
+            expect($open->pluck('subject')->sort()->values()->all())->toBe(['expired', 'guzzlehttp/guzzle']);
+        });
+});
+
+it('drills down to precisely the at-risk and stale projects in the dashboard group', function (): void {
+    $group = ProjectGroup::query()->create(['name' => 'Commerce']);
+    $risk = Project::factory()->create(['slug' => 'at-risk']);
+    $fresh = Project::factory()->create(['slug' => 'fresh']);
+    $stale = Project::factory()->create(['slug' => 'stale']);
+    $hidden = Project::factory()->create(['slug' => 'hidden', 'visibility' => 'admins']);
+    $outside = Project::factory()->create(['slug' => 'outside']);
+    $group->projects()->attach([$risk->id, $fresh->id, $stale->id, $hidden->id]);
+    pushedReport($risk, '2026-11-05 08:00:00', SeverityEnum::High);
+    pushedReport($fresh, '2026-11-03 08:00:00', SeverityEnum::High);
+    pushedReport($fresh, '2026-11-05 08:00:00', SeverityEnum::Medium);
+    pushedReport($hidden, '2026-11-04 08:00:00', SeverityEnum::Critical);
+    pushedReport($outside, '2026-11-05 08:00:00', SeverityEnum::Critical);
+
+    $this->actingAs(reportReader());
+    $this->get(route('dashboard', ['group' => $group->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('overview.kpis.atRisk.value', 1)
+            ->where('overview.kpis.stale.value', 1));
+    $this->get(route('projects.index', ['group' => $group->public_id, 'severity' => 'high,critical']))
+        ->assertInertia(fn (Assert $page) => $page->has('projects.data', 1)->where('projects.data.0.slug', 'at-risk'));
+    $this->get(route('projects.index', ['group' => $group->public_id, 'staleness' => 'stale']))
+        ->assertInertia(fn (Assert $page) => $page->has('projects.data', 1)->where('projects.data.0.slug', 'stale'));
+    $this->get(route('projects.index', ['group' => $group->public_id, 'project' => 'fresh', 'severity' => 'high,critical']))
+        ->assertInertia(fn (Assert $page) => $page->has('projects.data', 0));
 });
 
 it('paginates history with a stable order and a chart independent of the table page', function () {
@@ -241,7 +305,7 @@ it('leaves projects restricted to admins out of the trend', function () {
     pushedReport($hidden, '2026-11-05 07:00:00', SeverityEnum::Critical, ['critical_count' => 3]);
 
     $this->actingAs(reportReader())->get(route('dashboard'))
-        ->assertInertia(fn (Assert $page) => $page->has('trend', 0)->where('overview.kpis.findings.total', 0));
+        ->assertInertia(fn (Assert $page) => $page->has('trend', 0)->where('overview.kpis.findings.counts.critical', 0));
 });
 
 it('starts the dashboard trend at the first report inside the period', function () {
@@ -273,7 +337,6 @@ it('keeps dashboard queries flat for 200 visible projects', function () {
 
         try {
             $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
-                ->where('overview.kpis.findings.previous', 3)
                 ->where('overview.kpis.atRisk.previous', 0));
 
             return count(DB::getQueryLog());
@@ -310,8 +373,10 @@ it('builds the issue-first overview for all projects or one, with the previous p
     $this->actingAs(reportReader())->get(route('dashboard'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('scope', ['project' => null, 'group' => null, 'period' => 14, 'isAssignedToMe' => false])
-            ->where('overview.kpis.findings.total', 4)
-            ->where('overview.kpis.findings.previous', 1)
+            ->where('overview.kpis.findings.counts.high', 4)
+            ->missing('overview.kpis.findings.total')
+            ->missing('overview.kpis.findings.previous')
+            ->missing('kpiHistory.findings')
             ->where('overview.kpis.atRisk.value', 2)
             ->where('overview.kpis.atRisk.previous', 1)
             ->where('overview.kpis.endOfSupport.value', 1)
@@ -331,8 +396,8 @@ it('builds the issue-first overview for all projects or one, with the previous p
         ->assertInertia(fn (Assert $page) => $page
             ->where('scope', ['project' => 'blog', 'group' => null, 'period' => 7, 'isAssignedToMe' => false])
             ->has('projects', 2)
-            ->where('overview.kpis.findings.total', 2)
-            ->where('overview.kpis.findings.previous', null)
+            ->where('overview.kpis.findings.counts.high', 2)
+            ->where('overview.kpis.atRisk.previous', null)
             ->where('overview.topIssues.0.projects.0.slug', 'blog')
             ->has('overview.configuration', 1)
             // Blog's only report is today's, so its trend has a single day (#295).

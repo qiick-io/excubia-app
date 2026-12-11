@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Data\ProjectListFilterData;
 use App\Enums\SeverityEnum;
 use App\Models\HealthReport;
 use App\Models\Project;
+use App\Models\ProjectGroup;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -42,6 +44,50 @@ final class ProjectListService
      * the drivers sort differently.
      */
     private const string HEALTH_RANK_SQL = "coalesce(min(case worst_check_status when 'fail' then 0 when 'warn' then 1 when 'pass' then 2 end), 3)";
+
+    public function __construct(private ProjectStalenessService $staleness) {}
+
+    /**
+     * @param  Builder<Project>  $projects
+     * @return Builder<Project>
+     */
+    public function filter(Builder $projects, ProjectListFilterData $filters): Builder
+    {
+        return $projects
+            ->when($filters->project !== [], fn (Builder $query) => $query->whereIn('projects.slug', $filters->project))
+            ->when($filters->group !== [], fn (Builder $query) => $query->whereHas('projectGroups', fn (Builder $groups) => $groups->whereIn('project_groups.public_id', $filters->group)))
+            ->when($filters->severity !== [], fn (Builder $query) => $this->filterLatestSeverity($query, $filters->severity))
+            ->when($filters->staleness === 'stale', fn (Builder $query) => $query
+                ->where(fn (Builder $project) => $project->whereNull('last_report_at')->orWhere('last_report_at', '<', $this->staleness->cutoff())));
+    }
+
+    /**
+     * Compare the indexed latest row once for all selected severities.
+     *
+     * @param  Builder<Project>  $projects
+     * @param  list<string>  $severities
+     * @return Builder<Project>
+     */
+    private function filterLatestSeverity(Builder $projects, array $severities): Builder
+    {
+        $latestWithSeverity = HealthReport::query()
+            ->where('health_reports.id', $this->latestReportColumn()->select('id'))
+            ->whereIn('worst_severity', $severities);
+
+        return $projects->whereExists($latestWithSeverity);
+    }
+
+    /** @return array{project: list<array{value: string, label: string}>, group: list<array{value: string, label: string}>} */
+    public function filterOptions(?User $user): array
+    {
+        return [
+            'project' => array_values(Project::query()->visibleTo($user)->orderBy('name')->get(['slug', 'name'])
+                ->map(fn (Project $project): array => ['value' => $project->slug, 'label' => $project->name])->all()),
+            'group' => array_values(ProjectGroup::query()->whereHas('projects', fn ($query) => $query->visibleTo($user))
+                ->orderBy('name')->get(['public_id', 'name'])
+                ->map(fn (ProjectGroup $group): array => ['value' => $group->public_id, 'label' => $group->name])->all()),
+        ];
+    }
 
     /**
      * Visible projects with `health_rank`, `checks_count`, `failed_checks_count` (of the latest

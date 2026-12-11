@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Project;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 
 /**
@@ -18,6 +19,11 @@ class ProjectStalenessService
     public function isStale(Project $project): bool
     {
         return $project->last_report_at === null
-            || $project->last_report_at->lt(Date::now()->subHours($this->settings->staleAfterHours()));
+            || $project->last_report_at->lt($this->cutoff());
+    }
+
+    public function cutoff(): CarbonImmutable
+    {
+        return Date::now()->subHours($this->settings->staleAfterHours());
     }
 }

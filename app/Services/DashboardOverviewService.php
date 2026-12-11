@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Data\TimeRangeData;
 use App\Enums\CheckCategoryEnum;
 use App\Enums\ExceptionStatusEnum;
+use App\Enums\RuntimeSupportStatusEnum;
 use App\Enums\SeverityEnum;
 use App\Models\ExceptionGroup;
 use App\Models\Finding;
@@ -29,9 +31,6 @@ class DashboardOverviewService
 {
     /** Most grouped issues returned, so the page stays light. */
     public const TOP_ISSUES_LIMIT = 25;
-
-    /** A runtime "ends soon" this many days before its security support ends (as in the UI). */
-    private const ENDING_SOON_DAYS = 180;
 
     /** End-of-support dates listed up to this many days ahead. */
     private const END_OF_SUPPORT_HORIZON_DAYS = 365;
@@ -105,9 +104,8 @@ class DashboardOverviewService
         return [
             'kpis' => [
                 'findings' => [
+                    'open' => Finding::query()->whereIntegerInRaw('project_id', $projects->pluck('id'))->active()->count(),
                     'counts' => $this->counts($current),
-                    'total' => array_sum($this->counts($current)),
-                    'previous' => $previous->isEmpty() ? null : array_sum($this->counts($previous)),
                 ],
                 'atRisk' => [
                     'value' => $this->atRisk($current),
@@ -190,7 +188,7 @@ class DashboardOverviewService
      */
     private function endingRuntimes(Collection $reports, CarbonImmutable $at): int
     {
-        $limit = $at->addDays(self::ENDING_SOON_DAYS)->toDateString();
+        $limit = $at->utc()->addDays(RuntimeSupportStatusEnum::ENDING_SOON_DAYS)->toDateString();
         $count = 0;
 
         foreach ($reports as $report) {
@@ -437,7 +435,8 @@ class DashboardOverviewService
     {
         $projectIds = array_values($projects->pluck('id')->all());
         $from = $today->subDays($periodDays);
-        $requests = $this->history->requestWindow($projectIds, $from, $today->addMinute());
+        $window = TimeRangeData::forDashboardPeriod($periodDays, $today);
+        $requests = $this->history->requestWindow($projectIds, $window->from, $today->startOfMinute()->addMinute());
         $hasRuntime = $requests !== null || RuntimeAggregate::query()->whereIntegerInRaw('project_id', $projectIds)->exists();
         $previous = $requests === null ? null : $this->history->previousRequestWindow($projectIds, $from->subDays($periodDays), $from, $today);
         $exceptions = ExceptionGroup::query()->whereIntegerInRaw('project_id', $projectIds);

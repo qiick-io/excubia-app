@@ -12,6 +12,7 @@ use App\Models\RuntimeAggregate;
 use App\Models\RuntimeHourlyRollup;
 use App\Models\User;
 use App\Services\AiPriceService;
+use App\Services\AiUsageService;
 use App\Services\SettingsRepositoryService;
 use App\Services\WeeklyDigestService;
 use Database\Seeders\PermissionSeeder;
@@ -82,6 +83,23 @@ function aiUsageDay(Project $project, string $day, float $outputTokens, string $
         'calls' => 10, 'output_tokens' => $outputTokens,
     ]);
 }
+
+it('limits the model breakdown while retaining all models in the totals', function (): void {
+    $limit = AiUsageService::TABLE_LIMIT;
+    pushAiRuntime(array_map(fn (int $index): array => aiEntry([
+        'provider' => 'acme',
+        'model' => "model-{$index}",
+        'count' => $index,
+        'histogram' => null,
+    ]), range(1, $limit + 1)));
+
+    $this->actingAs(aiUser(RoleEnum::Reader))->get(route('projects.view', ['shop', 'ai']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('ai.totals.count', array_sum(range(1, $limit + 1)))
+            ->has('ai.models', $limit)
+            ->where('ai.models.0.model', 'model-'.($limit + 1))
+            ->where('ai.models.'.($limit - 1).'.model', 'model-2'));
+});
 
 it('stores and merges AI entries with null-safe usage sums, keeps agent runs apart and rolls them up', function () {
     pushAiRuntime([aiEntry(), ['type' => 'aiTool', 'bucket' => '2026-11-20T12:28:00Z', 'sampleRate' => 1, 'agent' => 'App\\Ai\\SupportAgent', 'tool' => 'App\\Ai\\Tools\\OrderTool', 'count' => 3, 'errorCount' => 1, 'totalMs' => 30, 'maxMs' => 20]]);

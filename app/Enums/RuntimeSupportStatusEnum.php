@@ -11,4 +11,6 @@ enum RuntimeSupportStatusEnum: string
     case Ending = 'ending';
     case Ended = 'ended';
     case Unknown = 'unknown';
+
+    public const ENDING_SOON_DAYS = 180;
 }

@@ -29,9 +29,11 @@ import {
 import { PermissionEnum } from '@/enums/permission-enum';
 import { useCan } from '@/hooks/use-can';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
+import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
 import { useIsMobile } from '@/hooks/use-mobile';
 import AppLayout from '@/layouts/app-layout';
-import { listPerPageQuery } from '@/lib/list-per-page';
+import { filterValuesToParams } from '@/lib/filter-bar';
+import type { FilterDefinition, FilterOption } from '@/lib/filter-bar';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
 import { relativeTime } from '@/lib/report-format';
@@ -57,6 +59,10 @@ type Filters = {
     search?: string;
     sort?: string;
     direction?: SortDirection;
+    project?: string[];
+    group?: string[];
+    severity?: string[];
+    staleness?: string | null;
 };
 
 function isProjectSortField(value: string): value is ProjectSortField {
@@ -77,11 +83,13 @@ type PendingAction = {
 export default function ProjectsIndex({
     projects: projectsProp,
     filters = {},
+    filterOptions,
     canChangeVisibility = false,
     shouldOpenCreateDrawer = false,
 }: {
     projects: LaravelPaginated<ProjectRow> | Paginated<ProjectRow>;
     filters?: Filters;
+    filterOptions: Record<'project' | 'group', FilterOption[]>;
     canChangeVisibility?: boolean;
     shouldOpenCreateDrawer?: boolean;
 }) {
@@ -117,33 +125,7 @@ export default function ProjectsIndex({
         setSearch(filters.search ?? '');
     }, [filters.search]);
 
-    const visit = useCallback(
-        (
-            overrides: {
-                search?: string;
-                sort?: ProjectSortField;
-                direction?: SortDirection;
-            } = {},
-        ): void => {
-            const nextSearch =
-                overrides.search !== undefined ? overrides.search : search;
-
-            router.get(
-                projectsRoutes.index.url({
-                    query: {
-                        search: nextSearch || undefined,
-                        sort: overrides.sort ?? sort,
-                        direction: overrides.direction ?? direction,
-                        per_page: listPerPageQuery(projects.per_page),
-                    },
-                }),
-                {},
-                { preserveState: true, preserveScroll: true },
-            );
-        },
-        [direction, projects.per_page, search, sort],
-    );
-
+    const visit = useFilterBarVisit();
     const onDebouncedSearch = useCallback(
         (value: string): void => visit({ search: value }),
         [visit],
@@ -207,7 +189,55 @@ export default function ProjectsIndex({
         }
     };
 
-    const hasActiveFilters = search.trim() !== '';
+    const definitions: FilterDefinition[] = [
+        {
+            key: 'project',
+            type: 'multiSelect',
+            label: t('fleet.project'),
+            options: filterOptions.project,
+        },
+        {
+            key: 'group',
+            type: 'multiSelect',
+            label: t('fleet.eol.projectGroup'),
+            options: filterOptions.group,
+        },
+        {
+            key: 'severity',
+            type: 'multiSelect',
+            label: t('report.worstSeverity'),
+            options: (
+                ['critical', 'high', 'medium', 'low', 'info'] as const
+            ).map((value) => ({ value, label: t(`report.severity.${value}`) })),
+        },
+        {
+            key: 'staleness',
+            type: 'boolean',
+            label: t('dashboard.kpi.stale'),
+            queryValue: 'stale',
+        },
+    ];
+    const filterValues = {
+        project: filters.project,
+        group: filters.group,
+        severity: filters.severity,
+        staleness: filters.staleness === 'stale',
+    };
+    const clearFilters = () => {
+        setSearch('');
+        visit({
+            search: null,
+            project: null,
+            group: null,
+            severity: null,
+            staleness: null,
+        });
+    };
+    const hasActiveFilters =
+        search.trim() !== '' ||
+        Object.values(filterValues).some((value) =>
+            Array.isArray(value) ? value.length > 0 : value,
+        );
     const isListEmpty = projects.data.length === 0;
     // Empty with no search: no record exists yet (first use), not a search that matched nothing.
     const isFirstUse = isListEmpty && !hasActiveFilters;
@@ -433,6 +463,12 @@ export default function ProjectsIndex({
                             search={search}
                             onSearchChange={setSearch}
                             searchPlaceholder={t('projects.searchPlaceholder')}
+                            filters={definitions}
+                            values={filterValues}
+                            onValuesChange={(values) =>
+                                visit(filterValuesToParams(definitions, values))
+                            }
+                            onClearAll={clearFilters}
                         />
                     }
                 >
@@ -454,12 +490,7 @@ export default function ProjectsIndex({
                             }
                         />
                     ) : isListEmpty ? (
-                        <FilterBarNoResults
-                            onClearAll={() => {
-                                setSearch('');
-                                visit({ search: '' });
-                            }}
-                        />
+                        <FilterBarNoResults onClearAll={clearFilters} />
                     ) : (
                         <DataTable
                             columns={columns}

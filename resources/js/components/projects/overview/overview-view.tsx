@@ -48,6 +48,7 @@ export type OverviewDeploys = {
  */
 export function OverviewView({
     project,
+    openFindings,
     latest,
     kpiHistory,
     deploys,
@@ -61,6 +62,7 @@ export function OverviewView({
     onRefresh,
 }: {
     project: ProjectRow;
+    openFindings: number;
     latest: HealthReportSummary;
     kpiHistory: DashboardHistory;
     /** Reports sent with `excubia push --deploy`, newest first (#106). */
@@ -144,6 +146,8 @@ export function OverviewView({
                 </Alert>
             ) : null}
             <OverviewBoard
+                slug={project.slug}
+                openFindings={openFindings}
                 latest={latest}
                 history={kpiHistory}
                 hasExceptions={exceptions.length > 0}

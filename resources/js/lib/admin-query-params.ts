@@ -17,7 +17,9 @@ export function getQueryParam(pageUrl: string, key: string): string | null {
         return null;
     }
 
-    return new URLSearchParams(pageUrl.slice(qIndex + 1)).get(key);
+    return new URLSearchParams(pageUrl.slice(qIndex + 1).split('#', 1)[0]).get(
+        key,
+    );
 }
 
 /** Set/clear multiple query params without a network round-trip.

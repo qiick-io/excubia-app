@@ -73,6 +73,7 @@ export type ExceptionInbox = {
     filters: ExceptionInboxFilters & {
         search: string;
         direction: DataTableSort['direction'] | null;
+        isAllTime: boolean;
     };
     counts: { all: number; open: number; mine: number; new: number };
     /** Every environment the project reported, the environment filter's options. */
@@ -159,7 +160,12 @@ export function ExceptionsView({
         rowAssignees: groups.map((group) => group.assignee),
         environments: inbox.environments,
     });
-    const timeRange = useFilterBarTimeRange(slug, 'exceptions', range);
+    const timeRange = useFilterBarTimeRange(
+        slug,
+        'exceptions',
+        range,
+        filters.isAllTime,
+    );
     const visitSearch = useCallback(
         (value: string) => visitFilters({ search: value }),
         [visitFilters],
@@ -566,7 +572,13 @@ export function ExceptionsView({
                     />
                 ) : (
                     <DataTable
-                        columns={exceptionColumns}
+                        columns={
+                            filters.isAllTime
+                                ? exceptionColumns.filter(
+                                      (column) => column.id !== 'inRange',
+                                  )
+                                : exceptionColumns
+                        }
                         data={groups}
                         pagination={inbox.groups}
                         getRowId={(group) => String(group.id)}

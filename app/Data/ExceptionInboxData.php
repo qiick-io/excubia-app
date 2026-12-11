@@ -22,13 +22,14 @@ readonly class ExceptionInboxData
         public array $assigneeIds,
         public bool $shouldIncludeUnassigned,
         public bool $isNewOnly,
+        public bool $isAllTime,
         public array $environments,
         public array $contextKinds,
         public ?string $assigneeSortDirection,
         public int $perPage,
     ) {}
 
-    /** @return array{status: string, search: string, isMine: bool, assignees: list<string>, isNewOnly: bool, environments: list<string>, where: list<string>, direction: string|null} */
+    /** @return array{status: string, search: string, isMine: bool, assignees: list<string>, isNewOnly: bool, isAllTime: bool, environments: list<string>, where: list<string>, direction: string|null} */
     public function filters(): array
     {
         return [
@@ -37,6 +38,7 @@ readonly class ExceptionInboxData
             'isMine' => $this->assignedUserId !== null,
             'assignees' => [...array_map(strval(...), $this->assigneeIds), ...($this->shouldIncludeUnassigned ? ['none'] : [])],
             'isNewOnly' => $this->isNewOnly,
+            'isAllTime' => $this->isAllTime,
             'environments' => $this->environments,
             'where' => $this->contextKinds,
             'direction' => $this->assigneeSortDirection,

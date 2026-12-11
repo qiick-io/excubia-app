@@ -1,7 +1,14 @@
+import { usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
+import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
+import { getQueryParam } from '@/lib/admin-query-params';
+import { cn } from '@/lib/utils';
 import {
     RUNTIMES,
     RuntimeSupportBadge,
+    supportStatus,
 } from '@/components/reports/runtime-support';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -25,17 +32,67 @@ export function RuntimesCard({
 }) {
     const { t } = useTranslation();
     const dates = useDateFormat();
+    const visit = useFilterBarVisit();
+    const [search, setSearch] = useState('');
+    const support =
+        getQueryParam(usePage().url, 'support') === 'supported'
+            ? 'supported'
+            : undefined;
+    const clearFilters = () => {
+        setSearch('');
+        visit({ support: null });
+    };
+    const runtimes = RUNTIMES.filter((name) => {
+        const runtime = latest.runtime?.[name];
+        const label = `${t(`report.runtime.${name}`)} ${runtime?.version ?? ''}`;
 
+        return (
+            (support === undefined ||
+                supportStatus(runtime?.security_support_ends_on) === support) &&
+            label.toLowerCase().includes(search.trim().toLowerCase())
+        );
+    });
     return (
-        <Card className={className}>
+        <Card id="report-runtimes" className={cn('scroll-mt-4', className)}>
             <CardHeader className="pb-3">
                 <CardTitle>{t('report.runtime.title')}</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="flex flex-col gap-3">
+                <FilterBar
+                    search={search}
+                    onSearchChange={setSearch}
+                    searchPlaceholder={t('common.search')}
+                    isDisabled={latest.runtime === null}
+                    filters={[
+                        {
+                            key: 'support',
+                            type: 'select',
+                            label: t('report.runtime.status'),
+                            options: [
+                                {
+                                    value: 'supported',
+                                    label: t('report.support.supported'),
+                                },
+                            ],
+                        },
+                    ]}
+                    values={{ support }}
+                    onValuesChange={(values) =>
+                        visit({
+                            support:
+                                values.support === 'supported'
+                                    ? 'supported'
+                                    : null,
+                        })
+                    }
+                    onClearAll={clearFilters}
+                />
                 {latest.runtime === null ? (
                     <p className="text-sm text-muted-foreground">
                         {t('report.runtime.unavailable')}
                     </p>
+                ) : runtimes.length === 0 ? (
+                    <FilterBarNoResults onClearAll={clearFilters} />
                 ) : (
                     <Table>
                         <TableHeader>
@@ -55,7 +112,7 @@ export function RuntimesCard({
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {RUNTIMES.map((name) => {
+                            {runtimes.map((name) => {
                                 const runtime = latest.runtime?.[name] ?? null;
 
                                 return (

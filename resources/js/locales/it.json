@@ -1898,6 +1898,7 @@
         }
     },
     "timeRange": {
+        "allTime": "Da sempre",
         "label": "Intervallo di tempo",
         "option": {
             "1h": "1 h",
@@ -2336,6 +2337,7 @@
                 "overdue": "Scadute",
                 "imminent": "Entro 30 giorni",
                 "upcoming": "Entro 90 giorni",
+                "near-or-ended": "Scadute o in scadenza entro 180 giorni",
                 "year": "Entro 1 anno"
             },
             "active": "Supporto attivo",

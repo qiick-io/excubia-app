@@ -11,29 +11,33 @@ import {
     runtimeLabel,
     supportStatus,
 } from '@/components/reports/runtime-support';
-import { findingsCount, relativeTime } from '@/lib/report-format';
 import { useNumberFormat } from '@/hooks/use-number-format';
 import { cn } from '@/lib/utils';
+import { useRangeTabUrl } from '@/components/reports/time-range-picker';
+import projectsRoutes from '@/routes/projects';
 import type { HealthReportSummary } from '@/types';
 import type { DashboardHistory, RuntimeOverview } from '@/types/dashboard';
 
 /** The project Board, with its current readings above their two compositions. */
 export function OverviewBoard({
+    slug,
+    openFindings,
     latest,
     history,
     hasExceptions,
     runtime,
 }: {
+    slug: string;
+    openFindings: number;
     latest: HealthReportSummary;
     history: DashboardHistory;
     hasExceptions: boolean;
     runtime: RuntimeOverview | null;
 }) {
-    const { t, i18n } = useTranslation();
-    const locale = i18n.language;
+    const { t } = useTranslation();
     const formatNumber = useNumberFormat();
+    const tabUrl = useRangeTabUrl();
     const counts = latest.counts;
-    const findings = findingsCount(counts);
     const checks = latest.checks;
     const checksTotal =
         checks.pass + checks.warn + checks.fail + checks.skipped;
@@ -56,12 +60,6 @@ export function OverviewBoard({
     const averageMs = runtime?.requests.averageMs;
     const compareSnapshot = t('charts.previousSnapshot', { count: 30 });
     const compareRange = t('charts.previousRange');
-    const findingsDelta = kpiDeltaOf(
-        findings,
-        history.findings?.previous ?? null,
-        false,
-        formatNumber,
-    );
     const checksDelta = kpiDeltaOf(
         checks.pass,
         history.checks?.previous ?? null,
@@ -95,22 +93,19 @@ export function OverviewBoard({
             >
                 <KpiTile
                     label={t('report.overview.findings')}
-                    value={formatNumber(findings)}
-                    delta={findingsDelta}
-                    secondary={
-                        findingsDelta
-                            ? compareSnapshot
-                            : t('report.overview.lastReport', {
-                                  time: relativeTime(
-                                      latest.received_at,
-                                      locale,
-                                  ),
-                              })
-                    }
-                    chart={historySparkline(history.findings)}
+                    value={formatNumber(openFindings)}
+                    href={projectsRoutes.view.url(
+                        { project: slug, view: 'findings' },
+                        { query: { status: 'open' } },
+                    )}
                 />
                 <KpiTile
                     label={t('report.overview.checks')}
+                    href={
+                        projectsRoutes.show.url(slug, {
+                            mergeQuery: { checks: 'pass' },
+                        }) + '#report-checks'
+                    }
                     value={<KpiRatio value={checks.pass} total={checksTotal} />}
                     delta={checksDelta}
                     secondary={checksDelta ? compareSnapshot : undefined}
@@ -118,6 +113,13 @@ export function OverviewBoard({
                 />
                 <KpiTile
                     label={t('report.overview.runtimes')}
+                    href={
+                        runtimes.length === 0
+                            ? undefined
+                            : projectsRoutes.show.url(slug, {
+                                  mergeQuery: { support: 'supported' },
+                              }) + '#report-runtimes'
+                    }
                     value={
                         runtimes.length === 0 ? (
                             '—'
@@ -150,7 +152,7 @@ export function OverviewBoard({
                     }
                 />
                 {hasExceptions && exceptions ? (
-                    <OpenExceptionsKpi history={exceptions} />
+                    <OpenExceptionsKpi history={exceptions} slug={slug} />
                 ) : null}
                 {runtime ? (
                     <KpiTile
@@ -162,6 +164,7 @@ export function OverviewBoard({
                                   })
                         }
                         value={formatNumber(requestCount)}
+                        href={tabUrl(slug, 'runtime', 'runtime-routes')}
                         delta={requestDelta}
                         secondary={[
                             t('dashboard.telemetry.errors', {

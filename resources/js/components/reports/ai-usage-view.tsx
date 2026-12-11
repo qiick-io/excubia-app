@@ -10,10 +10,11 @@ import { StackedBarChart } from '@/components/reports/severity-chart';
 import {
     DEFAULT_TIME_RANGE,
     useRangeTexts,
+    useRangeTabUrl,
     useZoomToRange,
     ChartRowsLink,
 } from '@/components/reports/time-range-picker';
-import { StatCard } from '@/components/stat-card';
+import { AiUsageKpis } from '@/components/reports/ai-usage-kpis';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -81,6 +82,7 @@ export function AiUsageView({
     const formatNumber = useNumberFormat();
 
     const rangeTexts = useRangeTexts(ai?.range ?? DEFAULT_TIME_RANGE);
+    const tabUrl = useRangeTabUrl();
     const zoom = useZoomToRange(slug, 'ai', MODELS_ID);
 
     if (ai === null) {
@@ -111,6 +113,7 @@ export function AiUsageView({
     const ms = (value: number | null): string =>
         value === null ? '—' : `${formatNumber(Math.round(value))} ms`;
     const { totals } = ai;
+    const modelsHref = tabUrl(slug, 'ai', MODELS_ID);
     const { bucketText } = rangeTexts;
     const range = { bucket: rangeTexts.bucket, during: rangeTexts.during };
 
@@ -149,47 +152,15 @@ export function AiUsageView({
         <div className="flex flex-col gap-4">
             <PrivacyNote />
 
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-12">
-                <StatCard
-                    className="xl:col-span-3"
-                    label={t('ai.spend')}
-                    value={money(totals.cost ?? 0)}
-                    headline={rangeTexts.headline}
-                    context={
-                        totals.hasUnpriced
-                            ? t('ai.unpricedHint')
-                            : t('ai.estimate')
-                    }
-                />
-                <StatCard
-                    className="xl:col-span-3"
-                    label={t('ai.calls')}
-                    value={count(totals.count)}
-                    headline={t('ai.errorRate', {
-                        rate: (totals.errorRate ?? 0).toFixed(
-                            (totals.errorRate ?? 0) < 1 ? 2 : 1,
-                        ),
-                    })}
-                    context={ai.isSampled ? t('runtime.sampled') : undefined}
-                />
-                <StatCard
-                    className="xl:col-span-3"
-                    label={t('ai.failovers')}
-                    value={count(totals.failovers)}
-                    headline={t('ai.failoversHint')}
-                />
-                <StatCard
-                    className="xl:col-span-3"
-                    label={t('ai.p95')}
-                    value={ms(totals.p95)}
-                    headline={t('ai.allCalls')}
-                    context={
-                        totals.p50 === null
-                            ? undefined
-                            : `p50 ${ms(totals.p50)} · p99 ${ms(totals.p99)}`
-                    }
-                />
-            </section>
+            <AiUsageKpis
+                totals={totals}
+                isSampled={ai.isSampled}
+                modelsHref={modelsHref}
+                rangeLabel={rangeTexts.headline}
+                count={count}
+                money={money}
+                ms={ms}
+            />
 
             <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
                 <Card className="xl:col-span-8">

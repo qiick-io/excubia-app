@@ -3,6 +3,7 @@ import { KpiTile, kpiDeltaOf } from '@/components/charts/kpi-tile';
 import { useTranslation } from 'react-i18next';
 import { useNumberFormat } from '@/hooks/use-number-format';
 import type { KpiHistory } from '@/types/dashboard';
+import projectsRoutes from '@/routes/projects';
 
 /** Renders the latest continuous trend. Missing days stay unknown, including missing latency. */
 export function historySparkline(history: KpiHistory | undefined) {
@@ -33,11 +34,13 @@ export function KpiRatio({ value, total }: { value: number; total: number }) {
 /** The size of the project's or fleet's open exception inbox, independent of list filters. */
 export function OpenExceptionsKpi({
     history,
+    slug,
     className,
     secondary,
     comparisonDays = 30,
 }: {
     history: KpiHistory & { current: number };
+    slug?: string;
     className?: string;
     secondary?: string;
     comparisonDays?: number;
@@ -55,6 +58,14 @@ export function OpenExceptionsKpi({
         <KpiTile
             className={className}
             label={t('dashboard.telemetry.openExceptions')}
+            href={
+                slug === undefined
+                    ? undefined
+                    : projectsRoutes.view.url(
+                          { project: slug, view: 'exceptions' },
+                          { query: { status: 'open', range: 'all' } },
+                      )
+            }
             value={formatNumber(history.current)}
             delta={delta}
             secondary={[
