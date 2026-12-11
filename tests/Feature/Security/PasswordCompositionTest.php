@@ -8,10 +8,10 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
+use Inertia\Testing\AssertableInertia as Assert;
 
-it('accepts a password of one character type under each saved policy', function (string $policy, string $password) {
+it('accepts a password of one character type', function (string $password) {
     Http::fake();
-    app(SettingsRepositoryService::class)->save(['password_policy' => $policy]);
     $user = User::factory()->create();
 
     $this->actingAs($user)->from(route('security.edit'))->put(route('user-password.update'), [
@@ -22,23 +22,36 @@ it('accepts a password of one character type under each saved policy', function 
 
     expect(Hash::check($password, $user->refresh()->password))->toBeTrue()
         ->and(Password::defaults()->toPasswordRulesString())->not->toContain('required:');
-    Http::assertSentCount($policy === 'strong' ? 1 : 0);
+    Http::assertNothingSent();
 })->with([
-    'weak with uppercase letters' => ['weak', 'SILVEROAK'],
-    'medium with lowercase letters' => ['medium', 'rainonstones'],
-    'strong with lowercase letters' => ['strong', 'chestnutmoonflowers'],
-    'strong with digits' => ['strong', '5729481360475832'],
-    'strong with symbols' => ['strong', '~^-^_...&+*{!}??'],
+    'lowercase letters' => ['chestnutmoonflowers'],
+    'uppercase letters' => ['SILVEROAKRIVERBANK'],
+    'digits' => ['5729481360475832'],
+    'symbols' => ['~^-^_...&+*{!}??'],
 ]);
 
-it('enforces the minimum length for each saved policy', function (string $policy, int $minimum) {
-    Http::fake();
+it('enforces 15 to 128 characters, counted in characters', function () {
+    $isValid = fn (string $password): bool => Validator::make(['password' => $password], ['password' => Password::default()])->passes();
+
+    expect($isValid(str_repeat('q', 14)))->toBeFalse()
+        ->and($isValid(str_repeat('q', 15)))->toBeTrue()
+        ->and($isValid(str_repeat('é', 15)))->toBeTrue()
+        ->and($isValid(str_repeat('q', 128)))->toBeTrue()
+        ->and($isValid(str_repeat('q', 129)))->toBeFalse();
+});
+
+it('falls back to the strong policy for a saved weak or medium one', function (string $policy) {
+    // NIST SP 800-63B-4: Excubia's password sign-in does not always challenge a second factor.
     app(SettingsRepositoryService::class)->save(['password_policy' => $policy]);
 
-    expect(Validator::make(['password' => str_repeat('q', $minimum - 1)], ['password' => Password::default()])->fails())->toBeTrue()
-        ->and(Validator::make(['password' => str_repeat('q', $minimum)], ['password' => Password::default()])->passes())->toBeTrue();
-})->with([
-    'weak' => ['weak', 8],
-    'medium' => ['medium', 12],
-    'strong' => ['strong', 15],
-]);
+    expect(Validator::make(['password' => str_repeat('q', 12)], ['password' => Password::default()])->fails())->toBeTrue();
+})->with(['weak', 'medium']);
+
+it('refuses a password that is shaped like a hash', function () {
+    expect(Validator::make(['password' => Hash::make('a long enough passphrase')], ['password' => Password::default()])->fails())->toBeTrue();
+});
+
+it('shares the package guidance for new-password fields', function () {
+    $this->get(route('password.reset', ['token' => 'any-token']))
+        ->assertInertia(fn (Assert $page) => $page->where('passwordGuidance', __('access::passwords.guidance', ['min' => 15, 'max' => 128])));
+});

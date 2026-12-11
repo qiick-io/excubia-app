@@ -21,8 +21,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use LogicException;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Groups\WriteResourceGroupAction;
-use Qiick\Access\Principals\PrincipalDirectory;
 
 /**
  * Seed a local volume benchmark with `php artisan db:seed --class=StressVolumeSeeder`.
@@ -88,7 +88,7 @@ final class StressVolumeSeeder extends Seeder
         $passwordHash = Hash::make(Str::random(48));
         $reader = Role::query()->where('name', RoleEnum::Reader->value)->sole();
         $groups = app(WriteResourceGroupAction::class);
-        $principals = app(PrincipalDirectory::class);
+        $principals = app(PrincipalDirectoryContract::class);
         $projectGrants = app(SyncUserGroupProjectGrantsAction::class);
 
         for ($groupNumber = 1; $groupNumber <= 10; $groupNumber++) {

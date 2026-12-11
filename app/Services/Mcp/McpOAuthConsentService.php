@@ -9,7 +9,7 @@ use App\Models\User;
 use App\Services\AiToolWriteGateService;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
-use Qiick\Access\Principals\PrincipalDirectory;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\McpOAuth\Contracts\ConsentProviderContract;
 use Qiick\McpOAuth\Data\ClientInfoData;
 use Qiick\McpOAuth\Data\ConsentDecisionData;
@@ -20,7 +20,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 /** Confines client access to the owner's organisation and explicitly selected tool scopes. */
 final readonly class McpOAuthConsentService implements ConsentProviderContract
 {
-    public function __construct(private PrincipalDirectory $principals, private AiToolWriteGateService $writes) {}
+    public function __construct(private PrincipalDirectoryContract $principals, private AiToolWriteGateService $writes) {}
 
     public function options(Request $request, Authenticatable $user, ClientInfoData $client): ConsentOptionsData
     {

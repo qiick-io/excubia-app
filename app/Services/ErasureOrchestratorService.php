@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use LogicException;
-use Qiick\Access\Principals\PrincipalDirectory;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\AiConversations\Erasure\AiConversationsEraser;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
 use Qiick\Audit\Erasure\AuditEraser;
@@ -72,7 +72,7 @@ class ErasureOrchestratorService
     private const REQUEST_ATTRIBUTES = ['ip', 'user_agent', 'identifier'];
 
     public function __construct(
-        private PrincipalDirectory $principals,
+        private PrincipalDirectoryContract $principals,
         private ApiKeysEraser $apiKeysEraser,
         private OidcEraser $oidcEraser,
         private OutboundEraser $outboundEraser,

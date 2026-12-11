@@ -158,6 +158,7 @@ export default function Security({
 
                                             <PasswordInput
                                                 id="password"
+                                                showGuidance
                                                 ref={passwordInput}
                                                 name="password"
                                                 className="mt-1 block w-full"

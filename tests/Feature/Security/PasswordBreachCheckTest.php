@@ -8,9 +8,27 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rules\Password;
 
 beforeEach(function () {
-    app(SettingsRepositoryService::class)->save(['password_policy' => 'strong']);
+    app(SettingsRepositoryService::class)->save(['breach_check' => true]);
+});
+
+it('sends nothing to Have I Been Pwned while the breach check is off, the default', function () {
+    app(SettingsRepositoryService::class)->save(['breach_check' => false]);
+    Http::fake();
+    $user = User::factory()->create();
+    $password = 'copperashpebble';
+
+    $this->actingAs($user)->from(route('security.edit'))->put(route('user-password.update'), [
+        'current_password' => 'password',
+        'password' => $password,
+        'password_confirmation' => $password,
+    ])->assertSessionHasNoErrors();
+
+    Http::assertNothingSent();
+    expect(Hash::check($password, $user->refresh()->password))->toBeTrue();
 });
 
 it('rejects a breached password after sending only its padded hash range prefix', function () {
@@ -57,3 +75,16 @@ it('logs a safe warning and accepts a password when the breach service is unavai
     Log::shouldHaveReceived('warning')->once()->with('Pwned Passwords lookup unavailable.', ['http_status' => $status]);
     expect(Hash::check($password, $user->refresh()->password))->toBeTrue();
 })->with(['connection failure' => [null], 'service failure' => [503]]);
+
+it('asks Have I Been Pwned again once the request or job scope ends', function () {
+    Http::fake(['https://api.pwnedpasswords.com/range/*' => Http::response('')]);
+    $isValid = fn (): bool => Validator::make(['password' => 'copperashpebble'], ['password' => Password::default()])->passes();
+
+    expect($isValid())->toBeTrue()->and($isValid())->toBeTrue();
+    Http::assertSentCount(1);
+
+    app()->forgetScopedInstances();
+
+    expect($isValid())->toBeTrue();
+    Http::assertSentCount(2);
+});

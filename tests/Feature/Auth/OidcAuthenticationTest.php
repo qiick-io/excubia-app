@@ -549,7 +549,8 @@ describe('SSO-only mode', function () {
 it('validates the SSO settings', function () {
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value))
         ->put(route('project.security.update'), [
-            'password_policy' => 'weak',
+            'password_policy' => 'strong',
+            'breach_check' => false,
             'login_max_attempts' => 5,
             'two_factor_required' => false,
             'oidc_enabled' => true,
@@ -568,7 +569,8 @@ it('does not flash the OIDC client secret into the session on validation failure
 
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value))
         ->put(route('project.security.update'), [
-            'password_policy' => 'weak',
+            'password_policy' => 'strong',
+            'breach_check' => false,
             'login_max_attempts' => 5,
             'two_factor_required' => false,
             'oidc_enabled' => true,

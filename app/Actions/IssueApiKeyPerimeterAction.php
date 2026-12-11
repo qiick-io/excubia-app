@@ -6,11 +6,11 @@ namespace App\Actions;
 
 use App\Models\User;
 use App\Services\ResourceAccessGovernanceService;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Data\ResourceGrantData;
 use Qiick\Access\Data\ResourceScopeData;
 use Qiick\Access\Enums\GrantEffectEnum;
 use Qiick\Access\Enums\GrantSubjectEnum;
-use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\Access\Resources\ResourceRegistryService;
 use Qiick\Access\Resources\WriteResourceGrantAction;
 use RuntimeException;
@@ -22,7 +22,7 @@ use RuntimeException;
 class IssueApiKeyPerimeterAction
 {
     public function __construct(
-        private readonly PrincipalDirectory $principals,
+        private readonly PrincipalDirectoryContract $principals,
         private readonly WriteResourceGrantAction $grants,
         private readonly ResourceAccessGovernanceService $governance,
     ) {}

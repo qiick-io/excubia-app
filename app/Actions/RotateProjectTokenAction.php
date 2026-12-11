@@ -11,11 +11,11 @@ use App\Services\ProjectPerimeterService;
 use App\Services\ResourceAccessGovernanceService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Data\ResourceGrantData;
 use Qiick\Access\Data\ResourceScopeData;
 use Qiick\Access\Enums\GrantEffectEnum;
 use Qiick\Access\Enums\GrantSubjectEnum;
-use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\Access\Resources\WriteResourceGrantAction;
 
 /**
@@ -28,7 +28,7 @@ class RotateProjectTokenAction
     public const TOKEN_PREFIX = 'excubia_';
 
     public function __construct(
-        private readonly PrincipalDirectory $principals,
+        private readonly PrincipalDirectoryContract $principals,
         private readonly WriteResourceGrantAction $grants,
         private readonly ResourceAccessGovernanceService $governance,
     ) {}

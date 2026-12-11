@@ -10,31 +10,32 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
+use Qiick\Access\Enums\PasswordPolicyEnum;
 
 /**
- * Validates the Authentication & security page (password policy, login attempts, required 2FA,
- * SSO). An empty client secret keeps the stored one.
+ * Validates the Authentication & security page (password policy and breach check, login
+ * attempts, required 2FA, SSO). An empty client secret keeps the stored one.
  *
- * Canonical password shape is the shared `password_policy` enum (`weak` / `medium` /
- * `strong`). Signaculum-style discrete flags are accepted as a write alias and mapped onto
- * that enum when `password_policy` is absent (API / MCP compatibility); they are never stored.
+ * The password policy is the shared qiick/laravel-access enum, limited to what Excubia allows
+ * (SettingsRepositoryService::PASSWORD_POLICIES). Composition flags no longer exist (NIST SP
+ * 800-63B-4).
  */
 class UpdateProjectSecuritySettingsRequest extends FormRequest
 {
     use AuthorizesProjectSettingsTrait;
 
+    /** Policies Excubia no longer offers; an older form or API client still sends them. */
+    private const array LEGACY_PASSWORD_POLICIES = ['weak', 'medium'];
+
     /**
-     * Map discrete password rule flags onto `password_policy` when the enum is omitted.
+     * A legacy weak or medium value is saved as strong, the policy it already applies as
+     * (SettingsRepositoryService::passwordPolicy()), so an unchanged older form still saves.
      */
     protected function prepareForValidation(): void
     {
-        if ($this->filled('password_policy') || ! $this->hasDiscretePasswordFlags()) {
-            return;
+        if (in_array($this->input('password_policy'), self::LEGACY_PASSWORD_POLICIES, true)) {
+            $this->merge(['password_policy' => PasswordPolicyEnum::Strong->value]);
         }
-
-        $this->merge([
-            'password_policy' => $this->passwordPolicyFromDiscreteFlags(),
-        ]);
     }
 
     /**
@@ -44,12 +45,7 @@ class UpdateProjectSecuritySettingsRequest extends FormRequest
     {
         return [
             'password_policy' => ['required', Rule::in(SettingsRepositoryService::PASSWORD_POLICIES)],
-            // Write-only aliases of password_policy (Signaculum discrete shape); not stored.
-            'password_min_length' => ['sometimes', 'integer', 'between:8,128'],
-            'password_require_mixed_case' => ['sometimes', 'boolean'],
-            'password_require_numbers' => ['sometimes', 'boolean'],
-            'password_require_symbols' => ['sometimes', 'boolean'],
-            'password_reject_compromised' => ['sometimes', 'boolean'],
+            'breach_check' => ['required', 'boolean'],
             'login_max_attempts' => ['required', 'integer', 'between:1,100'],
             'two_factor_required' => ['required', 'boolean'],
             'oidc_enabled' => ['boolean'],
@@ -61,37 +57,6 @@ class UpdateProjectSecuritySettingsRequest extends FormRequest
             'oidc_auto_link' => ['boolean'],
             'oidc_only' => ['boolean'],
         ];
-    }
-
-    private function hasDiscretePasswordFlags(): bool
-    {
-        return $this->exists('password_min_length')
-            || $this->exists('password_require_mixed_case')
-            || $this->exists('password_require_numbers')
-            || $this->exists('password_require_symbols')
-            || $this->exists('password_reject_compromised');
-    }
-
-    /**
-     * Map Signaculum discrete flags onto the fleet enum: compromised or length ≥ 15 → strong;
-     * length ≥ 12 or any character-class flag → medium; otherwise weak.
-     */
-    private function passwordPolicyFromDiscreteFlags(): string
-    {
-        $minimumLength = (int) $this->input('password_min_length', SettingsRepositoryService::MINIMUM_PASSWORD_LENGTH);
-        $requiresCharacterClass = $this->boolean('password_require_mixed_case')
-            || $this->boolean('password_require_numbers')
-            || $this->boolean('password_require_symbols');
-
-        if ($this->boolean('password_reject_compromised') || $minimumLength >= 15) {
-            return 'strong';
-        }
-
-        if ($minimumLength >= 12 || $requiresCharacterClass) {
-            return 'medium';
-        }
-
-        return 'weak';
     }
 
     /**
@@ -117,6 +82,7 @@ class UpdateProjectSecuritySettingsRequest extends FormRequest
     {
         return [
             'password_policy' => $this->string('password_policy')->toString(),
+            'breach_check' => $this->boolean('breach_check'),
             'login_max_attempts' => $this->integer('login_max_attempts'),
             'two_factor_required' => $this->boolean('two_factor_required'),
             'oidc_enabled' => $this->boolean('oidc_enabled'),

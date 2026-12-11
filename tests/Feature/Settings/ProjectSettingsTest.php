@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Testing\AssertableInertia as Assert;
+use Qiick\Access\Enums\PasswordPolicyEnum;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
@@ -50,7 +52,8 @@ function generalSettingsPayload(array $overrides = []): array
 function securitySettingsPayload(array $overrides = []): array
 {
     return [
-        'password_policy' => 'medium',
+        'password_policy' => 'strong',
+        'breach_check' => '1',
         'login_max_attempts' => 3,
         'two_factor_required' => '0',
         'oidc_enabled' => '0',
@@ -126,6 +129,8 @@ it('shows defaults from config until a value is saved', function () {
 
     $this->actingAs($manager)->get(route('project.security.edit'))
         ->assertInertia(fn (Assert $page) => $page
+            ->where('project.password_policy', 'strong')
+            ->where('project.breach_check', false)
             ->where('project.login_max_attempts', 5)
             ->where('project.two_factor_required', false)
             ->where('project.oidc_enabled', false)
@@ -229,85 +234,55 @@ it('saves the authentication and security settings and the app uses them', funct
 
     $settings = app(SettingsRepositoryService::class);
 
-    expect($settings->passwordPolicy())->toBe('medium')
+    expect($settings->passwordPolicy())->toBe(PasswordPolicyEnum::Strong)
+        ->and($settings->isPasswordBreachCheckEnabled())->toBeTrue()
         ->and($settings->loginMaxAttempts())->toBe(3)
-        ->and($settings->isTwoFactorRequired())->toBeFalse();
-
-    expect(validator(['password' => 'quietforest'], ['password' => Password::default()])->fails())->toBeTrue()
-        ->and(validator(['password' => 'quietforests'], ['password' => Password::default()])->passes())->toBeTrue()
-        ->and(validator(['password' => 'Mixed123Case'], ['password' => Password::default()])->passes())->toBeTrue();
+        ->and($settings->isTwoFactorRequired())->toBeFalse()
+        ->and(Password::default()->appliedRules())->toMatchArray(['min' => 15, 'max' => 128, 'uncompromised' => true]);
 });
 
-it('maps discrete password flags onto the shared password_policy enum', function () {
-    $payload = securitySettingsPayload();
-    unset($payload['password_policy']);
+it('shows and saves a legacy weak or medium policy as the strong one it applies as', function (string $policy) {
+    $settings = app(SettingsRepositoryService::class);
+    $settings->save(['password_policy' => $policy]);
     $manager = projectSettingsManager();
 
-    $this->actingAs($manager)
-        ->put(route('project.security.update'), [
-            ...$payload,
-            'password_min_length' => 15,
-            'password_require_mixed_case' => '1',
-            'password_require_numbers' => '1',
-            'password_require_symbols' => '0',
-            'password_reject_compromised' => '1',
-        ])
-        ->assertRedirect(route('project.security.edit'))
+    $this->actingAs($manager)->get(route('project.security.edit'))
+        ->assertInertia(fn (Assert $page) => $page->where('project.password_policy', 'strong'));
+
+    $this->put(route('project.security.update'), securitySettingsPayload(['password_policy' => $policy]))
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('project.security.edit'));
+
+    expect($settings->all()['password_policy'])->toBe('strong');
+})->with(['weak', 'medium']);
+
+it('records each breach check change with its value and the administrator who made it', function () {
+    $manager = projectSettingsManager();
+
+    $this->actingAs($manager)->put(route('project.security.update'), securitySettingsPayload(['breach_check' => '1']))
+        ->assertSessionHasNoErrors();
+    $this->put(route('project.security.update'), securitySettingsPayload(['breach_check' => '0']))
         ->assertSessionHasNoErrors();
 
-    $settings = app(SettingsRepositoryService::class)->all();
+    $changes = Activity::query()->where('log_name', 'settings')->where('properties->setting->key', 'breach_check')
+        ->orderBy('id')->get();
 
-    expect($settings['password_policy'])->toBe('strong')
-        ->and($settings)->not->toHaveKey('password_min_length')
-        ->and($settings)->not->toHaveKey('password_reject_compromised');
-
-    $this->actingAs($manager)
-        ->put(route('project.security.update'), [
-            ...$payload,
-            'password_min_length' => 12,
-            'password_require_mixed_case' => '0',
-            'password_require_numbers' => '0',
-            'password_require_symbols' => '0',
-            'password_reject_compromised' => '0',
-        ])
-        ->assertSessionHasNoErrors();
-
-    expect(app(SettingsRepositoryService::class)->all()['password_policy'])->toBe('medium');
-
-    $this->actingAs($manager)
-        ->put(route('project.security.update'), [
-            ...$payload,
-            'password_min_length' => 8,
-            'password_require_mixed_case' => '0',
-            'password_require_numbers' => '0',
-            'password_require_symbols' => '0',
-            'password_reject_compromised' => '0',
-        ])
-        ->assertSessionHasNoErrors();
-
-    expect(app(SettingsRepositoryService::class)->all()['password_policy'])->toBe('weak');
-
-    $this->actingAs($manager)
-        ->put(route('project.security.update'), [
-            ...$payload,
-            'password_policy' => 'strong',
-            'password_min_length' => 8,
-            'password_require_mixed_case' => '0',
-            'password_reject_compromised' => '0',
-        ])
-        ->assertSessionHasNoErrors();
-
-    expect(app(SettingsRepositoryService::class)->all()['password_policy'])->toBe('strong');
+    expect($changes)->toHaveCount(2)
+        ->and($changes->pluck('causer_id')->map(fn (mixed $id): string => (string) $id)->unique()->all())->toBe([(string) $manager->id])
+        ->and($changes[0]->attribute_changes['attributes']['breach_check'])->toBeTrue()
+        ->and($changes[1]->attribute_changes['old']['breach_check'])->toBeTrue()
+        ->and($changes[1]->attribute_changes['attributes']['breach_check'])->toBeFalse();
 });
 
 it('validates the authentication and security settings', function () {
     $this->actingAs(projectSettingsManager())
         ->put(route('project.security.update'), securitySettingsPayload([
             'password_policy' => 'none',
+            'breach_check' => 'maybe',
             'login_max_attempts' => 0,
             'two_factor_required' => 'maybe',
         ]))
-        ->assertSessionHasErrors(['password_policy', 'login_max_attempts', 'two_factor_required']);
+        ->assertSessionHasErrors(['password_policy', 'breach_check', 'login_max_attempts', 'two_factor_required']);
 });
 
 it('keeps the stored client secret when the field is left empty', function () {

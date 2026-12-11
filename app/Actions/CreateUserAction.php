@@ -10,6 +10,7 @@ use App\Services\SuperAdminGuardService;
 use Illuminate\Validation\ValidationException;
 use Qiick\Access\ExclusiveSuperAdmin;
 use Qiick\Access\ExclusiveSuperAdminException;
+use Qiick\Access\Passwords\PasswordPolicyService;
 
 /**
  * Creates a dashboard user with the given roles. The email counts as verified because an
@@ -17,7 +18,9 @@ use Qiick\Access\ExclusiveSuperAdminException;
  * The creation and the roles are logged with the acting user as causer. The roles go through
  * SuperAdminGuardService::guardRoleWrite() (qiick/laravel-access ExclusiveSuperAdmin), so
  * super-admin stands alone and only an actor who may manage super-admins creates one; a refused
- * write leaves no user behind.
+ * write leaves no user behind. Every caller (UI, CLI, seeder, first-run setup) gets the password
+ * validated against Password::defaults() and stored as an explicit Argon2id hash, because the
+ * `hashed` cast would store a hash-shaped value as it is.
  */
 class CreateUserAction
 {
@@ -26,6 +29,7 @@ class CreateUserAction
         private SyncUserGroupMembershipsAction $syncGroups,
         private SuperAdminGuardService $superAdminGuard,
         private ExclusiveSuperAdmin $exclusiveSuperAdmin,
+        private PasswordPolicyService $passwordPolicy,
     ) {}
 
     /**
@@ -34,19 +38,21 @@ class CreateUserAction
      * @param  list<int>  $groupIds
      *
      * @throws ExclusiveSuperAdminException after rolling the creation back
-     * @throws ValidationException when the change would leave no active super-admin
+     * @throws ValidationException when the password breaks the policy or the change would leave no active super-admin
      */
-    public function execute(?User $actor, string $firstName, ?string $lastName, string $email, ?string $username, string $password, array $roles, bool $isActive = true, string $timezone = 'UTC', array $groupIds = []): User
+    public function execute(?User $actor, string $firstName, ?string $lastName, string $email, ?string $username, #[\SensitiveParameter] string $password, array $roles, bool $isActive = true, string $timezone = 'UTC', array $groupIds = []): User
     {
+        $passwordHash = $this->passwordPolicy->validatedHash($password);
+
         // The row is inserted only after the guard holds every lock (a retried attempt builds a
         // fresh model), then the roles go through ExclusiveSuperAdmin::write() over it.
-        return $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [], function () use ($actor, $firstName, $lastName, $email, $username, $password, $roles, $isActive, $timezone, $groupIds): User {
+        return $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [], function () use ($actor, $firstName, $lastName, $email, $username, $passwordHash, $roles, $isActive, $timezone, $groupIds): User {
             $user = (new User)->forceFill([
                 'first_name' => $firstName,
                 'last_name' => $lastName,
                 'username' => $username,
                 'email' => $email,
-                'password' => $password,
+                'password' => $passwordHash,
                 'timezone' => $timezone,
                 'is_active' => $isActive,
                 'email_verified_at' => now(),

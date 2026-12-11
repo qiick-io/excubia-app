@@ -142,15 +142,20 @@ it('creates the seeded super admin even when a soft-deleted user held the email'
         ->and(User::withTrashed()->findOrFail($deleted->id)->email)->not->toBe('superadmin@example.com');
 });
 
-it('creates the seeded super admin locally with the example password', function () {
+it('skips the local seeded admin with the known default password', function () {
     config(['super_admin.password' => 'password']);
 
     $this->seed(CreateSuperAdminSeeder::class);
 
-    $user = User::query()->sole();
+    expect(User::query()->exists())->toBeFalse();
+});
 
-    expect(Hash::check('password', $user->password))->toBeTrue()
-        ->and($user->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue();
+it('stores the seeded admin password as an Argon2id hash', function () {
+    config(['super_admin.password' => 'V3ry-Str0ng-Passphrase-2026']);
+
+    $this->seed(CreateSuperAdminSeeder::class);
+
+    expect(password_get_info(User::query()->sole()->password)['algoName'])->toBe('argon2id');
 });
 
 it('enforces the minimum length even for the local seeded admin', function () {
@@ -162,6 +167,7 @@ it('enforces the minimum length even for the local seeded admin', function () {
 });
 
 it('leaves an existing user untouched when re-seeding locally', function () {
+    config(['super_admin.password' => 'V3ry-Str0ng-Passphrase-2026']);
     $existing = User::factory()->create([
         'email' => 'superadmin@example.com',
         'first_name' => 'Existing',
@@ -179,6 +185,6 @@ it('leaves an existing user untouched when re-seeding locally', function () {
         ->and($existing->hasRole(RoleEnum::SuperAdmin->value))->toBeFalse();
 });
 
-it('ships .env.example with the local default password', function () {
-    expect(file_get_contents(base_path('.env.example')))->toMatch('/^INITIAL_SUPER_ADMIN_PASSWORD=password$/m');
+it('ships .env.example without an initial super-admin password', function () {
+    expect(file_get_contents(base_path('.env.example')))->toMatch('/^INITIAL_SUPER_ADMIN_PASSWORD=$/m');
 });

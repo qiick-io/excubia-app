@@ -192,8 +192,8 @@ it('validates the admin step', function () {
 
 it('rejects a context word in the first admin password', function () {
     $this->postJson(route('setup.admin.store'), setupAdminInput([
-        'password' => 'Excubia2026!',
-        'password_confirmation' => 'Excubia2026!',
+        'password' => 'Excubia2026!harbour',
+        'password_confirmation' => 'Excubia2026!harbour',
     ]))->assertUnprocessable()
         ->assertJsonPath('errors.password.0', __('validation.password.context_specific'));
 

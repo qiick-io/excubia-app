@@ -25,7 +25,7 @@ use Illuminate\Support\Carbon;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
-use Qiick\Access\Principals\PrincipalDirectory;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Resources\GuardsResourceRoleWritesTrait;
 use Qiick\Audit\Concerns\LogsActivityTrait;
 use Qiick\Oidc\Models\UserIdentity;
@@ -78,7 +78,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     {
         static::created(function (User $user): void {
             $team = getPermissionsTeamId();
-            app(PrincipalDirectory::class)->forMember($user, is_string($team) ? $team : Organisation::DEFAULT_ID, isProvisioning: true);
+            app(PrincipalDirectoryContract::class)->forMember($user, is_string($team) ? $team : Organisation::DEFAULT_ID, isProvisioning: true);
         });
     }
 

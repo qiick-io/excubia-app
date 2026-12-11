@@ -33,18 +33,19 @@ use App\Services\EnvironmentMaintenanceModeService;
 use App\Services\ErasureOrchestratorService;
 use App\Services\JobMonitorQueryService;
 use App\Services\LocalePreferencesService;
+use App\Services\MemoisedUncompromisedVerifierService;
 use App\Services\OidcBreakGlassPolicyService;
 use App\Services\OidcSecondFactorChallengeService;
 use App\Services\OidcSettingsRepositoryService;
 use App\Services\OidcUserProvisioningService;
 use App\Services\ProjectPerimeterService;
-use App\Services\PwnedPasswordVerifierService;
 use App\Services\ResourceAccessGovernanceService;
 use App\Services\SelfMonitoringService;
 use App\Services\SettingsRepositoryService;
 use App\Services\SystemHealthService;
 use App\Services\TwoFactorRequirementService;
 use App\Settings\ExcubiaSettingsSchema;
+use ArrayObject;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
@@ -128,9 +129,11 @@ class AppServiceProvider extends ServiceProvider
         // one request or job, so a queue worker never keeps a stale value.
         $this->app->scoped(SettingsRepositoryService::class);
         $this->app->tag([ExcubiaSettingsSchema::class], SettingsSchemaContract::class);
+        // Registered after qiick/laravel-access, so this wraps its Have I Been Pwned verifier.
+        $this->app->scoped(MemoisedUncompromisedVerifierService::VERDICTS, fn (): ArrayObject => new ArrayObject);
         $this->app->extend(
             UncompromisedVerifier::class,
-            fn (): PwnedPasswordVerifierService => $this->app->make(PwnedPasswordVerifierService::class),
+            fn (UncompromisedVerifier $verifier, Application $app): MemoisedUncompromisedVerifierService => new MemoisedUncompromisedVerifierService($verifier, $app),
         );
         // The `excubia` maintenance driver (config/app.php): the file one, plus EXCUBIA_MAINTENANCE_SECRET.
         $this->app->afterResolving(MaintenanceModeManager::class, fn (MaintenanceModeManager $manager) => $manager->extend(
@@ -448,6 +451,7 @@ class AppServiceProvider extends ServiceProvider
         // production, so tests catch them (qiick standards, Automated checks).
         Model::shouldBeStrict(! app()->isProduction());
 
+        // Replaces the qiick/laravel-access default with the administrator's settings.
         Password::defaults(fn (): Password => app(SettingsRepositoryService::class)->passwordRule());
 
         // Values echoed into Markdown mails (the weekly digest) come from pushed reports: escape

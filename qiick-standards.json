@@ -1717,7 +1717,7 @@
                 }
             },
             "setup/open": {
-                "reason": "The first-run title identifies the product being installed.",
+                "reason": "The first-run title identifies the product being installed. The owner's password field shows the qiick/laravel-access policy guidance (NIST SP 800-63B-4).",
                 "decision": "https://github.com/qiick-io/excubia-app/issues/697",
                 "review_by": "2027-01-31",
                 "changes": {
@@ -1728,6 +1728,28 @@
                     "/titles/0": {
                         "expected": "Set up Externa",
                         "actual": "Set up Excubia"
+                    },
+                    "/fields/4/descriptions": {
+                        "expected": [],
+                        "actual": [
+                            {
+                                "text": "Use at least 15 characters, up to 128. A few unrelated words make a strong password; you do not need symbols or numbers.",
+                                "key": null
+                            }
+                        ]
+                    },
+                    "/paragraphs": {
+                        "expected": [
+                            "Create the first organisation and its owner.",
+                            "Fields marked with * are required.",
+                            "You can change this later in Settings."
+                        ],
+                        "actual": [
+                            "Create the first organisation and its owner.",
+                            "Fields marked with * are required.",
+                            "You can change this later in Settings.",
+                            "Use at least 15 characters, up to 128. A few unrelated words make a strong password; you do not need symbols or numbers."
+                        ]
                     }
                 }
             },
@@ -1862,6 +1884,10 @@
                                     {
                                         "text": "Password strength Weak",
                                         "key": null
+                                    },
+                                    {
+                                        "text": "Use at least 15 characters, up to 128. A few unrelated words make a strong password; you do not need symbols or numbers.",
+                                        "key": null
                                     }
                                 ]
                             },
@@ -1962,6 +1988,7 @@
                             "Create a user and assign direct roles. The email counts as verified. Prefer groups when many users share the same role set.",
                             "Fields marked with * are required.",
                             "Use a valid email address, for example name@example.com.",
+                            "Use at least 15 characters, up to 128. A few unrelated words make a strong password; you do not need symbols or numbers.",
                             "Permissions from every selected role add up.",
                             "Every permission. Cannot be combined with other roles."
                         ]

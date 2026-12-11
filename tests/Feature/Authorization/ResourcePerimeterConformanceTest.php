@@ -32,11 +32,11 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\Groups\WriteResourceGroupAction;
-use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\Access\Resources\WriteResourceGrantAction;
 use Qiick\Access\Testing\PerimeterConformanceService;
 use Qiick\ApiKeys\Testing\CredentialCeilingConformanceService;
@@ -214,7 +214,7 @@ it('passes the package ceiling probe through the live MCP authentication and pro
     Project::factory()->create(['name' => 'Owned by the other organisation', 'organisation_id' => $other->id]);
     $plainKey = app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData('Probe', [ApiKeyScopeEnum::ProjectsRead], null));
     $key = ApiKey::query()->sole();
-    $otherCeiling = app(PrincipalDirectory::class)->createService('ceiling', $other->id, 'Other ceiling');
+    $otherCeiling = app(PrincipalDirectoryContract::class)->createService('ceiling', $other->id, 'Other ceiling');
     $grantPublicId = DB::table('resource_grants')->where('principal_id', $key->ceiling_principal_id)->value('public_id');
     $team = app(TeamContextContract::class);
 
@@ -240,7 +240,7 @@ it('passes the package ceiling probe through the live MCP authentication and pro
             }
         },
         fn () => app(WriteResourceGrantAction::class)->revoke($grantPublicId, $key->organisation_id, 'probe-revoked'),
-        fn () => app(PrincipalDirectory::class)->deactivate($owner->principal()->sole(), DeactivationReasonEnum::Offboarded),
+        fn () => app(PrincipalDirectoryContract::class)->deactivate($owner->principal()->sole(), DeactivationReasonEnum::Offboarded),
     );
 
     expect($key->fresh()->isActive())->toBeTrue();
@@ -452,7 +452,7 @@ it('reserves account-wide changes to shared users for an instance administrator'
     $teams->switchTo($other->id);
 
     try {
-        app(PrincipalDirectory::class)->forMember($member, $other->id, isProvisioning: true);
+        app(PrincipalDirectoryContract::class)->forMember($member, $other->id, isProvisioning: true);
     } finally {
         $teams->switchTo(Organisation::DEFAULT_ID);
     }

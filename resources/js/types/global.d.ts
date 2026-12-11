@@ -22,6 +22,8 @@ declare module '@inertiajs/core' {
             /** Build ID (short commit, linked, or a build label); null without one (#425). */
             appBuild: { id: string; url: string | null } | null;
             isAssistantEnabled: boolean;
+            /** The password policy hint shown under new-password fields. */
+            passwordGuidance: string;
             projectSettings: SharedProjectSettings;
             projectAppearance: ProjectAppearance;
             /** Pinned and needs-attention projects under "Projects" in the sidebar (#273). */

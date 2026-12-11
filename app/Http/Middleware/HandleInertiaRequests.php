@@ -11,6 +11,7 @@ use App\Services\ThemePresetService;
 use App\Services\UserNotificationsService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Qiick\Access\Passwords\PasswordPolicyService;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -61,6 +62,8 @@ class HandleInertiaRequests extends Middleware
             'availableLocales' => config('i18n.available_locales', ['en' => 'English']),
             'projectSettings' => $settings->shared(),
             'isAssistantEnabled' => (bool) config('excubia.ai_enabled'),
+            // The hint under every new-password field, in the current locale.
+            'passwordGuidance' => fn (): string => app(PasswordPolicyService::class)->guidance($settings->passwordPolicy()),
             // The saved theme, so the Appearance live preview can restore it when leaving the page.
             'projectAppearance' => function (): array {
                 $theme = app(ThemePresetService::class)->current();

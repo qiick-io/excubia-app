@@ -3,39 +3,29 @@ type PasswordStrength = {
     level: 'weak' | 'medium' | 'strong';
 };
 
-/** Estimates strength for the advisory meter shown while creating an account. */
-export function evaluatePasswordStrength(value: string): PasswordStrength {
-    const hasLower = /[a-z]/.test(value);
-    const hasUpper = /[A-Z]/.test(value);
-    const hasLetter = /[A-Za-z]/.test(value);
-    const hasNumber = /\d/.test(value);
-    const hasSymbol = /[^A-Za-z0-9]/.test(value);
-    const hasMixedCase = hasLower && hasUpper;
+/** The strong policy's minimum (qiick/laravel-access), the only one Excubia offers. */
+const STRONG_LENGTH = 15;
+const MEDIUM_LENGTH = 12;
 
+/**
+ * Estimates strength for the advisory meter shown while creating an account. Length only, in
+ * characters like the server: NIST SP 800-63B-4 drops composition rules, so mixing character
+ * classes earns nothing.
+ */
+export function evaluatePasswordStrength(value: string): PasswordStrength {
+    // Code points, like the server's mb_strlen(), not UTF-16 units or graphemes.
+    const length = Array.from(value).length;
     const level =
-        value.length >= 12 &&
-        hasLetter &&
-        hasMixedCase &&
-        hasNumber &&
-        hasSymbol
+        length >= STRONG_LENGTH
             ? 'strong'
-            : value.length >= 8 && hasMixedCase && hasNumber
+            : length >= MEDIUM_LENGTH
               ? 'medium'
               : 'weak';
 
-    const entropyChecks = [
-        value.length >= 6,
-        value.length >= 8,
-        hasMixedCase,
-        hasNumber,
-        hasSymbol,
-        value.length >= 12,
-    ];
-    const metEntropy = entropyChecks.filter(Boolean).length;
-    const progress =
-        value.length === 0
-            ? 0
-            : Math.round((metEntropy / entropyChecks.length) * 100);
-
-    return { progress, level };
+    return {
+        progress: Math.round(
+            (Math.min(length, STRONG_LENGTH) / STRONG_LENGTH) * 100,
+        ),
+        level,
+    };
 }

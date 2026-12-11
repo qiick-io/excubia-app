@@ -25,14 +25,13 @@ return new class extends Migration
 
     /**
      * The package does not assume a product's tenant table. SQLite rebuilds
-     * the grant table to change a foreign key, so keep its shape triggers.
+     * the grant table to change a foreign key, so keep every trigger the package put on it.
      */
     private function setOrganisationForeignKey(bool $hasConstraint): void
     {
         $database = DB::connection();
         $triggers = $database->getDriverName() === 'sqlite'
-            ? $database->table('sqlite_master')->where('type', 'trigger')->where('tbl_name', 'resource_grants')
-                ->whereIn('name', ['access_grant_shape_INSERT', 'access_grant_shape_UPDATE'])->pluck('sql')->all()
+            ? $database->table('sqlite_master')->where('type', 'trigger')->where('tbl_name', 'resource_grants')->pluck('sql')->all()
             : [];
         Schema::table('resource_grants', function (Blueprint $table) use ($hasConstraint): void {
             if ($hasConstraint) {

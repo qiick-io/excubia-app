@@ -45,7 +45,7 @@ class SyncUserGroupProjectGrantsAction
 
             $this->grants->create(new ResourceGrantData(
                 GrantSubjectEnum::Group,
-                $group->id,
+                $group->public_id,
                 $boundary,
                 ProjectPerimeterService::PROJECT,
                 new ResourceScopeData('project-group', $projectGroup->public_id),

@@ -212,7 +212,7 @@ it('logs every project settings section with the saved keys', function (string $
 })->with([
     'general' => ['project.update', ['app_name' => 'Acme', 'reports_kept_per_project' => 10, 'stale_after_hours' => 12, 'pennant_stale_after_days' => 30, 'runtime_retention_days' => 14, 'exceptions_retention_days' => 90], 'general'],
     'localization' => ['project.localization.update', ['default_language' => 'de'], 'localization'],
-    'authentication & security' => ['project.security.update', ['password_policy' => 'medium', 'login_max_attempts' => 3, 'two_factor_required' => '0'], 'security'],
+    'authentication & security' => ['project.security.update', ['password_policy' => 'strong', 'breach_check' => '0', 'login_max_attempts' => 3, 'two_factor_required' => '0'], 'security'],
     'appearance' => ['appearance.update', ['default_appearance' => 'dark'], 'appearance'],
     'sidebar' => ['appearance.sidebar.update', ['sidebar_modules' => json_encode([['id' => 'dashboard', 'enabled' => true]])], 'sidebar'],
 ]);
@@ -220,7 +220,8 @@ it('logs every project settings section with the saved keys', function (string $
 it('never logs the OIDC client secret', function () {
     $owner = activityActor();
     $payload = [
-        'password_policy' => 'medium',
+        'password_policy' => 'strong',
+        'breach_check' => '0',
         'login_max_attempts' => 3,
         'two_factor_required' => '0',
         'oidc_enabled' => '1',
