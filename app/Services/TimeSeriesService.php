@@ -68,7 +68,7 @@ class TimeSeriesService
         $fill = function (array $buckets) use ($sums, $range, $step): array {
             $points = [];
 
-            for ($at = $range->from->getTimestamp(); $at <= $range->until->getTimestamp(); $at += $step) {
+            for ($at = $range->bucketOf($range->from)->getTimestamp(); $at <= $range->until->getTimestamp(); $at += $step) {
                 $points[] = ['at' => CarbonImmutable::createFromTimestampUTC($at)->toIso8601ZuluString(), ...array_map(fn (string $expression): int => 0, $sums), ...($buckets[$at] ?? [])];
             }
 

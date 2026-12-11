@@ -48,6 +48,7 @@ class ExceptionInboxQueryRequest extends ListQueryRequest
             assigneeIds: array_values(array_unique($assigneeIds)),
             shouldIncludeUnassigned: in_array('none', $assignees, true),
             isNewOnly: $this->query('new') === '24h',
+            isAllTime: $this->query('range') === 'all',
             environments: $this->commaList('environment'),
             contextKinds: array_values(array_intersect($this->commaList('where'), self::CONTEXT_KINDS)),
             assigneeSortDirection: $this->query('sort') === 'assignee' ? $this->sortDirection('asc') : null,

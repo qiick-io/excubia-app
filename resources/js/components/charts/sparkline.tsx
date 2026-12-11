@@ -29,13 +29,15 @@ export function Sparkline({
         <ChartContainer
             config={SPARKLINE_CONFIG}
             aria-hidden="true"
+            inert
             className={cn('aspect-auto h-12 w-full', className)}
         >
             <AreaChart
                 data={points}
                 // Decorative: no Tab stop inside an aria-hidden chart.
                 accessibilityLayer={false}
-                margin={{ top: 2, right: 0, bottom: 0, left: 0 }}
+                // Fit the stroke vertically while keeping the full-bleed sides.
+                margin={{ top: 2, right: 0, bottom: 2, left: 0 }}
             >
                 <defs>
                     <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -58,6 +60,8 @@ export function Sparkline({
                     stroke="var(--color-value)"
                     strokeWidth={1.5}
                     fill={`url(#${gradientId})`}
+                    activeDot={false}
+                    dot={false}
                     isAnimationActive={false}
                 />
             </AreaChart>

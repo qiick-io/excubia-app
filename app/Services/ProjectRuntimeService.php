@@ -123,7 +123,7 @@ class ProjectRuntimeService
         $series = $this->series($project, $from, array_filter(RuntimeTypeEnum::cases(), fn (RuntimeTypeEnum $type): bool => ! in_array($type, self::AI_TYPES, true)), $range->until->addSecond());
         $byType = $series->groupBy('type');
         $of = fn (RuntimeTypeEnum $type): Collection => $byType->get($type->value, collect());
-        $tables = $this->runtimeTables($byType);
+        $tables = $this->runtimeTables($byType, shouldIncludeAllRoutes: true);
 
         return [
             'range' => $range->value(),
@@ -215,12 +215,12 @@ class ProjectRuntimeService
      * @param  Collection<string, Collection<int, Series>>  $byType
      * @return array{requests: array<string, mixed>, slowQueries: array<mixed>, jobs: array<mixed>, scheduledTasks: array<mixed>, outgoingHttp: array<mixed>, queueWait: array<mixed>, commands: array<mixed>, cache: array<mixed>, mail: array<mixed>, notifications: array<mixed>}
      */
-    private function runtimeTables(Collection $byType): array
+    private function runtimeTables(Collection $byType, bool $shouldIncludeAllRoutes = false): array
     {
         $of = fn (RuntimeTypeEnum $type): Collection => $byType->get($type->value, collect());
 
         return [
-            'requests' => $this->requestTotals($of(RuntimeTypeEnum::Request)),
+            'requests' => $this->requestTotals($of(RuntimeTypeEnum::Request), $shouldIncludeAllRoutes),
             'slowQueries' => $this->timedTable($of(RuntimeTypeEnum::SlowQuery), ['sql', 'connection']),
             'jobs' => $this->timedTable($of(RuntimeTypeEnum::Job), ['job', 'queue']),
             'scheduledTasks' => $this->timedTable($of(RuntimeTypeEnum::ScheduledTask), ['task']),
@@ -237,11 +237,11 @@ class ProjectRuntimeService
      * @param  Collection<int, Series>  $requests
      * @return array<string, mixed>
      */
-    private function requestTotals(Collection $requests): array
+    private function requestTotals(Collection $requests, bool $shouldIncludeAllRoutes = false): array
     {
         return [
             ...$this->totals($requests),
-            'routes' => $this->timedTable($requests, ['route', 'method']),
+            'routes' => $this->timedTable($requests, ['route', 'method'], $shouldIncludeAllRoutes ? null : self::TABLE_LIMIT),
         ];
     }
 
@@ -557,9 +557,9 @@ class ProjectRuntimeService
      * @param  callable(Collection<int, Series>): array<string, mixed>  $row
      * @return list<array<string, mixed>>
      */
-    private function table(Collection $series, array $dimensions, callable $row, string $sortBy = 'count'): array
+    private function table(Collection $series, array $dimensions, callable $row, string $sortBy = 'count', ?int $limit = self::TABLE_LIMIT): array
     {
-        return array_values($series
+        $rows = $series
             ->groupBy(fn (array $one): string => implode("\0", array_map(fn (string $dimension): string => $one['dimensions'][$dimension] ?? '', $dimensions)))
             ->map(function (Collection $group) use ($dimensions, $row): array {
                 /** @var Series $first */
@@ -571,9 +571,9 @@ class ProjectRuntimeService
                     'lastAt' => $group->max('lastAt')?->toIso8601ZuluString(),
                 ];
             })
-            ->sortByDesc($sortBy)
-            ->take(self::TABLE_LIMIT)
-            ->all());
+            ->sortByDesc($sortBy);
+
+        return array_values(($limit === null ? $rows : $rows->take($limit))->all());
     }
 
     /**
@@ -584,7 +584,7 @@ class ProjectRuntimeService
      * @param  list<string>  $dimensions
      * @return list<array<string, mixed>>
      */
-    public function timedTable(Collection $series, array $dimensions): array
+    public function timedTable(Collection $series, array $dimensions, ?int $limit = self::TABLE_LIMIT): array
     {
         return $this->table($series, $dimensions, fn (Collection $group): array => [
             ...$this->totals($group),
@@ -593,7 +593,7 @@ class ProjectRuntimeService
                 ->filter(fn (Collection $rows, string $outcome): bool => $outcome !== '')
                 ->map(fn (Collection $rows): int => $this->estimate($rows, fn (array $one): float => $one['count']))
                 ->all(),
-        ]);
+        ], limit: $limit);
     }
 
     /**

@@ -6,7 +6,7 @@ import { useNumberFormat } from '@/hooks/use-number-format';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { PageLayout } from '@/components/layout/page-layout';
 import { KpiTile, kpiDeltaOf } from '@/components/charts/kpi-tile';
-import { historySparkline, KpiRatio } from '@/components/dashboard/kpi-history';
+import { KpiRatio } from '@/components/dashboard/kpi-history';
 import { FleetFindings } from '@/components/dashboard/fleet-findings';
 import { ReportCompositions } from '@/components/dashboard/report-compositions';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,7 @@ import { PermissionEnum } from '@/enums/permission-enum';
 import { useCan } from '@/hooks/use-can';
 import AppLayout from '@/layouts/app-layout';
 import { dashboard } from '@/routes';
+import fleetRoutes from '@/routes/fleet';
 import projectsRoutes from '@/routes/projects';
 import type { LiveHealthSummary, ProjectRow } from '@/types';
 import type {
@@ -69,7 +70,7 @@ export default function Dashboard({
     canViewProjects: boolean;
     projects: ProjectRow[];
     /** Project groups holding a project the user can see (#252). */
-    projectGroups: { id: number; name: string }[];
+    projectGroups: { id: number; publicId: string; name: string }[];
     scope: {
         project: string | null;
         group: number | null;
@@ -156,6 +157,20 @@ export default function Dashboard({
     const keyRowRequests = overview.exceptions ? null : overview.runtime;
     const periodLabel = t('dashboard.period.previous', { count: scope.period });
     const scopedProjects = selected ? [selected] : projects;
+    const singleProject =
+        scopedProjects.length === 1 ? scopedProjects[0].slug : undefined;
+    const drilldownScope = {
+        project: selected?.slug,
+        group: projectGroups.find((group) => group.id === scope.group)
+            ?.publicId,
+    };
+    const requestsHref =
+        singleProject === undefined
+            ? undefined
+            : projectsRoutes.view.url(
+                  { project: singleProject, view: 'runtime' },
+                  { query: { period: scope.period } },
+              ) + '#runtime-routes';
     const reports = scopedProjects.flatMap(
         (project) => project.latest_report ?? [],
     );
@@ -289,6 +304,7 @@ export default function Dashboard({
             >
                 <div className="flex flex-col gap-4">
                     <section
+                        aria-label={t('charts.keyMetrics')}
                         className={cn(
                             // An odd last tile spans the two-column row (app-ui docs/charts.md).
                             'grid grid-cols-1 gap-4 sm:grid-cols-2 sm:*:last:odd:col-span-2 xl:*:last:odd:col-span-1',
@@ -299,22 +315,27 @@ export default function Dashboard({
                     >
                         <KpiTile
                             label={t('dashboard.kpi.findings')}
-                            value={formatNumber(kpis.findings.total)}
-                            delta={kpiDeltaOf(
-                                kpis.findings.total,
-                                kpis.findings.previous,
-                                false,
-                                formatNumber,
-                            )}
-                            secondary={
-                                kpis.findings.previous === null
-                                    ? t('dashboard.kpi.findingsContext')
-                                    : periodLabel
+                            value={formatNumber(kpis.findings.open)}
+                            href={
+                                singleProject === undefined
+                                    ? undefined
+                                    : projectsRoutes.view.url(
+                                          {
+                                              project: singleProject,
+                                              view: 'findings',
+                                          },
+                                          { query: { status: 'open' } },
+                                      )
                             }
-                            chart={historySparkline(kpiHistory.findings)}
                         />
                         <KpiTile
                             label={t('dashboard.kpi.atRisk')}
+                            href={projectsRoutes.index.url({
+                                query: {
+                                    ...drilldownScope,
+                                    severity: 'high,critical',
+                                },
+                            })}
                             value={formatNumber(kpis.atRisk.value)}
                             delta={kpiDeltaOf(
                                 kpis.atRisk.value,
@@ -330,6 +351,12 @@ export default function Dashboard({
                         />
                         <KpiTile
                             label={t('dashboard.kpi.endOfSupport')}
+                            href={fleetRoutes.view.url('eol', {
+                                query: {
+                                    ...drilldownScope,
+                                    deadline: 'near-or-ended',
+                                },
+                            })}
                             value={formatNumber(kpis.endOfSupport.value)}
                             delta={kpiDeltaOf(
                                 kpis.endOfSupport.value,
@@ -345,6 +372,12 @@ export default function Dashboard({
                         />
                         <KpiTile
                             label={t('dashboard.kpi.stale')}
+                            href={projectsRoutes.index.url({
+                                query: {
+                                    ...drilldownScope,
+                                    staleness: 'stale',
+                                },
+                            })}
                             value={
                                 <KpiRatio
                                     value={kpis.stale.value}
@@ -355,6 +388,7 @@ export default function Dashboard({
                         />
                         {keyRowRequests ? (
                             <RequestsKpi
+                                href={requestsHref}
                                 runtime={keyRowRequests}
                                 history={kpiHistory.requests}
                                 periodLabel={periodLabel}
@@ -375,6 +409,8 @@ export default function Dashboard({
 
                     {overview.exceptions ? (
                         <TelemetryRow
+                            slug={singleProject}
+                            requestsHref={requestsHref}
                             periodDays={scope.period}
                             runtime={overview.runtime}
                             exceptions={overview.exceptions}

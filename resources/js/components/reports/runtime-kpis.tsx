@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { KpiTile, kpiDeltaOf } from '@/components/charts/kpi-tile';
 import { historySparkline } from '@/components/dashboard/kpi-history';
+import { useRangeTabUrl } from '@/components/reports/time-range-picker';
+import { RUNTIME_ROUTES_ID } from '@/components/reports/runtime-routes-card';
 import type { FormatNumber } from '@/hooks/use-number-format';
 import type { RuntimeSummary } from '@/types';
 import type { DashboardHistory } from '@/types/dashboard';
@@ -8,6 +10,7 @@ import type { DashboardHistory } from '@/types/dashboard';
 /** Runtime readings for the selected window with daily traffic and latency history. */
 export function RuntimeKpis({
     runtime,
+    slug,
     history,
     rangeLabel,
     formatCount,
@@ -15,6 +18,7 @@ export function RuntimeKpis({
     formatMs,
 }: {
     runtime: RuntimeSummary;
+    slug: string;
     history: DashboardHistory;
     rangeLabel: string;
     formatCount: (value: number) => string;
@@ -22,6 +26,9 @@ export function RuntimeKpis({
     formatMs: (value: number | null) => string;
 }) {
     const { t } = useTranslation();
+    const tabUrl = useRangeTabUrl();
+    const routesHref = (filters?: Record<string, string>) =>
+        tabUrl(slug, 'runtime', RUNTIME_ROUTES_ID, filters);
     const requests = runtime.requests;
     const errorRate =
         requests.count > 0 ? (requests.errors / requests.count) * 100 : 0;
@@ -51,6 +58,7 @@ export function RuntimeKpis({
         >
             <KpiTile
                 label={t('runtime.requests')}
+                href={routesHref()}
                 value={formatCount(requests.count)}
                 delta={requestsDelta}
                 secondary={[
@@ -63,6 +71,7 @@ export function RuntimeKpis({
             />
             <KpiTile
                 label={t('runtime.errors')}
+                href={routesHref({ server_errors: '1' })}
                 value={formatCount(requests.errors)}
                 secondary={t('runtime.errorRate', {
                     rate: formatNumber(errorRate, {
@@ -72,6 +81,10 @@ export function RuntimeKpis({
             />
             <KpiTile
                 label={t('runtime.averageResponse')}
+                href={routesHref({
+                    route_sort: 'average_ms',
+                    route_direction: 'desc',
+                })}
                 value={
                     requests.averageMs === null
                         ? formatMs(null)
@@ -92,6 +105,10 @@ export function RuntimeKpis({
             />
             <KpiTile
                 label={t('runtime.slowestResponse')}
+                href={routesHref({
+                    route_sort: 'max_ms',
+                    route_direction: 'desc',
+                })}
                 value={formatMs(requests.maxMs)}
                 secondary={t('runtime.allRoutes')}
             />

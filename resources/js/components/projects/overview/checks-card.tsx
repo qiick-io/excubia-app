@@ -1,5 +1,9 @@
+import { usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
+import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
+import { getQueryParam } from '@/lib/admin-query-params';
 import { cn } from '@/lib/utils';
 import { CardTableScroll } from '@/components/layout/card-table-scroll';
 import {
@@ -7,14 +11,7 @@ import {
     checkLabel,
 } from '@/components/reports/check-details';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardAction,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Table,
     TableBody,
@@ -44,47 +41,100 @@ export function ChecksCard({
     className?: string;
 }) {
     const { t } = useTranslation();
-    const [isShowingAll, setIsShowingAll] = useState(false);
+    const visit = useFilterBarVisit();
+    const [search, setSearch] = useState('');
+    const checks = getQueryParam(usePage().url, 'checks');
+    const status = checks === 'pass' || checks === 'all' ? checks : 'problems';
+    const searchTerm = search.trim().toLowerCase();
+    const clearFilters = () => {
+        setSearch('');
+        visit({ checks: null });
+    };
 
-    const failingGroups = health.groups
+    const groups = health.groups
         .map((group) => ({
             ...group,
-            checks: group.checks.filter((check) =>
-                PROBLEM_STATUSES.has(check.status),
-            ),
+            checks: group.checks.filter((check) => {
+                const matchesStatus =
+                    status === 'all' ||
+                    (status === 'pass'
+                        ? check.status === 'pass'
+                        : PROBLEM_STATUSES.has(check.status));
+                const label = checkLabel(t, check.checkId, check.name);
+
+                return (
+                    matchesStatus &&
+                    `${label} ${check.checkId}`
+                        .toLowerCase()
+                        .includes(searchTerm)
+                );
+            }),
         }))
         .filter((group) => group.checks.length > 0);
     // Skipped checks did not run: "All N checks pass" counts the ones that did.
     const ranCount = health.groups
         .flatMap((group) => group.checks)
         .filter((check) => check.status !== 'skipped').length;
-    const groups = isShowingAll ? health.groups : failingGroups;
 
     return (
-        <Card className={cn('flex flex-col', className)}>
+        <Card
+            id="report-checks"
+            className={cn('flex scroll-mt-4 flex-col', className)}
+        >
             <CardHeader className="pb-3">
                 <CardTitle>{t('report.checks')}</CardTitle>
-                <CardAction>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        aria-expanded={isShowingAll}
-                        onClick={() => setIsShowingAll(!isShowingAll)}
-                    >
-                        {isShowingAll
-                            ? t('report.overview.checksFailingOnly')
-                            : t('report.overview.allChecks')}
-                    </Button>
-                </CardAction>
             </CardHeader>
-            <CardContent className="flex min-h-0 flex-1 flex-col">
+            <CardContent className="flex min-h-0 flex-1 flex-col gap-3">
+                <FilterBar
+                    search={search}
+                    onSearchChange={setSearch}
+                    searchPlaceholder={t('common.search')}
+                    filters={[
+                        {
+                            key: 'checks',
+                            type: 'select',
+                            label: t('report.runtime.status'),
+                            defaultValue: 'problems',
+                            options: [
+                                {
+                                    value: 'problems',
+                                    label: t(
+                                        'report.overview.checksFailingOnly',
+                                    ),
+                                },
+                                {
+                                    value: 'pass',
+                                    label: t('report.status.pass'),
+                                },
+                                {
+                                    value: 'all',
+                                    label: t('report.overview.allChecks'),
+                                },
+                            ],
+                        },
+                    ]}
+                    values={{ checks: status }}
+                    onValuesChange={(values) =>
+                        visit({
+                            checks:
+                                typeof values.checks === 'string' &&
+                                values.checks !== 'problems'
+                                    ? values.checks
+                                    : null,
+                        })
+                    }
+                    onClearAll={clearFilters}
+                />
                 {groups.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                        {t('report.overview.allChecksPassCount', {
-                            count: ranCount,
-                        })}
-                    </p>
+                    status === 'problems' && searchTerm === '' ? (
+                        <p className="text-sm text-muted-foreground">
+                            {t('report.overview.allChecksPassCount', {
+                                count: ranCount,
+                            })}
+                        </p>
+                    ) : (
+                        <FilterBarNoResults onClearAll={clearFilters} />
+                    )
                 ) : (
                     <CardTableScroll className="max-h-96 xl:max-h-none xl:flex-1">
                         <Table>
@@ -115,12 +165,14 @@ export function ChecksCard({
                                             <Badge
                                                 variant={
                                                     CHECK_STATUS_VARIANTS[
-                                                        group.status
+                                                        status === 'pass'
+                                                            ? 'pass'
+                                                            : group.status
                                                     ]
                                                 }
                                             >
                                                 {t(
-                                                    `report.status.${group.status}`,
+                                                    `report.status.${status === 'pass' ? 'pass' : group.status}`,
                                                 )}
                                             </Badge>
                                         </TableCell>

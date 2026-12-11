@@ -88,8 +88,9 @@ class ProjectTelemetryService
     {
         $cutoff = $now->subDay();
         $inRange = $project->exceptionGroups()->getQuery()
-            ->where('last_seen_at', '>=', $range->from)
-            ->where('first_seen_at', '<=', $range->until);
+            ->when(! $filters->isAllTime, fn (Builder $groups) => $groups
+                ->where('last_seen_at', '>=', $range->from)
+                ->where('first_seen_at', '<=', $range->until));
         $open = ExceptionStatusEnum::Open->value;
         $counts = (clone $inRange)->toBase()
             ->selectRaw('count(*) as all_groups, sum(case when status = ? then 1 else 0 end) as open_groups, sum(case when status = ? and assigned_user_id = ? then 1 else 0 end) as mine, sum(case when status = ? and first_seen_at >= ? then 1 else 0 end) as new_groups', [$open, $open, $userId, $open, $cutoff])

@@ -74,7 +74,7 @@ class AiUsageService
             'pricesUpdatedOn' => $this->prices->updatedOn(),
             'totals' => [...$this->totals($calls), ...$this->runtime->percentiles($calls)],
             'timeline' => $this->timeline($project, $calls, $range),
-            'models' => $this->breakdown($calls, fn (array $one): array => ['provider' => $one['dimensions']['provider'] ?? '', 'model' => $one['dimensions']['model'] ?? '']),
+            'models' => $this->breakdown($calls, fn (array $one): array => ['provider' => $one['dimensions']['provider'] ?? '', 'model' => $one['dimensions']['model'] ?? ''], limit: null),
             'providers' => $this->breakdown($calls, fn (array $one): array => ['provider' => $one['dimensions']['provider'] ?? '']),
             // Operations other than agent runs have no agent: they are listed by operation.
             'agents' => $this->breakdown($calls, fn (array $one): array => ['agent' => $one['dimensions']['agent'] ?? null, 'operation' => $one['dimensions']['operation'] ?? '']),
@@ -185,14 +185,14 @@ class AiUsageService
      * @param  callable(Series): array<string, string|null>  $key
      * @return list<array<string, mixed>>
      */
-    private function breakdown(Collection $series, callable $key): array
+    private function breakdown(Collection $series, callable $key, ?int $limit = self::TABLE_LIMIT): array
     {
-        return array_values($series
+        $rows = $series
             ->groupBy(fn (array $one): string => (string) json_encode($key($one)))
             ->map(fn (Collection $group): array => [...$key($group->firstOrFail()), ...$this->totals($group), ...$this->runtime->percentiles($group)])
-            ->sort(fn (array $left, array $right): int => [$right['cost'] ?? -1, $right['count']] <=> [$left['cost'] ?? -1, $left['count']])
-            ->take(self::TABLE_LIMIT)
-            ->all());
+            ->sort(fn (array $left, array $right): int => [$right['cost'] ?? -1, $right['count']] <=> [$left['cost'] ?? -1, $left['count']]);
+
+        return array_values(($limit === null ? $rows : $rows->take($limit))->all());
     }
 
     /**

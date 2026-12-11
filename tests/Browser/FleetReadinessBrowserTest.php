@@ -82,3 +82,19 @@ it('shows the blocking packages as a count and opens the list from the keyboard'
         ->assertDontSee('spatie/laravel-ray');
     expect($page->script("() => document.activeElement.getAttribute('aria-label')"))->toBe('Show 3 packages blocking the upgrade');
 })->with(['light', 'dark']);
+
+it('links the ready, blocked and plan tiles to filters on the readiness table', function (): void {
+    Project::factory()->create(['name' => 'Unreported project']);
+    $path = route('fleet.show', absolute: false);
+    $blocked = 'a[href="'.$path.'?status=blocked#fleet-readiness"]';
+
+    visit($path)
+        ->assertPresent('a[href="'.$path.'?status=ready#fleet-readiness"]')
+        ->assertPresent('a[href="'.$path.'?plan=1#fleet-readiness"]')
+        ->assertSeeIn('#fleet-readiness tbody', 'Unreported project')
+        ->click('[data-slot="card"]:has('.$blocked.')')
+        ->assertQueryStringHas('status', 'blocked')
+        ->assertFragmentIs('fleet-readiness')
+        ->assertSeeIn('#fleet-readiness tbody', 'Shop')
+        ->assertDontSeeIn('#fleet-readiness tbody', 'Unreported project');
+});

@@ -20,6 +20,8 @@ use Carbon\CarbonImmutable;
  */
 final readonly class TimeRangeData
 {
+    public const DASHBOARD_PERIODS = [7, 14, 30, 90];
+
     /** The longest custom span, as the longest preset. */
     public const MAXIMUM_SECONDS = 14 * 86400;
 
@@ -49,6 +51,12 @@ final readonly class TimeRangeData
     public static function fromPreset(TimeRangeEnum $preset, CarbonImmutable $now): self
     {
         return new self($preset, $preset->start($now), $now, $preset->bucketSeconds());
+    }
+
+    /** Match the dashboard's partial-hour window using the first included minute bucket. */
+    public static function forDashboardPeriod(int $days, CarbonImmutable $now): self
+    {
+        return new self(null, $now->subDays($days)->ceilMinute(), $now, 86400);
     }
 
     /**

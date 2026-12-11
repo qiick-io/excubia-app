@@ -75,6 +75,7 @@ export type LicenseRow = {
 export type Overview = {
     kpis: {
         findings: {
+            open: number;
             counts: Record<Severity, number>;
             total: number;
             previous: number | null;

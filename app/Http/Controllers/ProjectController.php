@@ -9,6 +9,7 @@ use App\Actions\DeleteProjectAction;
 use App\Actions\RotateProjectTokenAction;
 use App\Actions\SaveProjectLogoAction;
 use App\Actions\UpdateProjectAction;
+use App\Data\ProjectListFilterData;
 use App\Enums\ProjectVisibilityEnum;
 use App\Http\Requests\ListQueryRequest;
 use App\Http\Requests\StoreProjectRequest;
@@ -45,7 +46,9 @@ class ProjectController extends Controller
         $sort = $request->sortColumn(ProjectListService::SORTABLE_COLUMNS, 'name');
         $direction = $request->sortDirection('asc');
 
-        $projects = $projectList->sort($request->applySearch($projectList->query($request->user()), ['name', 'slug']), $sort, $direction)
+        $filters = ProjectListFilterData::fromQuery($request->query());
+        $query = $projectList->filter($projectList->query($request->user()), $filters);
+        $projects = $projectList->sort($request->applySearch($query, ['name', 'slug']), $sort, $direction)
             ->paginate($request->perPage())
             ->withQueryString();
 
@@ -57,7 +60,8 @@ class ProjectController extends Controller
 
         return Inertia::render('projects/index', [
             'projects' => ProjectResource::collection($projects),
-            'filters' => $request->filters($sort, $direction),
+            'filters' => [...$request->filters($sort, $direction), ...(array) $filters],
+            'filterOptions' => fn (): array => $projectList->filterOptions($request->user()),
             // Only admins restrict a project to admins (ProjectPolicy::changeVisibility).
             'canChangeVisibility' => $canCreate && $permissions->isAdmin($request->user()),
             'shouldOpenCreateDrawer' => $canCreate && $request->boolean('create'),

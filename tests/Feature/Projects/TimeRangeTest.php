@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Actions\DownsampleRuntimeAction;
 use App\Actions\PruneTelemetryAction;
 use App\Actions\StorePushedExceptionsAction;
+use App\Actions\StorePushedRuntimeAction;
 use App\Data\TimeRangeData;
 use App\Enums\RoleEnum;
 use App\Models\ExceptionGroup;
@@ -89,6 +91,55 @@ function rangeExceptionGroup(string $fingerprint, int $count, string $lastSeen):
         'lastSeen' => $lastSeen,
     ];
 }
+
+it('matches the dashboard request total with all routes after the first hour has been consolidated', function (): void {
+    $numberOfRoutes = 21;
+    $samples = [];
+    foreach (range(1, $numberOfRoutes) as $index) {
+        $samples[] = [
+            'type' => 'request', 'bucket' => '2026-10-12T12:30:00Z', 'sampleRate' => 1,
+            'route' => "checkout.{$index}", 'method' => 'POST', 'statusClass' => '2xx',
+            'count' => 2, 'errorCount' => 0, 'totalMs' => 40, 'maxMs' => 30,
+        ];
+    }
+
+    $samples[] = [...$samples[0], 'bucket' => '2026-10-06T11:59:00Z', 'count' => 100];
+    $samples[] = [...$samples[0], 'bucket' => '2026-10-06T12:05:00Z', 'count' => 3];
+    $samples[] = [...$samples[0], 'bucket' => '2026-10-06T12:50:00Z', 'count' => 5];
+    app(StorePushedRuntimeAction::class)->execute($this->project, Str::uuid()->toString(), $samples);
+
+    $dashboard = route('dashboard', ['project' => 'shop', 'period' => 30]);
+    $runtime = route('projects.view', ['shop', 'runtime', 'period' => 30]);
+    $this->get($dashboard)->assertInertia(fn (Assert $page) => $page->where('overview.runtime.requests', 47));
+    $this->get($runtime)->assertInertia(fn (Assert $page) => $page->where('runtime.requests.count', 47));
+
+    app(DownsampleRuntimeAction::class)->execute(CarbonImmutable::parse('2026-10-06T13:00:00Z'));
+
+    $this->get($dashboard)->assertInertia(fn (Assert $page) => $page->where('overview.runtime.requests', 50));
+    $this->get($runtime)
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('rangeWindow.dashboardPeriod', 30)
+            ->where('runtime.requests.count', 50)
+            ->has('runtime.requests.routes', $numberOfRoutes)
+            ->where('runtime.requests.timeline.0.ok', 8)
+            ->where('runtime.requests.timeline.6.ok', 42));
+});
+
+it('shows old open exception groups counted by the KPI when the list is opened for all time', function (): void {
+    app(StorePushedExceptionsAction::class)->execute($this->project, Str::uuid()->toString(), [
+        rangeExceptionGroup('a', 2, '2026-10-20T08:00:00Z'),
+        rangeExceptionGroup('b', 1, '2026-10-22T08:00:00Z'),
+    ]);
+    $this->project->exceptionGroups()->where('fingerprint', str_repeat('b', 64))->update(['status' => 'resolved']);
+
+    $this->get(route('projects.show', 'shop'))
+        ->assertInertia(fn (Assert $page) => $page->where('kpiHistory.exceptions.current', 1));
+    $this->get(route('projects.view', ['shop', 'exceptions', 'status' => 'open', 'range' => 'all']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('exceptionInbox.filters.isAllTime', true)
+            ->has('exceptionInbox.groups.data', 1)
+            ->where('exceptionInbox.groups.data.0.count', 2));
+});
 
 it('picks the window and the chart bucket from the range', function (?string $range, int $points, string $first, int $hours) {
     rangeRequest($this->project, '2026-11-05 12:30:00', 4);

@@ -10,6 +10,7 @@ import { CardAction } from '@/components/ui/card';
 import projectsRoutes from '@/routes/projects';
 import type { RuntimeDeploy, TimeRange, TimeRangeWindow } from '@/types';
 import { useDateFormat } from '@/lib/date-format';
+import { getQueryParam } from '@/lib/admin-query-params';
 
 type PresetRange = Exclude<TimeRange, 'custom'>;
 
@@ -37,11 +38,11 @@ function visitRange(
     scrollToId?: string,
 ): void {
     const filters =
-        view === 'exceptions'
+        view === 'exceptions' || view === 'runtime'
             ? new URLSearchParams(window.location.search)
             : new URLSearchParams();
 
-    for (const key of ['range', 'from', 'to', 'page']) {
+    for (const key of ['range', 'from', 'to', 'period', 'page']) {
         filters.delete(key);
     }
 
@@ -75,24 +76,31 @@ export function useFilterBarTimeRange(
     slug: string,
     view: RangeView,
     range: TimeRange,
+    isAllTime = false,
 ): FilterBarTimeRange {
     const { t } = useTranslation();
     const { rangeWindow } = usePage<{ rangeWindow: TimeRangeWindow }>().props;
     const isCustom = range === 'custom';
 
     return {
-        presets: TIME_RANGES.map((item) => ({
-            value: item,
-            label: t(`timeRange.last.${item}`),
-        })),
-        value: range,
+        presets: [
+            ...TIME_RANGES.map((item) => ({
+                value: item,
+                label: t(`timeRange.last.${item}`),
+            })),
+            ...(view === 'exceptions'
+                ? [{ value: 'all', label: t('timeRange.allTime') }]
+                : []),
+        ],
+        value: isAllTime ? 'all' : range,
         defaultValue: DEFAULT_TIME_RANGE,
-        customRange: isCustom
-            ? {
-                  from: toLocalWire(rangeWindow.from),
-                  to: toLocalWire(rangeWindow.to),
-              }
-            : { from: '', to: '' },
+        customRange:
+            isCustom && !isAllTime
+                ? {
+                      from: toLocalWire(rangeWindow.from),
+                      to: toLocalWire(rangeWindow.to),
+                  }
+                : { from: '', to: '' },
         onPresetChange: (preset) =>
             visitRange(slug, view, {
                 range: preset === DEFAULT_TIME_RANGE ? undefined : preset,
@@ -165,11 +173,18 @@ export function useRangeTabUrl(): (
     slug: string,
     view: RangeView,
     anchor?: string,
+    filters?: Record<string, string>,
 ) => string {
-    const { rangeWindow } = usePage<{ rangeWindow: TimeRangeWindow }>().props;
+    const {
+        props: { rangeWindow },
+        url,
+    } = usePage<{ rangeWindow: TimeRangeWindow }>();
     const query =
         rangeWindow.value === 'custom'
-            ? { from: rangeWindow.from, to: rangeWindow.to }
+            ? {
+                  from: getQueryParam(url, 'from') ?? rangeWindow.from,
+                  to: getQueryParam(url, 'to') ?? rangeWindow.to,
+              }
             : {
                   range:
                       rangeWindow.value === DEFAULT_TIME_RANGE
@@ -177,9 +192,19 @@ export function useRangeTabUrl(): (
                           : rangeWindow.value,
               };
 
-    return (slug, view, anchor) =>
-        projectsRoutes.view.url({ project: slug, view }, { query }) +
-        (anchor === undefined ? '' : `#${anchor}`);
+    return (slug, view, anchor, filters) =>
+        projectsRoutes.view.url(
+            { project: slug, view },
+            {
+                query: {
+                    ...(view === 'runtime' &&
+                    rangeWindow.dashboardPeriod !== undefined
+                        ? { period: rangeWindow.dashboardPeriod }
+                        : query),
+                    ...filters,
+                },
+            },
+        ) + (anchor === undefined ? '' : `#${anchor}`);
 }
 
 /**

@@ -51,7 +51,7 @@ final readonly class FleetCalendarQueryData
             project: self::selection($query['project'] ?? null),
             group: self::selection($query['group'] ?? null),
             status: is_string($status) ? RuntimeSupportStatusEnum::tryFrom($status) : null,
-            deadline: $isCustom || in_array($deadline, ['overdue', 'imminent', 'upcoming', 'year'], true) ? $deadline : 'all',
+            deadline: $isCustom || in_array($deadline, ['overdue', 'imminent', 'upcoming', 'near-or-ended', 'year'], true) ? $deadline : 'all',
             from: $isCustom ? $from : null,
             to: $isCustom ? $to : null,
             sort: ($query['sort'] ?? null) === 'name' ? 'name' : 'deadline',
