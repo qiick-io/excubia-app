@@ -16,7 +16,7 @@
         "lint:standards": "oxlint -c .oxlintrc.standards.json -f json resources/js | node scripts/qiick-ratchet.mjs lint --rule eslint/no-restricted-imports,eslint/no-restricted-properties,eslint/id-length,eslint/max-lines,eslint/max-lines-per-function --baseline qiick-lint-baseline.json",
         "types": "tsc --noEmit",
         "lint:ui-tokens": "node scripts/check-ui-tokens.mjs",
-        "test": "node --experimental-strip-types --test scripts/upgrade-plan.test.mjs scripts/kpi-delta.test.mjs"
+        "test": "node --experimental-strip-types --test scripts/upgrade-plan.test.mjs scripts/kpi-delta.test.mjs scripts/password-strength.test.mjs"
     },
     "dependencies": {
         "@fontsource-variable/geist": "^5.3.0",

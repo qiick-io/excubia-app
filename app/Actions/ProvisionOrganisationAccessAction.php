@@ -9,11 +9,11 @@ use App\Models\Principal;
 use App\Models\Role;
 use App\Services\ProjectPerimeterService;
 use Illuminate\Support\Facades\DB;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Data\ResourceGrantData;
 use Qiick\Access\Data\ResourceScopeData;
 use Qiick\Access\Enums\GrantEffectEnum;
 use Qiick\Access\Enums\GrantSubjectEnum;
-use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\Access\Resources\WriteResourceGrantAction;
 
 /**
@@ -24,7 +24,7 @@ class ProvisionOrganisationAccessAction
 {
     public function __construct(
         private readonly WriteResourceGrantAction $grants,
-        private readonly PrincipalDirectory $principals,
+        private readonly PrincipalDirectoryContract $principals,
     ) {}
 
     public function execute(string $organisationId): void
@@ -51,7 +51,7 @@ class ProvisionOrganisationAccessAction
     {
         $this->grants->create(new ResourceGrantData(
             GrantSubjectEnum::Role,
-            $role->id,
+            $role->public_id,
             $organisationId,
             ProjectPerimeterService::PROJECT,
             new ResourceScopeData('boundary'),

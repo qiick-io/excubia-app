@@ -338,9 +338,11 @@
                 },
                 "strong": {
                     "label": "Strong",
-                    "description": "Minimum 15 characters. Passwords are screened against known data breaches."
+                    "description": "Minimum 15 characters, up to 128. Common passwords are refused. Shorter minimums need a second factor at every password sign-in, which Excubia does not enforce."
                 }
             },
+            "passwordBreachCheck": "Check new passwords against Have I Been Pwned",
+            "passwordBreachCheckHint": "Refuses passwords found in known data breaches. Only the first five characters of the password's SHA-1 hash are sent to api.pwnedpasswords.com; if the service is unreachable, the password is accepted.",
             "loginMaxAttempts": "Max login attempts per minute",
             "twoFactorRequired": "Require two-factor authentication for all users",
             "twoFactorRequiredHint": "When enabled, users must enable TOTP 2FA or register a passkey on the Security page before using the app.",

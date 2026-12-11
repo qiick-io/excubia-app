@@ -88,6 +88,12 @@ class FortifyServiceProvider extends ServiceProvider
                 throw ValidationException::withMessages([Fortify::username() => __('Password sign-in is disabled. Use single sign-on.')]);
             }
 
+            // A custom callback skips Fortify's own rehash, so a legacy bcrypt hash moves to
+            // Argon2id here (qiick/laravel-access accepts it only below 72 bytes without NUL).
+            if (config('hashing.rehash_on_login', true) === true && Hash::needsRehash($user->password)) {
+                $user->forceFill(['password' => Hash::make((string) $request->input('password'))])->save();
+            }
+
             return $user;
         });
 

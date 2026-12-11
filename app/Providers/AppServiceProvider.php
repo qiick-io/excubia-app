@@ -38,7 +38,6 @@ use App\Services\OidcSecondFactorChallengeService;
 use App\Services\OidcSettingsRepositoryService;
 use App\Services\OidcUserProvisioningService;
 use App\Services\ProjectPerimeterService;
-use App\Services\PwnedPasswordVerifierService;
 use App\Services\ResourceAccessGovernanceService;
 use App\Services\SelfMonitoringService;
 use App\Services\SettingsRepositoryService;
@@ -52,7 +51,6 @@ use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
-use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\FileBasedMaintenanceMode;
 use Illuminate\Foundation\MaintenanceModeManager;
@@ -128,10 +126,6 @@ class AppServiceProvider extends ServiceProvider
         // one request or job, so a queue worker never keeps a stale value.
         $this->app->scoped(SettingsRepositoryService::class);
         $this->app->tag([ExcubiaSettingsSchema::class], SettingsSchemaContract::class);
-        $this->app->extend(
-            UncompromisedVerifier::class,
-            fn (): PwnedPasswordVerifierService => $this->app->make(PwnedPasswordVerifierService::class),
-        );
         // The `excubia` maintenance driver (config/app.php): the file one, plus EXCUBIA_MAINTENANCE_SECRET.
         $this->app->afterResolving(MaintenanceModeManager::class, fn (MaintenanceModeManager $manager) => $manager->extend(
             'excubia',
@@ -448,6 +442,7 @@ class AppServiceProvider extends ServiceProvider
         // production, so tests catch them (qiick standards, Automated checks).
         Model::shouldBeStrict(! app()->isProduction());
 
+        // Replaces the qiick/laravel-access default with the administrator's settings.
         Password::defaults(fn (): Password => app(SettingsRepositoryService::class)->passwordRule());
 
         // Values echoed into Markdown mails (the weekly digest) come from pushed reports: escape

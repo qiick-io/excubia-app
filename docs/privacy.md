@@ -30,15 +30,15 @@ Settings → Browser sessions shows the IP address and a summary of the browser 
 
 **Outbound destinations.** Alert channels the operator configures (Slack, Telegram, email, the
 alert webhook) receive alert text, which names an assignee. An AI provider receives questions and
-report data only when the operator turns the assistant on; tools never return user data. The Strong password policy sends a 5-character SHA-1 prefix to Have I Been Pwned (see Local passwords).
+report data only when the operator turns the assistant on; tools never return user data. The optional Have I Been Pwned check, off by default, sends a 5-character SHA-1 prefix (see Local passwords).
 
 For optional [remote security logging](runbooks/security-audit.md), the operator's collector receives event metadata, correlation IDs, the actor and subject's public identifiers, and the source IP recorded in the audit row. The export is off by default. The operator's legitimate interest is detecting and investigating security incidents. Where the GDPR applies, assess whether the collection is necessary for that purpose and balance it against the rights of the people affected. Restrict access to incident responders and set collector retention, including the shipper buffer and Docker log retention, to a period no longer than the configured audit retention (365 days by default). [GDPR Article 6(1)(f) and Recital 49](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng).
 
 ## Local passwords
 
-Excubia stores the bcrypt hash of a local password in `users.password` to verify sign-ins. A password change replaces that hash. Account erasure replaces it with a hash of a random value and deactivates the account.
+Excubia stores the Argon2id hash of a local password in `users.password` to verify sign-ins. A password change replaces that hash. Account erasure replaces it with a hash of a random value and deactivates the account.
 
-When the Strong policy checks a new password, the server sends a padded HTTPS range request to `api.pwnedpasswords.com`, operated by Have I Been Pwned. The request carries the first five hexadecimal characters of the password's SHA-1 digest and ordinary network metadata such as the app server's IP address. Excubia compares the returned suffixes locally. [Have I Been Pwned API documentation](https://haveibeenpwned.com/API/v3#PwnedPasswords).
+When an administrator turns on the Have I Been Pwned check and a user sets a new password, the server sends a padded HTTPS range request to `api.pwnedpasswords.com`, operated by Have I Been Pwned. The request carries the first five hexadecimal characters of the password's SHA-1 digest and ordinary network metadata such as the app server's IP address. Excubia compares the returned suffixes locally. [Have I Been Pwned API documentation](https://haveibeenpwned.com/API/v3#PwnedPasswords).
 
 The lookup is transient. If the provider is unavailable, the application log records a generic warning and the HTTP status when available.
 
@@ -81,7 +81,7 @@ Out of the box (Art. 25):
   public IDs and outcomes, with message content and tool arguments excluded from new entries.
   Existing AI audit entries may contain tool arguments until the audit retention period expires.
 - **Nothing leaves the server unless configured:** no telemetry; only package names and versions
-  go out through `qiick/excubia-core`, and the Strong password policy's 5-character hash prefix.
+  go out through `qiick/excubia-core`, and the optional Have I Been Pwned check's 5-character hash prefix.
 
 ## Export
 

@@ -8,8 +8,8 @@ use App\Enums\ApiKeyScopeEnum;
 use App\Models\ApiKey;
 use App\Models\User;
 use Closure;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Contracts\TeamContextContract;
-use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\ApiKeys\AuthorizationDecision;
 use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
 use Qiick\ApiKeys\Contracts\KeyAuthorizerContract;
@@ -31,7 +31,7 @@ use Qiick\ApiKeys\ScopeSet;
 class ApiKeyAuthorizerService implements KeyAuthorizerContract, ScopeVocabularyContract
 {
     public function __construct(
-        private readonly PrincipalDirectory $principals,
+        private readonly PrincipalDirectoryContract $principals,
         private readonly TeamContextContract $teams,
     ) {}
 

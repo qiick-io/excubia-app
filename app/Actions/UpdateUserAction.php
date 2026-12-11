@@ -11,16 +11,18 @@ use App\Services\SuperAdminGuardService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\ExclusiveSuperAdminException;
-use Qiick\Access\Principals\PrincipalDirectory;
+use Qiick\Access\Passwords\PasswordPolicyService;
 
 /**
- * Updates a dashboard user. A null password keeps the current one.
+ * Updates a dashboard user. A null password keeps the current one; a new one is validated against
+ * Password::defaults() and stored as an explicit Argon2id hash.
  *
  * Side effects: deactivating the user deactivates their principal as `offboarded` (their API keys
  * stop working). Reactivating restores the member principal; retired credential profiles
- * require a new issuance (qiick/laravel-access PrincipalDirectory).
+ * require a new issuance (qiick/laravel-access PrincipalDirectoryContract).
  */
 class UpdateUserAction
 {
@@ -28,8 +30,9 @@ class UpdateUserAction
         private SuperAdminGuardService $superAdminGuard,
         private SyncUserRolesAction $syncRoles,
         private SyncUserGroupMembershipsAction $syncGroups,
-        private PrincipalDirectory $principals,
+        private PrincipalDirectoryContract $principals,
         private ErasureOrchestratorService $erasure,
+        private PasswordPolicyService $passwordPolicy,
     ) {}
 
     /**
@@ -41,12 +44,14 @@ class UpdateUserAction
      * @param  list<string>  $roles
      * @param  list<int>|null  $groupIds  null keeps current memberships; a list replaces them
      *
-     * @throws ValidationException when the change would leave no active super-admin
+     * @throws ValidationException when the password breaks the policy or the change would leave no active super-admin
      * @throws ExclusiveSuperAdminException after rolling back a mixed or unauthorised super-admin
      * @throws AuthorizationException when the actor may no longer update the locked user
      */
-    public function execute(?User $actor, User $user, string $firstName, ?string $lastName, string $email, ?string $username, ?string $password, array $roles, bool $isActive, string $timezone = 'UTC', ?array $groupIds = null): User
+    public function execute(?User $actor, User $user, string $firstName, ?string $lastName, string $email, ?string $username, #[\SensitiveParameter] ?string $password, array $roles, bool $isActive, string $timezone = 'UTC', ?array $groupIds = null): User
     {
+        $passwordHash = $password === null ? null : $this->passwordPolicy->validatedHash($password);
+
         $authorize = function () use ($actor, $user): void {
             // Never reactivate or rewrite an account whose erasure began.
             if ($this->erasure->isBeingErased($user)) {
@@ -58,7 +63,7 @@ class UpdateUserAction
             }
         };
 
-        return $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [$user->id], function () use ($actor, $user, $firstName, $lastName, $email, $username, $password, $roles, $isActive, $timezone, $groupIds): User {
+        return $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [$user->id], function () use ($actor, $user, $firstName, $lastName, $email, $username, $passwordHash, $roles, $isActive, $timezone, $groupIds): User {
             $user->forceFill([
                 'first_name' => $firstName,
                 'last_name' => $lastName,
@@ -68,8 +73,8 @@ class UpdateUserAction
                 'is_active' => $isActive,
             ]);
 
-            if ($password !== null) {
-                $user->password = $password;
+            if ($passwordHash !== null) {
+                $user->password = $passwordHash;
             }
 
             $user->save();

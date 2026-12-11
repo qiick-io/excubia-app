@@ -15,6 +15,8 @@ use App\Models\Setting;
 use App\Rules\ContextSpecificPasswordRule;
 use App\Services\Mcp\McpOAuthSettingsService;
 use Illuminate\Validation\Rules\Password;
+use Qiick\Access\Enums\PasswordPolicyEnum;
+use Qiick\Access\Passwords\PasswordPolicyService;
 use Qiick\Settings\Contracts\SettingsContract;
 use Qiick\Settings\UndecryptableSettingException;
 
@@ -41,9 +43,15 @@ class SettingsRepositoryService
 
     public const string GROUP_APP = 'app';
 
-    public const PASSWORD_POLICIES = ['weak', 'medium', 'strong'];
+    /**
+     * Only strong: NIST SP 800-63B-4 allows a shorter minimum only when every password sign-in
+     * also challenges a second factor, and Excubia's does not (Fortify challenges a confirmed TOTP
+     * only, so a passkey-only or unenrolled user signs in with the password alone).
+     */
+    public const PASSWORD_POLICIES = [PasswordPolicyEnum::Strong->value];
 
-    public const int MINIMUM_PASSWORD_LENGTH = 8;
+    /** See PASSWORD_POLICIES: the package refuses medium and weak without this. */
+    public const bool IS_SECOND_FACTOR_CHALLENGED_AT_EVERY_PASSWORD_SIGN_IN = false;
 
     public const APPEARANCES = ['system', 'light', 'dark'];
 
@@ -100,6 +108,7 @@ class SettingsRepositoryService
         'public_favicon' => 'string',
         'sidebar_modules' => 'json',
         'password_policy' => 'string',
+        'password_breach_check' => 'bool',
         'login_max_attempts' => 'int',
         'two_factor_required' => 'bool',
         'reports_kept_per_project' => 'int',
@@ -177,7 +186,9 @@ class SettingsRepositoryService
             'project_logo_dark' => null,
             'public_favicon' => null,
             'sidebar_modules' => null,
-            'password_policy' => app()->isProduction() ? 'strong' : 'weak',
+            'password_policy' => PasswordPolicyEnum::Strong->value,
+            // Have I Been Pwned range check: off by default, since it sends a hash prefix out.
+            'password_breach_check' => false,
             'login_max_attempts' => 5,
             'two_factor_required' => false,
             'reports_kept_per_project' => config('excubia.reports_kept_per_project'),
@@ -448,27 +459,34 @@ class SettingsRepositoryService
         return array_values($modules);
     }
 
-    public function passwordPolicy(): string
+    public function passwordPolicy(): PasswordPolicyEnum
     {
         $policy = $this->all()['password_policy'];
 
-        return in_array($policy, self::PASSWORD_POLICIES, true) ? $policy : 'strong';
+        return in_array($policy, self::PASSWORD_POLICIES, true) ? PasswordPolicyEnum::from($policy) : PasswordPolicyEnum::Strong;
+    }
+
+    public function isPasswordBreachCheckEnabled(): bool
+    {
+        return (bool) $this->all()['password_breach_check'];
     }
 
     /**
-     * The password rule of the saved policy, used as `Password::defaults()`.
+     * The qiick/laravel-access rule for the saved settings, used as `Password::defaults()`, plus
+     * Excubia's context-specific words. Password::rules() replaces the custom rules, so the
+     * package's own (blocklist, hash-shaped refusal) are carried over.
      */
     public function passwordRule(): Password
     {
-        $passwordRule = match ($this->passwordPolicy()) {
-            'weak' => Password::min(self::MINIMUM_PASSWORD_LENGTH),
-            'medium' => Password::min(12),
-            default => Password::min(15)->uncompromised(),
-        };
-
+        $rule = app(PasswordPolicyService::class)->rule(
+            $this->passwordPolicy(),
+            $this->isPasswordBreachCheckEnabled(),
+            self::IS_SECOND_FACTOR_CHALLENGED_AT_EVERY_PASSWORD_SIGN_IN,
+        );
         $deploymentTerms = [$this->appName(), ...explode(',', (string) config('excubia.password_denylist'))];
 
-        return $passwordRule->rules([new ContextSpecificPasswordRule($deploymentTerms)]);
+        // shortcut: context-specific words are Excubia's own until qiick/laravel-access ships them for every product; move them there then.
+        return $rule->rules([...$rule->appliedRules()['customRules'], new ContextSpecificPasswordRule($deploymentTerms)]);
     }
 
     public function loginMaxAttempts(): int

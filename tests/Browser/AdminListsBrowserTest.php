@@ -138,6 +138,7 @@ it('treats the new user password meter as advice without composition warnings', 
         ->fill('#user_password', 'chestnutmoonflowers')
         ->assertValue('#user_password', 'chestnutmoonflowers')
         ->assertSee('Password strength')
+        ->assertSee('Use at least 15 characters, up to 128.')
         ->assertDontSee('Keep going to meet project password policy.')
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);

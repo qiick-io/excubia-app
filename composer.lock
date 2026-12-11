@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "265e426c3bd15db87f152119f6f9ddf0",
+    "content-hash": "2c43a63ecc46e05e0bf4429bcb639f0c",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -5131,20 +5131,22 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-access.git",
-                "reference": "09940067093ca726b4f4de3fb38cc4c07ccb3be0"
+                "reference": "f82c14a297fdae8df800b8a65cdea604a7026bc3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/09940067093ca726b4f4de3fb38cc4c07ccb3be0",
-                "reference": "09940067093ca726b4f4de3fb38cc4c07ccb3be0",
+                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/f82c14a297fdae8df800b8a65cdea604a7026bc3",
+                "reference": "f82c14a297fdae8df800b8a65cdea604a7026bc3",
                 "shasum": ""
             },
             "require": {
                 "illuminate/auth": "^12.0 || ^13.0",
                 "illuminate/contracts": "^12.0 || ^13.0",
                 "illuminate/database": "^12.0 || ^13.0",
+                "illuminate/hashing": "^12.0 || ^13.0",
                 "illuminate/http": "^12.0 || ^13.0",
                 "illuminate/support": "^12.0 || ^13.0",
+                "illuminate/validation": "^12.6 || ^13.0",
                 "php": "^8.4",
                 "spatie/laravel-permission": "^8.0"
             },
@@ -5195,8 +5197,8 @@
                 "issues": "https://github.com/qiick-io/laravel-access/issues",
                 "source": "https://github.com/qiick-io/laravel-access"
             },
-            "time": "2026-12-06T17:05:53+00:00",
-            "published-time": "2026-12-06T17:05:58+00:00"
+            "time": "2026-12-11T15:00:54+00:00",
+            "published-time": "2026-12-11T15:00:59+00:00"
         },
         {
             "name": "qiick/laravel-ai-conversations",

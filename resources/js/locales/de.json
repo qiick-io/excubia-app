@@ -333,9 +333,11 @@
                 },
                 "strong": {
                     "label": "Stark",
-                    "description": "Mindestens 15 Zeichen. Passwörter werden mit bekannten Datenlecks abgeglichen."
+                    "description": "Mindestens 15 Zeichen, höchstens 128. Häufige Passwörter werden abgelehnt. Kürzere Mindestlängen verlangen bei jeder Passwort-Anmeldung einen zweiten Faktor, den Excubia nicht erzwingt."
                 }
             },
+            "passwordBreachCheck": "Neue Passwörter mit Have I Been Pwned abgleichen",
+            "passwordBreachCheckHint": "Lehnt Passwörter aus bekannten Datenlecks ab. Nur die ersten fünf Zeichen des SHA-1-Hashes des Passworts werden an api.pwnedpasswords.com gesendet; ist der Dienst nicht erreichbar, wird das Passwort akzeptiert.",
             "loginMaxAttempts": "Max. Login-Versuche pro Minute",
             "twoFactorRequired": "Zwei-Faktor-Authentifizierung für alle Benutzer verlangen",
             "twoFactorRequiredHint": "Wenn aktiv, müssen Benutzer TOTP-2FA aktivieren oder einen Passkey auf der Sicherheitsseite registrieren, bevor sie die App nutzen.",

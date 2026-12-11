@@ -259,6 +259,7 @@ function SetupField({
                 <PasswordInput
                     {...inputProps}
                     {...{ passwordrules: passwordRules }}
+                    showGuidance={passwordRules !== undefined}
                 />
             ) : (
                 <Input

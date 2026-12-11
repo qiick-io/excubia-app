@@ -23,7 +23,7 @@
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
         "qiick/excubia-core": "dev-develop#08e0ff5d09edf56b586675eaf912baf78d1aedd1 as 1.0.0-rc.2",
-        "qiick/laravel-access": "dev-develop#09940067093ca726b4f4de3fb38cc4c07ccb3be0 as 0.1.0-beta.4",
+        "qiick/laravel-access": "dev-develop#f82c14a297fdae8df800b8a65cdea604a7026bc3 as 0.1.0-beta.4",
         "qiick/laravel-ai-conversations": "dev-develop#769e3f97f4c5c13077f8bb43361b6a66c1301d25 as 0.1.0-beta",
         "qiick/laravel-api-keys": "dev-develop#c42b6796f076e2820c2b62a757923efd32bb7dcb as 0.3.0-beta.5",
         "qiick/laravel-audit": "dev-develop#a08f445d8b58233a35226b0a7d007c40e1bb9018 as 0.1.0-beta.3",

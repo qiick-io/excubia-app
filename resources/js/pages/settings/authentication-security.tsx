@@ -34,6 +34,7 @@ import { edit as editProfile } from '@/routes/profile';
 type SecurityProjectSettings = Pick<
     ProjectSettingsForm,
     | 'password_policy'
+    | 'password_breach_check'
     | 'login_max_attempts'
     | 'two_factor_required'
     | 'oidc_enabled'
@@ -60,6 +61,7 @@ const SSO_TOGGLE_NAMES = [
 ] as const;
 
 type SsoToggleName = (typeof SSO_TOGGLE_NAMES)[number];
+type ToggleName = SsoToggleName | 'password_breach_check';
 
 const SSO_TOGGLE_TEXTS = {
     oidc_auto_link: {
@@ -77,9 +79,9 @@ const SSO_TOGGLE_TEXTS = {
 } as const satisfies Record<SsoToggleName, { label: string; hint: string }>;
 
 /**
- * One SSO on/off setting with its hint; the form posts it through a hidden input.
+ * One on/off setting with its hint; the form posts it through a hidden input.
  */
-function SsoToggleField({
+function ToggleField({
     name,
     label,
     hint,
@@ -87,7 +89,7 @@ function SsoToggleField({
     error,
     onCheckedChange,
 }: {
-    name: SsoToggleName;
+    name: ToggleName;
     label: string;
     hint: string;
     checked: boolean;
@@ -121,6 +123,7 @@ function SsoToggleField({
 function buildFormState(project: SecurityProjectSettings) {
     return {
         password_policy: project.password_policy,
+        password_breach_check: project.password_breach_check,
         login_max_attempts: project.login_max_attempts,
         two_factor_required: project.two_factor_required,
         oidc_enabled: project.oidc_enabled ?? false,
@@ -178,6 +181,11 @@ export default function ProjectSecuritySettingsPage({
                                 type="hidden"
                                 name="password_policy"
                                 value={form.password_policy}
+                            />
+                            <input
+                                type="hidden"
+                                name="password_breach_check"
+                                value={form.password_breach_check ? '1' : '0'}
                             />
                             <input
                                 type="hidden"
@@ -299,6 +307,24 @@ export default function ProjectSecuritySettingsPage({
                                             {errors.password_policy}
                                         </FieldError>
                                     </Field>
+
+                                    <ToggleField
+                                        name="password_breach_check"
+                                        label={t(
+                                            'settings.project.passwordBreachCheck',
+                                        )}
+                                        hint={t(
+                                            'settings.project.passwordBreachCheckHint',
+                                        )}
+                                        checked={form.password_breach_check}
+                                        error={errors.password_breach_check}
+                                        onCheckedChange={(checked) =>
+                                            setForm((current) => ({
+                                                ...current,
+                                                password_breach_check: checked,
+                                            }))
+                                        }
+                                    />
 
                                     <Field
                                         data-invalid={
@@ -626,7 +652,7 @@ export default function ProjectSecuritySettingsPage({
                                     </Field>
 
                                     {SSO_TOGGLE_NAMES.map((name) => (
-                                        <SsoToggleField
+                                        <ToggleField
                                             key={name}
                                             name={name}
                                             label={t(

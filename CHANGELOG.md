@@ -17,6 +17,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
+- **Shared NIST password policy and Argon2id hashing** (qiick/laravel-access#148). Passwords follow NIST SP 800-63B-4: 15 to 128 characters, no composition rules, the package's common-password blocklist and Excubia's context-specific words. Strong is the only policy, since password sign-in does not always challenge a second factor. Every password writer (setup, reset, change, administrator create and edit, `excubia:create-user`, the seeder) validates the password, and writers outside a form request store an explicit Argon2id hash. New-password fields show the policy guidance; the strength meter rates length only. The Have I Been Pwned check moves out of the Strong policy into its own setting, off by default. A legacy bcrypt hash moves to Argon2id at the next sign-in. Also adopts laravel-access #141, #143 and #145 (`PrincipalDirectoryContract`, role and group public UUIDs in resource grants, portable grant effects).
+
 - **Searchable time zones** (#675, qiick-io/app-ui#414). Forms use Combobox for time zones and Select for short lists. Single-choice menus show a trailing check mark.
 
 - **API key create uses a right drawer** (#671, qiick-io/app-ui#408): sticky header / scrolling body / sticky footer; secret still once in `ApiKeySecretDialog`. Shared `FormFooterActions` for create and settings Save. Dialog/drawer primitives match the sticky overlay layout (full height on phones); `@qiick` pin follows the app-ui #408 merge.
@@ -36,6 +38,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 - **Assistant conversation isolation** (#634). Owners can read and resume only chats from their current organisation. Queued replies recheck membership and permission, and the audit log records tool names and outcomes without arguments or message content.
 
 ### Upgrade notes
+
+- **Passwords and the access schema** (qiick-io/laravel-access#148). **Needs a fresh database** (`migrate:fresh --seed`): the `roles` create migration gains `public_id` and the package's grant tables changed. Run `php artisan access:check` on every host: it fails without Argon2id in PHP. Saved Weak and Medium policies read as Strong. The Have I Been Pwned check is off until an administrator turns it on. `db:seed` no longer creates a local admin with the password `password`: set `INITIAL_SUPER_ADMIN_PASSWORD` to a passphrase of 15 or more characters, or use `/setup`. `BCRYPT_ROUNDS` is no longer read; the package hashes with Argon2id.
 
 - **Finding dismissals** (#693). The MCP `dismiss-finding` tool now requires a `kind` argument. The findings create migration changes with this upgrade and requires a fresh database in the next grouped beta reset.
 

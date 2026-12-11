@@ -383,6 +383,7 @@ export function UserFormDrawer({
                             </FieldLabel>
                             <PasswordInput
                                 id="user_password"
+                                showGuidance
                                 value={form.data.password}
                                 onChange={(event) =>
                                     form.setData('password', event.target.value)

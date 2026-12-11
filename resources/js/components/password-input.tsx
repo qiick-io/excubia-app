@@ -1,6 +1,7 @@
+import { usePage } from '@inertiajs/react';
 import { Eye, EyeOff, WandSparkles } from 'lucide-react';
 import type { ComponentProps, Ref } from 'react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
@@ -14,6 +15,8 @@ type PasswordInputProps = Omit<ComponentProps<'input'>, 'type'> & {
     onGenerated?: (password: string) => void;
     showStrength?: boolean;
     strengthId?: string;
+    /** Shows the password policy hint for a new password, linked to the input. */
+    showGuidance?: boolean;
 };
 
 function randomChar(alphabet: string): string {
@@ -69,9 +72,16 @@ export default function PasswordInput({
     onGenerated,
     showStrength = false,
     strengthId,
+    showGuidance = false,
     ...props
 }: PasswordInputProps) {
     const { t } = useTranslation();
+    const { passwordGuidance } = usePage().props;
+    const guidanceId = useId();
+    const describedBy =
+        [props['aria-describedby'], showGuidance ? guidanceId : undefined]
+            .filter(Boolean)
+            .join(' ') || undefined;
     const generateButtonLabel =
         generateLabel ?? t('common.generateSecurePassword');
     const [showPassword, setShowPassword] = useState(false);
@@ -106,6 +116,7 @@ export default function PasswordInput({
                     )}
                     ref={ref}
                     {...props}
+                    aria-describedby={describedBy}
                 />
                 {showGenerateButton && (
                     <button
@@ -135,6 +146,11 @@ export default function PasswordInput({
                     )}
                 </button>
             </div>
+            {showGuidance && (
+                <p id={guidanceId} className="text-xs text-muted-foreground">
+                    {passwordGuidance}
+                </p>
+            )}
             {strength && (
                 <div id={strengthId} className="space-y-1">
                     <div className="flex items-center justify-between text-xs">

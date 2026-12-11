@@ -39,6 +39,8 @@ return new class extends Migration
          */
         Schema::create($tableNames['roles'], static function (Blueprint $table) use ($teams, $columnNames) {
             $table->id(); // role id
+            // The public UUID (qiick/laravel-access reference schema); the package migration only backfills it when missing.
+            $table->uuid('public_id')->unique('access_roles_public_id_unique');
             if ($teams || config('permission.testing')) { // permission.testing is a fix for sqlite testing
                 $table->foreignUuid($columnNames['team_foreign_key'])->nullable()
                     ->index('roles_team_foreign_key_index')->constrained('organisations')->restrictOnDelete();

@@ -13,7 +13,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Authentication & security project settings: password policy, login attempts, required 2FA
+ * Authentication & security project settings: password policy and breach check, login attempts, required 2FA
  * and SSO (OIDC). The client secret is write-only. The routes require `can-manage-project-settings`.
  */
 class ProjectSecuritySettingsController extends Controller
@@ -27,6 +27,7 @@ class ProjectSecuritySettingsController extends Controller
         return Inertia::render('settings/authentication-security', [
             'project' => $this->settings->forEditOnly([
                 'password_policy',
+                'password_breach_check',
                 'login_max_attempts',
                 'two_factor_required',
                 'oidc_enabled',

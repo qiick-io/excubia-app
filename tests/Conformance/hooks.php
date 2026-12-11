@@ -39,7 +39,6 @@ use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\AlertWebhookService;
 use App\Services\EffectivePermissionResolverService;
-use App\Services\ErasureOrchestratorService;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\CreateSuperAdminSeeder;
 use Database\Seeders\PermissionSeeder;
@@ -119,41 +118,24 @@ return [
         Http::fake(['https://api.pwnedpasswords.com/range/*' => Http::response('')]);
 
         $originalEnvironment = app()['env'];
-        $settings = app(SettingsRepositoryService::class);
-        $originalPolicy = $settings->passwordPolicy();
 
         try {
             app()['env'] = 'production';
-            $settings->save(['password_policy' => 'weak']);
 
-            // The known default is refused even when the active policy would accept it.
+            // The known default is refused, in any case.
             config(['super_admin.password' => 'password']);
             Artisan::call('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true]);
             expect(User::query()->exists())->toBeFalse();
 
-            // Case variants are the same known default, whatever the policy would accept.
             config(['super_admin.password' => 'PASSWORD']);
             Artisan::call('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true]);
             expect(User::query()->exists())->toBeFalse();
 
-            // The Weak policy refuses a password just below its eight-character minimum.
-            config(['super_admin.password' => 's3cret7']);
+            // The password policy refuses a password just below its 15-character minimum.
+            config(['super_admin.password' => 'circuitmoonsto']);
             Artisan::call('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true]);
             expect(User::query()->exists())->toBeFalse();
 
-            // An eight-character password that differs from the known default is accepted.
-            $weakPassword = 's3cret42';
-            config(['super_admin.password' => $weakPassword]);
-            Artisan::call('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true]);
-            $weakAdmin = User::query()->where('email', config('super_admin.email'))->sole();
-            expect(Hash::check($weakPassword, $weakAdmin->password))->toBeTrue();
-            // Deleted the way the product deletes users: through the erasure orchestrator, which runs
-            // the access eraser before the user row is tombstoned (DeleteUserAction minus the
-            // last-super-admin guard, which would refuse the only super-admin here).
-            $erasure = app(ErasureOrchestratorService::class);
-            $erasure->run($erasure->begin($weakAdmin));
-
-            $settings->save(['password_policy' => 'strong']);
             $strongPassword = 'V3ry-Str0ng-Passphrase-2026';
             config(['super_admin.password' => $strongPassword]);
             Artisan::call('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true]);
@@ -172,7 +154,6 @@ return [
                 ->and($admin->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue();
         } finally {
             app()['env'] = $originalEnvironment;
-            $settings->save(['password_policy' => $originalPolicy]);
         }
     },
 

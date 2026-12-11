@@ -12,8 +12,8 @@ use App\Models\Principal;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Schema;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
-use Qiick\Access\Principals\PrincipalDirectory;
 
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
@@ -120,7 +120,7 @@ test('deleting a user whose principal was already deactivated leaves an erased t
     assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $owner = User::factory()->create();
     $principal = $owner->principal()->firstOrFail();
-    app(PrincipalDirectory::class)->deactivate($principal, DeactivationReasonEnum::Admin);
+    app(PrincipalDirectoryContract::class)->deactivate($principal, DeactivationReasonEnum::Admin);
 
     app(DeleteUserAction::class)->execute($owner);
 

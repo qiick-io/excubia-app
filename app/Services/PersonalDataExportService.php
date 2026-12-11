@@ -87,7 +87,7 @@ class PersonalDataExportService
      */
     private function document(User $user): array
     {
-        // Every column, whatever the caller loaded; a read, never PrincipalDirectory::forMember(),
+        // Every column, whatever the caller loaded; a read, never PrincipalDirectoryContract::forMember(),
         // which would create a principal.
         $user = User::query()->whereKey($user->getKey())->firstOrFail();
         $userId = (string) $user->getKey();

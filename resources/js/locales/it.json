@@ -333,9 +333,11 @@
                 },
                 "strong": {
                     "label": "Forte",
-                    "description": "Minimo 15 caratteri. Le password vengono confrontate con quelle presenti nelle violazioni di dati note."
+                    "description": "Minimo 15 caratteri, massimo 128. Le password comuni vengono rifiutate. Minimi più brevi richiedono un secondo fattore a ogni accesso con password, che Excubia non impone."
                 }
             },
+            "passwordBreachCheck": "Confronta le nuove password con Have I Been Pwned",
+            "passwordBreachCheckHint": "Rifiuta le password presenti in violazioni di dati note. Solo i primi cinque caratteri dell'hash SHA-1 della password vengono inviati ad api.pwnedpasswords.com; se il servizio non è raggiungibile, la password viene accettata.",
             "loginMaxAttempts": "Tentativi di login massimi al minuto",
             "twoFactorRequired": "Richiedi autenticazione a due fattori per tutti gli utenti",
             "twoFactorRequiredHint": "Se attiva, gli utenti devono abilitare la 2FA TOTP o registrare una passkey nella pagina Sicurezza prima di usare l'app.",

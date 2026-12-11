@@ -69,6 +69,7 @@ export default function ResetPassword({ token, email }: Props) {
                             </FieldLabel>
                             <PasswordInput
                                 id="password"
+                                showGuidance
                                 name="password"
                                 autoComplete="new-password"
                                 className="mt-1 block w-full"

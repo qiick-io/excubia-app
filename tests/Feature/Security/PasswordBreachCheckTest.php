@@ -10,7 +10,23 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 beforeEach(function () {
-    app(SettingsRepositoryService::class)->save(['password_policy' => 'strong']);
+    app(SettingsRepositoryService::class)->save(['password_breach_check' => true]);
+});
+
+it('sends nothing to Have I Been Pwned while the breach check is off, the default', function () {
+    app(SettingsRepositoryService::class)->save(['password_breach_check' => false]);
+    Http::fake();
+    $user = User::factory()->create();
+    $password = 'copperashpebble';
+
+    $this->actingAs($user)->from(route('security.edit'))->put(route('user-password.update'), [
+        'current_password' => 'password',
+        'password' => $password,
+        'password_confirmation' => $password,
+    ])->assertSessionHasNoErrors();
+
+    Http::assertNothingSent();
+    expect(Hash::check($password, $user->refresh()->password))->toBeTrue();
 });
 
 it('rejects a breached password after sending only its padded hash range prefix', function () {

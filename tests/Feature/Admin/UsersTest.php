@@ -70,11 +70,11 @@ it('rejects context words when an admin creates or updates an account password',
     $admin = managedUser(RoleEnum::Admin);
     $reader = managedUser();
 
-    $this->actingAs($admin)->postJson(route('users.store'), userPayload(['password' => '!Admin123']))
+    $this->actingAs($admin)->postJson(route('users.store'), userPayload(['password' => '!Admin123harbourside']))
         ->assertUnprocessable()
         ->assertJsonPath('errors.password.0', __('validation.password.context_specific'));
 
-    $this->putJson(route('users.update', $reader), userPayload(['email' => $reader->email, 'password' => 'Admin@2026']))
+    $this->putJson(route('users.update', $reader), userPayload(['email' => $reader->email, 'password' => 'Admin@2026harbourside']))
         ->assertUnprocessable()
         ->assertJsonPath('errors.password.0', __('validation.password.context_specific'));
 
