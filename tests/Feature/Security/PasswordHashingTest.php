@@ -6,7 +6,6 @@ use App\Actions\CreateUserAction;
 use App\Enums\RoleEnum;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
-use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -76,8 +75,8 @@ it('stops a legacy sign-in whose rehash would overwrite a password reset committ
     $resetHash = Hash::make('the reset passphrase');
     // The reset commits right after the sign-in read the account, so the hash it verifies is stale.
     $isReset = false;
-    DB::listen(function (QueryExecuted $query) use ($user, $resetHash, &$isReset): void {
-        if (! $isReset && str_starts_with($query->sql, 'select') && str_contains($query->sql, '"users"') && str_contains($query->sql, '"email"')) {
+    User::retrieved(function (User $retrieved) use ($user, $resetHash, &$isReset): void {
+        if (! $isReset && $retrieved->is($user)) {
             $isReset = true;
             DB::table('users')->where('id', $user->id)->update(['password' => $resetHash]);
         }
