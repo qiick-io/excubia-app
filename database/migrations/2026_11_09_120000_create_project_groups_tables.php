@@ -35,7 +35,8 @@ return new class extends Migration
             $table->foreignId('project_id')->constrained('projects')->cascadeOnDelete();
             $table->datetimes();
 
-            $table->unique(['project_group_id', 'project_id']);
+            // A primary key, not a unique index: managed MySQL (Laravel Cloud) sets sql_require_primary_key.
+            $table->primary(['project_group_id', 'project_id']);
             $table->index('project_id');
         });
 

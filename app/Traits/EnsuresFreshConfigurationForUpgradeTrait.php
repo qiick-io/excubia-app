@@ -20,8 +20,9 @@ use Illuminate\Support\Facades\Process;
  * stored inside a cached config. When those disagree with the cached config, the upgrade
  * refuses to treat the cache as authoritative and clears + re-runs with the process/CLI target.
  *
- * Child Artisan processes never relay stdout/stderr and never write child log files; only the
- * step name and exit status are printed.
+ * Child Artisan processes never write child log files. Their stdout and stderr are relayed after
+ * the step name, so a deploy log shows why the fresh upgrade worker failed (which check, which
+ * migration), then the exit status.
  *
  * Copy from qiick-io/app-ui `standards/php/upgrade/` (see README.md there).
  *
@@ -116,7 +117,7 @@ trait EnsuresFreshConfigurationForUpgradeTrait
     }
 
     /**
-     * Deletes the cache file and runs `config:clear` in a fresh process (no output relay, no log file).
+     * Deletes the cache file and runs `config:clear` in a fresh process (no log file).
      */
     protected function clearConfigurationCacheForUpgrade(
         string $cachedConfigurationPath,
@@ -193,8 +194,8 @@ trait EnsuresFreshConfigurationForUpgradeTrait
     }
 
     /**
-     * Runs a child Artisan command without relaying stdout/stderr and without writing a log
-     * file. Prints only step name and exit.
+     * Runs a child Artisan command without writing a log file. Prints the step name, the
+     * child's stdout and stderr, and its exit status.
      *
      * @param  list<string>  $command
      * @param  array<string, string|null|false>  $environment
@@ -210,6 +211,8 @@ trait EnsuresFreshConfigurationForUpgradeTrait
         }
 
         $result = $process->run($command);
+        $this->output->write($result->output());
+        $this->output->getErrorStyle()->write($result->errorOutput());
         $exitCode = UpgradeCacheWorkflow::preserveExitCode($result->exitCode() ?? 1);
         $this->line($stepName.' exited '.$exitCode.'.');
 

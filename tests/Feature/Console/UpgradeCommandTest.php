@@ -162,13 +162,18 @@ it('reports a failed fresh-process rerun as a failed upgrade and never calls con
         $joined = implode(' ', (array) $process->command);
 
         if (str_contains($joined, 'excubia:upgrade')) {
-            return Process::result('access:check failed', exitCode: 1);
+            return Process::result('Running access:check…', 'hashing.driver must be argon2id', exitCode: 1);
         }
 
         return Process::result('ok');
     });
 
-    $this->artisan(UpgradeCommand::class, ['--force' => true])->assertFailed();
+    // The worker's output reaches the deploy log, or a failed deploy shows only the exit code.
+    $this->artisan(UpgradeCommand::class, ['--force' => true])
+        ->expectsOutputToContain('Running access:check…')
+        ->expectsOutputToContain('hashing.driver must be argon2id')
+        ->expectsOutputToContain('excubia:upgrade exited 1.')
+        ->assertFailed();
 
     expect(implode("\n", $commands->getArrayCopy()))->not->toContain('config:cache')
         ->and(implode("\n", $commands->getArrayCopy()))->not->toContain('optimize');
