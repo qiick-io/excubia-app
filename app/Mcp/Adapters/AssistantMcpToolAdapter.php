@@ -28,8 +28,8 @@ use Qiick\ApiKeys\ScopeSet;
  * ProjectPolicy abilities of the write tools) and the same field allowlists.
  *
  * Only the tools enabled in Settings → AI are listed. A write tool (#320) is listed and callable
- * only for a key with the resource's write scope while `EXCUBIA_AI_WRITE_ENABLED` and
- * `EXCUBIA_MCP_WRITE_ENABLED` are on (AiToolWriteGateService); creating such a key is the user's
+ * only for a key with the resource's write scope (McpToolAccessService), which only a creator whose
+ * role allows that write can grant; creating such a key is the user's
  * consent and the client asks before each call, so there is no in-app approval. The annotations
  * follow the tool's kind. The tool writes every call to the `ai` activity log with `surface: mcp`.
  */

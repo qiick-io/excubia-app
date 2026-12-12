@@ -6,9 +6,11 @@ use App\Actions\StoreSystemTelemetryAction;
 use App\Enums\RuntimeTypeEnum;
 use App\Models\Project;
 use App\Services\SelfMonitoringService;
+use App\Services\SettingsRepositoryService;
 use Database\Seeders\SystemProjectSeeder;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use Qiick\Excubia\Contracts\DiskSpaceContract;
 use Qiick\Excubia\Contracts\ServerResourcesContract;
 use Qiick\Excubia\Data\RuntimeConfigurationData;
@@ -75,13 +77,22 @@ it('keeps the buffers while there is no enabled system project', function () {
 it('registers the core collectors on the app only when self-monitoring is on', function () {
     app()->forgetInstance(ExceptionCollectorService::class);
 
-    config(['excubia.self_monitoring' => false]);
+    app(SettingsRepositoryService::class)->setMany(['self_monitoring' => false]);
     app(SelfMonitoringService::class)->register(app());
     expect(app()->bound(ExceptionCollectorService::class))->toBeFalse();
 
-    config(['excubia.self_monitoring' => true]);
+    app(SettingsRepositoryService::class)->setMany(['self_monitoring' => true]);
     app(SelfMonitoringService::class)->register(app());
     expect(app()->bound(ExceptionCollectorService::class))->toBeTrue();
+});
+
+it('registers no collector before the first migration created the settings table', function () {
+    app()->forgetInstance(ExceptionCollectorService::class);
+    Schema::drop('settings');
+
+    app(SelfMonitoringService::class)->register(app());
+
+    expect(app()->bound(ExceptionCollectorService::class))->toBeFalse();
 });
 
 /**
@@ -174,7 +185,8 @@ it('reads the types from EXCUBIA_SELF_MONITORING_TYPES, not from the shipped fil
 });
 
 it('stores a server sample of this machine on the system project', function () {
-    config(['excubia.self_monitoring' => true, 'excubia.self_monitoring_types' => 'server']);
+    app(SettingsRepositoryService::class)->setMany(['self_monitoring' => true]);
+    config(['excubia.self_monitoring_types' => 'server']);
     Date::setTestNow('2026-11-09 10:15:30');
     fakeServerReadings();
     $this->seed(SystemProjectSeeder::class);
@@ -192,7 +204,8 @@ it('stores a server sample of this machine on the system project', function () {
 });
 
 it('stores one health sample per check and minute on the system project', function () {
-    config(['excubia.self_monitoring' => true, 'excubia.self_monitoring_types' => 'health']);
+    app(SettingsRepositoryService::class)->setMany(['self_monitoring' => true]);
+    config(['excubia.self_monitoring_types' => 'health']);
     Date::setTestNow('2026-11-09 10:15:30');
     fakeServerReadings();
     $this->seed(SystemProjectSeeder::class);
@@ -210,7 +223,8 @@ it('stores one health sample per check and minute on the system project', functi
 });
 
 it('takes no machine sample when self-monitoring is off', function () {
-    config(['excubia.self_monitoring' => false, 'excubia.self_monitoring_types' => 'server,health']);
+    app(SettingsRepositoryService::class)->setMany(['self_monitoring' => false]);
+    config(['excubia.self_monitoring_types' => 'server,health']);
     fakeServerReadings();
     $this->seed(SystemProjectSeeder::class);
 

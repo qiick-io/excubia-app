@@ -78,6 +78,8 @@ dataset('project settings writes', [
     'appearance' => ['put', 'appearance.update'],
     'sidebar' => ['put', 'appearance.sidebar.update'],
     'permission cache flush' => ['post', 'performance.flush-spatie-permissions'],
+    'self-monitoring switch' => ['put', 'performance.update'],
+    'assistant switch' => ['put', 'ai-settings.update'],
 ]);
 
 it('shows every project settings page to can-manage-project-settings', function (string $route, string $component) {
@@ -479,6 +481,46 @@ it('flushes the permission cache', function () {
         ->assertInertiaFlash('toast.type', 'success');
 
     expect(Cache::has($cacheKey))->toBeFalse();
+});
+
+it('turns the assistant on in Settings → AI → Models, off by default, and records who did it', function () {
+    $manager = projectSettingsManager();
+    $settings = app(SettingsRepositoryService::class);
+
+    expect($settings->isAiEnabled())->toBeFalse();
+    $this->actingAs($manager)->get(route('ai-settings.edit'))->assertInertia(fn (Assert $page) => $page->where('isEnabled', false));
+    $this->get(route('ai.index'))->assertNotFound();
+
+    $this->put(route('ai-settings.update'), ['isEnabled' => true])
+        ->assertRedirect(route('ai-settings.edit'))
+        ->assertInertiaFlash('toast.type', 'success');
+
+    $activity = Activity::query()->where('event', 'settings_updated')->latest('id')->firstOrFail();
+
+    expect($settings->isAiEnabled())->toBeTrue()
+        ->and($activity->causer?->is($manager))->toBeTrue()
+        ->and($activity->properties->all())->toMatchArray(['section' => 'ai', 'keys' => ['ai_enabled']]);
+    $this->get(route('ai.index'))->assertOk();
+    $this->put(route('ai-settings.update'), [])->assertSessionHasErrors('isEnabled');
+});
+
+it('turns self-monitoring off on Settings → Performance, on by default, and restarts the queue workers', function () {
+    $manager = projectSettingsManager();
+    $settings = app(SettingsRepositoryService::class);
+
+    expect($settings->isSelfMonitoringEnabled())->toBeTrue();
+    $this->actingAs($manager)->get(route('performance.edit'))->assertInertia(fn (Assert $page) => $page->where('isSelfMonitoringEnabled', true));
+
+    $this->put(route('performance.update'), ['isEnabled' => false])
+        ->assertRedirect(route('performance.edit'))
+        ->assertInertiaFlash('toast.type', 'success');
+
+    $activity = Activity::query()->where('event', 'settings_updated')->latest('id')->firstOrFail();
+
+    expect($settings->isSelfMonitoringEnabled())->toBeFalse()
+        ->and(Cache::has('illuminate:queue:restart'))->toBeTrue()
+        ->and($activity->causer?->is($manager))->toBeTrue()
+        ->and($activity->properties->all())->toMatchArray(['section' => 'performance', 'keys' => ['self_monitoring']]);
 });
 
 it('offers the built-in theme presets on the appearance page', function () {

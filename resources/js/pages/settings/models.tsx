@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import Heading from '@/components/heading';
 import { AI_GUIDE_URL } from '@/components/reports/ai-usage-view';
+import { SwitchSettingForm } from '@/components/settings/switch-setting-form';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
@@ -13,7 +14,7 @@ import type { BreadcrumbItem } from '@/types';
 import { edit as editProfile } from '@/routes/profile';
 
 /**
- * AI → Models: provider and model from `.env`, plus the prices section (#331).
+ * AI → Models: the assistant switch, provider and model from `.env`, plus the prices section (#331).
  * Tool checkboxes live on AI → Tools.
  */
 export default function AiModelsSettingsPage({
@@ -21,8 +22,6 @@ export default function AiModelsSettingsPage({
     canManagePrices,
     hasAiUsage,
     isEnabled,
-    isWriteEnabled,
-    isMcpWriteEnabled,
     provider,
     model,
 }: {
@@ -30,8 +29,6 @@ export default function AiModelsSettingsPage({
     canManagePrices: boolean;
     hasAiUsage: boolean;
     isEnabled: boolean;
-    isWriteEnabled: boolean;
-    isMcpWriteEnabled: boolean;
     provider: string;
     model: string;
 }) {
@@ -56,30 +53,16 @@ export default function AiModelsSettingsPage({
                             description={t('settings.ai.description')}
                         />
 
+                        <SwitchSettingForm
+                            form={aiSettings.update.form()}
+                            isEnabled={isEnabled}
+                            label={t('settings.ai.enabledLabel')}
+                            description={t('settings.ai.enabledDescription')}
+                            data-test="ai-enabled-switch"
+                        />
+
                         <div className="rounded-md border border-border p-4 text-sm">
                             <p>
-                                {t('settings.ai.statusLabel')}:{' '}
-                                <span className="font-medium">
-                                    {isEnabled
-                                        ? t('settings.ai.statusOn')
-                                        : t('settings.ai.statusOff')}
-                                </span>
-                            </p>
-                            <p className="mt-2">
-                                {t('settings.ai.writesLabel')}:{' '}
-                                <span className="font-medium">
-                                    {isWriteEnabled
-                                        ? t('settings.ai.writesOn')
-                                        : t('settings.ai.writesOff')}
-                                </span>
-                                {isWriteEnabled && !isMcpWriteEnabled ? (
-                                    <span className="text-muted-foreground">
-                                        {' · '}
-                                        {t('settings.ai.mcpWritesOff')}
-                                    </span>
-                                ) : null}
-                            </p>
-                            <p className="mt-2">
                                 {t('settings.ai.providerLabel')}:{' '}
                                 <span className="font-mono text-xs">
                                     {provider}

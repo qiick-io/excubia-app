@@ -7,6 +7,7 @@ namespace App\Http\Requests;
 use App\Enums\PermissionEnum;
 use App\Models\User;
 use App\Services\AssistantConversationService;
+use App\Services\SettingsRepositoryService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -21,7 +22,7 @@ class ResolveAssistantApprovalsRequest extends FormRequest
     {
         $user = $this->user();
 
-        return (bool) config('excubia.ai_enabled')
+        return app(SettingsRepositoryService::class)->isAiEnabled()
             && $user instanceof User
             && $user->can(PermissionEnum::CanUseAi->value)
             && app(AssistantConversationService::class)->belongsTo($this->conversationId(), $user);

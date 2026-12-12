@@ -16,6 +16,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\PersonalDataExportService;
 use App\Services\ProjectPerimeterService;
+use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Events\QueryExecuted;
@@ -37,7 +38,7 @@ use Qiick\AiConversations\Models\ConversationContext;
 use Qiick\Audit\Models\Activity;
 
 beforeEach(function (): void {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     $this->seed(PermissionSeeder::class);
 });
 
@@ -251,10 +252,11 @@ it('prunes inactive histories in dry-run and live modes even when the assistant 
     $this->travelBack();
     $freshId = $this->postJson(route('ai.store'), ['message' => 'Fresh'])->assertOk()->json('conversationId');
     cache()->forever('assistant-always-approved:'.$expiredId, ['mute_alert']);
-    config(['excubia.ai_enabled' => false, 'ai-conversations.retention_days' => null]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => false]);
+    config(['ai-conversations.retention_days' => null]);
     $this->artisan('ai-conversations:prune')->assertSuccessful();
     expect(Conversation::query()->count())->toBe(2);
-    config(['excubia.ai_enabled' => false, 'ai-conversations.retention_days' => true]);
+    config(['ai-conversations.retention_days' => true]);
     $this->artisan('ai-conversations:prune')->assertFailed();
     expect(Conversation::query()->count())->toBe(2);
     config(['ai-conversations.retention_days' => 2]);
