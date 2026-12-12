@@ -206,13 +206,19 @@ it('rejects an oversized payload', function () {
     expect(HealthReport::query()->count())->toBe(0);
 });
 
-it('rate limits pushes per token', function () {
+it('rate limits pushes per token, with the IETF RateLimit fields', function () {
+    $this->freezeSecond();
     config(['excubia.push_requests_per_minute' => 2]);
     [, $token] = pushingProject();
 
     pushReport($token, pushEnvelope())->assertCreated();
-    pushReport($token, pushEnvelope())->assertCreated();
-    pushReport($token, pushEnvelope())->assertTooManyRequests();
+    pushReport($token, pushEnvelope())->assertCreated()
+        ->assertHeader('RateLimit-Policy', '"excubia-push";q=2;w=60')
+        ->assertHeader('RateLimit', '"excubia-push";a=0;w=60')
+        ->assertHeader('X-RateLimit-Remaining', '0');
+    pushReport($token, pushEnvelope())->assertTooManyRequests()
+        ->assertHeader('Retry-After', '60')
+        ->assertHeader('RateLimit', '"excubia-push";a=0;w=60');
 });
 
 it('drops evidence URLs that are not http(s), so a push cannot plant a script link (#51)', function () {

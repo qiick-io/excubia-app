@@ -7,7 +7,7 @@ use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Http\Middleware\TrustProxies;
 use Inertia\Inertia;
-use Qiick\HttpBasics\Security\SecurityHeadersPolicy;
+use Qiick\HttpBasics\Security\SecurityHeadersPolicyData;
 
 /**
  * Security headers (#153) through qiick/laravel-http-basics, configured in config/http-basics.php.
@@ -25,7 +25,7 @@ afterEach(function () {
 function hstsMaxAge(int $seconds): void
 {
     config(['http-basics.security.hsts.max_age_seconds' => $seconds]);
-    app()->forgetInstance(SecurityHeadersPolicy::class);
+    app()->forgetInstance(SecurityHeadersPolicyData::class);
 }
 
 it('sends the anti-framing and baseline headers on guest and signed-in pages', function () {
