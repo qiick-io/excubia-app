@@ -25,8 +25,6 @@
         "emailAddress": "E-Mail-Adresse",
         "password": "Passwort",
         "confirmPassword": "Passwort bestätigen",
-        "showPassword": "Passwort anzeigen",
-        "hidePassword": "Passwort ausblenden",
         "hide": "Ausblenden",
         "view": "Anzeigen",
         "created": "Erstellt",
@@ -51,8 +49,6 @@
         "description": "Beschreibung",
         "close": "Schließen",
         "confirm": "Bestätigen",
-        "generateSecurePassword": "Sicheres Passwort erzeugen",
-        "passwordStrength": "Passwortstärke",
         "aboutTopic": "Über {{topic}}"
     },
     "emptyState": {
@@ -2838,5 +2834,18 @@
         "description": "Möchten Sie das Formular verlassen und Ihre Änderungen verwerfen?",
         "discard": "Änderungen verwerfen",
         "keepEditing": "Weiter bearbeiten"
+    },
+    "passwordInput": {
+        "show": "Passwort anzeigen",
+        "hide": "Passwort ausblenden",
+        "generate": "Zufälliges Passwort erzeugen",
+        "strength": "Passwortstärke",
+        "levels": {
+            "weak": "Schwach",
+            "medium": "Mittel",
+            "strong": "Stark"
+        },
+        "meetsPolicy": "Erfüllt die Passwortrichtlinie.",
+        "belowPolicy": "Noch etwas länger, um die Passwortrichtlinie zu erfüllen."
     }
 }
