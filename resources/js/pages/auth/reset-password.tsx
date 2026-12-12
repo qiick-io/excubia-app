@@ -1,6 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
-import PasswordInput from '@/components/password-input';
+import { PasswordInput } from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -69,7 +69,7 @@ export default function ResetPassword({ token, email }: Props) {
                             </FieldLabel>
                             <PasswordInput
                                 id="password"
-                                showGuidance
+                                isNewPassword
                                 name="password"
                                 autoComplete="new-password"
                                 className="mt-1 block w-full"

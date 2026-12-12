@@ -1,31 +1,43 @@
-type PasswordStrength = {
+/** Lengths of the meter's steps: NIST SP 800-63B-4 asks 15 for a single-factor password. */
+const STRONG_PASSWORD_LENGTH = 15;
+const MEDIUM_PASSWORD_LENGTH = 12;
+
+type PasswordStrengthLevel = 'weak' | 'medium' | 'strong';
+
+export type PasswordStrength = {
+    level: PasswordStrengthLevel;
+    /** Fill of the meter, 0–100; full at the strong length. */
     progress: number;
-    level: 'weak' | 'medium' | 'strong';
+    /** Whether the value is long enough for the product's password policy. */
+    meetsPolicy: boolean;
 };
 
-/** The strong policy's minimum (qiick/laravel-access), the only one Excubia offers. */
-const STRONG_LENGTH = 15;
-const MEDIUM_LENGTH = 12;
-
 /**
- * Estimates strength for the advisory meter shown while creating an account. Length only, in
- * characters like the server: NIST SP 800-63B-4 drops composition rules, so mixing character
- * classes earns nothing.
+ * Advisory meter for a new password. NIST SP 800-63B-4 §3.1.1.2 counts length
+ * only and forbids composition rules, so mixing character classes earns
+ * nothing here either. Length is in code points, like the server's
+ * `mb_strlen()`, not UTF-16 units. The server's policy (qiick/laravel-access)
+ * stays the only check that accepts or rejects the password.
  */
-export function evaluatePasswordStrength(value: string): PasswordStrength {
-    // Code points, like the server's mb_strlen(), not UTF-16 units or graphemes.
+export function evaluatePasswordStrength(
+    value: string,
+    policyMinimumLength: number,
+): PasswordStrength {
     const length = Array.from(value).length;
-    const level =
-        length >= STRONG_LENGTH
+    const level: PasswordStrengthLevel =
+        length >= STRONG_PASSWORD_LENGTH
             ? 'strong'
-            : length >= MEDIUM_LENGTH
+            : length >= MEDIUM_PASSWORD_LENGTH
               ? 'medium'
               : 'weak';
 
     return {
-        progress: Math.round(
-            (Math.min(length, STRONG_LENGTH) / STRONG_LENGTH) * 100,
-        ),
         level,
+        progress: Math.round(
+            (Math.min(length, STRONG_PASSWORD_LENGTH) /
+                STRONG_PASSWORD_LENGTH) *
+                100,
+        ),
+        meetsPolicy: length >= policyMinimumLength,
     };
 }
