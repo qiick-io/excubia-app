@@ -35,6 +35,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Fixed
 
+- **Dates follow the user's regional locale; example placeholders read “e.g. …”** (Team Leader item 248). The `@qiick` registry pin moves to app-ui#447. It re-pulls `format`, `date-picker`, `filter-bar`, `data-table` and `api-key-scope-picker`, and merges the `apiKeys.*` and `datePicker.*` keys. An English UI in a British browser now types and shows 24/11/2026. The IP allowlist, AI budget, OIDC issuer, webhook URL, Telegram chat ID, alert thresholds, project URL and sign-in email placeholders are translated “e.g. …” keys (“es. …”, “z. B. …”). Rendered parity moves to app-ui#447, and the divergences record the new placeholders.
 - **`excubia:upgrade` runs on managed MySQL** (Laravel Cloud): MySQL with `sql_require_primary_key` refused the `project_group_project` pivot and the group pivots of qiick/laravel-access, which had only a unique index, so a first deploy stopped in `migrate`. The three pivots now have a composite primary key (laravel-access pinned to qiick-io/laravel-access#151). When the upgrade continues in a fresh process because the configuration was cached, it now relays that process's output, so the deploy log names the failing migration or check instead of only `excubia:upgrade exited 1`. A database left half-migrated by the failed deploy must be emptied before the next one (pre-1.0, disposable).
 - **The filter bar never disappears on an empty list** (#606, qiick-io/app-ui#333): on the Exceptions page an empty "Last 24 hours" hid every control but the time range, and the bar jumped back with "Last 7 days". The bar now keeps the same row in every state. When the filters, the search or the time range match nothing, every control stays enabled and the table gives way to "No results for these filters" with **Clear all filters** and a hint to widen the time range (findings and fleet advisories too). Before the first record (no exception yet, no user or project yet, nothing exposed in the fleet) the bar stays in place with its controls disabled (`aria-disabled`) above the onboarding empty state. The `@qiick` registry pin moves to app-ui#333.
 
@@ -46,6 +47,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 - **Assistant conversation isolation** (#634). Owners can read and resume only chats from their current organisation. Queued replies recheck membership and permission, and the audit log records tool names and outcomes without arguments or message content.
 
 ### Upgrade notes
+
+- **MCP OAuth settings** (Team Leader item 234). Administrators manage OAuth and Client ID Metadata Documents in Settings → Integrations. If the deployment disabled MCP or MCP OAuth in its environment, see the [MCP upgrade steps](docs/mcp.md#connect-with-oauth) before removing the retired flags.
 
 - **MCP connectors refresh once** (qiick-io/laravel-mcp-oauth#133). MCP access tokens issued before this upgrade are refused once with 401 `invalid_token`. Clients then use their refresh token (or authorize again) and get an RFC 9068 token; refresh tokens and grants are kept, and revoking an old token still works. API keys are not affected.
 

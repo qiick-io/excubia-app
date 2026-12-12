@@ -24,6 +24,8 @@ declare module '@inertiajs/core' {
             isAssistantEnabled: boolean;
             /** The password policy hint shown under new-password fields. */
             passwordGuidance: string;
+            /** The minimum length of that policy, for the strength meter. */
+            passwordMinLength: number;
             projectSettings: SharedProjectSettings;
             projectAppearance: ProjectAppearance;
             /** Pinned and needs-attention projects under "Projects" in the sidebar (#273). */

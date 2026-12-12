@@ -51,7 +51,9 @@ it('refuses a password that is shaped like a hash', function () {
     expect(Validator::make(['password' => Hash::make('a long enough passphrase')], ['password' => Password::default()])->fails())->toBeTrue();
 });
 
-it('shares the package guidance for new-password fields', function () {
+it('shares the package guidance and its minimum for new-password fields', function () {
     $this->get(route('password.reset', ['token' => 'any-token']))
-        ->assertInertia(fn (Assert $page) => $page->where('passwordGuidance', __('access::passwords.guidance', ['min' => 15, 'max' => 128])));
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('passwordGuidance', __('access::passwords.guidance', ['min' => 15, 'max' => 128]))
+            ->where('passwordMinLength', 15));
 });

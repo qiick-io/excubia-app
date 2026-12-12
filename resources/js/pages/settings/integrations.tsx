@@ -83,6 +83,7 @@ export default function ProjectIntegrationsSettings({
     projectGroups: AlertFilterProjectGroup[];
     mcpOAuth: {
         isEnabled: boolean;
+        isCimdEnabled: boolean;
         hasValidIssuer: boolean;
         url: string;
     } | null;
@@ -211,7 +212,9 @@ export default function ProjectIntegrationsSettings({
                                         hint={t(
                                             'settings.integrations.webhookUrlHint',
                                         )}
-                                        placeholder="https://example.com/webhooks/excubia"
+                                        placeholder={t(
+                                            'settings.integrations.webhookUrlPlaceholder',
+                                        )}
                                         value={form.webhook_url}
                                         error={errors.webhook_url}
                                         onChange={(value) =>
@@ -337,7 +340,9 @@ export default function ProjectIntegrationsSettings({
                                         hint={t(
                                             'settings.integrations.telegramChatIdHint',
                                         )}
-                                        placeholder="-1001234567890"
+                                        placeholder={t(
+                                            'settings.integrations.telegramChatIdPlaceholder',
+                                        )}
                                         value={form.notifier_telegram_chat_id}
                                         error={errors.notifier_telegram_chat_id}
                                         onChange={(value) =>
@@ -477,7 +482,9 @@ export default function ProjectIntegrationsSettings({
                                         hint={t(
                                             'settings.integrations.cacheHitRatioHint',
                                         )}
-                                        placeholder="80"
+                                        placeholder={t(
+                                            'settings.integrations.cacheHitRatioPlaceholder',
+                                        )}
                                         value={form.alert_cache_hit_ratio_below}
                                         error={
                                             errors.alert_cache_hit_ratio_below
@@ -498,7 +505,9 @@ export default function ProjectIntegrationsSettings({
                                         hint={t(
                                             'settings.integrations.logSpikeHint',
                                         )}
-                                        placeholder="50"
+                                        placeholder={t(
+                                            'settings.integrations.logSpikePlaceholder',
+                                        )}
                                         value={form.alert_log_spike_per_hour}
                                         error={errors.alert_log_spike_per_hour}
                                         onChange={(value) =>
@@ -526,7 +535,9 @@ export default function ProjectIntegrationsSettings({
                                         hint={t(
                                             'settings.integrations.billingWebhookFailuresHint',
                                         )}
-                                        placeholder="5"
+                                        placeholder={t(
+                                            'settings.integrations.billingWebhookFailuresPlaceholder',
+                                        )}
                                         value={
                                             form.alert_billing_webhook_failures_per_hour
                                         }
@@ -558,7 +569,9 @@ export default function ProjectIntegrationsSettings({
                                         hint={t(
                                             'settings.integrations.authFailedLoginsHint',
                                         )}
-                                        placeholder="50"
+                                        placeholder={t(
+                                            'settings.integrations.authFailedLoginsPlaceholder',
+                                        )}
                                         value={
                                             form.alert_auth_failed_logins_per_hour
                                         }
@@ -581,7 +594,9 @@ export default function ProjectIntegrationsSettings({
                                         hint={t(
                                             'settings.integrations.scoutIndexFailuresHint',
                                         )}
-                                        placeholder="1"
+                                        placeholder={t(
+                                            'settings.integrations.scoutIndexFailuresPlaceholder',
+                                        )}
                                         value={
                                             form.alert_scout_index_failures_per_hour
                                         }
@@ -620,7 +635,9 @@ export default function ProjectIntegrationsSettings({
                                         hint={t(
                                             'settings.integrations.aiSpendSpikeHint',
                                         )}
-                                        placeholder="300"
+                                        placeholder={t(
+                                            'settings.integrations.aiSpendSpikePlaceholder',
+                                        )}
                                         value={
                                             form.alert_ai_spend_spike_percent
                                         }
@@ -643,7 +660,9 @@ export default function ProjectIntegrationsSettings({
                                         hint={t(
                                             'settings.integrations.aiErrorRateHint',
                                         )}
-                                        placeholder="10"
+                                        placeholder={t(
+                                            'settings.integrations.aiErrorRatePlaceholder',
+                                        )}
                                         value={form.alert_ai_error_rate_above}
                                         error={errors.alert_ai_error_rate_above}
                                         onChange={(value) =>

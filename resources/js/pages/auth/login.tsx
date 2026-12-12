@@ -4,7 +4,7 @@ import { usePasskeyVerify } from '@laravel/passkeys/react';
 import { KeyRound, Rocket } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import BrowserSessionTerminationOffer from '@/components/browser-session-termination-offer';
-import PasswordInput from '@/components/password-input';
+import { PasswordInput } from '@/components/password-input';
 import TextLink from '@/components/text-link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -233,7 +233,9 @@ export default function Login({
                                         // eslint-disable-next-line jsx-a11y/no-autofocus -- focus primary field when surface opens
                                         autoFocus
                                         autoComplete="email"
-                                        placeholder="email@example.com"
+                                        placeholder={t(
+                                            'common.emailAddressPlaceholder',
+                                        )}
                                         aria-invalid={
                                             errors.email ? true : undefined
                                         }

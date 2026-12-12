@@ -24,12 +24,12 @@ final readonly class ApiKeyEffectiveAccessService
      * @param  list<string>  $selectedScopes
      * @return array{can: string, cannot: string}
      */
-    public function preview(User $owner, array $selectedScopes): array
+    public function preview(User $owner, array $selectedScopes, bool $isOAuthClient = false): array
     {
         $grantable = array_column(ApiKeyScopeEnum::scopesCreatorMayGrant($owner), 'value');
         $scopes = ScopeSet::parseStoredExpanded($selectedScopes, $this->authorizer)->narrowedTo($grantable);
 
-        return $this->describe($scopes, $owner->is_active);
+        return $this->describe($scopes, $owner->is_active, isOAuthClient: $isOAuthClient);
     }
 
     /** @return array{can: string, cannot: string} */
@@ -46,7 +46,7 @@ final readonly class ApiKeyEffectiveAccessService
     }
 
     /** @return array{can: string, cannot: string} */
-    private function describe(ScopeSet $scopes, bool $isActive, bool $canWrite = true): array
+    private function describe(ScopeSet $scopes, bool $isActive, bool $canWrite = true, bool $isOAuthClient = false): array
     {
         $allowed = [];
         $denied = [];
@@ -84,11 +84,16 @@ final readonly class ApiKeyEffectiveAccessService
         }
 
         $denied[] = __('manage users, keys or settings');
+        $allowedActions = Arr::join($allowed, ', ', __(' and '));
+        $can = match (true) {
+            $isOAuthClient && $allowed === [] => __('This client has no effective access.'),
+            $isOAuthClient => __('This client can :actions in projects its owner can access.', ['actions' => $allowedActions]),
+            $allowed === [] => __('This key has no effective access.'),
+            default => __('This key can :actions in projects its owner can access.', ['actions' => $allowedActions]),
+        };
 
         return [
-            'can' => $allowed === []
-                ? __('This key has no effective access.')
-                : __('This key can :actions in projects its owner can access.', ['actions' => Arr::join($allowed, ', ', __(' and '))]),
+            'can' => $can,
             'cannot' => __('It cannot :actions.', ['actions' => Arr::join($denied, ', ', __(' or '))]),
         ];
     }

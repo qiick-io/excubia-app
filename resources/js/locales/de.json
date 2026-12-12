@@ -1,18 +1,7 @@
 {
     "oauth": {
         "authorize": {
-            "title": "MCP-Client verbinden",
-            "client": "{{name}} leitet dich zu {{host}} zurück.",
-            "claimedName": "Der Client hat diesen Namen angegeben. Prüfe den Rückgabehost vor dem Verbinden.",
-            "operator": "Betrieben von {{name}}.",
-            "loopback": "Die Genehmigung geht an ein Programm auf diesem Computer zurück.",
-            "access": "Tool-Zugriff",
-            "read": "Der Client verwendet für die ausgewählten Tool-Berechtigungen deine aktuellen Rechte in deiner Organisation.",
-            "unavailable": "Du kannst diesem Client keine Tool-Berechtigungen erteilen.",
-            "deny": "Ablehnen",
-            "approve": "Verbinden",
-            "unknownClient": "Unbekannter Client",
-            "revoke": "Zugriff widerrufen"
+            "title": "MCP-Client verbinden"
         }
     },
     "common": {
@@ -25,8 +14,6 @@
         "emailAddress": "E-Mail-Adresse",
         "password": "Passwort",
         "confirmPassword": "Passwort bestätigen",
-        "showPassword": "Passwort anzeigen",
-        "hidePassword": "Passwort ausblenden",
         "hide": "Ausblenden",
         "view": "Anzeigen",
         "created": "Erstellt",
@@ -51,9 +38,8 @@
         "description": "Beschreibung",
         "close": "Schließen",
         "confirm": "Bestätigen",
-        "generateSecurePassword": "Sicheres Passwort erzeugen",
-        "passwordStrength": "Passwortstärke",
-        "aboutTopic": "Über {{topic}}"
+        "aboutTopic": "Über {{topic}}",
+        "emailAddressPlaceholder": "z. B. email@example.com"
     },
     "emptyState": {
         "users": {
@@ -405,7 +391,9 @@
             "runtimeRetentionDays": "Laufzeitdaten (Tage)",
             "runtimeRetentionDaysHint": "Ältere Aggregate von Anfragen, Abfragen, Jobs und HTTP werden gelöscht.",
             "exceptionsRetentionDays": "Exceptions (Tage)",
-            "exceptionsRetentionDaysHint": "Exception-Gruppen, die so viele Tage nicht gesehen wurden, werden gelöscht."
+            "exceptionsRetentionDaysHint": "Exception-Gruppen, die so viele Tage nicht gesehen wurden, werden gelöscht.",
+            "oidcIssuerPlaceholder": "z. B. https://idp.example.com/realms/excubia",
+            "urlPlaceholder": "z. B. https://example.com"
         },
         "appearance": {
             "title": "Darstellungseinstellungen",
@@ -498,6 +486,8 @@
                 "title": "KI-Clients",
                 "allow": "KI-Clients die Verbindung über OAuth erlauben",
                 "description": "Beim Ausschalten werden neue Verbindungen und vorhandene OAuth-Tokens blockiert. Noch gültige Tokens können nach dem Einschalten wieder funktionieren.",
+                "allowCimd": "Client-ID-Metadatendokumente zulassen",
+                "cimdDescription": "Clients können sich über ein öffentliches Metadatendokument verbinden. Beim Ausschalten werden diese Verbindungen ausgesetzt.",
                 "issuerWarning": "OAuth ist nicht verfügbar. Verwende für APP_URL eine HTTPS-URL. HTTP ist nur für localhost, 127.0.0.1 und [::1] zulässig.",
                 "url": "MCP-URL",
                 "copy": "MCP-URL kopieren",
@@ -623,7 +613,16 @@
             "secretAnnouncement": "Signaturgeheimnis des Webhooks erzeugt. Es wird nur einmal angezeigt.",
             "webhookDisabled": "Excubia sendet nicht mehr an diesen Webhook ({{reason}}). Beheben Sie den Fehler beim Empfänger und schalten Sie ihn dann wieder ein.",
             "reenableWebhook": "Wieder einschalten",
-            "consecutiveFailures": "Fehler in Folge"
+            "consecutiveFailures": "Fehler in Folge",
+            "webhookUrlPlaceholder": "z. B. https://example.com/webhooks/excubia",
+            "telegramChatIdPlaceholder": "z. B. -1001234567890",
+            "cacheHitRatioPlaceholder": "z. B. 80",
+            "logSpikePlaceholder": "z. B. 50",
+            "billingWebhookFailuresPlaceholder": "z. B. 5",
+            "authFailedLoginsPlaceholder": "z. B. 50",
+            "scoutIndexFailuresPlaceholder": "z. B. 1",
+            "aiSpendSpikePlaceholder": "z. B. 300",
+            "aiErrorRatePlaceholder": "z. B. 10"
         },
         "aiPrices": {
             "breadcrumb": "Preise",
@@ -1755,7 +1754,8 @@
         "approval": {
             "approve": "Freigeben",
             "reject": "Ablehnen"
-        }
+        },
+        "budgetPlaceholder": "z. B. 100"
     },
     "files": {
         "card": {
@@ -2610,7 +2610,7 @@
             "expiresAtDescription": "Der Schlüssel funktioniert ab diesem Zeitpunkt nicht mehr. Wählen Sie ein Ablaufdatum innerhalb von {{maximum}} Tagen.",
             "ipAllowlist": "Erlaubte IP-Adressen",
             "ipAllowlistDescription": "Adressen oder CIDR-Bereiche, durch Kommas getrennt. Anfragen von anderen Adressen werden abgelehnt.",
-            "ipAllowlistPlaceholder": "203.0.113.4, 10.0.0.0/8",
+            "ipAllowlistPlaceholder": "z. B. 203.0.113.4, 10.0.0.0/8",
             "rateLimit": "Anfragen pro Minute",
             "rateLimitDescription": "Anfragen über diesem Limit werden bis zum Ende der Minute mit 429 abgelehnt.",
             "role": "Rolle",
@@ -2683,8 +2683,8 @@
             "confirm": "Widerrufen"
         },
         "effectiveAccess": {
-            "loading": "Berechtigungen dieses Schlüssels werden geprüft…",
-            "unavailable": "Die Berechtigungen dieses Schlüssels konnten nicht geprüft werden."
+            "loading": "Zugriff wird geprüft…",
+            "unavailable": "Der Zugriff konnte nicht geprüft werden."
         },
         "detail": {
             "title": "Details zum API-Schlüssel"
@@ -2730,8 +2730,8 @@
         "requestId": "Anfrage-ID: {{id}}"
     },
     "datePicker": {
-        "timeFormat": "24-Stunden-Format: {{example}}.",
-        "timeFormatError": "Gib eine Uhrzeit in diesem Format ein: {{example}}.",
+        "timeFormat": "Verwenden Sie das 24-Stunden-Format, zum Beispiel {{example}}.",
+        "timeFormatError": "Geben Sie eine gültige Uhrzeit im 24-Stunden-Format ein, zum Beispiel {{example}}.",
         "boundsError": "Der verfügbare Datumsbereich ist falsch konfiguriert.",
         "chooseDate": "Datum für {{label}} auswählen",
         "clear": "Leeren",
@@ -2758,7 +2758,9 @@
     "dataTable": {
         "filters": "Filter",
         "activeFilters_one": "{{count}} aktiver Filter",
-        "activeFilters_other": "{{count}} aktive Filter"
+        "activeFilters_other": "{{count}} aktive Filter",
+        "selectedRows_one": "{{count}} ausgewählt",
+        "selectedRows_other": "{{count}} ausgewählt"
     },
     "filterBar": {
         "activeCount_one": "{{count}} aktiver Filter",
@@ -2789,7 +2791,9 @@
         "selected": "Ausgewählt",
         "sheetDescription": "Wählen Sie ein Feld und dann seine Werte. Änderungen gelten sofort.",
         "timeRange": "Zeitraum",
-        "to": "Bis"
+        "to": "Bis",
+        "selectedValues_one": "{{count}} ausgewählt",
+        "selectedValues_other": "{{count}} ausgewählt"
     },
     "settingsNavigation": {
         "title": "Einstellungen",
@@ -2838,5 +2842,38 @@
         "description": "Möchten Sie das Formular verlassen und Ihre Änderungen verwerfen?",
         "discard": "Änderungen verwerfen",
         "keepEditing": "Weiter bearbeiten"
+    },
+    "mcpOAuth": {
+        "consent": {
+            "formLabel": "Diesen Client verbinden",
+            "client": "{{name}} leitet dich zu {{host}} zurück.",
+            "operator": "Betrieben von {{name}}.",
+            "metadataHost": "Client-Metadaten von {{host}}",
+            "claimedName": "Der Client hat diesen Namen selbst angegeben. Prüfe den Rückgabe-Host, bevor du verbindest.",
+            "loopback": "Die Freigabe geht an ein Programm auf diesem Computer zurück.",
+            "organisation": "Organisation",
+            "chooseOrganisation": "Organisation wählen",
+            "workspace": "Arbeitsbereich",
+            "workspaceLine": "Arbeitsbereich: {{name}}",
+            "access": "Zugriff",
+            "accessDescription": "Was der Client mit jeder Ressource tun darf. Du kannst die Anfrage einschränken, aber nicht erweitern. Schreiben schließt Lesen ein.",
+            "effectiveAccess": "Dieser Client kann…",
+            "unavailable": "Du hast keinen Zugriff, den du mit diesem Client teilen kannst.",
+            "deny": "Ablehnen",
+            "approve": "Verbinden"
+        }
+    },
+    "passwordInput": {
+        "show": "Passwort anzeigen",
+        "hide": "Passwort ausblenden",
+        "generate": "Zufälliges Passwort erzeugen",
+        "strength": "Passwortstärke",
+        "levels": {
+            "weak": "Schwach",
+            "medium": "Mittel",
+            "strong": "Stark"
+        },
+        "meetsPolicy": "Erfüllt die Passwortrichtlinie.",
+        "belowPolicy": "Noch etwas länger, um die Passwortrichtlinie zu erfüllen."
     }
 }
