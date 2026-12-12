@@ -174,7 +174,7 @@ class UpgradeCommand extends Command
         $isHttpsSite = str_starts_with((string) config('app.url'), 'https://');
         $hasTrustedProxy = trim((string) config('excubia.trusted_proxies')) !== '' || laravel_cloud();
 
-        if ($isHttpsSite && ! $hasTrustedProxy && (int) config('http-basics.security.hsts.max_age') > 0) {
+        if ($isHttpsSite && ! $hasTrustedProxy && (int) config('http-basics.security.hsts.max_age_seconds') > 0) {
             $this->warn('APP_URL is https but TRUSTED_PROXIES is empty: behind a TLS proxy requests look like http, so no Strict-Transport-Security is sent. Set TRUSTED_PROXIES to the proxy.');
         }
     }
