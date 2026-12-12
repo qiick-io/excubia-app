@@ -38,9 +38,11 @@
         "lastName": "Last name",
         "pageOf": "Page {{page}} of {{total}}",
         "pageRange": "{{from}}–{{to}} of {{total}}",
-        "perPageOption": "{{count}} / page",
+        "perPageOption_one": "{{count}} / page",
+        "perPageOption_other": "{{count}} / page",
         "rowsPerPage": "Rows per page",
-        "selectedCount": "{{count}} selected",
+        "selectedCount_one": "{{count}} selected",
+        "selectedCount_other": "{{count}} selected",
         "clearFilters": "Clear filters",
         "back": "Back",
         "offline": "Offline",
@@ -115,7 +117,8 @@
         "appearance": "Appearance",
         "accessibility": "Accessibility",
         "accessibilityOff": "Off",
-        "accessibilityOnCount": "{{count}} on",
+        "accessibilityOnCount_one": "{{count}} on",
+        "accessibilityOnCount_other": "{{count}} on",
         "highContrast": "High contrast",
         "reduceMotion": "Reduce motion",
         "logOut": "Log out",
@@ -139,8 +142,10 @@
         "selectAll": "Select all",
         "moreActions": "More actions",
         "notifications": "Notifications",
-        "notificationsUnread": "Notifications, {{count}} unread",
-        "unreadCount": "{{count}} unread",
+        "notificationsUnread_one": "Notifications, {{count}} unread",
+        "notificationsUnread_other": "Notifications, {{count}} unread",
+        "unreadCount_one": "{{count}} unread",
+        "unreadCount_other": "{{count}} unread",
         "scrollableContent": "Scrollable content",
         "scrollableTable": "Scrollable table",
         "openTableRow": "Press Enter or Space to open this row.",
@@ -1026,23 +1031,24 @@
         "liveHealthStale": "Server silent",
         "trend": {
             "title": "Findings over time",
-            "description": "Every project's latest report on each day of the last {{count}} days, per severity.",
-            "label": "Stacked bar chart of daily findings per severity over the last {{count}} days; {{total}} findings today.",
             "sinceFirstReport_one": "Since the first report, {{count}} day ago.",
             "sinceFirstReport_other": "Since the first report, {{count}} days ago.",
             "historyBuilding": "History builds up as reports arrive."
         },
         "scope": {
             "project": "Project",
-            "allProjects": "All projects ({{count}})",
+            "allProjects_one": "All projects ({{count}})",
+            "allProjects_other": "All projects ({{count}})",
             "openProject": "Open project",
             "group": "Project group",
             "allGroups": "All groups"
         },
         "period": {
             "label": "Period",
-            "days": "{{count}}d",
-            "previous": "vs previous {{count}} days"
+            "days_one": "{{count}}d",
+            "days_other": "{{count}}d",
+            "previous_one": "vs previous day",
+            "previous_other": "vs previous {{count}} days"
         },
         "kpi": {
             "findings": "Open findings",
@@ -1082,9 +1088,11 @@
         },
         "telemetry": {
             "requests": "Requests",
-            "errors": "{{count}} server errors ({{rate}}%)",
+            "errors_one": "{{count}} server error ({{rate}}%)",
+            "errors_other": "{{count}} server errors ({{rate}}%)",
             "openExceptions": "Open exceptions",
-            "newExceptions": "{{count}} new in the period",
+            "newExceptions_one": "{{count}} new in the period",
+            "newExceptions_other": "{{count}} new in the period",
             "topExceptions": "Latest open exceptions",
             "noOpenExceptions": "No open exceptions.",
             "openExceptionsContext": "Grouped by fingerprint"
@@ -1201,7 +1209,8 @@
         },
         "trend": {
             "title": "Findings over time",
-            "label": "Stacked bar chart of findings per severity across {{count}} reports; the latest has {{total}} findings."
+            "label_one": "Stacked bar chart of findings per severity across {{count}} report; the latest has {{total}} findings.",
+            "label_other": "Stacked bar chart of findings per severity across {{count}} reports; the latest has {{total}} findings."
         },
         "overview": {
             "findings": "Open findings",
@@ -1334,7 +1343,8 @@
         }
     },
     "jobs": {
-        "pendingCount": "Pending in queue: {{count}}",
+        "pendingCount_one": "Pending in queue: {{count}}",
+        "pendingCount_other": "Pending in queue: {{count}}",
         "pendingTitle": "Pending (sample)",
         "pendingEmpty": "No pending jobs.",
         "failedTitle": "Failed jobs",
@@ -1442,7 +1452,8 @@
         "copyFailed": "Could not copy to the clipboard",
         "copyCommand": "Copy command: {{command}}",
         "copyPrompt": "Copy prompt for your AI assistant",
-        "copyPromptForSelected": "Copy prompt ({{count}})",
+        "copyPromptForSelected_one": "Copy prompt ({{count}})",
+        "copyPromptForSelected_other": "Copy prompt ({{count}})",
         "select": "Select {{subject}}"
     },
     "runtime": {
@@ -1507,7 +1518,8 @@
         "logLevels": "Logs",
         "logLevelsDescription": "Log entries per level and channel; the chart shows error level and above {{bucket}}.",
         "errorLogs": "Error-level entries",
-        "logChartLabel": "Bar chart of error-level log entries {{bucket}}: {{count}} {{during}}.",
+        "logChartLabel_one": "Bar chart of error-level log entries {{bucket}}: {{count}} {{during}}.",
+        "logChartLabel_other": "Bar chart of error-level log entries {{bucket}}: {{count}} {{during}}.",
         "level": "Level",
         "channel": "Channel",
         "unknownChannel": "unknown",
@@ -1532,7 +1544,8 @@
         "requestsOverTime": "Requests over time",
         "octane": "Octane workers",
         "octaneDescription": "Per server and worker type. Memory is read after each request; growth above {{threshold}} MB since a worker's first request may be a leak.",
-        "octaneMaxRequests": "max_requests: {{count}}.",
+        "octaneMaxRequests_one": "max_requests: {{count}}.",
+        "octaneMaxRequests_other": "max_requests: {{count}}.",
         "octaneMaxRequestsUnset": "max_requests is not set.",
         "possibleLeak": "Possible leak",
         "tasksTicks": "Tasks / ticks",
@@ -1593,7 +1606,8 @@
         "statusServerErrors": "5xx",
         "total": "Total",
         "duration": "Duration",
-        "statusChartLabel": "Stacked bar chart of requests {{bucket}}: {{count}} requests {{during}}, {{ok}} 1/2/3xx, {{clientErrors}} 4xx and {{serverErrors}} 5xx.",
+        "statusChartLabel_one": "Stacked bar chart of requests {{bucket}}: {{count}} request {{during}}, {{ok}} 1/2/3xx, {{clientErrors}} 4xx and {{serverErrors}} 5xx.",
+        "statusChartLabel_other": "Stacked bar chart of requests {{bucket}}: {{count}} requests {{during}}, {{ok}} 1/2/3xx, {{clientErrors}} 4xx and {{serverErrors}} 5xx.",
         "durationSummary": "Average and p95 per bucket. Over the range: average {{average}}, p95 {{p95}}, slowest {{max}}.",
         "durationChartLabel": "Line chart of the average and p95 request duration {{bucket}} {{during}}: average {{average}}, p95 {{p95}}, slowest {{max}}."
     },
@@ -1622,7 +1636,8 @@
             "command": "Command",
             "unknown": "Unknown"
         },
-        "summary": "{{count}} occurrences in {{environment}}, first {{first}}, last {{last}}",
+        "summary_one": "{{count}} occurrence in {{environment}}, first {{first}}, last {{last}}",
+        "summary_other": "{{count}} occurrences in {{environment}}, first {{first}}, last {{last}}",
         "message": "Message (masked)",
         "causedBy": "Caused by",
         "stack": "Stack",
@@ -1637,7 +1652,8 @@
         "occurrences": "Occurrences",
         "occurrencesDescription": "Occurrences {{bucket}} {{during}}, counted at the last occurrence of each push.",
         "inRange": "In range",
-        "occurrencesChartLabel": "Bar chart of occurrences {{bucket}}: {{count}} {{during}}.",
+        "occurrencesChartLabel_one": "Bar chart of occurrences {{bucket}}: {{count}} {{during}}.",
+        "occurrencesChartLabel_other": "Bar chart of occurrences {{bucket}}: {{count}} {{during}}.",
         "views": {
             "unresolved": "Unresolved",
             "mine": "Assigned to me",
@@ -1747,9 +1763,7 @@
         },
         "loadMore": "Load more",
         "loading": "Loading…",
-        "tags": {
-            "moreTags": "{{count}} more tags"
-        }
+        "tags": {}
     },
     "realtime": {
         "connected": "Realtime connected",
@@ -2197,12 +2211,13 @@
             "databaseSize": "Database size",
             "connections": "Database connections",
             "queueBacklog": "Queue backlog",
-            "backlogValue_one": "{{count}} pending job on {{queues}} queue(s), the oldest waits {{minutes}} min",
-            "backlogValue_other": "{{count}} pending jobs on {{queues}} queue(s), the oldest waits {{minutes}} min",
+            "backlogValue_one": "{{count}} pending job, the oldest waits {{minutes}} min (queues: {{queues}})",
+            "backlogValue_other": "{{count}} pending jobs, the oldest waits {{minutes}} min (queues: {{queues}})",
             "redis": "Redis memory",
             "redisValue": "{{connection}}: {{used}} of {{max}} MB",
             "backups": "Backups",
-            "backupValue": "{{disk}}: newest {{age}} old, {{count}} backups",
+            "backupValue_one": "{{disk}}: newest {{age}} old, {{count}} backup",
+            "backupValue_other": "{{disk}}: newest {{age}} old, {{count}} backups",
             "databaseValue": "{{size}} · {{connection}}",
             "largestTables": "Largest tables",
             "showLargestTables_one": "Show the largest table",
@@ -2448,7 +2463,8 @@
         "occurrences": "Occurrences",
         "topExceptions": "Seen most",
         "viewExceptions": "View exceptions",
-        "exceptionsChartLabel": "Bar chart of exception occurrences {{bucket}}: {{count}} {{during}}.",
+        "exceptionsChartLabel_one": "Bar chart of exception occurrences {{bucket}}: {{count}} {{during}}.",
+        "exceptionsChartLabel_other": "Bar chart of exception occurrences {{bucket}}: {{count}} {{during}}.",
         "routes": "Routes",
         "routesDescription": "The slowest routes by p95 and the routes with the most server errors {{during}}.",
         "slowestRoutes": "Slowest (p95)",
@@ -2573,7 +2589,8 @@
         "itemCount_one": "{{count}} item",
         "itemCount_other": "{{count}} items",
         "showLess": "Show less",
-        "showMore": "Show {{count}} more",
+        "showMore_one": "Show {{count}} more",
+        "showMore_other": "Show {{count}} more",
         "status": {
             "done": "Done",
             "current": "In progress",

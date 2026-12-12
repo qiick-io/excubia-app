@@ -288,3 +288,15 @@ it('queues a test email to the signed-in user', function () {
 
     Queue::assertPushed(DeliverAlertJob::class, fn (DeliverAlertJob $job): bool => $job->channel === 'email:'.$user->id && $job->payload['event'] === 'ping');
 });
+
+it('pluralizes the grouped alert mail by the number of alerts', function () {
+    $alert = ['event' => 'report.findings', 'severity' => 'high', 'project' => ['name' => 'Shop', 'slug' => 'shop'], 'url' => 'https://excubia.test/projects/shop'];
+    $one = [['id' => 'a', 'event' => 'finding.new', 'severity' => 'high', 'summary' => 'One']];
+    $two = [...$one, ['id' => 'b', 'event' => 'finding.new', 'severity' => 'low', 'summary' => 'Two']];
+
+    app()->setLocale('it');
+
+    expect((new AlertMail($alert, 'summary', $one))->envelope()->subject)->toBe('[HIGH] 1 avviso · Shop')
+        ->and((new AlertMail($alert, 'summary', $two))->envelope()->subject)->toBe('[HIGH] 2 avvisi · Shop')
+        ->and((new AlertMail($alert, 'summary', $one))->render())->toContain('Questo report ha generato 1 avviso.');
+});

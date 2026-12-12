@@ -31,7 +31,7 @@ class AlertMail extends Mailable
     public function envelope(): Envelope
     {
         $project = is_array($this->alert['project'] ?? null) ? $this->alert['project']['name'] : app(SettingsRepositoryService::class)->appName();
-        $what = $this->alerts === [] ? $this->alert['event'] : __(':count alerts', ['count' => count($this->alerts)]);
+        $what = $this->alerts === [] ? $this->alert['event'] : trans_choice(':count alert|:count alerts', count($this->alerts), ['count' => count($this->alerts)]);
 
         return new Envelope(subject: sprintf('[%s] %s · %s', Str::upper((string) $this->alert['severity']), $what, $project));
     }
