@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rules\Password;
+use Qiick\Access\Passwords\PasswordPolicyService;
 
 /**
  * The one password gate for the initial super admin, shared by `db:seed` and `excubia:create-user`.
@@ -18,9 +18,10 @@ use Illuminate\Validation\Rules\Password;
 class InitialSuperAdminPasswordService
 {
     /**
+     * @param  array<string, mixed>  $owner  the account's attributes (User::passwordOwner()), for context-specific words
      * @return list<string> why the password is refused; empty when it is allowed
      */
-    public function rejectionReasons(#[\SensitiveParameter] ?string $password): array
+    public function rejectionReasons(#[\SensitiveParameter] ?string $password, array $owner = []): array
     {
         if ($password === null || $password === '') {
             return ['The password is not set'];
@@ -34,7 +35,7 @@ class InitialSuperAdminPasswordService
 
         $validator = Validator::make(
             ['password' => $password],
-            ['password' => ['required', 'string', Password::defaults()]],
+            ['password' => ['required', 'string', app(PasswordPolicyService::class)->forAccount($owner)]],
         );
 
         if ($validator->fails()) {

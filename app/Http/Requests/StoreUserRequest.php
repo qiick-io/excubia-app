@@ -15,6 +15,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Qiick\Access\Passwords\PasswordPolicyService;
 use Qiick\Access\Rules\ExclusiveSuperAdminRoleRule;
 use Spatie\Permission\Models\Role;
 
@@ -74,11 +75,21 @@ class StoreUserRequest extends FormRequest
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)],
             'username' => $this->usernameRules(),
             'timezone' => ['required', 'string', 'timezone:all'],
-            'password' => ['required', 'string', Password::default()],
+            'password' => ['required', 'string', $this->passwordRule()],
             'is_active' => ['boolean'],
             ...$this->roleRules(),
             ...$this->groupRules(),
         ];
+    }
+
+    /**
+     * Password::defaults() checked against the account being saved, never the signed-in admin.
+     */
+    protected function passwordRule(): Password
+    {
+        $owner = User::passwordOwner($this->input('first_name'), $this->input('last_name'), $this->input('email'), $this->input('username'));
+
+        return app(PasswordPolicyService::class)->forAccount($owner);
     }
 
     /**

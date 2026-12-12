@@ -50,7 +50,7 @@ class UpdateUserAction
      */
     public function execute(?User $actor, User $user, string $firstName, ?string $lastName, string $email, ?string $username, #[\SensitiveParameter] ?string $password, array $roles, bool $isActive, string $timezone = 'UTC', ?array $groupIds = null): User
     {
-        $passwordHash = $password === null ? null : $this->passwordPolicy->validatedHash($password);
+        $passwordHash = $password === null ? null : $this->passwordPolicy->validatedHash($password, User::passwordOwner($firstName, $lastName, $email, $username));
 
         $authorize = function () use ($actor, $user): void {
             // Never reactivate or rewrite an account whose erasure began.

@@ -115,7 +115,6 @@ return [
     'upload_scan_unavailable' => 'Non è stato possibile controllare il file. Riprova più tardi.',
 
     'password' => [
-        'context_specific' => 'Scegli una password più difficile da indovinare di un nome o ruolo di Excubia.',
         'letters' => ':Attribute deve contenere almeno un carattere.',
         'mixed' => ':Attribute deve contenere almeno un carattere maiuscolo ed un carattere minuscolo.',
         'numbers' => ':Attribute deve contenere almeno un numero.',
