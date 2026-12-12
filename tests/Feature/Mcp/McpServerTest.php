@@ -461,10 +461,15 @@ it('connects a new client without key provisioning and blocks its token while th
 
     $credential = ApiKey::query()->where('credential_kind', CredentialKindEnum::OauthGrant->value)->sole();
     $accessToken = $token->json('access_token');
+    $this->freezeSecond();
     mcpCall($accessToken, 'tools/list')->assertOk();
     expect(DB::table('oauth_access_tokens')->where('grant_binding_id', $credential->public_id)->value('audience'))->toBe($resource);
     config(['api-keys.default_rate_limit_per_minute' => 1]);
-    mcpCall($accessToken, 'tools/list')->assertTooManyRequests()->assertHeader('Retry-After');
+    mcpCall($accessToken, 'tools/list')->assertTooManyRequests()
+        ->assertJsonPath('error', 'temporarily_unavailable')
+        ->assertHeader('Retry-After', '60')
+        ->assertHeader('RateLimit-Policy', '"excubia-mcp-oauth";q=1;w=60')
+        ->assertHeader('RateLimit', '"excubia-mcp-oauth";a=0;w=60');
     config(['api-keys.default_rate_limit_per_minute' => 60]);
     $this->get(route('connected-apps.index'))->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page->where('connectedApps.0.id', $credential->public_id));
