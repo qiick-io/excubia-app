@@ -64,6 +64,8 @@ class HandleInertiaRequests extends Middleware
             'isAssistantEnabled' => (bool) config('excubia.ai_enabled'),
             // The hint under every new-password field, in the current locale.
             'passwordGuidance' => fn (): string => app(PasswordPolicyService::class)->guidance($settings->passwordPolicy()),
+            // The policy minimum behind that hint, for the strength meter's "meets the policy" line.
+            'passwordMinLength' => fn (): int => $settings->passwordPolicy()->minLength(),
             // The saved theme, so the Appearance live preview can restore it when leaving the page.
             'projectAppearance' => function (): array {
                 $theme = app(ThemePresetService::class)->current();
