@@ -85,6 +85,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('settings/project/integrations/mcp-oauth', McpOAuthSettingsController::class)
             ->middleware(['can:update,'.Setting::class, 'password.confirm'])
             ->name('project.integrations.mcp-oauth.update');
+        Route::put('settings/project/integrations/mcp-oauth/cimd', [McpOAuthSettingsController::class, 'updateCimd'])
+            ->middleware(['can:update,'.Setting::class, 'password.confirm'])
+            ->name('project.integrations.mcp-oauth.cimd.update');
         Route::put('settings/project/integrations', [ProjectIntegrationsSettingsController::class, 'update'])->name('project.integrations.update');
         Route::post('settings/project/integrations/test/{channel}', [ProjectIntegrationsSettingsController::class, 'sendTest'])
             ->whereIn('channel', ['webhook', 'slack', 'telegram'])

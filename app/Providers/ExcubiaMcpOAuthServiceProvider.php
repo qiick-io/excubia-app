@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Services\Mcp\McpCimdSettingsService;
 use App\Services\Mcp\McpOAuthAuditService;
 use App\Services\Mcp\McpOAuthConsentService;
 use App\Services\Mcp\McpOAuthCredentialService;
@@ -13,6 +14,7 @@ use Illuminate\Support\ServiceProvider;
 use Qiick\McpOAuth\Contracts\AdminSwitchContract;
 use Qiick\McpOAuth\Contracts\ApiKeyAuthenticatorContract;
 use Qiick\McpOAuth\Contracts\AuditLoggerContract;
+use Qiick\McpOAuth\Contracts\ClientMetadataDocumentSwitchContract;
 use Qiick\McpOAuth\Contracts\ConsentProviderContract;
 use Qiick\McpOAuth\Contracts\GrantAuthorizerContract;
 use Qiick\McpOAuth\Contracts\GrantCeilingContract;
@@ -31,6 +33,7 @@ final class ExcubiaMcpOAuthServiceProvider extends ServiceProvider
         $this->app->bind(GrantAuthorizerContract::class, McpOAuthCredentialService::class);
         $this->app->bind(McpCredentialBinderContract::class, McpOAuthCredentialService::class);
         $this->app->bind(AdminSwitchContract::class, McpOAuthSettingsService::class);
+        $this->app->bind(ClientMetadataDocumentSwitchContract::class, McpCimdSettingsService::class);
         $this->app->bind(AuditLoggerContract::class, McpOAuthAuditService::class);
     }
 }

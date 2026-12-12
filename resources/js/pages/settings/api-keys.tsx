@@ -16,13 +16,13 @@ import {
     useApiKeyColumns,
 } from '@/components/api-keys/api-key-list-row';
 import type { ApiKeyListRow } from '@/components/api-keys/api-key-list-row';
-import type { ApiKeyScopeResource } from '@/components/api-keys/api-key-scope-picker';
 import { ApiKeyDetailDrawer } from '@/components/api-keys/api-key-detail-drawer';
 import { ApiKeySecretDialog } from '@/components/api-keys/api-key-secret-dialog';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import { apiKeyResources } from '@/lib/api-key-resources';
 import { isDatePickerTimeZone } from '@/lib/date-picker';
 import { apiKeyStatus } from '@/lib/api-key-scopes';
 import { normalizePaginated } from '@/lib/pagination';
@@ -107,32 +107,6 @@ function apiKeyTrashedFilters({
             ],
         },
     ];
-}
-
-/** Show each resource with the actions the signed-in user can grant. */
-function apiKeyResources(
-    scopes: string[],
-    t: ReturnType<typeof useTranslation>['t'],
-): ApiKeyScopeResource[] {
-    const labels = {
-        projects: t('settings.apiKeys.resources.projects'),
-        reports: t('settings.apiKeys.resources.reports'),
-        exceptions: t('settings.apiKeys.resources.exceptions'),
-        findings: t('settings.apiKeys.resources.findings'),
-        runtime: t('settings.apiKeys.resources.runtime'),
-        alerts: t('settings.apiKeys.resources.alerts'),
-        'maintenance-windows': t(
-            'settings.apiKeys.resources.maintenanceWindows',
-        ),
-    };
-
-    return Object.entries(labels).map(([resource, label]) => ({
-        resource,
-        label,
-        availableActions: (['read', 'write'] as const).filter((action) =>
-            scopes.includes(`${resource}:${action}`),
-        ),
-    }));
 }
 
 /**

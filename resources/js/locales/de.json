@@ -1,18 +1,7 @@
 {
     "oauth": {
         "authorize": {
-            "title": "MCP-Client verbinden",
-            "client": "{{name}} leitet dich zu {{host}} zurück.",
-            "claimedName": "Der Client hat diesen Namen angegeben. Prüfe den Rückgabehost vor dem Verbinden.",
-            "operator": "Betrieben von {{name}}.",
-            "loopback": "Die Genehmigung geht an ein Programm auf diesem Computer zurück.",
-            "access": "Tool-Zugriff",
-            "read": "Der Client verwendet für die ausgewählten Tool-Berechtigungen deine aktuellen Rechte in deiner Organisation.",
-            "unavailable": "Du kannst diesem Client keine Tool-Berechtigungen erteilen.",
-            "deny": "Ablehnen",
-            "approve": "Verbinden",
-            "unknownClient": "Unbekannter Client",
-            "revoke": "Zugriff widerrufen"
+            "title": "MCP-Client verbinden"
         }
     },
     "common": {
@@ -498,6 +487,8 @@
                 "title": "KI-Clients",
                 "allow": "KI-Clients die Verbindung über OAuth erlauben",
                 "description": "Beim Ausschalten werden neue Verbindungen und vorhandene OAuth-Tokens blockiert. Noch gültige Tokens können nach dem Einschalten wieder funktionieren.",
+                "allowCimd": "Client-ID-Metadatendokumente zulassen",
+                "cimdDescription": "Clients können sich über ein öffentliches Metadatendokument verbinden. Beim Ausschalten werden diese Verbindungen ausgesetzt.",
                 "issuerWarning": "OAuth ist nicht verfügbar. Verwende für APP_URL eine HTTPS-URL. HTTP ist nur für localhost, 127.0.0.1 und [::1] zulässig.",
                 "url": "MCP-URL",
                 "copy": "MCP-URL kopieren",
@@ -2838,5 +2829,25 @@
         "description": "Möchten Sie das Formular verlassen und Ihre Änderungen verwerfen?",
         "discard": "Änderungen verwerfen",
         "keepEditing": "Weiter bearbeiten"
+    },
+    "mcpOAuth": {
+        "consent": {
+            "formLabel": "Diesen Client verbinden",
+            "client": "{{name}} leitet dich zu {{host}} zurück.",
+            "operator": "Betrieben von {{name}}.",
+            "metadataHost": "Client-Metadaten von {{host}}",
+            "claimedName": "Der Client hat diesen Namen selbst angegeben. Prüfe den Rückgabe-Host, bevor du verbindest.",
+            "loopback": "Die Freigabe geht an ein Programm auf diesem Computer zurück.",
+            "organisation": "Organisation",
+            "chooseOrganisation": "Organisation wählen",
+            "workspace": "Arbeitsbereich",
+            "workspaceLine": "Arbeitsbereich: {{name}}",
+            "access": "Zugriff",
+            "accessDescription": "Was der Client mit jeder Ressource tun darf. Du kannst die Anfrage einschränken, aber nicht erweitern. Schreiben schließt Lesen ein.",
+            "effectiveAccess": "Dieser Client kann…",
+            "unavailable": "Du hast keinen Zugriff, den du mit diesem Client teilen kannst.",
+            "deny": "Ablehnen",
+            "approve": "Verbinden"
+        }
     }
 }

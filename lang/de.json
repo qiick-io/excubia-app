@@ -1,4 +1,6 @@
 {
+    "This client has no effective access.": "Dieser Client hat keinen wirksamen Zugriff.",
+    "This client can :actions in projects its owner can access.": "Dieser Client erlaubt Folgendes in Projekten, auf die sein Eigentümer Zugriff hat: :actions.",
     "Choose a dismissal kind.": "Grundkategorie auswählen.",
     ":app weekly digest": "Wöchentliche Zusammenfassung von :app",
     "Your week in :app": "Deine Woche in :app",

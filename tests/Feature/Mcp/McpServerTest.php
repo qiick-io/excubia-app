@@ -15,6 +15,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Mcp\Adapters\AssistantMcpToolAdapter;
 use App\Models\Activity;
 use App\Models\ApiKey;
+use App\Models\Organisation;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
@@ -28,7 +29,10 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use Qiick\ApiKeys\Enums\CredentialKindEnum;
 use Qiick\McpOAuth\Contracts\ApiKeyAuthenticatorContract;
+use Qiick\McpOAuth\Contracts\ClientMetadataDocumentFetcherContract;
 use Qiick\McpOAuth\Contracts\GrantStoreContract;
+use Qiick\McpOAuth\Data\ClientMetadataDocumentData;
+use Qiick\McpOAuth\Enums\ClientMetadataFetchStatusEnum;
 use Qiick\McpOAuth\Enums\RevocationReasonEnum;
 
 /**
@@ -331,6 +335,56 @@ it('explains why OAuth is unavailable on a public HTTP instance', function (): v
         ->assertJsonPath('errors.isEnabled.0', 'APP_URL must be an HTTPS origin. HTTP is allowed only on localhost, 127.0.0.1 or [::1].');
 });
 
+it('renders the CIMD metadata host and honours the audited administrator switch', function (): void {
+    $this->withoutVite();
+    config(['app.url' => 'https://excubia.example.com']);
+    $client = 'https://metadata.example.com/client.json';
+    $callback = 'https://return.example.com/callback';
+    $discovery = '/.well-known/oauth-authorization-server';
+    $settings = route('project.integrations.mcp-oauth.cimd.update');
+
+    $this->artisan('mcp-oauth:check')->expectsOutput('CIMD: on')->assertSuccessful();
+    $this->getJson($discovery)->assertOk()->assertJsonPath('client_id_metadata_document_supported', true);
+
+    $this->mock(ClientMetadataDocumentFetcherContract::class)->shouldReceive('fetch')->with($client, null)->once()
+        ->andReturn(new ClientMetadataDocumentData(
+            ClientMetadataFetchStatusEnum::Fetched,
+            ['client_id' => $client, 'client_name' => 'Document client', 'redirect_uris' => [$callback]],
+            maxAgeSeconds: 300,
+        ));
+    $authorization = '/oauth/authorize?'.http_build_query([
+        'response_type' => 'code',
+        'client_id' => $client,
+        'redirect_uri' => $callback,
+        'resource' => 'https://excubia.example.com/mcp',
+        'code_challenge' => str_repeat('a', 43),
+        'code_challenge_method' => 'S256',
+        'scope' => 'mcp:use',
+    ]);
+    $this->actingAs(mcpUser())->get($authorization)
+        ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('client.metadataDocumentHost', 'metadata.example.com')
+        ->where('client.redirectHost', 'return.example.com'));
+
+    $this->putJson($settings, ['isEnabled' => false])->assertForbidden();
+    $administrator = mcpUser(RoleEnum::SuperAdmin);
+    $this->actingAs($administrator)->withSession(['auth.password_confirmed_at' => time()]);
+    $this->get(route('project.integrations.edit'))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('mcpOAuth.isCimdEnabled', true));
+    $this->putJson($settings, ['isEnabled' => 'invalid'])->assertUnprocessable()->assertJsonValidationErrors('isEnabled');
+    $this->put($settings, ['isEnabled' => false])->assertRedirect();
+
+    expect(Activity::query()->where('event', 'mcp_cimd_disabled')->sole()->causer?->is($administrator))->toBeTrue();
+    $this->getJson($discovery)->assertOk()
+        ->assertJsonMissingPath('client_id_metadata_document_supported')
+        ->assertJsonPath('registration_endpoint', 'https://excubia.example.com/oauth/register');
+    $this->getJson($authorization)->assertBadRequest()->assertJsonPath('error', 'invalid_client');
+
+    $this->put($settings, ['isEnabled' => true])->assertRedirect();
+    expect(Activity::query()->where('event', 'mcp_cimd_enabled')->sole()->causer?->is($administrator))->toBeTrue();
+    $this->getJson($discovery)->assertOk()->assertJsonPath('client_id_metadata_document_supported', true);
+});
+
 it('connects a new client without key provisioning and blocks its token while the admin switch is off', function (): void {
     $this->withoutVite();
     config(['app.url' => 'https://excubia.example.com']);
@@ -361,13 +415,28 @@ it('connects a new client without key provisioning and blocks its token while th
         'code_challenge' => $challenge,
         'code_challenge_method' => 'S256',
         'state' => 'test-state',
+        'scope' => 'mcp:use projects:read',
     ]);
 
     $owner = mcpUser();
     $this->actingAs($owner);
     $assetVersion = app(HandleInertiaRequests::class)->version(Request::create($authorizationUrl));
     $page = $this->get($authorizationUrl, ['X-Inertia' => 'true', 'X-Inertia-Version' => $assetVersion ?? ''])->assertOk()
-        ->assertJsonPath('component', 'oauth/authorize')->assertJsonPath('props.options.canGrant', true);
+        ->assertJsonPath('component', 'oauth/authorize')
+        ->assertJsonPath('props.options.canGrant', true)
+        ->assertJsonCount(1, 'props.options.scopes')
+        ->assertJsonPath('props.options.scopes.0.value', 'projects:read')
+        ->assertJsonPath('props.options.organisations.0.value', $owner->organisation_id)
+        ->assertJsonPath('props.options.organisations.0.label', Organisation::query()->findOrFail($owner->organisation_id)->name);
+    $preview = route('passport.authorizations.effective-access', ['organisation' => $owner->organisation_id, 'scopes' => ['projects:read']]);
+    $this->getJson($preview)->assertOk()
+        ->assertJsonPath('can', 'This client can list projects in projects its owner can access.');
+    $this->getJson(route('passport.authorizations.effective-access', ['organisation' => $owner->organisation_id, 'scopes' => ['reports:read']]))
+        ->assertUnprocessable();
+    $this->postJson('/oauth/authorize', [
+        'auth_token' => $page->json('props.authToken'),
+        'scopes' => ['reports:read'],
+    ])->assertUnprocessable();
     $this->postJson('/oauth/authorize', [
         'auth_token' => $page->json('props.authToken'),
         'scopes' => ['findings:write'],
