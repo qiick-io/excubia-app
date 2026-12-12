@@ -499,7 +499,7 @@ it('turns the assistant on in Settings → AI → Models, off by default, and re
 
     expect($settings->isAiEnabled())->toBeTrue()
         ->and($activity->causer?->is($manager))->toBeTrue()
-        ->and($activity->properties->only(['section', 'keys'])->all())->toBe(['section' => 'ai', 'keys' => ['ai_enabled']]);
+        ->and($activity->properties->all())->toMatchArray(['section' => 'ai', 'keys' => ['ai_enabled']]);
     $this->get(route('ai.index'))->assertOk();
     $this->put(route('ai-settings.update'), [])->assertSessionHasErrors('isEnabled');
 });
@@ -520,7 +520,7 @@ it('turns self-monitoring off on Settings → Performance, on by default, and re
     expect($settings->isSelfMonitoringEnabled())->toBeFalse()
         ->and(Cache::has('illuminate:queue:restart'))->toBeTrue()
         ->and($activity->causer?->is($manager))->toBeTrue()
-        ->and($activity->properties->only(['section', 'keys'])->all())->toBe(['section' => 'performance', 'keys' => ['self_monitoring']]);
+        ->and($activity->properties->all())->toMatchArray(['section' => 'performance', 'keys' => ['self_monitoring']]);
 });
 
 it('offers the built-in theme presets on the appearance page', function () {
