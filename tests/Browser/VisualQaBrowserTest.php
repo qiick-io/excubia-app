@@ -8,6 +8,7 @@ use App\Enums\SeverityEnum;
 use App\Models\ExceptionGroup;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\SettingsRepositoryService;
 use App\Services\SetupTokenService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -201,7 +202,7 @@ it('screenshots the guest pages', function () {
 
 it('screenshots every authenticated page and project tab', function () {
     // The assistant page exists only with AI on; the Security page skips its password prompt.
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     $this->withoutMiddleware(RequirePassword::class);
     $this->actingAs(assignTestRole(User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Admin']), RoleEnum::SuperAdmin->value));
     User::factory()->count(3)->create()->each(fn (User $user) => assignTestRole($user, RoleEnum::Reader->value));

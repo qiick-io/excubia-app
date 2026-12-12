@@ -3,11 +3,15 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import PerformanceSettingsController from '@/actions/App/Http/Controllers/Settings/PerformanceSettingsController';
 import Heading from '@/components/heading';
+import { SwitchSettingForm } from '@/components/settings/switch-setting-form';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
-import { edit as editPerformance } from '@/routes/performance';
+import {
+    edit as editPerformance,
+    update as updatePerformance,
+} from '@/routes/performance';
 import type { BreadcrumbItem } from '@/types';
 import { edit as editProfile } from '@/routes/profile';
 
@@ -38,13 +42,15 @@ type Bootstrap = {
 };
 
 /**
- * Cache status and targeted flush actions.
+ * Self-monitoring switch, cache status and targeted flush actions.
  */
 export default function PerformanceSettingsPage({
+    isSelfMonitoringEnabled,
     status,
     bootstrap,
     links,
 }: {
+    isSelfMonitoringEnabled: boolean;
     status: Status;
     bootstrap: Bootstrap;
     links: Links;
@@ -94,6 +100,28 @@ export default function PerformanceSettingsPage({
                     title={t('settingsNavigation.items.performance')}
                 />
                 <div className="space-y-12">
+                    <div className="space-y-6">
+                        <Heading
+                            variant="small"
+                            title={t(
+                                'settings.performance.selfMonitoringTitle',
+                            )}
+                        />
+                        <SwitchSettingForm
+                            form={updatePerformance.form()}
+                            isEnabled={isSelfMonitoringEnabled}
+                            label={t(
+                                'settings.performance.selfMonitoringLabel',
+                            )}
+                            description={t(
+                                'settings.performance.selfMonitoringDescription',
+                            )}
+                            data-test="self-monitoring-switch"
+                        />
+                    </div>
+
+                    <Separator />
+
                     <div className="space-y-6">
                         <Heading
                             variant="small"

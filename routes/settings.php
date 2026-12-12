@@ -153,10 +153,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('settings/appearance/sidebar', [AppearanceSidebarSettingsController::class, 'update'])->name('appearance.sidebar.update');
 
         Route::put('settings/tools', [AiSettingsController::class, 'update'])->name('ai-tools.update');
+        Route::put('settings/models', [AiSettingsController::class, 'updateModels'])->name('ai-settings.update');
 
         Route::get('settings/mail', [MailSettingsController::class, 'edit'])->name('mail-settings.edit');
 
         Route::get('settings/performance', [PerformanceSettingsController::class, 'edit'])->name('performance.edit');
+        Route::put('settings/performance', [PerformanceSettingsController::class, 'update'])->name('performance.update');
         Route::post('settings/performance/flush-spatie-permissions', [PerformanceSettingsController::class, 'flushSpatiePermissions'])
             ->name('performance.flush-spatie-permissions');
     });

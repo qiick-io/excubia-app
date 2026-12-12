@@ -19,7 +19,7 @@ Please do not open a public issue. Use GitHub's private vulnerability reporting 
 
 Excubia App has no telemetry. Unsolicited telemetry is treated as critical. The [security model](docs/SECURITY-MODEL.md) describes outbound requests, including dependency checks and the [password breach lookup](docs/privacy.md#local-passwords).
 
-The optional AI assistant is off by default (`EXCUBIA_AI_ENABLED=false`). When you turn it on, its read-only tools send data to the AI provider in `config/ai.php` (Ollama on the same network by default):
+The optional AI assistant is off by default (an administrator turns it on in Settings → AI → Models). When you turn it on, its read-only tools send data to the AI provider in `config/ai.php` (Ollama on the same network by default):
 
 - project names and slugs;
 - report summaries;

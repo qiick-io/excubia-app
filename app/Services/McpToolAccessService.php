@@ -34,10 +34,7 @@ final readonly class McpToolAccessService
         'refresh-report' => [[ScopeName::ReportsWrite]],
     ];
 
-    public function __construct(
-        private SettingsRepositoryService $settings,
-        private AiToolWriteGateService $writeGate,
-    ) {}
+    public function __construct(private SettingsRepositoryService $settings) {}
 
     /** @param array<string, mixed>|null $arguments Null queries discovery across allowed targets. */
     public function allowsTool(string $name, ScopeSet $granted, ?array $arguments = null): bool
@@ -61,8 +58,7 @@ final readonly class McpToolAccessService
         foreach ($requirements as $requirement) {
             $scope = Scope::tryFromString($requirement->value);
 
-            if (($requirement->isWrite() && ! $this->writeGate->isMcpWriteEnabled())
-                || $scope === null || ! $granted->allows($scope)) {
+            if ($scope === null || ! $granted->allows($scope)) {
                 return false;
             }
         }

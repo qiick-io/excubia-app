@@ -13,6 +13,7 @@ use App\Models\PushedBatch;
 use App\Models\Role;
 use App\Models\RuntimeAggregate;
 use App\Models\User;
+use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
@@ -179,7 +180,8 @@ it('prunes rejection counters older than two days and reads only the last 24 hou
 });
 
 it('shows the self-monitoring runtime types and warns about unknown names (#219)', function () {
-    config(['excubia.self_monitoring' => true, 'excubia.self_monitoring_types' => null]);
+    app(SettingsRepositoryService::class)->setMany(['self_monitoring' => true]);
+    config(['excubia.self_monitoring_types' => null]);
 
     $this->actingAs(systemPageUser(RoleEnum::SuperAdmin))
         ->get(route('system.index'))

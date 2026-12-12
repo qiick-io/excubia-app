@@ -458,14 +458,16 @@
             "flushSpatiePermissionsTitle": "Spatie permissions",
             "flushSpatiePermissionsDescription": "Clear Spatie's role and permission cache.",
             "flushSpatiePermissionsButton": "Flush Spatie permission cache",
-            "flushing": "Flushing…"
+            "flushing": "Flushing…",
+            "selfMonitoringTitle": "Self-monitoring",
+            "selfMonitoringLabel": "Record this install's own runtime and exceptions",
+            "selfMonitoringDescription": "The system project records Excubia's own requests, jobs, server and exceptions. The data stays in this database. Saving restarts the queue workers."
         },
         "ai": {
             "title": "Assistant tools",
             "description": "The tools the assistant and the MCP server may use. Read tools never change anything; write tools change data with your permissions, after your approval in the assistant, and over MCP only for API keys with write access to the relevant resource.",
-            "statusLabel": "Assistant",
-            "statusOn": "On",
-            "statusOff": "Off (EXCUBIA_AI_ENABLED=false)",
+            "enabledLabel": "Turn on the AI assistant",
+            "enabledDescription": "Shows the assistant to users with the Use AI permission. Its tools act with the user's own permissions, and each write asks the user first.",
             "providerLabel": "Provider",
             "modelLabel": "Model",
             "envHint": "The provider, model and keys are set in .env (AI_DEFAULT_PROVIDER and the provider's keys). The data sent to a cloud provider leaves your server.",
@@ -480,10 +482,6 @@
                 "read": "read",
                 "write": "write"
             },
-            "writesLabel": "Write tools",
-            "writesOn": "On",
-            "writesOff": "Off (EXCUBIA_AI_WRITE_ENABLED=false)",
-            "mcpWritesOff": "Off over MCP (EXCUBIA_MCP_WRITE_ENABLED=false)",
             "toolsDescription": "Choose which tools the assistant and the MCP server may use."
         },
         "integrations": {
@@ -1423,7 +1421,7 @@
         },
         "selfMonitoring": {
             "title": "Self-monitoring",
-            "off": "Self-monitoring is off (EXCUBIA_SELF_MONITORING=false).",
+            "off": "Self-monitoring is off (Settings → Performance).",
             "default": "The system project records every runtime type the installed excubia-core supports. Choose them with EXCUBIA_SELF_MONITORING_TYPES.",
             "environment": "The system project records the runtime types of EXCUBIA_SELF_MONITORING_TYPES.",
             "enabledTypes": "On",

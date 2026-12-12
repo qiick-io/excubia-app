@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Enums\RuntimeTypeEnum;
 use DateTimeImmutable;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\QueryException;
 use Qiick\Excubia\Configuration\ExcubiaConfigurationLoader;
 use Qiick\Excubia\Contracts\DiskSpaceContract;
 use Qiick\Excubia\Contracts\HttpClientContract;
@@ -60,7 +61,7 @@ class SelfMonitoringService
 
     public function isEnabled(): bool
     {
-        return (bool) config('excubia.self_monitoring');
+        return app(SettingsRepositoryService::class)->isSelfMonitoringEnabled();
     }
 
     /**
@@ -146,7 +147,14 @@ class SelfMonitoringService
      */
     public function register(Application $application): void
     {
-        if (! $this->isEnabled() || ($configuration = $this->configuration($application)) === null) {
+        try {
+            $isEnabled = $this->isEnabled();
+        } catch (QueryException) {
+            // Before the first migration (install, `artisan migrate`) there is no settings table yet.
+            return;
+        }
+
+        if (! $isEnabled || ($configuration = $this->configuration($application)) === null) {
             return;
         }
 

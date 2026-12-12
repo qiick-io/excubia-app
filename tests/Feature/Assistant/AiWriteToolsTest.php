@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Actions\CreateApiKeyAction;
 use App\Ai\Agents\ExcubiaAssistantAgent;
-use App\Ai\Tools\AssistantWriteTool;
 use App\Data\ApiKeyData;
 use App\Enums\AiToolKindEnum;
 use App\Enums\ApiKeyScopeEnum;
@@ -124,11 +123,10 @@ function writerMcpToolNames(string $plainKey): array
     return collect(writerMcp($plainKey, 'tools/list')->assertOk()->json('result.tools'))->pluck('name')->all();
 }
 
-it('is on by default', function () {
+it('has no global write switch: writes follow approval and resource scopes (decision 2026-12-05)', function () {
     $config = require config_path('excubia.php');
 
-    expect($config['ai_write_enabled'])->toBeTrue()
-        ->and($config['mcp_write_enabled'])->toBeTrue()
+    expect($config)->not->toHaveKeys(['ai_write_enabled', 'mcp_write_enabled'])
         ->and($config['mcp_enabled'])->toBeTrue()
         ->and(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Write))->toBe(['update-exception-status', 'assign-items', 'dismiss-finding', 'restore-finding', 'mute-alert', 'unmute-alert', 'refresh-report']);
 });
@@ -291,22 +289,7 @@ it('refuses a user without the permission and a project the user cannot see, and
         ->and(runWriteTool('update-exception-status', $reader->fresh(), ['project' => 'shop', 'ids' => [$shopGroup->id], 'status' => 'resolved'])['changed'])->toBe(1);
 });
 
-it('turns every write off with EXCUBIA_AI_WRITE_ENABLED=false, in the assistant and over MCP', function () {
-    config(['excubia.ai_write_enabled' => false, 'excubia.mcp_enabled' => true]);
-    $shop = Project::factory()->create(['slug' => 'shop']);
-    $group = writerException($shop, 'a');
-    $admin = writerUser();
-
-    $agentTools = collect((new ExcubiaAssistantAgent($admin))->tools());
-
-    expect($agentTools->contains(fn (object $tool): bool => $tool instanceof AssistantWriteTool))->toBeFalse()
-        ->and($agentTools)->toHaveCount(9)
-        ->and(runWriteTool('update-exception-status', $admin, ['project' => 'shop', 'ids' => [$group->id], 'status' => 'resolved'])['error'])->toContain('EXCUBIA_AI_WRITE_ENABLED=false')
-        ->and($group->fresh()->status)->toBe(ExceptionStatusEnum::Open)
-        ->and(writerMcpToolNames(writerKey($admin)))->toBe(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Read));
-});
-
-it('serves the write tools over MCP only with their resource scope and the write switch on', function () {
+it('serves the write tools over MCP only with their resource scope', function () {
     config(['excubia.mcp_enabled' => true]);
     $shop = Project::factory()->create(['slug' => 'shop']);
     $group = writerException($shop, 'a');
@@ -333,9 +316,6 @@ it('serves the write tools over MCP only with their resource scope and the write
 
     expect($group->fresh()->status)->toBe(ExceptionStatusEnum::Resolved)
         ->and($activity->properties->only(['surface', 'tool', 'status'])->all())->toBeSameJson(['surface' => 'mcp', 'tool' => 'update-exception-status', 'status' => 'ok']);
-
-    config(['excubia.mcp_write_enabled' => false]);
-    expect(writerMcpToolNames($writeKey))->toBe(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Read));
 });
 
 it('returns a target validation error for non-string mute targets over MCP', function (array|object $target) {
@@ -381,7 +361,7 @@ it('runs every write tool over MCP with its resource write scope', function (str
 ]);
 
 it('pauses an assistant turn on a write call until the user approves it', function () {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     $shop = Project::factory()->create(['slug' => 'shop']);
     $group = writerException($shop, 'a');
     $admin = writerUser();
@@ -425,7 +405,7 @@ it('pauses an assistant turn on a write call until the user approves it', functi
 });
 
 it('keeps a slow approval locked until its write results are recorded', function () {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     $group = writerException(Project::factory()->create(['slug' => 'shop']), 'a');
     $member = writerUser();
     Http::fake(['*/api/chat' => Http::sequence()
@@ -467,7 +447,7 @@ it('keeps a slow approval locked until its write results are recorded', function
 });
 
 it('does not resume or expose an expired approval', function () {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     $project = Project::factory()->create(['slug' => 'shop']);
     $group = writerException($project, 'a');
     $member = writerUser();
@@ -488,7 +468,7 @@ it('does not resume or expose an expired approval', function () {
 });
 
 it('skips a rejected write call and tells the model', function () {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     $group = writerException(Project::factory()->create(['slug' => 'shop']), 'a');
     $admin = writerUser();
     ExcubiaAssistantAgent::fake([
@@ -509,7 +489,7 @@ it('skips a rejected write call and tells the model', function () {
 });
 
 it('stops asking for a tool approved "always" in the same conversation only', function () {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     $shop = Project::factory()->create(['slug' => 'shop']);
     $first = writerException($shop, 'a');
     $second = writerException($shop, 'b');
@@ -561,8 +541,8 @@ it('keeps the write tools on after an upgrade that kept an older tool list, and 
 
     $this->actingAs(writerUser(RoleEnum::SuperAdmin))->get(route('ai-settings.edit'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('isWriteEnabled', true)
-            ->where('isMcpWriteEnabled', true));
+            ->missing('isWriteEnabled')
+            ->missing('isMcpWriteEnabled'));
 
     $this->actingAs(writerUser(RoleEnum::SuperAdmin))->get(route('ai-tools.edit'))
         ->assertInertia(fn (Assert $page) => $page

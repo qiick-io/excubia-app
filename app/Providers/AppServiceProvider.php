@@ -282,8 +282,11 @@ class AppServiceProvider extends ServiceProvider
         $this->configureApiKeyGuard();
         $this->configureRateLimiting();
         $this->configureTrustedProxies();
-        // Excubia's own runtime and exceptions for the system project (#84).
-        app(SelfMonitoringService::class)->register($this->app);
+        // Excubia's own runtime and exceptions for the system project (#84). Tests register the
+        // collectors explicitly (SystemTelemetryTest), so the suite never records itself.
+        if (! $this->app->runningUnitTests()) {
+            app(SelfMonitoringService::class)->register($this->app);
+        }
     }
 
     /**
