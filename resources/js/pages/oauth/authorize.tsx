@@ -4,6 +4,7 @@ import { ApiKeyEffectiveAccessPreview } from '@/components/api-keys/api-key-effe
 import {
     McpOAuthConsent,
     mcpOAuthConsentDefaultScopes,
+    mcpOAuthConsentResources,
 } from '@/components/mcp-oauth/mcp-oauth-consent';
 import type {
     McpOAuthConsentClient,
@@ -36,13 +37,19 @@ export default function OAuthAuthorize({
     options,
 }: AuthorizeProps) {
     const { t } = useTranslation();
-    const isScopeUnspecified = requestedProductScopes.length === 0;
-    const initialOptions = isScopeUnspecified
-        ? options.scopes.filter((option) => option.value.endsWith(':read'))
-        : options.scopes;
+    const initialScopes =
+        requestedProductScopes.length === 0
+            ? mcpOAuthConsentResources([], options.scopes)
+                  .filter(
+                      (row) =>
+                          row.availableActions?.includes('read') &&
+                          !row.disabledActions?.includes('read'),
+                  )
+                  .map((row) => `${row.resource}:read`)
+            : mcpOAuthConsentDefaultScopes(options.scopes);
     const approval = useForm({
         auth_token: authToken,
-        scopes: mcpOAuthConsentDefaultScopes(initialOptions),
+        scopes: initialScopes,
         organisation:
             options.organisations.length === 1
                 ? options.organisations[0].value
