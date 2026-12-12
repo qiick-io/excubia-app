@@ -1,0 +1,19 @@
+{
+    "$comment": "Reviewed OpenVEX statements (app-ui F54). Only the maintainer's review adds or changes one. scripts/generate-openvex.mjs turns them into the release's <repo>-<tag>.openvex.json; unused_symbols is checked against the application source by scripts/generate-openvex.test.mjs.",
+    "statements": [
+        {
+            "vulnerability": {
+                "name": "GHSA-fm9p-5jp3-v552",
+                "@id": "https://github.com/laravel/framework/security/advisories/GHSA-fm9p-5jp3-v552",
+                "aliases": ["PKSA-h3t8-9js4-fnmt"]
+            },
+            "ecosystem": "composer",
+            "package": "laravel/framework",
+            "status": "not_affected",
+            "justification": "vulnerable_code_not_in_execute_path",
+            "impact_statement": "The advisory is an open redirect through Illuminate\\Http\\RedirectResponse::enforceSameOrigin() (affected: >=13.0.0 <13.46.0). Excubia never calls enforceSameOrigin(): no file under app/, bootstrap/, config/, database/, resources/ or routes/ references it, and no other installed package calls it (laravel/framework 13.45.0 only defines it).",
+            "unused_symbols": ["enforceSameOrigin"],
+            "reviewed_on": "2026-12-12"
+        }
+    ]
+}
