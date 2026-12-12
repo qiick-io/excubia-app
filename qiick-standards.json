@@ -1882,10 +1882,6 @@
                                 "placeholder": null,
                                 "descriptions": [
                                     {
-                                        "text": "Password strength Weak",
-                                        "key": null
-                                    },
-                                    {
                                         "text": "Use at least 15 characters, up to 128. A few unrelated words make a strong password; you do not need symbols or numbers.",
                                         "key": null
                                     }
