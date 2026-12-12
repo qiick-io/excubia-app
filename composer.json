@@ -28,7 +28,7 @@
         "qiick/laravel-api-keys": "dev-develop#c42b6796f076e2820c2b62a757923efd32bb7dcb as 0.3.0-beta.5",
         "qiick/laravel-audit": "dev-develop#a08f445d8b58233a35226b0a7d007c40e1bb9018 as 0.1.0-beta.3",
         "qiick/laravel-http-basics": "dev-develop#c523a63b350e8fc4693dacf1a564da2667751b62 as 1.0.0-beta.3",
-        "qiick/laravel-mcp-oauth": "dev-develop#1e51e46357de5f8099b75e1bc4c4e68ed3ad3fe2 as 1.0.0-beta.3",
+        "qiick/laravel-mcp-oauth": "dev-develop#dfeb8b37a55953a8b0693ca8502683b4254b9ed6 as 1.0.0-beta.3",
         "qiick/laravel-oidc": "dev-develop#5be6a2071a43bb9e5e3851e55887d222ef636eeb as 1.0.0-beta.10",
         "qiick/laravel-outbound": "dev-develop#b84226fa69faa63f91667a476b6f2a148357ee88 as 0.2.0-beta.5",
         "qiick/laravel-settings": "dev-develop#86ad6817a2a4650338b8f1cc4475269ebb0d7ec7 as 0.1.0-beta.3",
