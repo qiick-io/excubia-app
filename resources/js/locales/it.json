@@ -51,7 +51,8 @@
         "description": "Descrizione",
         "close": "Chiudi",
         "confirm": "Conferma",
-        "aboutTopic": "Informazioni su {{topic}}"
+        "aboutTopic": "Informazioni su {{topic}}",
+        "emailAddressPlaceholder": "es. email@example.com"
     },
     "emptyState": {
         "users": {
@@ -406,7 +407,9 @@
             "runtimeRetentionDays": "Dati di runtime (giorni)",
             "runtimeRetentionDaysHint": "Gli aggregati di richieste, query, job e HTTP più vecchi vengono eliminati.",
             "exceptionsRetentionDays": "Eccezioni (giorni)",
-            "exceptionsRetentionDaysHint": "I gruppi di eccezioni non visti da questo numero di giorni vengono eliminati."
+            "exceptionsRetentionDaysHint": "I gruppi di eccezioni non visti da questo numero di giorni vengono eliminati.",
+            "oidcIssuerPlaceholder": "es. https://idp.example.com/realms/excubia",
+            "urlPlaceholder": "es. https://example.com"
         },
         "appearance": {
             "title": "Impostazioni aspetto",
@@ -624,7 +627,16 @@
             "secretAnnouncement": "Segreto di firma del webhook generato. Viene mostrato una sola volta.",
             "webhookDisabled": "Excubia ha smesso di inviare a questo webhook ({{reason}}). Sistema il ricevente, poi riattivalo.",
             "reenableWebhook": "Riattiva",
-            "consecutiveFailures": "Errori consecutivi"
+            "consecutiveFailures": "Errori consecutivi",
+            "webhookUrlPlaceholder": "es. https://example.com/webhooks/excubia",
+            "telegramChatIdPlaceholder": "es. -1001234567890",
+            "cacheHitRatioPlaceholder": "es. 80",
+            "logSpikePlaceholder": "es. 50",
+            "billingWebhookFailuresPlaceholder": "es. 5",
+            "authFailedLoginsPlaceholder": "es. 50",
+            "scoutIndexFailuresPlaceholder": "es. 1",
+            "aiSpendSpikePlaceholder": "es. 300",
+            "aiErrorRatePlaceholder": "es. 10"
         },
         "aiPrices": {
             "breadcrumb": "Prezzi",
@@ -1794,7 +1806,8 @@
         "approval": {
             "approve": "Approva",
             "reject": "Rifiuta"
-        }
+        },
+        "budgetPlaceholder": "es. 100"
     },
     "files": {
         "card": {
@@ -2678,7 +2691,7 @@
             "expiresAtDescription": "La chiave smette di funzionare a quest’ora. Scegli una scadenza entro {{maximum}} giorni.",
             "ipAllowlist": "Indirizzi IP consentiti",
             "ipAllowlistDescription": "Indirizzi o intervalli CIDR, separati da virgole. Le richieste da qualsiasi altro indirizzo vengono rifiutate.",
-            "ipAllowlistPlaceholder": "203.0.113.4, 10.0.0.0/8",
+            "ipAllowlistPlaceholder": "es. 203.0.113.4, 10.0.0.0/8",
             "rateLimit": "Richieste al minuto",
             "rateLimitDescription": "Le richieste oltre questo limite vengono rifiutate con 429 fino alla fine del minuto.",
             "role": "Ruolo",
@@ -2752,8 +2765,8 @@
             "confirm": "Revoca"
         },
         "effectiveAccess": {
-            "loading": "Verifica delle autorizzazioni della chiave…",
-            "unavailable": "Impossibile verificare le autorizzazioni di questa chiave."
+            "loading": "Verifica dell'accesso…",
+            "unavailable": "Impossibile verificare l'accesso."
         },
         "detail": {
             "title": "Dettagli della chiave API"
@@ -2800,8 +2813,8 @@
         "requestId": "ID richiesta: {{id}}"
     },
     "datePicker": {
-        "timeFormat": "Formato a 24 ore: {{example}}.",
-        "timeFormatError": "Inserisci un orario in questo formato: {{example}}.",
+        "timeFormat": "Usa il formato a 24 ore, ad esempio {{example}}.",
+        "timeFormatError": "Inserisci un orario valido nel formato a 24 ore, ad esempio {{example}}.",
         "boundsError": "L’intervallo di date disponibile è configurato in modo errato.",
         "chooseDate": "Scegli la data per {{label}}",
         "clear": "Cancella",
@@ -2829,7 +2842,10 @@
         "filters": "Filtri",
         "activeFilters_one": "{{count}} filtro attivo",
         "activeFilters_many": "{{count}} filtri attivi",
-        "activeFilters_other": "{{count}} filtri attivi"
+        "activeFilters_other": "{{count}} filtri attivi",
+        "selectedRows_one": "{{count}} selezionato",
+        "selectedRows_many": "{{count}} selezionati",
+        "selectedRows_other": "{{count}} selezionati"
     },
     "filterBar": {
         "activeCount_one": "{{count}} filtro attivo",
@@ -2861,7 +2877,10 @@
         "selected": "Selezionato",
         "sheetDescription": "Scegli un campo, poi i suoi valori. Le modifiche si applicano subito.",
         "timeRange": "Periodo",
-        "to": "A"
+        "to": "A",
+        "selectedValues_one": "{{count}} selezionato",
+        "selectedValues_many": "{{count}} selezionati",
+        "selectedValues_other": "{{count}} selezionati"
     },
     "settingsNavigation": {
         "title": "Impostazioni",

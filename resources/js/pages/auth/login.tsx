@@ -233,7 +233,9 @@ export default function Login({
                                         // eslint-disable-next-line jsx-a11y/no-autofocus -- focus primary field when surface opens
                                         autoFocus
                                         autoComplete="email"
-                                        placeholder="email@example.com"
+                                        placeholder={t(
+                                            'common.emailAddressPlaceholder',
+                                        )}
                                         aria-invalid={
                                             errors.email ? true : undefined
                                         }
