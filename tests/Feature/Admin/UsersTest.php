@@ -501,3 +501,10 @@ it('sends one breach range request per password when an admin creates or updates
         ->assertSessionHasNoErrors();
     Http::assertSentCount(2);
 });
+
+it('answers 422, not 500, when a name used for the password words is not a string', function () {
+    $this->actingAs(managedUser(RoleEnum::Admin))
+        ->postJson(route('users.store'), userPayload(['last_name' => ['Hopper'], 'email' => ['grace@example.com']]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['last_name', 'email']);
+});

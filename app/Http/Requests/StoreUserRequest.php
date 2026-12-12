@@ -87,7 +87,7 @@ class StoreUserRequest extends FormRequest
      */
     protected function passwordRule(): Password
     {
-        $owner = User::passwordOwner($this->string('first_name')->toString(), $this->string('last_name')->toString(), $this->string('email')->toString(), $this->string('username')->toString());
+        $owner = User::passwordOwner($this->input('first_name'), $this->input('last_name'), $this->input('email'), $this->input('username'));
 
         return app(PasswordPolicyService::class)->forAccount($owner);
     }
