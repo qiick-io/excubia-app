@@ -83,6 +83,7 @@ export default function ProjectIntegrationsSettings({
     projectGroups: AlertFilterProjectGroup[];
     mcpOAuth: {
         isEnabled: boolean;
+        isCimdEnabled: boolean;
         hasValidIssuer: boolean;
         url: string;
     } | null;

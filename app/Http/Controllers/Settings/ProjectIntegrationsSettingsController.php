@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Services\AlertDispatcherService;
 use App\Services\AlertWebhookService;
 use App\Services\ApiKeySecretOnceService;
+use App\Services\Mcp\McpCimdSettingsService;
 use App\Services\Mcp\McpOAuthSettingsService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Http\RedirectResponse;
@@ -74,6 +75,7 @@ class ProjectIntegrationsSettingsController extends Controller
             ],
             'mcpOAuth' => $request->user()?->can('update', Setting::class) ? [
                 'isEnabled' => app(McpOAuthSettingsService::class)->isEnabled(),
+                'isCimdEnabled' => app(McpCimdSettingsService::class)->isEnabled(),
                 'hasValidIssuer' => app(McpOAuthServer::class)->hasAbsoluteIssuer(),
                 'url' => app(McpOAuthServer::class)->resourceIdentifier(),
             ] : null,

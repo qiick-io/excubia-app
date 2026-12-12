@@ -12,6 +12,7 @@ use App\Enums\SeverityEnum;
 use App\Enums\ThemePresetEnum;
 use App\Models\Organisation;
 use App\Models\Setting;
+use App\Services\Mcp\McpCimdSettingsService;
 use App\Services\Mcp\McpOAuthSettingsService;
 use Illuminate\Validation\Rules\Password;
 use Qiick\Access\Enums\PasswordPolicyEnum;
@@ -91,6 +92,7 @@ class SettingsRepositoryService
      */
     public const TYPES = [
         McpOAuthSettingsService::KEY => 'bool',
+        McpCimdSettingsService::KEY => 'bool',
         'app_name' => 'string',
         'description' => 'string',
         'url' => 'string',
@@ -170,6 +172,7 @@ class SettingsRepositoryService
     {
         return [
             McpOAuthSettingsService::KEY => true,
+            McpCimdSettingsService::KEY => true,
             'app_name' => null,
             'description' => null,
             'url' => null,
