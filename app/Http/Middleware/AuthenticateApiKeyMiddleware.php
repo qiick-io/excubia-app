@@ -15,16 +15,16 @@ use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\Data\ActorContextData;
 use Qiick\Access\Enums\ActorKindEnum;
 use Qiick\Access\Laravel\AccessContext;
-use Qiick\ApiKeys\ApiKeyAuthenticator;
-use Qiick\ApiKeys\AuthenticationResult;
+use Qiick\ApiKeys\ApiKeyAuthenticationService;
+use Qiick\ApiKeys\AuthenticationResultData;
 use Qiick\ApiKeys\Contracts\ClockContract;
 use Qiick\ApiKeys\Enums\KeyRejectionCodeEnum;
 use Qiick\ApiKeys\Exceptions\ApiKeyRejectionException;
-use Qiick\ApiKeys\Http\BearerTokenExtractor;
-use Qiick\ApiKeys\Http\KeyContextFactory;
-use Qiick\ApiKeys\Scope;
-use Qiick\ApiKeys\ScopeSet;
-use Qiick\ApiKeys\TokenCodec;
+use Qiick\ApiKeys\Http\BearerTokenService;
+use Qiick\ApiKeys\Http\KeyContextService;
+use Qiick\ApiKeys\ScopeData;
+use Qiick\ApiKeys\ScopeSetData;
+use Qiick\ApiKeys\TokenCodecService;
 use Qiick\Audit\AuditContext;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -42,10 +42,10 @@ use Symfony\Component\HttpFoundation\Response;
 class AuthenticateApiKeyMiddleware
 {
     public function __construct(
-        private readonly ApiKeyAuthenticator $authenticator,
-        private readonly BearerTokenExtractor $bearerTokenExtractor,
+        private readonly ApiKeyAuthenticationService $authenticator,
+        private readonly BearerTokenService $bearerTokenExtractor,
         private readonly ApiKeyRepositoryService $keys,
-        private readonly TokenCodec $codec,
+        private readonly TokenCodecService $codec,
         private readonly ClockContract $clock,
         private readonly TeamContextContract $teams,
     ) {}
@@ -56,7 +56,7 @@ class AuthenticateApiKeyMiddleware
      */
     public function handle(Request $request, Closure $next, ?string $scope = null): Response
     {
-        $requiredScope = $scope === null ? null : Scope::tryFromString($scope);
+        $requiredScope = $scope === null ? null : ScopeData::tryFromString($scope);
 
         if ($scope !== null && $requiredScope === null) {
             return ApiKeyRejectionException::noUsableScopes()->render();
@@ -77,7 +77,7 @@ class AuthenticateApiKeyMiddleware
     }
 
     /** @param Closure(Request): Response $next */
-    public function withCredential(Request $request, Closure $next, ApiKey $apiKey, ScopeSet $scopes, ActorKindEnum $kind): Response
+    public function withCredential(Request $request, Closure $next, ApiKey $apiKey, ScopeSetData $scopes, ActorKindEnum $kind): Response
     {
         $previousTeam = $this->teams->currentId();
         $owner = $apiKey->owner;
@@ -91,7 +91,7 @@ class AuthenticateApiKeyMiddleware
         // mint a session. shouldUse makes Auth::user() (and laravel/mcp) resolve the owner; User::
         // getDefaultGuardName() keeps Spatie on `web`. Restore the previous default afterwards.
         $request->attributes->set(ApiKey::class, $apiKey);
-        $request->attributes->set(ScopeSet::class, $scopes);
+        $request->attributes->set(ScopeSetData::class, $scopes);
         Auth::guard('api_key')->setUser($owner);
         $previousGuard = Auth::getDefaultDriver();
         Auth::shouldUse('api_key');
@@ -119,7 +119,7 @@ class AuthenticateApiKeyMiddleware
     }
 
     /** The unqualified MCP route may select the issuer after a verified binding refusal in the installation fallback. */
-    private function authenticate(Request $request, ?Scope $requiredScope, string|int|null $currentTeam): AuthenticationResult
+    private function authenticate(Request $request, ?ScopeData $requiredScope, string|int|null $currentTeam): AuthenticationResultData
     {
         // Empty and incorrect secrets go through the package's failed-attempt brake as usual.
         $presentedToken = $this->bearerTokenExtractor->fromRequest($request) ?? '';
@@ -127,7 +127,7 @@ class AuthenticateApiKeyMiddleware
         try {
             return $this->authenticator->authenticate(
                 $presentedToken,
-                KeyContextFactory::fromRequest($request, is_string($currentTeam) ? $currentTeam : null),
+                KeyContextService::fromRequest($request, is_string($currentTeam) ? $currentTeam : null),
                 $requiredScope,
             );
         } catch (ApiKeyRejectionException $rejection) {
@@ -147,7 +147,7 @@ class AuthenticateApiKeyMiddleware
 
             return $this->authenticator->authenticate(
                 $presentedToken,
-                KeyContextFactory::fromRequest($request, $organisationId),
+                KeyContextService::fromRequest($request, $organisationId),
                 $requiredScope,
             );
         }

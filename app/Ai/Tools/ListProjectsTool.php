@@ -7,8 +7,8 @@ namespace App\Ai\Tools;
 use App\Services\AssistantQueryService;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Ai\Tools\Request;
-use Qiick\ApiKeys\Scope;
-use Qiick\ApiKeys\ScopeSet;
+use Qiick\ApiKeys\ScopeData;
+use Qiick\ApiKeys\ScopeSetData;
 use Stringable;
 
 /**
@@ -28,8 +28,8 @@ class ListProjectsTool extends AssistantTool
 
     protected function read(AssistantQueryService $query, Request $request): ?array
     {
-        $scopes = request()->attributes->get(ScopeSet::class);
-        $canReadReports = $this->surface !== 'mcp' || ($scopes instanceof ScopeSet && $scopes->allows(new Scope('reports', 'read')));
+        $scopes = request()->attributes->get(ScopeSetData::class);
+        $canReadReports = $this->surface !== 'mcp' || ($scopes instanceof ScopeSetData && $scopes->allows(new ScopeData('reports', 'read')));
 
         return ['projects' => $query->projects($canReadReports)];
     }
