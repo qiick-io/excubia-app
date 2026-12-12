@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Ai\Agents\ExcubiaAssistantAgent;
 use App\Enums\RoleEnum;
 use App\Models\User;
+use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -38,7 +39,7 @@ it('is disabled by default, with no page, no module and no outbound call', funct
 });
 
 it('keeps the assistant behind can-use-ai', function () {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     ExcubiaAssistantAgent::fake()->preventStrayPrompts();
     $reader = assistantUser(RoleEnum::Reader);
 
@@ -49,7 +50,7 @@ it('keeps the assistant behind can-use-ai', function () {
 });
 
 it('answers a question and stores the conversation for the user', function () {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     ExcubiaAssistantAgent::fake(['Shop has one high finding.']);
     $admin = assistantUser();
 
@@ -71,7 +72,7 @@ it('answers a question and stores the conversation for the user', function () {
 });
 
 it('continues a conversation', function () {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     ExcubiaAssistantAgent::fake(['First answer.', 'Second answer.']);
     $admin = assistantUser();
 
@@ -86,7 +87,7 @@ it('continues a conversation', function () {
 });
 
 it('shows and continues only the user own conversations', function () {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     ExcubiaAssistantAgent::fake(['Answer.']);
     $owner = assistantUser();
     $other = assistantUser();
@@ -102,7 +103,7 @@ it('shows and continues only the user own conversations', function () {
 });
 
 it('validates the message', function () {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     ExcubiaAssistantAgent::fake()->preventStrayPrompts();
     $admin = assistantUser();
 
@@ -113,7 +114,7 @@ it('validates the message', function () {
 });
 
 it('tells the user when the provider fails', function () {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     ExcubiaAssistantAgent::fake(fn () => throw new RuntimeException('connection refused'));
 
     $this->actingAs(assistantUser())->post(route('ai.store'), ['message' => 'Hello'])
@@ -122,7 +123,7 @@ it('tells the user when the provider fails', function () {
 });
 
 it('answers the side panel with JSON and keeps it on the same conversation', function () {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     ExcubiaAssistantAgent::fake(['First answer.', 'Second answer.']);
     $admin = assistantUser();
 
@@ -145,7 +146,7 @@ it('answers the side panel with JSON and keeps it on the same conversation', fun
 });
 
 it('tells the side panel when the provider fails', function () {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     ExcubiaAssistantAgent::fake(fn () => throw new RuntimeException('connection refused'));
 
     $this->actingAs(assistantUser())->postJson(route('ai.store'), ['message' => 'Hello'])
@@ -154,7 +155,7 @@ it('tells the side panel when the provider fails', function () {
 });
 
 it('lives at /ai and redirects the old /assistant links', function () {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     $admin = assistantUser();
 
     expect(route('ai.index', absolute: false))->toBe('/ai');
@@ -164,7 +165,7 @@ it('lives at /ai and redirects the old /assistant links', function () {
 });
 
 it('deletes only the selected conversations of the user', function () {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     ExcubiaAssistantAgent::fake(['One.', 'Two.', 'Three.']);
     $owner = assistantUser();
     $other = assistantUser();
@@ -200,7 +201,8 @@ it('uses only the tools enabled in Settings → AI', function () {
 });
 
 it('shows the AI models and tools to project settings managers only', function () {
-    config(['excubia.ai_enabled' => true, 'ai.default' => 'ollama']);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
+    config(['ai.default' => 'ollama']);
 
     $this->actingAs(assistantUser(RoleEnum::SuperAdmin))->get(route('ai-settings.edit'))
         ->assertInertia(fn (Assert $page) => $page->component('settings/models')

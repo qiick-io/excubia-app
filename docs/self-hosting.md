@@ -57,7 +57,7 @@ Only the `app` container migrates (`EXCUBIA_RUN_MIGRATIONS=false` on the others)
 | `EXCUBIA_PORT`                                                                                 | `8080`                  | Host port of the web server.                                                               |
 | `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | `log`                   | Mail for password resets, alerts and digests.                                              |
 
-Any other setting of `.env.example` (another database, `EXCUBIA_AI_ENABLED`, retention days…) can be added under `environment:` in `docker-compose.yml`. To use MySQL or PostgreSQL, set `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`.
+Any other setting of `.env.example` (another database, the AI provider, retention days…) can be added under `environment:` in `docker-compose.yml`. To use MySQL or PostgreSQL, set `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`.
 
 **Uploaded files.** Project logos and the branding files (Settings → Appearance: logo, dark logo, favicon) are stored on `storage/app/public/project-logos/` and `storage/app/private/branding/` by default. Where the filesystem is rebuilt on every deploy (Laravel Cloud, some container platforms), set `EXCUBIA_FILES_DISK` to a bucket disk, for example `s3` with the `AWS_*` keys (`AWS_ENDPOINT` for R2 or MinIO), and install its driver: `composer require league/flysystem-aws-s3-v3`. Both kinds of files then go to that disk under the same relative paths (`project-logos/…`, `branding/…`). The app streams them through its own routes, so the bucket can stay private. To move an existing install, copy those two directories to the bucket before you set the variable.
 
@@ -599,7 +599,7 @@ The `app` container migrates and seeds on start. Building from source instead: `
 
 The **Excubia** system project runs the `qiick/excubia-core` checks on this install every day, with no push token: the report is built and stored locally. Only package names and versions leave the server, as for any project. It cannot be deleted or renamed. Disable it in its drawer to stop the checks. Everyone with access to projects sees it; an admin can set its **Visibility** to _Admins only_, since the instance's own findings can be sensitive.
 
-It also records this install's own runtime and exceptions: excubia-core's collectors run on the app, and `excubia:system-telemetry` moves them to the system project, with no push token or HTTP call. Turn it off with `EXCUBIA_SELF_MONITORING=false`.
+It also records this install's own runtime and exceptions: excubia-core's collectors run on the app, and `excubia:system-telemetry` moves them to the system project, with no push token or HTTP call. It is on by default; an administrator turns it off in **Settings → Performance → Self-monitoring** (`can-manage-project-settings`, recorded in the activity log). Saving restarts the queue workers, so they follow the switch.
 
 **Runtime types.** By default the system project records every runtime type the installed `qiick/excubia-core` collects and this app stores (requests, slow queries, jobs, scheduled tasks, outgoing HTTP, memory, queue wait, mail, notifications, log levels, deprecations, duplicate queries, Artisan commands, server, live health and the newer types of the core), with `cache` sampled at one event in ten. Types of packages this install does not use (Octane, Reverb, Cashier, Scout, Pennant) simply stay empty. To choose them, list their `excubia.json` keys in `.env`, for example:
 
@@ -681,10 +681,9 @@ Remote MCP OAuth is on by default. Copy the MCP URL in **Settings → Integratio
 
 ## AI assistant (optional)
 
-Off by default. To turn it on, run a model with [Ollama](https://ollama.com) and add to `.env`:
+Off by default. To turn it on, run a model with [Ollama](https://ollama.com), add it to `.env`, then switch on **Turn on the AI assistant** in **Settings → AI → Models** (`can-manage-project-settings`, recorded in the activity log):
 
 ```dotenv
-EXCUBIA_AI_ENABLED=true
 OLLAMA_URL=http://localhost:11434
 OLLAMA_MODEL=qwen3.5:4b
 ```
@@ -696,6 +695,6 @@ Pick a model that supports tool calling. For an OpenAI-compatible local server s
 Besides its read tools, the assistant has reversible write tools (#320), **on by default**: it can resolve, ignore or reopen exception groups, assign exceptions and findings, dismiss, snooze or restore findings, mute or unmute alert events, open or close maintenance windows, and refresh the system report. It never deletes anything and never touches tokens, users, roles or settings. Each tool acts with the asking user's permissions and projects, exactly as the buttons in the UI do.
 
 - **Approval:** every write call waits under the answer for **Approve** or **Reject**. Ticking "Don't ask again for these tools in this chat" before approving lets those tools run without asking for the rest of that conversation.
-- **Turn writes off:** `EXCUBIA_AI_WRITE_ENABLED=false` makes the assistant and the MCP server read-only; `EXCUBIA_MCP_WRITE_ENABLED=false` does it for MCP only. Clear the config cache afterwards (`php artisan config:clear`, or `excubia:upgrade`).
-- **Settings → AI → Tools** (`can-manage-project-settings`) shows whether writes are on and lists every tool with its kind (read or write); untick a tool to turn it off for the assistant and MCP. A tool added by an upgrade is on until you untick it.
+- **No global write switch:** in the assistant every write waits for the user's approval; over MCP it needs a key with the tool's resource write scope, which only a creator whose role allows that write can grant. To keep writes off, untick the write tools in Settings → AI → Tools.
+- **Settings → AI → Tools** (`can-manage-project-settings`) lists every tool with its kind (read or write); untick a tool to turn it off for the assistant and MCP. A tool added by an upgrade is on until you untick it.
 - **Audit:** every tool call is in the activity log (`ai`, "AI tool", with `surface: assistant` or `mcp`, the tool, the arguments and the outcome), every approval decision as "AI tool approval", and the change itself as if it was made in the UI.

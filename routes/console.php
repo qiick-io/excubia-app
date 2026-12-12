@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\ReconcileAlertWebhookHistoryAction;
 use App\Jobs\RecordQueueHeartbeatJob;
+use App\Services\SelfMonitoringService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -32,7 +33,7 @@ Schedule::command('excubia:downsample-runtime')->hourly()->withoutOverlapping();
 Schedule::command('excubia:system-report')->daily();
 
 // Excubia's own runtime and exceptions, moved from the core's buffers to the system project (#84).
-Schedule::command('excubia:system-telemetry')->everyMinute()->when(fn (): bool => (bool) config('excubia.self_monitoring'));
+Schedule::command('excubia:system-telemetry')->everyMinute()->when(fn (): bool => app(SelfMonitoringService::class)->isEnabled());
 
 // Alerts (#22): one project.stale per project that stopped reporting.
 Schedule::command('excubia:alert-stale')->hourly();

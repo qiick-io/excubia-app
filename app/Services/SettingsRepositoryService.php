@@ -125,6 +125,8 @@ class SettingsRepositoryService
         'oidc_jit_provisioning' => 'bool',
         'oidc_auto_link' => 'bool',
         'oidc_only' => 'bool',
+        'ai_enabled' => 'bool',
+        'self_monitoring' => 'bool',
         'ai_disabled_tools' => 'json',
         'ai_enabled_tools' => 'json',
         'notifier_slack_webhook_url' => 'string',
@@ -210,6 +212,10 @@ class SettingsRepositoryService
             'oidc_auto_link' => false,
             // SSO-only mode: the password form is hidden and only break-glass accounts sign in locally.
             'oidc_only' => false,
+            // The assistant (#17) is off until an administrator turns it on in Settings → AI → Models.
+            'ai_enabled' => false,
+            // The system project records this install's own runtime and exceptions (#84).
+            'self_monitoring' => true,
             // Tools switched off in Settings → AI (#320); `ai_enabled_tools` is the list saved before it.
             'ai_disabled_tools' => null,
             'ai_enabled_tools' => null,
@@ -527,6 +533,18 @@ class SettingsRepositoryService
         }
 
         return array_values(array_diff(array_keys(ExcubiaAssistantAgent::TOOLS), (array) $disabled));
+    }
+
+    /** Whether the AI assistant is on (Settings → AI → Models). */
+    public function isAiEnabled(): bool
+    {
+        return $this->all()['ai_enabled'] === true;
+    }
+
+    /** Whether the system project records this install's own telemetry (Settings → Performance). */
+    public function isSelfMonitoringEnabled(): bool
+    {
+        return $this->all()['self_monitoring'] === true;
     }
 
     /** Days runtime aggregates are kept (Data retention). */

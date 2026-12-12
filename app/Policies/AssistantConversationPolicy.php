@@ -7,6 +7,7 @@ namespace App\Policies;
 use App\Enums\PermissionEnum;
 use App\Models\User;
 use App\Services\EffectivePermissionResolverService;
+use App\Services\SettingsRepositoryService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Qiick\Access\Contracts\TeamContextContract;
@@ -32,7 +33,7 @@ final readonly class AssistantConversationPolicy implements ConversationPolicyCo
         $member = $verified?->user;
 
         if ($verified?->kind !== ActorKindEnum::WebSession || ! $member instanceof User || ! is_string($organisationId)
-            || ! config('excubia.ai_enabled') || ! $this->permissions->hasPermission($member, PermissionEnum::CanUseAi->value)) {
+            || ! app(SettingsRepositoryService::class)->isAiEnabled() || ! $this->permissions->hasPermission($member, PermissionEnum::CanUseAi->value)) {
             return null;
         }
 

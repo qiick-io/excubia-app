@@ -21,6 +21,7 @@ use App\Models\ProjectGroup;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Date;
@@ -53,7 +54,7 @@ beforeEach(function () {
     Queue::fake();
     $this->seed(PermissionSeeder::class);
     Date::setTestNow('2026-11-05 12:00:00');
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
 
     $this->admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->hidden = Project::factory()->create(['name' => HIDDEN_PROJECT_NAME, 'slug' => HIDDEN_PROJECT_SLUG, 'visibility' => ProjectVisibilityEnum::Admins]);

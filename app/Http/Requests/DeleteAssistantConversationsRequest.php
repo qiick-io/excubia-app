@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Enums\PermissionEnum;
+use App\Services\SettingsRepositoryService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -16,7 +17,7 @@ class DeleteAssistantConversationsRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return (bool) config('excubia.ai_enabled') && (bool) $this->user()?->can(PermissionEnum::CanUseAi->value);
+        return app(SettingsRepositoryService::class)->isAiEnabled() && (bool) $this->user()?->can(PermissionEnum::CanUseAi->value);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\RoleEnum;
 use App\Models\User;
+use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 
 /**
@@ -15,7 +16,7 @@ beforeEach(function (): void {
 });
 
 it('closes the assistant panel with a visible button on a phone and keeps focus on the page', function () {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
     $page = visit(route('dashboard', absolute: false))->resize(390, 844);

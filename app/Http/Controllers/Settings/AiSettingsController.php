@@ -8,6 +8,7 @@ use App\Ai\Agents\ExcubiaAssistantAgent;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Settings\Concerns\LogsProjectSettingsUpdateTrait;
 use App\Http\Requests\Settings\UpdateAiSettingsRequest;
+use App\Http\Requests\Settings\UpdateSwitchSettingRequest;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\AiUsageService;
@@ -27,7 +28,7 @@ class AiSettingsController extends Controller
     public function __construct(private readonly SettingsRepositoryService $settings) {}
 
     /**
-     * AI → Models: assistant status from `.env` and the prices section (#331).
+     * AI → Models: the assistant switch, provider and model from `.env`, and the prices section (#331).
      */
     public function edit(Request $request, AiUsageService $aiUsage): Response
     {
@@ -41,11 +42,9 @@ class AiSettingsController extends Controller
             'canManageTools' => $canManageTools,
             'canManagePrices' => $canManagePrices,
             'hasAiUsage' => $canManagePrices && $aiUsage->hasAnyUsage(),
-            'isEnabled' => (bool) config('excubia.ai_enabled'),
+            'isEnabled' => $this->settings->isAiEnabled(),
             'provider' => $provider,
             'model' => (string) config("ai.providers.{$provider}.models.text.default", ''),
-            'isWriteEnabled' => (bool) config('excubia.ai_write_enabled'),
-            'isMcpWriteEnabled' => (bool) config('excubia.mcp_write_enabled'),
         ]);
     }
 
@@ -65,6 +64,20 @@ class AiSettingsController extends Controller
                 ExcubiaAssistantAgent::TOOLS,
             ),
         ]);
+    }
+
+    /**
+     * AI → Models: turns the assistant on or off for the whole install.
+     */
+    public function updateModels(UpdateSwitchSettingRequest $request): RedirectResponse
+    {
+        $values = ['ai_enabled' => $request->boolean('isEnabled')];
+        $this->settings->save($values);
+        $this->logProjectSettingsUpdate($request, 'ai', $values);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Settings saved.')]);
+
+        return to_route('ai-settings.edit');
     }
 
     public function update(UpdateAiSettingsRequest $request): RedirectResponse
