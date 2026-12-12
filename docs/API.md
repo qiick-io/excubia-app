@@ -41,7 +41,7 @@ The envelope of all three is [`push-schema.json`](https://github.com/qiick-io/ex
 | Field lengths | per field in the request validators (for example an exception message of at most 1000 characters, at most 50 frames, runtime dimensions of at most 2000 characters)            | `422`  |
 | Rate          | `EXCUBIA_PUSH_REQUESTS_PER_MINUTE` (default 30) per minute, per project for a valid token, per client IP for a missing or unknown token. The three endpoints share the bucket. | `429`  |
 
-The rate limit runs before the token check, so a throttled client gets `429` whatever its token. A `429` carries `Retry-After` (seconds) and `X-RateLimit-Limit` / `X-RateLimit-Remaining`; excubia-core retries it with backoff and, for batches, keeps the data for the next run.
+The rate limit runs before the token check, so a throttled client gets `429` whatever its token. Every response carries `RateLimit-Policy` and `RateLimit` (draft-ietf-httpapi-ratelimit-headers-12, for example `RateLimit-Policy: "excubia-push";q=30;w=60` and `RateLimit: "excubia-push";a=29;w=60`). A `429` also carries `Retry-After` (seconds). `X-RateLimit-Limit` / `X-RateLimit-Remaining` are still sent but deprecated, and will be removed with laravel-http-basics 1.1; excubia-core retries it with backoff and, for batches, keeps the data for the next run.
 
 ### Order of the checks
 
