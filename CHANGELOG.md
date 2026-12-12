@@ -36,9 +36,16 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Security
 
+- **RFC 9068 access tokens for MCP clients** (Team Leader item 229, qiick-io/laravel-mcp-oauth#133). Excubia now issues JWT access tokens with the RFC 9068 profile to MCP clients: header `typ: at+jwt`, `iss` (`APP_URL`), `aud` (the MCP resource), a pseudonymous `sub`, `client_id` and a space-separated `scope`. `/mcp` refuses any token without that profile (`typ`, `iss`, `aud`, `exp`), and Passport's `api` guard refuses MCP client tokens. No Excubia code changed: the package pin moves to `49e5a7e`.
+- **Typed SSO logout tokens** (qiick-io/laravel-oidc#195). A back-channel `logout_token` must carry `typ: logout+jwt`, and an `id_token` typed as an access or logout token is refused, so one kind of IdP-signed JWT cannot be replayed as another. The laravel-oidc pin moves to `5be6a20`; guzzle moves to 8.7 for that package's new floor.
+
 - **Assistant conversation isolation** (#634). Owners can read and resume only chats from their current organisation. Queued replies recheck membership and permission, and the audit log records tool names and outcomes without arguments or message content.
 
 ### Upgrade notes
+
+- **MCP connectors refresh once** (qiick-io/laravel-mcp-oauth#133). MCP access tokens issued before this upgrade are refused once with 401 `invalid_token`. Clients then use their refresh token (or authorize again) and get an RFC 9068 token; refresh tokens and grants are kept, and revoking an old token still works. API keys are not affected.
+
+- **SSO back-channel logout needs `typ: logout+jwt`** (qiick-io/laravel-oidc#195). Signaculum sends it. With another IdP, check before upgrading that its logout tokens carry `typ: logout+jwt` (Keycloak 25 and later do, 24 and earlier send `JWT`): otherwise back-channel logout answers 400 and local sessions stay active until they expire. See the package's UPGRADING (`#logout-token-type`).
 
 - **Passwords and the access schema** (qiick-io/laravel-access#148). **Needs a fresh database** (`migrate:fresh --seed`): the `roles` create migration gains `public_id` and the package's grant tables changed. Run `php artisan access:check` on every host: it fails without Argon2id in PHP. Saved Weak and Medium policies read, show and save as Strong. No preparation release: the reset leaves no bcrypt hash behind. The Have I Been Pwned check is off until an administrator turns it on. `db:seed` no longer creates a local admin with the password `password`: set `INITIAL_SUPER_ADMIN_PASSWORD` to a passphrase of 15 or more characters, or use `/setup`. `BCRYPT_ROUNDS` is no longer read; the package hashes with Argon2id.
 
