@@ -38,9 +38,11 @@
         "lastName": "Nachname",
         "pageOf": "Seite {{page}} von {{total}}",
         "pageRange": "{{from}}–{{to}} von {{total}}",
-        "perPageOption": "{{count}} / Seite",
+        "perPageOption_one": "{{count}} / Seite",
+        "perPageOption_other": "{{count}} / Seite",
         "rowsPerPage": "Zeilen pro Seite",
-        "selectedCount": "{{count}} ausgewählt",
+        "selectedCount_one": "{{count}} ausgewählt",
+        "selectedCount_other": "{{count}} ausgewählt",
         "clearFilters": "Filter zurücksetzen",
         "back": "Zurück",
         "offline": "Offline",
@@ -115,7 +117,8 @@
         "appearance": "Darstellung",
         "accessibility": "Barrierefreiheit",
         "accessibilityOff": "Aus",
-        "accessibilityOnCount": "{{count}} an",
+        "accessibilityOnCount_one": "{{count}} an",
+        "accessibilityOnCount_other": "{{count}} an",
         "highContrast": "Hoher Kontrast",
         "reduceMotion": "Bewegung reduzieren",
         "logOut": "Abmelden",
@@ -139,8 +142,10 @@
         "selectAll": "Alle auswählen",
         "moreActions": "Weitere Aktionen",
         "notifications": "Benachrichtigungen",
-        "notificationsUnread": "Benachrichtigungen, {{count}} ungelesen",
-        "unreadCount": "{{count}} ungelesen",
+        "notificationsUnread_one": "Benachrichtigungen, {{count}} ungelesen",
+        "notificationsUnread_other": "Benachrichtigungen, {{count}} ungelesen",
+        "unreadCount_one": "{{count}} ungelesen",
+        "unreadCount_other": "{{count}} ungelesen",
         "scrollableContent": "Scrollbarer Inhalt",
         "scrollableTable": "Scrollbare Tabelle",
         "openTableRow": "Drücken Sie die Eingabe- oder Leertaste, um diese Zeile zu öffnen.",
@@ -1026,23 +1031,24 @@
         "liveHealthStale": "Server stumm",
         "trend": {
             "title": "Befunde im Zeitverlauf",
-            "description": "Der letzte Bericht jedes Projekts an jedem der letzten {{count}} Tage, nach Schweregrad.",
-            "label": "Gestapeltes Balkendiagramm der täglichen Befunde nach Schweregrad der letzten {{count}} Tage; heute {{total}} Befunde.",
             "sinceFirstReport_one": "Seit dem ersten Bericht vor {{count}} Tag.",
             "sinceFirstReport_other": "Seit dem ersten Bericht vor {{count}} Tagen.",
             "historyBuilding": "Der Verlauf entsteht, sobald Berichte eintreffen."
         },
         "scope": {
             "project": "Projekt",
-            "allProjects": "Alle Projekte ({{count}})",
+            "allProjects_one": "Alle Projekte ({{count}})",
+            "allProjects_other": "Alle Projekte ({{count}})",
             "openProject": "Projekt öffnen",
             "group": "Projektgruppe",
             "allGroups": "Alle Gruppen"
         },
         "period": {
             "label": "Zeitraum",
-            "days": "{{count}} T",
-            "previous": "ggü. den vorherigen {{count}} Tagen"
+            "days_one": "{{count}} T",
+            "days_other": "{{count}} T",
+            "previous_one": "ggü. dem vorherigen Tag",
+            "previous_other": "ggü. den vorherigen {{count}} Tagen"
         },
         "kpi": {
             "findings": "Offene Befunde",
@@ -1082,9 +1088,11 @@
         },
         "telemetry": {
             "requests": "Anfragen",
-            "errors": "{{count}} Serverfehler ({{rate}} %)",
+            "errors_one": "{{count}} Serverfehler ({{rate}} %)",
+            "errors_other": "{{count}} Serverfehler ({{rate}} %)",
             "openExceptions": "Offene Exceptions",
-            "newExceptions": "{{count}} neu im Zeitraum",
+            "newExceptions_one": "{{count}} neu im Zeitraum",
+            "newExceptions_other": "{{count}} neu im Zeitraum",
             "topExceptions": "Neueste offene Exceptions",
             "noOpenExceptions": "Keine offenen Exceptions.",
             "openExceptionsContext": "Nach Fingerprint gruppiert"
@@ -1201,7 +1209,8 @@
         },
         "trend": {
             "title": "Befunde im Zeitverlauf",
-            "label": "Gestapeltes Balkendiagramm der Befunde nach Schweregrad über {{count}} Berichte; der letzte hat {{total}} Befunde."
+            "label_one": "Gestapeltes Balkendiagramm der Befunde nach Schweregrad über {{count}} Bericht; der letzte hat {{total}} Befunde.",
+            "label_other": "Gestapeltes Balkendiagramm der Befunde nach Schweregrad über {{count}} Berichte; der letzte hat {{total}} Befunde."
         },
         "overview": {
             "findings": "Offene Befunde",
@@ -1334,7 +1343,8 @@
         }
     },
     "jobs": {
-        "pendingCount": "Wartend in der Queue: {{count}}",
+        "pendingCount_one": "Wartend in der Queue: {{count}}",
+        "pendingCount_other": "Wartend in der Queue: {{count}}",
         "pendingTitle": "Wartend (Auszug)",
         "pendingEmpty": "Keine wartenden Jobs.",
         "failedTitle": "Fehlgeschlagene Jobs",
@@ -1442,7 +1452,8 @@
         "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen",
         "copyCommand": "Befehl kopieren: {{command}}",
         "copyPrompt": "Prompt für deinen KI-Assistenten kopieren",
-        "copyPromptForSelected": "Prompt kopieren ({{count}})",
+        "copyPromptForSelected_one": "Prompt kopieren ({{count}})",
+        "copyPromptForSelected_other": "Prompt kopieren ({{count}})",
         "select": "{{subject}} auswählen"
     },
     "runtime": {
@@ -1507,7 +1518,8 @@
         "logLevels": "Logs",
         "logLevelsDescription": "Log-Einträge pro Level und Kanal; das Diagramm zeigt Einträge ab Level error {{bucket}}.",
         "errorLogs": "Einträge ab Level error",
-        "logChartLabel": "Balkendiagramm der Log-Einträge ab Level error {{bucket}}: {{count}} {{during}}.",
+        "logChartLabel_one": "Balkendiagramm der Log-Einträge ab Level error {{bucket}}: {{count}} {{during}}.",
+        "logChartLabel_other": "Balkendiagramm der Log-Einträge ab Level error {{bucket}}: {{count}} {{during}}.",
         "level": "Level",
         "channel": "Kanal",
         "unknownChannel": "unbekannt",
@@ -1532,7 +1544,8 @@
         "requestsOverTime": "Anfragen im Zeitverlauf",
         "octane": "Octane-Worker",
         "octaneDescription": "Pro Server und Worker-Typ. Der Speicher wird nach jeder Anfrage gelesen; ein Anstieg über {{threshold}} MB seit der ersten Anfrage eines Workers kann ein Leck sein.",
-        "octaneMaxRequests": "max_requests: {{count}}.",
+        "octaneMaxRequests_one": "max_requests: {{count}}.",
+        "octaneMaxRequests_other": "max_requests: {{count}}.",
         "octaneMaxRequestsUnset": "max_requests ist nicht gesetzt.",
         "possibleLeak": "Mögliches Leck",
         "tasksTicks": "Tasks / Ticks",
@@ -1593,7 +1606,8 @@
         "statusServerErrors": "5xx",
         "total": "Gesamt",
         "duration": "Dauer",
-        "statusChartLabel": "Gestapeltes Balkendiagramm der Anfragen {{bucket}}: {{count}} Anfragen {{during}}, {{ok}} 1/2/3xx, {{clientErrors}} 4xx und {{serverErrors}} 5xx.",
+        "statusChartLabel_one": "Gestapeltes Balkendiagramm der Anfragen {{bucket}}: {{count}} Anfrage {{during}}, {{ok}} 1/2/3xx, {{clientErrors}} 4xx und {{serverErrors}} 5xx.",
+        "statusChartLabel_other": "Gestapeltes Balkendiagramm der Anfragen {{bucket}}: {{count}} Anfragen {{during}}, {{ok}} 1/2/3xx, {{clientErrors}} 4xx und {{serverErrors}} 5xx.",
         "durationSummary": "Durchschnitt und p95 pro Intervall. Im Zeitraum: Durchschnitt {{average}}, p95 {{p95}}, langsamste {{max}}.",
         "durationChartLabel": "Liniendiagramm der durchschnittlichen und p95-Anfragedauer {{bucket}} {{during}}: Durchschnitt {{average}}, p95 {{p95}}, langsamste {{max}}."
     },
@@ -1622,7 +1636,8 @@
             "command": "Befehl",
             "unknown": "Unbekannt"
         },
-        "summary": "{{count}} Vorkommen in {{environment}}, zuerst {{first}}, zuletzt {{last}}",
+        "summary_one": "{{count}} Vorkommen in {{environment}}, zuerst {{first}}, zuletzt {{last}}",
+        "summary_other": "{{count}} Vorkommen in {{environment}}, zuerst {{first}}, zuletzt {{last}}",
         "message": "Nachricht (maskiert)",
         "causedBy": "Verursacht durch",
         "stack": "Stack",
@@ -1637,7 +1652,8 @@
         "occurrences": "Vorkommen",
         "occurrencesDescription": "Vorkommen {{bucket}} {{during}}, gezählt beim letzten Vorkommen jedes Pushs.",
         "inRange": "Im Zeitraum",
-        "occurrencesChartLabel": "Balkendiagramm der Vorkommen {{bucket}}: {{count}} {{during}}.",
+        "occurrencesChartLabel_one": "Balkendiagramm der Vorkommen {{bucket}}: {{count}} {{during}}.",
+        "occurrencesChartLabel_other": "Balkendiagramm der Vorkommen {{bucket}}: {{count}} {{during}}.",
         "views": {
             "unresolved": "Ungelöst",
             "mine": "Mir zugewiesen",
@@ -1747,9 +1763,7 @@
         },
         "loadMore": "Mehr laden",
         "loading": "Laden…",
-        "tags": {
-            "moreTags": "{{count}} weitere Tags"
-        }
+        "tags": {}
     },
     "realtime": {
         "connected": "Realtime verbunden",
@@ -2197,12 +2211,13 @@
             "databaseSize": "Datenbankgröße",
             "connections": "Datenbankverbindungen",
             "queueBacklog": "Queue-Rückstau",
-            "backlogValue_one": "{{count}} wartender Job in {{queues}} Queue(s), der älteste wartet {{minutes}} Min.",
-            "backlogValue_other": "{{count}} wartende Jobs in {{queues}} Queue(s), der älteste wartet {{minutes}} Min.",
+            "backlogValue_one": "{{count}} wartender Job, der älteste wartet {{minutes}} Min. (Queues: {{queues}})",
+            "backlogValue_other": "{{count}} wartende Jobs, der älteste wartet {{minutes}} Min. (Queues: {{queues}})",
             "redis": "Redis-Speicher",
             "redisValue": "{{connection}}: {{used}} von {{max}} MB",
             "backups": "Backups",
-            "backupValue": "{{disk}}: neuestes {{age}} alt, {{count}} Backups",
+            "backupValue_one": "{{disk}}: neuestes {{age}} alt, {{count}} Backup",
+            "backupValue_other": "{{disk}}: neuestes {{age}} alt, {{count}} Backups",
             "databaseValue": "{{size}} · {{connection}}",
             "largestTables": "Größte Tabellen",
             "showLargestTables_one": "Größte Tabelle anzeigen",
@@ -2448,7 +2463,8 @@
         "occurrences": "Vorkommen",
         "topExceptions": "Am häufigsten",
         "viewExceptions": "Exceptions ansehen",
-        "exceptionsChartLabel": "Balkendiagramm der Exception-Vorkommen {{bucket}}: {{count}} {{during}}.",
+        "exceptionsChartLabel_one": "Balkendiagramm der Exception-Vorkommen {{bucket}}: {{count}} {{during}}.",
+        "exceptionsChartLabel_other": "Balkendiagramm der Exception-Vorkommen {{bucket}}: {{count}} {{during}}.",
         "routes": "Routen",
         "routesDescription": "Die langsamsten Routen nach p95 und die Routen mit den meisten Serverfehlern {{during}}.",
         "slowestRoutes": "Am langsamsten (p95)",
@@ -2573,7 +2589,8 @@
         "itemCount_one": "{{count}} Eintrag",
         "itemCount_other": "{{count}} Einträge",
         "showLess": "Weniger anzeigen",
-        "showMore": "{{count}} weitere anzeigen",
+        "showMore_one": "{{count}} weiteren anzeigen",
+        "showMore_other": "{{count}} weitere anzeigen",
         "status": {
             "done": "Erledigt",
             "current": "In Arbeit",

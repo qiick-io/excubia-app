@@ -7,7 +7,7 @@
 
 {{ $summary }}
 @else
-{{ __('This report raised :count alerts.', ['count' => count($alerts)]) }}
+{{ trans_choice('This report raised :count alert.|This report raised :count alerts.', count($alerts), ['count' => count($alerts)]) }}
 
 @foreach ($alerts as $item)
 - **{{ __(\Illuminate\Support\Str::ucfirst($item['severity'])) }}** · {{ $item['event'] }}: {{ $item['summary'] }}
