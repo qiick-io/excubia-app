@@ -68,20 +68,31 @@ it('lists users for an admin', function () {
             ->where('roles', fn ($roles) => collect($roles)->pluck('name')->all() === [RoleEnum::Admin->value, RoleEnum::Reader->value]));
 });
 
-it('rejects context words when an admin creates or updates an account password', function () {
+it('rejects the account owner\'s words when an admin creates or updates an account password', function () {
     $admin = managedUser(RoleEnum::Admin);
     $reader = managedUser();
 
-    $this->actingAs($admin)->postJson(route('users.store'), userPayload(['password' => '!Admin123harbourside']))
+    $this->actingAs($admin)->postJson(route('users.store'), userPayload(['password' => 'Grace-Hopper-1906!']))
         ->assertUnprocessable()
-        ->assertJsonPath('errors.password.0', __('validation.password.context_specific'));
+        ->assertJsonPath('errors.password.0', __('access::passwords.context_specific'));
 
-    $this->putJson(route('users.update', $reader), userPayload(['email' => $reader->email, 'password' => 'Admin@2026harbourside']))
+    // The new name counts, not only the stored one.
+    $this->putJson(route('users.update', $reader), userPayload(['email' => $reader->email, 'password' => 'gR4ce_h0pper_1906']))
         ->assertUnprocessable()
-        ->assertJsonPath('errors.password.0', __('validation.password.context_specific'));
+        ->assertJsonPath('errors.password.0', __('access::passwords.context_specific'));
 
     expect(User::query()->count())->toBe(2)
         ->and(Hash::check('password', $reader->refresh()->password))->toBeTrue();
+});
+
+it('does not check the signed-in admin\'s own words against another account\'s password', function () {
+    $admin = managedUser(RoleEnum::Admin);
+    $admin->forceFill(['first_name' => 'Margaret', 'last_name' => 'Hamilton'])->save();
+
+    $this->actingAs($admin)->postJson(route('users.store'), userPayload(['password' => 'Margaret-Hamilton-1936']))
+        ->assertSessionHasNoErrors();
+
+    expect(User::query()->where('email', 'grace@example.com')->exists())->toBeTrue();
 });
 
 it('reads the role catalogue once while rendering the user row policies', function () {
@@ -489,4 +500,11 @@ it('sends one breach range request per password when an admin creates or updates
     $this->put(route('users.update', $reader), userPayload(['email' => $reader->email, 'password' => 'another-long-passphrase']))
         ->assertSessionHasNoErrors();
     Http::assertSentCount(2);
+});
+
+it('answers 422, not 500, when a name used for the password words is not a string', function () {
+    $this->actingAs(managedUser(RoleEnum::Admin))
+        ->postJson(route('users.store'), userPayload(['last_name' => ['Hopper'], 'email' => ['grace@example.com']]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['last_name', 'email']);
 });

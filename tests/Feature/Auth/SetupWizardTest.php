@@ -195,10 +195,10 @@ it('validates the admin step', function () {
 
 it('rejects a context word in the first admin password', function () {
     $this->postJson(route('setup.admin.store'), setupAdminInput([
-        'password' => 'Excubia2026!harbour',
-        'password_confirmation' => 'Excubia2026!harbour',
+        'password' => 'Lovelace-2026-2027!',
+        'password_confirmation' => 'Lovelace-2026-2027!',
     ]))->assertUnprocessable()
-        ->assertJsonPath('errors.password.0', __('validation.password.context_specific'));
+        ->assertJsonPath('errors.password.0', __('access::passwords.context_specific'));
 
     expect(User::query()->exists())->toBeFalse();
 });

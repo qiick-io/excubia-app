@@ -80,10 +80,10 @@ it('skips the seeded super admin in production when the password is weak', funct
 
 it('skips the seeded super admin in production when the password is based on an Excubia identifier', function () {
     configureInitialSuperAdminServer();
-    config(['super_admin.password' => 'ExCuBiA-System2026']);
+    config(['super_admin.password' => 'ExCuBiA--2026--2027']);
 
     $this->artisan('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true])
-        ->expectsOutputToContain(__('validation.password.context_specific'))
+        ->expectsOutputToContain(__('access::passwords.context_specific'))
         ->assertSuccessful();
 
     expect(User::query()->exists())->toBeFalse();

@@ -12,7 +12,6 @@ use App\Enums\SeverityEnum;
 use App\Enums\ThemePresetEnum;
 use App\Models\Organisation;
 use App\Models\Setting;
-use App\Rules\ContextSpecificPasswordRule;
 use App\Services\Mcp\McpOAuthSettingsService;
 use Illuminate\Validation\Rules\Password;
 use Qiick\Access\Enums\PasswordPolicyEnum;
@@ -473,21 +472,17 @@ class SettingsRepositoryService
     }
 
     /**
-     * The qiick/laravel-access rule for the saved settings, used as `Password::defaults()`, plus
-     * Excubia's context-specific words. Password::rules() replaces the custom rules, so the
-     * package's own (blocklist, hash-shaped refusal) are carried over.
+     * The qiick/laravel-access rule for the saved settings, used as `Password::defaults()`. The
+     * Application Name is passed as a context word because admins can change it at runtime.
      */
     public function passwordRule(): Password
     {
-        $rule = app(PasswordPolicyService::class)->rule(
+        return app(PasswordPolicyService::class)->rule(
             $this->passwordPolicy(),
             $this->isPasswordBreachCheckEnabled(),
             self::IS_SECOND_FACTOR_CHALLENGED_AT_EVERY_PASSWORD_SIGN_IN,
+            [$this->appName()],
         );
-        $deploymentTerms = [$this->appName(), ...explode(',', (string) config('excubia.password_denylist'))];
-
-        // shortcut: context-specific words are Excubia's own until qiick/laravel-access ships them for every product; move them there then.
-        return $rule->rules([...$rule->appliedRules()['customRules'], new ContextSpecificPasswordRule($deploymentTerms)]);
     }
 
     public function loginMaxAttempts(): int
