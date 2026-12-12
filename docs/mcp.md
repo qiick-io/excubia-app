@@ -19,10 +19,14 @@ MCP URL from an administrator account. Use the same HTTPS URL in your client.
 On the consent screen, select the tool scopes you want to share. In Settings →
 Connected apps you can review or revoke each of your connections.
 
-The **Allow AI clients to connect with OAuth** switch blocks new authorizations and
-already-issued OAuth tokens while off. Unexpired tokens can resume when it is on
-again. API keys work in either state. A deployment that explicitly sets
-`EXCUBIA_MCP_ENABLED=false` disables the entire MCP endpoint.
+The audited **Allow AI clients to connect with OAuth** switch is on by default.
+While off, it blocks new authorizations and already-issued OAuth tokens. Unexpired
+tokens can resume when it is on again. API keys work in either state.
+
+Before upgrading a deployment that set `EXCUBIA_MCP_ENABLED=false` or
+`MCP_OAUTH_ENABLED=false`, turn off OAuth in Integrations to preserve that choice.
+Remove the retired variables after upgrading. To keep the entire MCP endpoint
+unreachable, block `/mcp` at the deployment's ingress.
 
 Run `php artisan mcp-oauth:check` after migrating. The package generates an
 encrypted signing key ring in the shared application database when a key pair

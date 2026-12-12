@@ -12,6 +12,7 @@ declare(strict_types=1);
  * middleware limits failed attempts per IP and requests per key.
  */
 
+use App\Http\Controllers\PreviewMcpOAuthConsentController;
 use App\Http\Middleware\AuthenticateMcpMiddleware;
 use App\Http\Middleware\EnsureMcpEnabledMiddleware;
 use App\Mcp\Servers\ExcubiaServer;
@@ -32,4 +33,4 @@ Mcp::web('/mcp', ExcubiaServer::class)
     ])
     ->name('mcp');
 
-McpOAuthRoutes::register();
+McpOAuthRoutes::register(PreviewMcpOAuthConsentController::class);

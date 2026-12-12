@@ -48,6 +48,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Upgrade notes
 
+- **MCP OAuth settings** (Team Leader item 234). Administrators manage OAuth and Client ID Metadata Documents in Settings → Integrations. If the deployment disabled MCP or MCP OAuth in its environment, see the [MCP upgrade steps](docs/mcp.md#connect-with-oauth) before removing the retired flags.
+
 - **MCP connectors refresh once** (qiick-io/laravel-mcp-oauth#133). MCP access tokens issued before this upgrade are refused once with 401 `invalid_token`. Clients then use their refresh token (or authorize again) and get an RFC 9068 token; refresh tokens and grants are kept, and revoking an old token still works. API keys are not affected.
 
 - **SSO back-channel logout needs `typ: logout+jwt`** (qiick-io/laravel-oidc#195). Signaculum sends it. With another IdP, check before upgrading that its logout tokens carry `typ: logout+jwt` (Keycloak 25 and later do, 24 and earlier send `JWT`): otherwise back-channel logout answers 400 and local sessions stay active until they expire. See the package's UPGRADING (`#logout-token-type`).
