@@ -162,8 +162,8 @@ Each read tool is listed only when the key grants its resource scope. They carry
 
 ### Write tools
 
-Listed for keys with the corresponding resource write scope while `EXCUBIA_AI_WRITE_ENABLED`
-and `EXCUBIA_MCP_WRITE_ENABLED` are on (both default `true`). Choosing that scope grants consent
+Listed for keys with the corresponding resource write scope; there is no global write switch.
+Only a creator whose role allows that write can grant the scope, and choosing it grants consent
 for those writes. The client asks before each call. Tools that handle several resources check
 the scope for the chosen target:
 
@@ -196,8 +196,6 @@ API keys, users, roles or settings.
 
 ### Turn the write tools off
 
-- `EXCUBIA_MCP_WRITE_ENABLED=false`: MCP is read-only for every key; the assistant may still write.
-- `EXCUBIA_AI_WRITE_ENABLED=false`: no write anywhere, in the assistant or over MCP.
 - **Settings → AI → Tools**: untick single tools, for the assistant and MCP.
 - Give the client only the read scopes it needs.
 

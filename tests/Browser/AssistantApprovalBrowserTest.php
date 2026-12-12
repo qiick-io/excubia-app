@@ -7,6 +7,7 @@ use App\Enums\RoleEnum;
 use App\Models\ExceptionGroup;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Laravel\Ai\Models\Conversation;
 use Laravel\Ai\Responses\Data\ToolCall;
@@ -19,7 +20,7 @@ require_once __DIR__.'/BrowserSeedHelpers.php';
  * turn, in light and dark, with no serious axe issue. The provider is faked.
  */
 it('asks before a write call and resumes the turn once approved', function (string $scheme) {
-    config(['excubia.ai_enabled' => true]);
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     $this->seed(PermissionSeeder::class);
     $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $this->actingAs($admin);

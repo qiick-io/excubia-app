@@ -458,14 +458,16 @@
             "flushSpatiePermissionsTitle": "Permessi Spatie",
             "flushSpatiePermissionsDescription": "Cancella la cache ruoli e permessi di Spatie.",
             "flushSpatiePermissionsButton": "Svuota cache permessi Spatie",
-            "flushing": "Svuotamento…"
+            "flushing": "Svuotamento…",
+            "selfMonitoringTitle": "Auto-monitoraggio",
+            "selfMonitoringLabel": "Registra runtime ed eccezioni di questa installazione",
+            "selfMonitoringDescription": "Il progetto di sistema registra richieste, job, server ed eccezioni di Excubia stesso. I dati restano in questo database. Il salvataggio riavvia i worker della coda."
         },
         "ai": {
             "title": "Strumenti dell'assistente",
             "description": "Gli strumenti che l'assistente e il server MCP possono usare. Gli strumenti di lettura non cambiano nulla; quelli di scrittura cambiano i dati con i tuoi permessi, dopo la tua approvazione nell'assistente e, via MCP, solo per chiavi API con accesso in scrittura alla risorsa.",
-            "statusLabel": "Assistente",
-            "statusOn": "Attivo",
-            "statusOff": "Spento (EXCUBIA_AI_ENABLED=false)",
+            "enabledLabel": "Attiva l'assistente AI",
+            "enabledDescription": "Mostra l'assistente agli utenti con il permesso di usare l'AI. I suoi strumenti agiscono con i permessi dell'utente, e ogni modifica chiede prima all'utente.",
             "providerLabel": "Provider",
             "modelLabel": "Modello",
             "envHint": "Provider, modello e chiavi si impostano nel .env (AI_DEFAULT_PROVIDER e le chiavi del provider). I dati inviati a un provider cloud escono dal tuo server.",
@@ -480,10 +482,6 @@
                 "read": "lettura",
                 "write": "scrittura"
             },
-            "writesLabel": "Strumenti di scrittura",
-            "writesOn": "Attivi",
-            "writesOff": "Disattivati (EXCUBIA_AI_WRITE_ENABLED=false)",
-            "mcpWritesOff": "Disattivati via MCP (EXCUBIA_MCP_WRITE_ENABLED=false)",
             "toolsDescription": "Scegli quali strumenti possono usare l’assistente e il server MCP."
         },
         "integrations": {
@@ -1454,7 +1452,7 @@
         },
         "selfMonitoring": {
             "title": "Auto-monitoraggio",
-            "off": "L'auto-monitoraggio è disattivato (EXCUBIA_SELF_MONITORING=false).",
+            "off": "L'auto-monitoraggio è disattivato (Impostazioni → Prestazioni).",
             "default": "Il progetto di sistema registra ogni tipo di runtime supportato dall'excubia-core installato. Sceglili con EXCUBIA_SELF_MONITORING_TYPES.",
             "environment": "Il progetto di sistema registra i tipi di runtime di EXCUBIA_SELF_MONITORING_TYPES.",
             "enabledTypes": "Attivi",

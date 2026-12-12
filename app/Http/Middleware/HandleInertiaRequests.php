@@ -61,7 +61,7 @@ class HandleInertiaRequests extends Middleware
             'locale' => app()->getLocale(),
             'availableLocales' => config('i18n.available_locales', ['en' => 'English']),
             'projectSettings' => $settings->shared(),
-            'isAssistantEnabled' => (bool) config('excubia.ai_enabled'),
+            'isAssistantEnabled' => $settings->isAiEnabled(),
             // The hint under every new-password field, in the current locale.
             'passwordGuidance' => fn (): string => app(PasswordPolicyService::class)->guidance($settings->passwordPolicy()),
             // The policy minimum behind that hint, for the strength meter's "meets the policy" line.

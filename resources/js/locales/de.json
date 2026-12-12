@@ -453,14 +453,16 @@
             "routesCached": "Routes gecacht",
             "statusDescription": "Laufzeitumgebung und Cache-Backend.",
             "statusTitle": "Status",
-            "yes": "Ja"
+            "yes": "Ja",
+            "selfMonitoringTitle": "Selbstüberwachung",
+            "selfMonitoringLabel": "Laufzeitdaten und Exceptions dieser Installation erfassen",
+            "selfMonitoringDescription": "Das Systemprojekt erfasst Excubias eigene Requests, Jobs, Server und Exceptions. Die Daten bleiben in dieser Datenbank. Speichern startet die Queue-Worker neu."
         },
         "ai": {
             "title": "Werkzeuge des Assistenten",
             "description": "Die Tools, die der Assistent und der MCP-Server nutzen dürfen. Lese-Tools ändern nichts; Schreib-Tools ändern Daten mit deinen Berechtigungen, im Assistenten nach deiner Freigabe und über MCP nur für API-Schlüssel mit Schreibzugriff auf die jeweilige Ressource.",
-            "statusLabel": "Assistent",
-            "statusOn": "An",
-            "statusOff": "Aus (EXCUBIA_AI_ENABLED=false)",
+            "enabledLabel": "KI-Assistent einschalten",
+            "enabledDescription": "Zeigt den Assistenten Benutzern mit der Berechtigung, KI zu nutzen. Seine Werkzeuge handeln mit den eigenen Rechten des Benutzers, und jede Änderung fragt den Benutzer zuerst.",
             "providerLabel": "Anbieter",
             "modelLabel": "Modell",
             "envHint": "Anbieter, Modell und Schlüssel werden in der .env gesetzt (AI_DEFAULT_PROVIDER und die Schlüssel des Anbieters). Daten an einen Cloud-Anbieter verlassen deinen Server.",
@@ -475,10 +477,6 @@
                 "read": "lesen",
                 "write": "schreiben"
             },
-            "writesLabel": "Schreib-Tools",
-            "writesOn": "An",
-            "writesOff": "Aus (EXCUBIA_AI_WRITE_ENABLED=false)",
-            "mcpWritesOff": "Über MCP aus (EXCUBIA_MCP_WRITE_ENABLED=false)",
             "toolsDescription": "Wähle, welche Werkzeuge der Assistent und der MCP-Server nutzen dürfen."
         },
         "integrations": {
@@ -1423,7 +1421,7 @@
         },
         "selfMonitoring": {
             "title": "Selbstüberwachung",
-            "off": "Die Selbstüberwachung ist aus (EXCUBIA_SELF_MONITORING=false).",
+            "off": "Die Selbstüberwachung ist aus (Einstellungen → Performance).",
             "default": "Das Systemprojekt erfasst jeden Runtime-Typ, den das installierte excubia-core unterstützt. Wähle sie mit EXCUBIA_SELF_MONITORING_TYPES.",
             "environment": "Das Systemprojekt erfasst die Runtime-Typen aus EXCUBIA_SELF_MONITORING_TYPES.",
             "enabledTypes": "An",

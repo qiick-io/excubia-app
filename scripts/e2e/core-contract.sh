@@ -91,8 +91,6 @@ app_artisan() {
             QUEUE_CONNECTION=sync \
             MAIL_MAILER=array \
             LOG_CHANNEL=stderr \
-            EXCUBIA_SELF_MONITORING=false \
-            EXCUBIA_AI_ENABLED=false \
             php artisan "$@"
     )
 }

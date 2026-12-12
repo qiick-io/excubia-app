@@ -21,6 +21,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
+- **Feature switches move from `.env` to audited settings** (Team Leader item 250). The assistant is turned on in Settings → AI → Models and self-monitoring is turned off in Settings → Performance. Both pages need `can-manage-project-settings`, and each change is recorded in the activity log (`settings_updated`). The defaults stay the same: the assistant is off and self-monitoring is on. The global AI and MCP write switches are removed (decision 2026-12-05). Writes in the assistant still wait for the user's approval. Over MCP they need the tool's resource write scope, which a creator can grant only when their role allows that write. Settings → AI → Tools still turns off single tools.
+
 - **Shared NIST password policy and Argon2id hashing** (qiick/laravel-access#148). Passwords follow NIST SP 800-63B-4: 15 to 128 characters, no composition rules, the package's common-password blocklist and Excubia's context-specific words. Strong is the only policy, since password sign-in does not always challenge a second factor. Every password writer (setup, reset, change, administrator create and edit, `excubia:create-user`, the seeder) validates the password, and writers outside a form request store an explicit Argon2id hash. New-password fields show the policy guidance; the strength meter rates length only. The Have I Been Pwned check moves out of the Strong policy into its own setting, off by default. A legacy bcrypt hash moves to Argon2id at the next sign-in. Also adopts laravel-access #141, #143 and #145 (`PrincipalDirectoryContract`, role and group public UUIDs in resource grants, portable grant effects).
 
 - **Context-specific password words from qiick/laravel-access** (qiick-io/laravel-access#153). Excubia's own password rule is replaced by the package's: a password is refused when it spells `excubia`, `qiick`, the Application Name or the account's own email local part, name or username, with separators, digits and common substitutions. The whole password is compared, so a passphrase that only contains such a word (`Excubia2026!harbour`) is now accepted. Resets, administrator create and edit, setup, `excubia:create-user` and the seeder check the account whose password is set, never the signed-in admin.
@@ -50,6 +52,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 - **Assistant conversation isolation** (#634). Owners can read and resume only chats from their current organisation. Queued replies recheck membership and permission, and the audit log records tool names and outcomes without arguments or message content.
 
 ### Upgrade notes
+
+- **`EXCUBIA_AI_ENABLED`, `EXCUBIA_SELF_MONITORING`, `EXCUBIA_AI_WRITE_ENABLED` and `EXCUBIA_MCP_WRITE_ENABLED` are removed** (Team Leader item 250). The app ignores them, so they can be deleted from `.env`. If you set `EXCUBIA_AI_ENABLED=true`, turn the assistant on in Settings → AI → Models after upgrading. If you set `EXCUBIA_SELF_MONITORING=false`, turn self-monitoring off in Settings → Performance. To keep the AI tools read-only, untick the write tools in Settings → AI → Tools.
 
 - **MCP OAuth settings** (Team Leader item 234). Administrators manage OAuth and Client ID Metadata Documents in Settings → Integrations. If the deployment disabled MCP or MCP OAuth in its environment, see the [MCP upgrade steps](docs/mcp.md#connect-with-oauth) before removing the retired flags.
 

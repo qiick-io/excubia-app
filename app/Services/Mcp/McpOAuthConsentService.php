@@ -7,7 +7,6 @@ namespace App\Services\Mcp;
 use App\Enums\ApiKeyScopeEnum;
 use App\Models\Organisation;
 use App\Models\User;
-use App\Services\AiToolWriteGateService;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Qiick\Access\Contracts\PrincipalDirectoryContract;
@@ -21,7 +20,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 /** Confines client access to the owner's organisation and explicitly selected tool scopes. */
 final readonly class McpOAuthConsentService implements ConsentProviderContract
 {
-    public function __construct(private PrincipalDirectoryContract $principals, private AiToolWriteGateService $writes) {}
+    public function __construct(private PrincipalDirectoryContract $principals) {}
 
     public function options(Request $request, Authenticatable $user, ClientInfoData $client): ConsentOptionsData
     {
@@ -73,14 +72,9 @@ final readonly class McpOAuthConsentService implements ConsentProviderContract
     /** @return list<string> */
     private function availableScopes(User $user): array
     {
-        $isWriteEnabled = $this->writes->isMcpWriteEnabled();
-
-        return array_values(array_map(
+        return array_map(
             static fn (ApiKeyScopeEnum $scope): string => $scope->value,
-            array_filter(
-                ApiKeyScopeEnum::scopesCreatorMayGrant($user),
-                static fn (ApiKeyScopeEnum $scope): bool => ! $scope->isWrite() || $isWriteEnabled,
-            ),
-        ));
+            ApiKeyScopeEnum::scopesCreatorMayGrant($user),
+        );
     }
 }

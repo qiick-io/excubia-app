@@ -13,6 +13,7 @@ use App\Http\Requests\StoreAssistantMessageRequest;
 use App\Models\User;
 use App\Services\AssistantApprovalService;
 use App\Services\AssistantConversationService;
+use App\Services\SettingsRepositoryService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -135,7 +136,7 @@ class AssistantController extends Controller
 
     private function authorizedUser(Request $request): User
     {
-        abort_unless((bool) config('excubia.ai_enabled'), 404);
+        abort_unless(app(SettingsRepositoryService::class)->isAiEnabled(), 404);
         Gate::authorize(PermissionEnum::CanUseAi->value);
 
         /** @var User $user */

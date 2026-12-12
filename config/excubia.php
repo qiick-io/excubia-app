@@ -90,9 +90,8 @@ return [
     // stale flag on the Runtime tab (#189); judged over the runtime retention when that is shorter.
     'pennant_stale_after_days' => (int) env('EXCUBIA_PENNANT_STALE_AFTER_DAYS', 30),
 
-    // The system project also records this install's own runtime and exceptions (#84). The data
-    // stays in this database, masked by excubia-core like any project's.
-    'self_monitoring' => (bool) env('EXCUBIA_SELF_MONITORING', true),
+    // Whether the system project records this install's own runtime and exceptions (#84) is an
+    // instance setting (Settings → Performance, on by default), not an environment switch.
 
     // The runtime types the system project records (#219), comma-separated `excubia.json` keys
     // (`requests,queueWait,server,health`) or `all`. Empty: every type the installed excubia-core
@@ -122,40 +121,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Assistant
+    | Assistant and MCP server
     |--------------------------------------------------------------------------
     |
     | The AI assistant is off by default: no page, no sidebar module and no
-    | outbound call. Set the provider in config/ai.php (Ollama by default).
-    |
-    | Its write tools (#320: exception status, assignment, finding dismissal,
-    | alert mutes and maintenance windows, refresh report) are on by default,
-    | run only after the user approves the call, and are logged. Set
-    | EXCUBIA_AI_WRITE_ENABLED=false for a read-only assistant and MCP server.
-    |
-    */
-
-    'ai_enabled' => (bool) env('EXCUBIA_AI_ENABLED', false),
-
-    'ai_write_enabled' => (bool) env('EXCUBIA_AI_WRITE_ENABLED', true),
-
-    /*
-    |--------------------------------------------------------------------------
-    | MCP server
-    |--------------------------------------------------------------------------
+    | outbound call. Administrators turn it on in Settings → AI → Models; set
+    | the provider in config/ai.php (Ollama by default).
     |
     | The MCP server at POST /mcp (#234) accepts API keys with resource
     | scopes and OAuth tokens. Administrators control OAuth in Integrations.
     | It needs no AI provider. See docs/mcp.md.
     |
-    | Its write tools (#320) are on by default for credentials that also
-    | have the tool’s resource write scope. EXCUBIA_MCP_WRITE_ENABLED=false keeps MCP
-    | read-only while the assistant may still write.
+    | Write tools (#320) have no global switch: the assistant asks the user
+    | to approve each call, and MCP needs the tool's resource write scope,
+    | which only a creator whose role allows that write can grant.
     |
     */
 
     'mcp_enabled' => true,
-
-    'mcp_write_enabled' => (bool) env('EXCUBIA_MCP_WRITE_ENABLED', true),
 
 ];

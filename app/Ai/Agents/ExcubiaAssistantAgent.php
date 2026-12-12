@@ -26,7 +26,6 @@ use App\Enums\AiToolKindEnum;
 use App\Jobs\ReplyToAssistantConversationJob;
 use App\Models\User;
 use App\Policies\AssistantConversationPolicy;
-use App\Services\AiToolWriteGateService;
 use App\Services\AssistantApprovalService;
 use App\Services\AssistantTurnService;
 use App\Services\SettingsRepositoryService;
@@ -223,15 +222,14 @@ class ExcubiaAssistantAgent implements Agent, Conversational, HasTools
     ];
 
     /**
-     * The tools enabled in Settings → AI (all by default); the write tools only while
-     * `EXCUBIA_AI_WRITE_ENABLED` is on, each asking for approval unless approved "always".
+     * The tools enabled in Settings → AI (all by default); each write tool asks for approval
+     * unless approved "always".
      *
      * @return list<Tool>
      */
     public function tools(): iterable
     {
         $enabled = app(SettingsRepositoryService::class)->aiEnabledTools();
-        $isWriteEnabled = app(AiToolWriteGateService::class)->isWriteEnabled();
         $conversationId = $this->currentConversation();
         $alwaysApprovedTools = $conversationId === null
             ? [] : app(AssistantApprovalService::class)->alwaysApprovedTools($this->user, $conversationId);
@@ -240,14 +238,8 @@ class ExcubiaAssistantAgent implements Agent, Conversational, HasTools
         foreach (array_intersect_key(self::TOOLS, array_flip($enabled)) as $name => $class) {
             $tool = (new $class($this->user))->withinAssistantTurn($conversationId);
 
-            if ($tool instanceof AssistantWriteTool) {
-                if (! $isWriteEnabled) {
-                    continue;
-                }
-
-                if (in_array($name, $alwaysApprovedTools, true)) {
-                    $tool->withoutApproval();
-                }
+            if ($tool instanceof AssistantWriteTool && in_array($name, $alwaysApprovedTools, true)) {
+                $tool->withoutApproval();
             }
 
             $tools[] = $tool;
