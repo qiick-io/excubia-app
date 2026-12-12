@@ -15,6 +15,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Mcp\Adapters\AssistantMcpToolAdapter;
 use App\Models\Activity;
 use App\Models\ApiKey;
+use App\Models\Organisation;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
@@ -361,13 +362,28 @@ it('connects a new client without key provisioning and blocks its token while th
         'code_challenge' => $challenge,
         'code_challenge_method' => 'S256',
         'state' => 'test-state',
+        'scope' => 'mcp:use projects:read',
     ]);
 
     $owner = mcpUser();
     $this->actingAs($owner);
     $assetVersion = app(HandleInertiaRequests::class)->version(Request::create($authorizationUrl));
     $page = $this->get($authorizationUrl, ['X-Inertia' => 'true', 'X-Inertia-Version' => $assetVersion ?? ''])->assertOk()
-        ->assertJsonPath('component', 'oauth/authorize')->assertJsonPath('props.options.canGrant', true);
+        ->assertJsonPath('component', 'oauth/authorize')
+        ->assertJsonPath('props.options.canGrant', true)
+        ->assertJsonCount(1, 'props.options.scopes')
+        ->assertJsonPath('props.options.scopes.0.value', 'projects:read')
+        ->assertJsonPath('props.options.organisations.0.value', $owner->organisation_id)
+        ->assertJsonPath('props.options.organisations.0.label', Organisation::query()->findOrFail($owner->organisation_id)->name);
+    $preview = route('passport.authorizations.effective-access', ['organisation' => $owner->organisation_id, 'scopes' => ['projects:read']]);
+    $this->getJson($preview)->assertOk()
+        ->assertJsonPath('can', 'This client can list projects in projects its owner can access.');
+    $this->getJson(route('passport.authorizations.effective-access', ['organisation' => $owner->organisation_id, 'scopes' => ['reports:read']]))
+        ->assertUnprocessable();
+    $this->postJson('/oauth/authorize', [
+        'auth_token' => $page->json('props.authToken'),
+        'scopes' => ['reports:read'],
+    ])->assertUnprocessable();
     $this->postJson('/oauth/authorize', [
         'auth_token' => $page->json('props.authToken'),
         'scopes' => ['findings:write'],

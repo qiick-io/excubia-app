@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Mcp;
 
 use App\Enums\ApiKeyScopeEnum;
+use App\Models\Organisation;
 use App\Models\User;
 use App\Services\AiToolWriteGateService;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -25,17 +26,25 @@ final readonly class McpOAuthConsentService implements ConsentProviderContract
     public function options(Request $request, Authenticatable $user, ClientInfoData $client): ConsentOptionsData
     {
         $organisationId = $this->organisation($user);
-        $scopes = $organisationId !== null && $user instanceof User ? $this->availableScopes($user) : [];
+        $organisationName = $organisationId === null ? null : Organisation::query()->useWritePdo()->whereKey($organisationId)->value('name');
+        $hasOrganisation = $organisationId !== null && is_string($organisationName);
+        $grantableScopes = $hasOrganisation && $user instanceof User ? $this->availableScopes($user) : [];
 
-        return new ConsentOptionsData(
-            scopes: array_map(static fn (string $scope): ConsentOptionData => new ConsentOptionData($scope, $scope, true), $scopes),
+        return (new ConsentOptionsData(
+            scopes: array_map(
+                static fn (ApiKeyScopeEnum $scope): ConsentOptionData => new ConsentOptionData(
+                    $scope->value, $scope->value, in_array($scope->value, $grantableScopes, true),
+                ),
+                ApiKeyScopeEnum::cases(),
+            ),
             roles: [],
             resources: [],
             isResourceSelectionRequired: false,
-            canGrant: $scopes !== [],
-            organisations: $organisationId === null ? [] : [new ConsentOptionData($organisationId, __('Your organisation'), true)],
+            canGrant: $grantableScopes !== [],
+            organisations: $hasOrganisation ? [new ConsentOptionData($organisationId, $organisationName, true)] : [],
             consentVersion: '1',
-        );
+            effectiveAccessUrl: route('passport.authorizations.effective-access', absolute: false),
+        ))->limitScopesTo($client->requestedProductScopes);
     }
 
     public function validate(Request $request, Authenticatable $user, ConsentDecisionData $decision): void
