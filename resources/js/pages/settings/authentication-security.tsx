@@ -487,7 +487,9 @@ export default function ProjectSecuritySettingsPage({
                                             id="oidc_issuer"
                                             name="oidc_issuer"
                                             type="url"
-                                            placeholder="https://idp.example.com/realms/excubia"
+                                            placeholder={t(
+                                                'settings.project.oidcIssuerPlaceholder',
+                                            )}
                                             value={form.oidc_issuer}
                                             onChange={(event) =>
                                                 setForm((current) => ({

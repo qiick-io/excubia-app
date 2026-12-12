@@ -458,7 +458,7 @@ function BudgetCard({
                                     min="0"
                                     step="0.01"
                                     inputMode="decimal"
-                                    placeholder="100"
+                                    placeholder={t('ai.budgetPlaceholder')}
                                     value={form.data.ai_monthly_budget}
                                     onChange={(event) =>
                                         form.setData(

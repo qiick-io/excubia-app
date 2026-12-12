@@ -293,7 +293,9 @@ export default function ProjectSettingsPage({
                                                     url: event.target.value,
                                                 }))
                                             }
-                                            placeholder="https://example.com"
+                                            placeholder={t(
+                                                'settings.project.urlPlaceholder',
+                                            )}
                                             aria-invalid={
                                                 errors.url ? true : undefined
                                             }

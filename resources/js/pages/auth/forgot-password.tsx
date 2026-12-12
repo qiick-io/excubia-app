@@ -50,7 +50,9 @@ export default function ForgotPassword({ status }: { status?: string }) {
                                     autoComplete="off"
                                     // eslint-disable-next-line jsx-a11y/no-autofocus -- focus primary field when surface opens
                                     autoFocus
-                                    placeholder="email@example.com"
+                                    placeholder={t(
+                                        'common.emailAddressPlaceholder',
+                                    )}
                                     aria-invalid={
                                         errors.email ? true : undefined
                                     }
