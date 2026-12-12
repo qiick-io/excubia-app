@@ -9,6 +9,91 @@ permissions:
 
 jobs:
   release-sbom:
-    uses: qiick-io/app-ui/.github/workflows/release-sbom.yml@88c526a407710ae5cc1acd5c7848432b21c42f9e # app-ui develop after #291
+    # F36: SBOMs and the source archive, attested; release-vex attests the OpenVEX document on that archive.
+    uses: qiick-io/app-ui/.github/workflows/release-sbom.yml@def95de3982b0e030cf859378811e6e91bf4d8a5 # app-ui develop after #448
     permissions:
       contents: write
+      id-token: write
+      attestations: write
+
+  # F54 pilot (app-ui operations rules): the OpenVEX document of the reviewed
+  # statements in security/vex-statements.json, attested on the source archive
+  # release-sbom published and attested, and uploaded next to the SBOMs.
+  release-vex:
+    needs: release-sbom
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPOSITORY: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Generate the OpenVEX document
+        id: vex
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/vex"
+          document="$RUNNER_TEMP/vex/${REPOSITORY#*/}-$TAG.openvex.json"
+          # The tagged commit's time in UTC, so a rerun builds the same bytes.
+          timestamp=$(TZ=UTC0 git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ)
+          node scripts/generate-openvex.mjs --repository "$REPOSITORY" --tag "$TAG" --timestamp "$timestamp" > "$document"
+          echo "path=$document" >> "$GITHUB_OUTPUT"
+      - name: Download the source archive and check its SBOM attestation
+        id: archive
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/archive/${REPOSITORY#*/}-$TAG.tar.gz"
+          gh release download --repo "$REPOSITORY" --dir "$RUNNER_TEMP/archive" --pattern "${archive##*/}" -- "$TAG"
+          gh attestation verify "$archive" --repo "$REPOSITORY" \
+            --signer-workflow qiick-io/app-ui/.github/workflows/release-sbom.yml \
+            --source-ref "refs/tags/$TAG" --source-digest "$GITHUB_SHA" \
+            --predicate-type https://cyclonedx.org/bom > /dev/null
+          echo "path=$archive" >> "$GITHUB_OUTPUT"
+      - name: Attest the OpenVEX document on the source archive
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ steps.archive.outputs.path }}
+          predicate-type: https://openvex.dev/ns/v0.2.0
+          predicate-path: ${{ steps.vex.outputs.path }}
+      - name: Upload the document, never replacing an asset with other bytes, and verify it
+        env:
+          ARCHIVE: ${{ steps.archive.outputs.path }}
+          DOCUMENT: ${{ steps.vex.outputs.path }}
+        run: |
+          set -euo pipefail
+          name="${DOCUMENT##*/}"
+          local_digest="sha256:$(sha256sum "$DOCUMENT" | cut -d' ' -f1)"
+          published_digest=$(gh api "repos/$REPOSITORY/releases/tags/$TAG" \
+            --jq ".assets[] | select(.name == \"$name\") | .digest")
+
+          if [[ -z "$published_digest" ]]; then
+            gh release upload --repo "$REPOSITORY" -- "$TAG" "$DOCUMENT"
+          elif [[ "$published_digest" != "$local_digest" ]]; then
+            echo "::error::$name on the release is $published_digest, this run built $local_digest; delete the asset and rerun."
+            exit 1
+          fi
+
+          mkdir published
+          gh release download --repo "$REPOSITORY" --dir published --pattern "$name" -- "$TAG"
+          cmp "$DOCUMENT" "published/$name"
+          gh attestation verify "$ARCHIVE" --repo "$REPOSITORY" \
+            --signer-workflow "$REPOSITORY/.github/workflows/security-release.yml" \
+            --source-ref "refs/tags/$TAG" --source-digest "$GITHUB_SHA" \
+            --predicate-type https://openvex.dev/ns/v0.2.0 --format json \
+            --jq '[.[].verificationResult.statement.predicate | tojson]' > vex-predicates.json
+
+          if ! jq -e --slurpfile predicates vex-predicates.json \
+            '. as $document | any($predicates[0][]; (fromjson) == $document)' "published/$name" > /dev/null; then
+            echo "::error::$name has no matching OpenVEX attestation on ${ARCHIVE##*/}."
+            exit 1
+          fi
