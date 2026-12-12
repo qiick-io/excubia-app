@@ -160,10 +160,10 @@ Ending sessions from Settings records the acting account and the number of revok
 - **Audit**: creation, revocation and the first use go to the `auth` activity log.
 - **Rate limits**: 20 failed attempts per minute per IP (`API_KEYS_FAILED_ATTEMPTS_PER_MINUTE`; then every attempt from that IP gets 429, a correct key included), and `API_KEYS_DEFAULT_RATE_LIMIT_PER_MINUTE` (60) per key, plus optional per-key day and month quotas. The counters live in the configured cache store (never `array` outside tests: it does not persist between requests).
 
-### 7b. MCP server (off by default)
+### 7b. MCP server
 
-- `EXCUBIA_MCP_ENABLED=false` is an optional transport kill switch. The administrator setting in Integrations controls OAuth admission independently of API keys.
-- Authenticated only by a personal API key with a usable resource scope (`AuthenticateApiKeyMiddleware`, 7a); outside the `web` group, so no session cookie and no CSRF: a signed-in browser cannot drive the tools.
+- MCP OAuth is on by default. The audited administrator setting in Integrations controls OAuth admission independently of API keys.
+- The MCP route accepts an OAuth token or a personal API key with a usable resource scope (`AuthenticateApiKeyMiddleware`, 7a). It is outside the `web` group, so a browser session cannot drive the tools.
 - The tools are the assistant's (7), run as the key's owner through `AssistantMcpToolAdapter`, limited to the tools enabled in Settings → AI. The write tools are listed and callable only for a key with the tool’s resource write scope while `EXCUBIA_AI_WRITE_ENABLED` and `EXCUBIA_MCP_WRITE_ENABLED` are on; there is no in-app approval (the key is the consent, and the client asks before each call, helped by `readOnlyHint: false`). The same allowlists apply: never push tokens, API keys, user data or file paths (covered for both surfaces by `tests/Feature/Assistant/AssistantToolsTest.php`).
 - What leaves the server: only the tool results a client asks for with a key a user created. Excubia never calls the client. Every call is in the `ai` activity log (`surface: mcp`, tool, kind, arguments, outcome; never the result).
 

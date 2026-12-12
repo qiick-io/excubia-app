@@ -28,12 +28,14 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use Qiick\ApiKeys\Enums\CredentialKindEnum;
+use Qiick\McpOAuth\Contracts\AdminSwitchContract;
 use Qiick\McpOAuth\Contracts\ApiKeyAuthenticatorContract;
 use Qiick\McpOAuth\Contracts\ClientMetadataDocumentFetcherContract;
 use Qiick\McpOAuth\Contracts\GrantStoreContract;
 use Qiick\McpOAuth\Data\ClientMetadataDocumentData;
 use Qiick\McpOAuth\Enums\ClientMetadataFetchStatusEnum;
 use Qiick\McpOAuth\Enums\RevocationReasonEnum;
+use Qiick\McpOAuth\Testing\FakeAdminSwitch;
 
 /**
  * MCP over HTTP with a delegated OAuth credential or an owned API key. The write tools (#320) are in AiWriteToolsTest.
@@ -136,7 +138,7 @@ it('reads the runtime summary tables without querying chart buckets', function (
         ->and($runtimeQueries)->toBeLessThanOrEqual(4);
 });
 
-it('answers 404 while EXCUBIA_MCP_ENABLED is off, before looking at the key', function () {
+it('answers 404 when the product disables HTTP MCP, before looking at the key', function () {
     config(['excubia.mcp_enabled' => false]);
 
     mcpCall(mcpKey(mcpUser()), 'ping')->assertNotFound();
@@ -161,7 +163,7 @@ it('rejects a missing, unknown or revoked key and a key without usable resource 
 });
 
 it('answers every MCP API-key refusal with the fleet RFC 6750 shape', function () {
-    config(['mcp-oauth.enabled' => false]);
+    $this->app->instance(AdminSwitchContract::class, new FakeAdminSwitch(false));
     $user = mcpUser();
     $plainKey = mcpKey($user);
     $ipKey = mcpKey($user);
@@ -343,7 +345,7 @@ it('renders the CIMD metadata host and honours the audited administrator switch'
     $discovery = '/.well-known/oauth-authorization-server';
     $settings = route('project.integrations.mcp-oauth.cimd.update');
 
-    $this->artisan('mcp-oauth:check')->expectsOutput('CIMD: on')->assertSuccessful();
+    $this->artisan('mcp-oauth:check')->expectsOutput('Admin setting: on')->expectsOutput('CIMD: on')->assertSuccessful();
     $this->getJson($discovery)->assertOk()->assertJsonPath('client_id_metadata_document_supported', true);
 
     $this->mock(ClientMetadataDocumentFetcherContract::class)->shouldReceive('fetch')->with($client, null)->once()
@@ -474,6 +476,7 @@ it('connects a new client without key provisioning and blocks its token while th
     $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => time()]);
     $this->put($settingsUrl, ['isEnabled' => false])->assertRedirect();
     expect(Activity::query()->where('event', 'mcp_oauth_disabled')->sole()->causer?->is($admin))->toBeTrue();
+    $this->artisan('mcp-oauth:check')->expectsOutput('Admin setting: off')->assertSuccessful();
     $this->get('/oauth/authorize')->assertNotFound();
     $this->postJson('/oauth/token', ['grant_type' => 'refresh_token'])->assertNotFound();
     mcpCall($accessToken, 'tools/list')->assertUnauthorized();

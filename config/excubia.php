@@ -144,17 +144,17 @@ return [
     | MCP server
     |--------------------------------------------------------------------------
     |
-    | The MCP server at POST /mcp (#234) is on by default: the endpoint
-    | answers 404. Clients authenticate with a personal API key with the
-    | resource scopes. It needs no AI provider. See docs/mcp.md.
+    | The MCP server at POST /mcp (#234) accepts API keys with resource
+    | scopes and OAuth tokens. Administrators control OAuth in Integrations.
+    | It needs no AI provider. See docs/mcp.md.
     |
-    | Once it is on, its write tools (#320) are on too, for keys that also
+    | Its write tools (#320) are on by default for credentials that also
     | have the tool’s resource write scope. EXCUBIA_MCP_WRITE_ENABLED=false keeps MCP
     | read-only while the assistant may still write.
     |
     */
 
-    'mcp_enabled' => (bool) env('EXCUBIA_MCP_ENABLED', true),
+    'mcp_enabled' => true,
 
     'mcp_write_enabled' => (bool) env('EXCUBIA_MCP_WRITE_ENABLED', true),
 
