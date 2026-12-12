@@ -107,7 +107,7 @@ Run `php artisan excubia:push` once to send the first report. A project that has
 
     It never sends push tokens, user data or file paths. With the default local model (Ollama), nothing leaves your network.
 
-- The MCP server is off by default. When you turn it on, it answers only clients that send a personal API key a user created, with the same tools and the same limits as the assistant, as that user. Excubia never calls the client.
+- The MCP server accepts OAuth tokens and personal API keys. Both are scoped to the user's access. Instance administrators can turn off OAuth under Settings → Integrations. Excubia never calls the client.
 
 ## Stack
 
