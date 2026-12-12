@@ -218,7 +218,10 @@ test for both the assistant and the MCP server.
 - `429`: more than 20 failed attempts per minute from one IP (`API_KEYS_FAILED_ATTEMPTS_PER_MINUTE`;
   then even a correct key gets 429 until the window ends), or more than
   `API_KEYS_DEFAULT_RATE_LIMIT_PER_MINUTE` requests per minute with one key. The `Retry-After`
-  and `X-RateLimit-*` headers say when to try again.
+  and `X-RateLimit-*` headers say when to try again. With an OAuth access token the `429` body is
+  `{"error":"temporarily_unavailable"}` and it carries `Retry-After`, `RateLimit-Policy` and
+  `RateLimit` (draft-ietf-httpapi-ratelimit-headers-12), for example
+  `RateLimit-Policy: "excubia-mcp-oauth";q=60;w=60` and `RateLimit: "excubia-mcp-oauth";a=0;w=42`.
 
 Behind a reverse proxy, set `TRUSTED_PROXIES` so the failed-attempt limit counts the client's IP,
 not the proxy's.
