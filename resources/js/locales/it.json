@@ -14,8 +14,6 @@
         "emailAddress": "Indirizzo email",
         "password": "Password",
         "confirmPassword": "Conferma password",
-        "showPassword": "Mostra password",
-        "hidePassword": "Nascondi password",
         "hide": "Nascondi",
         "view": "Mostra",
         "created": "Creato",
@@ -42,8 +40,6 @@
         "description": "Descrizione",
         "close": "Chiudi",
         "confirm": "Conferma",
-        "generateSecurePassword": "Genera password sicura",
-        "passwordStrength": "Robustezza della password",
         "aboutTopic": "Informazioni su {{topic}}"
     },
     "emptyState": {
@@ -2925,5 +2921,18 @@
             "deny": "Nega",
             "approve": "Collega"
         }
+    },
+    "passwordInput": {
+        "show": "Mostra password",
+        "hide": "Nascondi password",
+        "generate": "Genera una password casuale",
+        "strength": "Robustezza della password",
+        "levels": {
+            "weak": "Debole",
+            "medium": "Media",
+            "strong": "Forte"
+        },
+        "meetsPolicy": "Rispetta la policy delle password.",
+        "belowPolicy": "Continua per rispettare la policy delle password."
     }
 }

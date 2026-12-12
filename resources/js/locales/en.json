@@ -14,8 +14,6 @@
         "emailAddress": "Email address",
         "password": "Password",
         "confirmPassword": "Confirm password",
-        "showPassword": "Show password",
-        "hidePassword": "Hide password",
         "hide": "Hide",
         "view": "View",
         "created": "Created",
@@ -40,8 +38,6 @@
         "description": "Description",
         "close": "Close",
         "confirm": "Confirm",
-        "generateSecurePassword": "Generate secure password",
-        "passwordStrength": "Password strength",
         "aboutTopic": "About {{topic}}"
     },
     "emptyState": {
@@ -2849,5 +2845,18 @@
             "deny": "Deny",
             "approve": "Connect"
         }
+    },
+    "passwordInput": {
+        "show": "Show password",
+        "hide": "Hide password",
+        "generate": "Generate a random password",
+        "strength": "Password strength",
+        "levels": {
+            "weak": "Weak",
+            "medium": "Medium",
+            "strong": "Strong"
+        },
+        "meetsPolicy": "Meets the password policy.",
+        "belowPolicy": "Keep going to meet the password policy."
     }
 }

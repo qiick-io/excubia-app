@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Combobox } from '@/components/admin/combobox';
 import { withSelectedRoles } from '@/components/admin/role-multi-select';
 import { RolePicker } from '@/components/admin/role-picker';
-import PasswordInput from '@/components/password-input';
+import { PasswordInput } from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import {
     DrawerBody,
@@ -383,7 +383,7 @@ export function UserFormDrawer({
                             </FieldLabel>
                             <PasswordInput
                                 id="user_password"
-                                showGuidance
+                                isNewPassword
                                 value={form.data.password}
                                 onChange={(event) =>
                                     form.setData('password', event.target.value)
@@ -391,19 +391,17 @@ export function UserFormDrawer({
                                 required={isCreate}
                                 disabled={readOnly}
                                 autoComplete="new-password"
-                                showGenerateButton={isCreate}
+                                hasGenerateButton={isCreate}
                                 onGenerated={(password) =>
                                     form.setData('password', password)
                                 }
-                                showStrength={isCreate}
-                                strengthId="user_password_strength"
                                 aria-invalid={
                                     form.errors.password ? true : undefined
                                 }
                                 aria-describedby={
                                     form.errors.password
-                                        ? 'user-password-error user_password_strength'
-                                        : 'user_password_strength'
+                                        ? 'user-password-error'
+                                        : undefined
                                 }
                             />
                             <FieldError id="user-password-error">

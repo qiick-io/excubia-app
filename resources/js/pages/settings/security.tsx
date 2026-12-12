@@ -8,7 +8,7 @@ import type { Props as ManagePasskeysProps } from '@/components/manage-passkeys'
 import ManagePasskeys from '@/components/manage-passkeys';
 import type { Props as ManageTwoFactorProps } from '@/components/manage-two-factor';
 import ManageTwoFactor from '@/components/manage-two-factor';
-import PasswordInput from '@/components/password-input';
+import { PasswordInput } from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -158,7 +158,7 @@ export default function Security({
 
                                             <PasswordInput
                                                 id="password"
-                                                showGuidance
+                                                isNewPassword
                                                 ref={passwordInput}
                                                 name="password"
                                                 className="mt-1 block w-full"
