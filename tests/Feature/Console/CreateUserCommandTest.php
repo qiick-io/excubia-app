@@ -52,7 +52,7 @@ it('refuses a weak password from excubia:create-user on a server', function () {
     expect(User::query()->exists())->toBeFalse();
 });
 
-it('refuses a context word from excubia:create-user on a server', function () {
+it('refuses the new account\'s name from excubia:create-user on a server', function () {
     app()['env'] = 'production';
     app(SettingsRepositoryService::class)->save(['password_policy' => 'strong']);
 
@@ -61,9 +61,9 @@ it('refuses a context word from excubia:create-user on a server', function () {
         '--last-name' => 'Lovelace',
         '--email' => 'ada@example.com',
     ])
-        ->expectsQuestion('Password', 'Excubia2026!owl')
+        ->expectsQuestion('Password', 'Lovelace-1815-1852!')
         ->expectsChoice('Role', 'super-admin', ['admin', 'reader', 'super-admin'])
-        ->expectsOutputToContain(__('validation.password.context_specific'))
+        ->expectsOutputToContain(__('access::passwords.context_specific'))
         ->assertFailed();
 
     expect(User::query()->exists())->toBeFalse();

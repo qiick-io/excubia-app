@@ -9,7 +9,6 @@ use App\Models\User;
 use App\Services\EffectivePermissionResolverService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Validator;
 use Qiick\Access\Rules\ExclusiveSuperAdminRoleRule;
 
@@ -36,7 +35,7 @@ class UpdateUserRequest extends StoreUserRequest
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($this->target())],
             'username' => $this->usernameRules($this->target()->id),
             'timezone' => ['required', 'string', 'timezone:all'],
-            'password' => ['nullable', 'string', Password::default()],
+            'password' => ['nullable', 'string', $this->passwordRule()],
             'is_active' => ['boolean'],
             ...$this->roleRules(),
             ...$this->groupRules(),

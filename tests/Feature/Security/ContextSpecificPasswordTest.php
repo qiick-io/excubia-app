@@ -10,7 +10,9 @@ use Illuminate\Support\Facades\Password as PasswordBroker;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 
-it('rejects Excubia terms when changing a local password', function (string $password) {
+// The matching itself is tested in qiick/laravel-access; these cover Excubia's wiring.
+
+it('rejects Excubia\'s product words when changing a local password', function (string $password) {
     Http::fake();
     $user = User::factory()->create();
 
@@ -19,24 +21,29 @@ it('rejects Excubia terms when changing a local password', function (string $pas
         'password' => $password,
         'password_confirmation' => $password,
     ])->assertUnprocessable()
-        ->assertJsonValidationErrors('password')
-        ->assertJsonPath('errors.password.0', __('validation.password.context_specific'));
+        ->assertJsonPath('errors.password.0', __('access::passwords.context_specific'));
 
     expect(Hash::check('password', $user->refresh()->password))->toBeTrue();
 })->with([
-    'a role name' => ['rEaDeR23moonstone'],
-    'a translated role name' => ['LeTtore202600river'],
-    'a product name variant' => ['ExcuBia_APP2026'],
-    'a symbol and year' => ['Excubia2026!harbour'],
-    'a symbol before the year' => ['Admin@2026harbour'],
-    'a leading symbol' => ['!Admin123harbourside'],
-    'an inserted digit' => ['Exc3ubiaharbourside'],
-    'letter substitutions' => ['3XcuB14!2026moon'],
-    'mixed leetspeak' => ['5Uper@dm1n42!sun'],
+    'the product name' => ['ExcuBia_2026_2027!'],
+    'the vendor name' => ['QIICK-2026-2027-!!'],
+    'letter substitutions' => ['3XcuB14!2026!2027'],
 ]);
 
-it('uses the current app name and operator-configured deployment terms', function () {
-    config(['excubia.password_denylist' => 'Example Organisation, , IT, partner-status']);
+it('accepts a passphrase that only contains a product word', function () {
+    Http::fake();
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->putJson(route('user-password.update'), [
+        'current_password' => 'password',
+        'password' => 'Excubia2026!harbour',
+        'password_confirmation' => 'Excubia2026!harbour',
+    ])->assertSessionHasNoErrors();
+
+    expect(Hash::check('Excubia2026!harbour', $user->refresh()->password))->toBeTrue();
+});
+
+it('uses the current Application Name', function () {
     $settings = app(SettingsRepositoryService::class);
     $settings->save(['app_name' => 'München Map']);
 
@@ -45,30 +52,26 @@ it('uses the current app name and operator-configured deployment terms', functio
         ['password' => ['required', Password::defaults()]],
     )->passes();
 
-    expect($isPasswordAllowed('MÜNCHEN-Map2026'))->toBeFalse()
-        ->and($isPasswordAllowed('example_organisation2026'))->toBeFalse()
-        ->and($isPasswordAllowed('PartnerStatus2026'))->toBeFalse()
-        ->and($isPasswordAllowed('2026partnerstatusmoonstone'))->toBeFalse()
-        ->and($isPasswordAllowed('circuitmoonstone'))->toBeTrue();
+    expect($isPasswordAllowed('MÜNCHEN-Map-2026!'))->toBeFalse()
+        ->and($isPasswordAllowed('office_watch_2026'))->toBeTrue();
 
     $settings->save(['app_name' => 'Office Watch']);
-    config(['excubia.password_denylist' => 'customer-status']);
 
-    expect($isPasswordAllowed('MÜNCHEN-Map2026'))->toBeTrue()
-        ->and($isPasswordAllowed('office_watch2026'))->toBeFalse()
-        ->and($isPasswordAllowed('PartnerStatus2026'))->toBeTrue()
-        ->and($isPasswordAllowed('CustomerStatus2026'))->toBeFalse();
+    expect($isPasswordAllowed('MÜNCHEN-Map-2026!'))->toBeTrue()
+        ->and($isPasswordAllowed('office_watch_2026'))->toBeFalse();
 });
 
-it('rejects context words during a password reset with a valid token', function () {
-    $user = User::factory()->create();
+it('rejects the reset account\'s own words during a password reset with a valid token', function () {
+    // The name is not in the request, so only the account the broker resolved supplies it.
+    $user = User::factory()->create(['first_name' => 'Harbourmaster', 'last_name' => 'Quay']);
+
     $this->postJson(route('password.update'), [
         'token' => PasswordBroker::broker()->createToken($user),
         'email' => $user->email,
-        'password' => 'Excubia2026!harbour',
-        'password_confirmation' => 'Excubia2026!harbour',
+        'password' => 'Harbourmaster-2026!',
+        'password_confirmation' => 'Harbourmaster-2026!',
     ])->assertUnprocessable()
-        ->assertJsonPath('errors.password.0', __('validation.password.context_specific'));
+        ->assertJsonPath('errors.password.0', __('access::passwords.context_specific'));
 
     expect(Hash::check('password', $user->refresh()->password))->toBeTrue();
 });

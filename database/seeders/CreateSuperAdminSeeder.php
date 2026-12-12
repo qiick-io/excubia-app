@@ -30,7 +30,9 @@ class CreateSuperAdminSeeder extends Seeder
         $configuredPassword = config('super_admin.password');
         $password = is_string($configuredPassword) ? $configuredPassword : null;
 
-        $reasons = $initialSuperAdminPassword->rejectionReasons($password);
+        $lastName = config('super_admin.last_name');
+        $lastName = is_string($lastName) && $lastName !== '' ? $lastName : null;
+        $reasons = $initialSuperAdminPassword->rejectionReasons($password, User::passwordOwner((string) config('super_admin.first_name'), $lastName, (string) config('super_admin.email')));
 
         if ($reasons !== []) {
             $this->command?->warn('Skipped the initial super-admin (INITIAL_SUPER_ADMIN_PASSWORD): '.implode('; ', $reasons));
@@ -42,13 +44,11 @@ class CreateSuperAdminSeeder extends Seeder
             return;
         }
 
-        $lastName = config('super_admin.last_name');
-
         // A trusted system write (no actor), through the same role-write path as every other.
         $createUser->execute(
             null,
             (string) config('super_admin.first_name'),
-            is_string($lastName) && $lastName !== '' ? $lastName : null,
+            $lastName,
             (string) config('super_admin.email'),
             null,
             (string) $password,

@@ -238,6 +238,18 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * The attributes qiick/laravel-access reads for context-specific password words, for an
+     * account being created or edited (PasswordPolicyService::forAccount()). The new values
+     * count, not the signed-in admin's.
+     *
+     * @return array{email: string, name: string, username: ?string}
+     */
+    public static function passwordOwner(string $firstName, ?string $lastName, string $email, ?string $username = null): array
+    {
+        return ['email' => $email, 'name' => trim("{$firstName} {$lastName}"), 'username' => $username];
+    }
+
+    /**
      * Full display name from first and last name, as in externa-core.
      */
     public function getNameAttribute(): string

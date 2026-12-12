@@ -60,8 +60,10 @@ class CreateUserCommand extends Command
             'password' => [
                 'required',
                 'string',
-                function (string $attribute, mixed $value, Closure $fail) use ($initialSuperAdminPassword): void {
-                    foreach ($initialSuperAdminPassword->rejectionReasons(is_string($value) ? $value : null) as $reason) {
+                function (string $attribute, mixed $value, Closure $fail) use ($initialSuperAdminPassword, $input): void {
+                    $owner = User::passwordOwner((string) $input['first_name'], $input['last_name'], $input['email']);
+
+                    foreach ($initialSuperAdminPassword->rejectionReasons(is_string($value) ? $value : null, $owner) as $reason) {
                         $fail($reason);
                     }
                 },

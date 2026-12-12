@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Models\User;
 use App\Services\SetupTokenService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password;
+use Qiick\Access\Passwords\PasswordPolicyService;
 
 /**
  * Validates the admin step of the first-run wizard (#116). Allowed only while no user exists:
@@ -35,7 +36,7 @@ class StoreFirstAdminRequest extends ValidateSetupLinkRequest
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255'],
-            'password' => ['required', 'string', 'confirmed', Password::default()],
+            'password' => ['required', 'string', 'confirmed', app(PasswordPolicyService::class)->forAccount(User::passwordOwner($this->string('first_name')->toString(), $this->string('last_name')->toString(), $this->string('email')->toString()))],
         ];
     }
 

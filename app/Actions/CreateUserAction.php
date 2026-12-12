@@ -42,7 +42,7 @@ class CreateUserAction
      */
     public function execute(?User $actor, string $firstName, ?string $lastName, string $email, ?string $username, #[\SensitiveParameter] string $password, array $roles, bool $isActive = true, string $timezone = 'UTC', array $groupIds = []): User
     {
-        $passwordHash = $this->passwordPolicy->validatedHash($password);
+        $passwordHash = $this->passwordPolicy->validatedHash($password, User::passwordOwner($firstName, $lastName, $email, $username));
 
         // The row is inserted only after the guard holds every lock (a retried attempt builds a
         // fresh model), then the roles go through ExclusiveSuperAdmin::write() over it.
