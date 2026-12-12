@@ -415,7 +415,7 @@ it('connects a new client without key provisioning and blocks its token while th
         'code_challenge' => $challenge,
         'code_challenge_method' => 'S256',
         'state' => 'test-state',
-        'scope' => 'mcp:use projects:read',
+        'scope' => 'mcp:use offline_access projects:read',
     ]);
 
     $owner = mcpUser();
