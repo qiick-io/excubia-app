@@ -23,11 +23,13 @@ use App\Actions\DeleteUserAction;
 use App\Actions\RotateProjectTokenAction;
 use App\Actions\SaveUserGroupAction;
 use App\Actions\SyncUserRolesAction;
+use App\Concerns\ProfileValidationRules;
 use App\Data\ApiKeyData;
 use App\Enums\ApiKeyScopeEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Http\Resources\ApiKeyResource;
+use App\Http\Resources\ProjectResource;
 use App\Jobs\SendAlertWebhooksJob;
 use App\Models\Activity;
 use App\Models\ApiKey;
@@ -732,4 +734,39 @@ return [
         expect($properties->pluck('user_public_ids')->filter()->flatten()->all())->toBe([$member->public_id]);
         $probe->pass();
     },
+
+    // C80: the users list the UI and API clients read, an API key and a project as their resources serialise them.
+    'apiTimestampPayloads' => static function () use ($seedPermissions): array {
+        $seedPermissions();
+
+        $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+        $apiKey = ApiKey::factory()->create(['expires_at' => now()->addDay(), 'last_used_at' => now()]);
+        $project = Project::factory()->create(['last_report_at' => now()]);
+
+        return [
+            test()->actingAs($admin)->getJson(route('users.index'))->json(),
+            (new ApiKeyResource($apiKey))->response(request())->getData(true),
+            (new ProjectResource($project))->response(request())->getData(true),
+        ];
+    },
+
+    // C81: the locales offered by the language switcher and settings, which SetLocaleMiddleware
+    // also emits; Content-Language itself is the C21 divergence.
+    'publicLanguageTags' => static fn (): array => [
+        ...array_keys((array) config('i18n.available_locales')),
+        (string) config('app.locale'),
+        (string) config('app.fallback_locale'),
+    ],
+
+    // C82: the profile time zone rule; the user create and update requests repeat it verbatim.
+    'timeZoneRules' => static fn (): mixed => (new class
+    {
+        use ProfileValidationRules;
+
+        /** @return array<string, mixed> */
+        public function exposedProfileRules(): array
+        {
+            return $this->profileRules();
+        }
+    })->exposedProfileRules()['timezone'],
 ];
