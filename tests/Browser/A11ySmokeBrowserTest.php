@@ -7,6 +7,8 @@ use App\Models\Project;
 use App\Models\User;
 use App\Services\SetupTokenService;
 use Database\Seeders\PermissionSeeder;
+use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
+use Laravel\Fortify\Fortify;
 use Pest\Browser\Support\Selector;
 
 require_once __DIR__.'/BrowserSeedHelpers.php';
@@ -243,22 +245,165 @@ it('restores focus to two-factor setup after closing its dialog', function (stri
         ->click('[data-test=confirm-password-button]')
         ->assertPathIs(route('security.edit', absolute: false))
         ->keys(Selector::getByRoleSelector('button', ['name' => 'Enable 2FA', 'exact' => true]), 'Enter')
-        ->waitForText('Enable two-factor authentication')
-        ->assertVisible(Selector::getByRoleSelector('dialog', ['name' => 'Enable two-factor authentication', 'exact' => true]));
+        ->assertVisible(Selector::getByRoleSelector('dialog', ['name' => 'Enable two-factor authentication', 'exact' => true]))
+        ->assertVisible(Selector::getByRoleSelector('textbox', ['name' => 'Authenticator setup key', 'exact' => true]))
+        ->assertVisible(Selector::getByRoleSelector('button', ['name' => 'Copy the secret', 'exact' => true]));
     assertA11yOverlay($page);
 
-    $page->assertVisible(Selector::getByRoleSelector('textbox', ['name' => 'Authenticator setup key', 'exact' => true]))
-        ->assertVisible(Selector::getByRoleSelector('button', ['name' => 'Copy the secret', 'exact' => true]))
-        ->keys(Selector::getByRoleSelector('button', ['name' => 'Continue', 'exact' => true]), 'Enter')
+    $page->keys(Selector::getByRoleSelector('button', ['name' => 'Continue', 'exact' => true]), 'Enter')
         ->assertVisible(Selector::getByRoleSelector('dialog', ['name' => 'Verify authentication code', 'exact' => true]))
         ->assertVisible(Selector::getByRoleSelector('textbox', ['name' => 'Authentication code', 'exact' => true]));
     assertA11yOverlay($page);
 
     $page->keys(':focus', 'Escape')
-        ->wait(0.5)
         ->assertNotPresent('[role=dialog]')
-        ->assertScript("() => document.activeElement.matches('#two-factor-setup-trigger')", true);
+        ->assertVisible('#two-factor-setup-trigger:focus');
 })->with(['light', 'dark']);
+
+it('starts two-factor enrollment again when another tab cleared it', function (): void {
+    $user = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+    $setupTrigger = '#two-factor-setup-trigger';
+    $setupKey = Selector::getByRoleSelector('textbox', ['name' => 'Authenticator setup key', 'exact' => true]);
+
+    $page = visitA11y(route('security.edit', absolute: false), 'light')
+        ->keys($setupTrigger, 'Enter')
+        ->assertVisible($setupKey);
+    $originalSecret = $user->refresh()->two_factor_secret;
+
+    $page->keys(':focus', 'Escape')
+        ->assertNotPresent('[role=dialog]')
+        ->assertVisible($setupTrigger.':focus')
+        ->keys($setupTrigger, 'Enter')
+        ->assertValue($setupKey, Fortify::currentEncrypter()->decrypt($originalSecret))
+        ->keys(':focus', 'Escape')
+        ->assertNotPresent('[role=dialog]');
+
+    // This is the action Fortify runs when another Security visit clears setup.
+    app(DisableTwoFactorAuthentication::class)($user->refresh());
+
+    $page->keys($setupTrigger, 'Enter')->assertVisible($setupKey);
+    $newSecret = $user->refresh()->two_factor_secret;
+    expect($newSecret)->not->toBeNull()->not->toBe($originalSecret);
+    $page->assertValue($setupKey, Fortify::currentEncrypter()->decrypt($newSecret));
+});
+
+it('prepares only one complete two-factor setup and discards late data after cancel', function (): void {
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value))
+        ->withSession(['auth.password_confirmed_at' => time()]);
+    $setupTrigger = '#two-factor-setup-trigger';
+    $setupKey = Selector::getByRoleSelector('textbox', ['name' => 'Authenticator setup key', 'exact' => true]);
+    $page = visitA11y(route('security.edit', absolute: false), 'light')->assertVisible($setupTrigger);
+
+    $page->script(<<<'JS'
+        () => {
+            const fetchFromServer = window.fetch.bind(window);
+            window.setupKeyRequests = 0;
+            window.enableRequests = 0;
+            document.addEventListener('inertia:start', ({ detail: { visit } }) => {
+                if (visit.url.pathname === '/user/two-factor-authentication' && visit.method === 'post') {
+                    window.enableRequests += 1;
+                }
+            });
+            window.fetch = (input, options) => {
+                if (new URL(input.url ?? input, location.href).pathname !== '/user/two-factor-secret-key') {
+                    return fetchFromServer(input, options);
+                }
+
+                window.setupKeyRequests += 1;
+                if (window.setupKeyRequests === 1) {
+                    // A key replaced after the QR request must never be shown with that QR.
+                    return Promise.resolve(Response.json({ secretKey: 'replacement-setup-key' }));
+                }
+
+                const response = fetchFromServer(input, options);
+                if (window.setupKeyRequests === 2) {
+                    const lateResponse = response.then(async (receivedResponse) => {
+                        // Buffer the body too, so no network work remains after release.
+                        const payload = await receivedResponse.json();
+                        receivedResponse.json = () => Promise.resolve(payload);
+                        const release = Promise.withResolvers();
+                        window.heldSetupSignal = options.signal;
+                        window.releaseSetupKey = async () => {
+                            release.resolve();
+                            return (await lateResponse).status;
+                        };
+                        await release.promise;
+                        return receivedResponse;
+                    });
+                    return lateResponse;
+                }
+
+                return response;
+            };
+        }
+        JS);
+
+    $page->keys($setupTrigger, 'Enter')
+        ->assertSee('Could not load two-factor setup. Choose Enable 2FA to try again.')
+        ->assertNotPresent('[role=dialog]')
+        ->assertScript('() => window.setupKeyRequests === 1')
+        ->keys($setupTrigger, 'Enter')
+        ->assertScript('() => typeof window.releaseSetupKey === "function"')
+        ->assertVisible($setupTrigger.'[aria-busy="true"]')
+        ->assertScript("() => Number(getComputedStyle(document.querySelector('{$setupTrigger}')).opacity) < 1")
+        ->assertNotPresent('[role=dialog]')
+        ->keys($setupTrigger, 'Enter')
+        ->keys(Selector::getByRoleSelector('button', ['name' => 'Cancel', 'exact' => true]), 'Enter')
+        ->assertVisible($setupTrigger.':focus[aria-busy="false"]')
+        ->assertScript('() => window.setupKeyRequests === 2 && window.enableRequests === 2 && window.heldSetupSignal.aborted');
+
+    $page->keys($setupTrigger, 'Enter')
+        ->assertVisible($setupKey)
+        ->keys(':focus', 'Escape')
+        ->assertNotPresent('[role=dialog]');
+    expect($page->script('() => window.releaseSetupKey()'))->toBe(200);
+    $page->assertNotPresent('[role=dialog]')
+        ->assertScript('() => window.setupKeyRequests === 3');
+});
+
+it('returns from expired two-factor setup to password confirmation and Security', function (): void {
+    $passwordTimeoutSeconds = 60;
+    config(['auth.password_timeout' => $passwordTimeoutSeconds]);
+    $this->freezeTime();
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value))
+        ->withSession(['auth.password_confirmed_at' => now()->timestamp]);
+    $securityPath = route('security.edit', absolute: false);
+    $setupTrigger = '#two-factor-setup-trigger';
+    $page = visitA11y($securityPath, 'light')->assertVisible($setupTrigger);
+
+    $page->script(<<<'JS'
+        () => {
+            const fetchFromServer = window.fetch.bind(window);
+            window.fetch = (input, options) => {
+                if (new URL(input.url ?? input, location.href).pathname === '/user/two-factor-qr-code') {
+                    window.fetch = fetchFromServer;
+                    return new Promise((resolve) => {
+                        window.requestSetupQr = async () => {
+                            const response = await fetchFromServer(input, options);
+                            resolve(response);
+                            return response.status;
+                        };
+                    });
+                }
+
+                return fetchFromServer(input, options);
+            };
+        }
+        JS);
+
+    $page->keys($setupTrigger, 'Enter')
+        ->assertScript('() => typeof window.requestSetupQr === "function"');
+    $this->travel($passwordTimeoutSeconds + 1)->seconds();
+    expect($page->script('() => window.requestSetupQr()'))->toBe(423);
+    $page->assertPathIs(route('password.confirm', absolute: false))
+        ->assertNotPresent('[role=dialog]')
+        ->type('password', 'password')
+        ->click('[data-test=confirm-password-button]')
+        ->assertPathIs($securityPath)
+        ->keys($setupTrigger, 'Enter')
+        ->assertVisible(Selector::getByRoleSelector('textbox', ['name' => 'Authenticator setup key', 'exact' => true]));
+});
 
 /** Evaluates contrast at the overlay's settled opacity instead of mid-transition. */
 function assertA11yOverlay(mixed $page): void
