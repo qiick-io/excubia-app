@@ -6,6 +6,7 @@ use App\Actions\DeleteUserAction;
 use App\Enums\RoleEnum;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\OidcSsoSettingsService;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Console\Scheduling\Schedule;
@@ -17,6 +18,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passkeys\Passkeys;
+use Qiick\Oidc\Contracts\SsoSettingsContract;
 use Qiick\Oidc\Factories\OidcOutboundStackFactory;
 use Qiick\Oidc\Models\UserIdentity;
 use Qiick\Oidc\Testing\FakeIdentityProvider;
@@ -533,6 +535,35 @@ describe('SSO-only mode', function () {
 
         expect($passkey->fresh()->user)->toBeNull()
             ->and(Passkeys::allowsLogin(new Request, $passkey->fresh()))->toBeFalse();
+    });
+
+    it('reads the SSO switches of the package from Settings → Application', function () {
+        $settings = app(SsoSettingsContract::class);
+
+        expect($settings)->toBeInstanceOf(OidcSsoSettingsService::class)
+            ->and($settings->isEnabled())->toBeTrue()
+            ->and($settings->isSsoOnlyEnabled())->toBeTrue()
+            ->and($settings->isUserProvisioningEnabled())->toBeFalse()
+            ->and($settings->isAutoLinkEnabled())->toBeFalse()
+            ->and($settings->isFrontChannelLogoutEnabled())->toBeFalse();
+
+        enableOidc(['oidc_only' => false, 'oidc_jit_provisioning' => true, 'oidc_auto_link' => true]);
+
+        expect($settings->isSsoOnlyEnabled())->toBeFalse()
+            ->and($settings->isUserProvisioningEnabled())->toBeTrue()
+            ->and($settings->isAutoLinkEnabled())->toBeTrue();
+    });
+
+    it('keeps password sign-in refused while the SSO-only setting cannot be read', function () {
+        app()->instance(SsoSettingsContract::class, Mockery::mock(SsoSettingsContract::class, static function ($mock): void {
+            $mock->allows('isSsoOnlyEnabled')->andThrow(new RuntimeException('settings store down'));
+        }));
+        $user = assignTestRole(User::factory()->withTwoFactor()->create(), RoleEnum::Admin->value);
+
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+            ->assertSessionHasErrors(['email' => 'Password sign-in is disabled. Use single sign-on.']);
+
+        $this->assertGuest();
     });
 
     it('never locks anyone out while SSO itself is off', function () {
