@@ -44,9 +44,7 @@ function isAlertNotification(
 function localisedEventLabel(event: string): string {
     const key = `alerts.eventLabels.${event}`;
 
-    return i18n.exists(key)
-        ? i18n.t(key)
-        : i18n.t('notifications.untitled');
+    return i18n.exists(key) ? i18n.t(key) : i18n.t('notifications.untitled');
 }
 
 /**
