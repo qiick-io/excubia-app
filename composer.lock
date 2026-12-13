@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4cfa0adc8d978b2f345a9459e970998b",
+    "content-hash": "9f8b41342d9599916138ff5df0035d84",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -5457,12 +5457,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-mcp-oauth.git",
-                "reference": "5be37a913d9d94d711718da8eb288deb09d81292"
+                "reference": "3ceecc6cbcbe8a89b3125cb9107d570ae680c161"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-mcp-oauth/zipball/5be37a913d9d94d711718da8eb288deb09d81292",
-                "reference": "5be37a913d9d94d711718da8eb288deb09d81292",
+                "url": "https://api.github.com/repos/qiick-io/laravel-mcp-oauth/zipball/3ceecc6cbcbe8a89b3125cb9107d570ae680c161",
+                "reference": "3ceecc6cbcbe8a89b3125cb9107d570ae680c161",
                 "shasum": ""
             },
             "require": {
@@ -5534,7 +5534,8 @@
                 "issues": "https://github.com/qiick-io/laravel-mcp-oauth/issues",
                 "source": "https://github.com/qiick-io/laravel-mcp-oauth"
             },
-            "time": "2026-12-12T17:08:50+00:00"
+            "time": "2026-12-13T12:49:18+00:00",
+            "published-time": "2026-12-13T12:49:23+00:00"
         },
         {
             "name": "qiick/laravel-oidc",
