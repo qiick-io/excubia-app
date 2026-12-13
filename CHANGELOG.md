@@ -23,7 +23,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
-- **app-ui Wave 2 (item 156):** pin and re-sync the standards pack to app-ui `7b381a9` (`#452` notification feed, `#453` shared drawer/form updates). Re-pull `@qiick/format` (account IANA zone) and `@qiick/notifications` (required `toItem`, `unknownNotificationItem`, same-origin links, unread filter and grouped history). Native `toLocale*` helpers go through `@qiick/format`.
+- **app-ui Wave 2 (item 156):** pin and re-sync the standards pack to app-ui `7b381a9` (`#452` notification feed, `#453` shared drawer/form updates). Re-pull `@qiick/format` (account IANA zone) and `@qiick/notifications` (required `toItem`, `unknownNotificationItem`, same-origin links, unread filter and grouped history). Native `toLocale*` helpers go through `@qiick/format`. `SettingsFormActions` accepts optional `isDirty` from `#453`; callers that omit it keep Save enabled.
 
 - **Package switches from item 250** (qiick-io/laravel-oidc#199, qiick-io/laravel-http-basics#110, qiick-io/laravel-mcp-oauth#148).
     - The SSO switches of laravel-oidc are read through its new `SsoSettingsContract`, bound to Settings → Application (`OidcSsoSettingsService`).
