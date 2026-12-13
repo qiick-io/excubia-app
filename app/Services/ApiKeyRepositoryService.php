@@ -15,6 +15,8 @@ use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
 use Qiick\ApiKeys\Contracts\ApiKeyRepositoryContract;
 use Qiick\ApiKeys\Enums\CredentialKindEnum;
 use Qiick\ApiKeys\ExpiryNoticeClaimSqlService;
+use Qiick\ApiKeys\Http\ClientIpService;
+use Qiick\ApiKeys\IpAllowlistService;
 use RuntimeException;
 use Throwable;
 
@@ -28,16 +30,49 @@ use Throwable;
  */
 class ApiKeyRepositoryService implements ApiKeyRepositoryContract
 {
-    public function __construct(private readonly RecordApiKeyUseAction $recordApiKeyUse) {}
+    public function __construct(
+        private readonly RecordApiKeyUseAction $recordApiKeyUse,
+        private readonly IpAllowlistService $ipAllowlist,
+    ) {}
 
     /**
      * The row with this prefix, or the row still inside its rotation grace under its old prefix.
+     *
+     * Relations load only for rows the request IP may use. The package drops the others before
+     * reading anything else (and reports a malformed allowlist itself), so a blocked request runs
+     * the same queries as an unknown prefix.
      *
      * @return list<ApiKey>
      */
     public function findCandidatesByPrefix(#[\SensitiveParameter] string $keyPrefix): iterable
     {
-        return array_values($this->candidatesByPrefix($keyPrefix)->with(['owner', 'ownerPrincipal'])->get()->all());
+        $candidates = $this->candidatesByPrefix($keyPrefix)->get();
+        $clientIp = ClientIpService::from(request());
+        $candidates->filter(fn (ApiKey $candidate): bool => $this->allowsClientIp($candidate, $clientIp))
+            ->load(['owner', 'ownerPrincipal']);
+
+        return array_values($candidates->all());
+    }
+
+    /** The package's allowlist decision on the stored value; anything it would refuse is false. */
+    private function allowsClientIp(ApiKey $candidate, ?string $clientIp): bool
+    {
+        $stored = $candidate->rawIpAllowlist();
+
+        if (is_string($stored)) {
+            try {
+                $stored = json_decode($stored, false, flags: JSON_THROW_ON_ERROR);
+            } catch (\JsonException) {
+                return false;
+            }
+
+            // JSON null is a stored value, not SQL NULL: the package denies it.
+            if ($stored === null) {
+                return false;
+            }
+        }
+
+        return $this->ipAllowlist->allows($clientIp, $stored);
     }
 
     /** A public prefix can route authentication only when all candidates name the same organisation. */
