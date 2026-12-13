@@ -217,7 +217,8 @@ it('walks every named route as a reader without reading the hidden project or ch
 
         $refusals = match ($entry['name']) {
             'mcp' => [401],
-            'passport.authorizations.unsupported-method', 'passport.authorizations.effective-access-unsupported-method' => [405],
+            // laravel-mcp-oauth answers these 404 while OAuth is off and 405 while it is on.
+            'passport.authorizations.unsupported-method', 'passport.authorizations.effective-access-unsupported-method' => [404, 405],
             default => [403, 404],
         };
 
