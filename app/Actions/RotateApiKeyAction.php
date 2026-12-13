@@ -58,8 +58,6 @@ final class RotateApiKeyAction
                 config()->integer('api-keys.max_lifetime_days'),
             );
 
-            $isGraceAllowed = self::isDigestValidForAlgorithm($lockedApiKey->key_hash, $lockedApiKey->hash_algorithm);
-
             try {
                 $rotation = $this->rotationService->rotate(
                     $lockedApiKey,
@@ -76,9 +74,9 @@ final class RotateApiKeyAction
             $lockedApiKey->forceFill([
                 'key_prefix' => $rotation->newKeyPrefix,
                 'key_hash' => $rotation->newKeyHash,
-                'previous_key_hash' => $isGraceAllowed ? $rotation->previousKeyHash : null,
-                'previous_key_valid_until' => $isGraceAllowed ? $rotation->previousKeyValidUntil : null,
-                'previous_key_prefix' => $isGraceAllowed ? $rotation->previousKeyPrefix : null,
+                'previous_key_hash' => $rotation->previousKeyHash,
+                'previous_key_valid_until' => $rotation->previousKeyValidUntil,
+                'previous_key_prefix' => $rotation->previousKeyPrefix,
                 'last_rotated_at' => $rotation->lastRotatedAt,
                 'token_version' => $rotation->tokenVersion,
                 'hash_algorithm' => $rotation->hashAlgorithm,
@@ -98,27 +96,5 @@ final class RotateApiKeyAction
             ->log('API key rotated');
 
         return $plainText;
-    }
-
-    /**
-     * Whether `TokenCodecService::match()` can accept the current digest under the row's
-     * `hash_algorithm`. The package moves the digest into the grace slot and verifies it there by
-     * its own tag, ignoring `hash_algorithm`, so a secret rejected today because the metadata does
-     * not fit its digest would start working as the previous secret. Such a row rotates without grace.
-     */
-    private static function isDigestValidForAlgorithm(string $digest, string $algorithm): bool
-    {
-        if (! in_array($algorithm, TokenCodecService::SUPPORTED_HASH_ALGORITHMS, true)) {
-            return false;
-        }
-
-        $hexPattern = '[0-9a-f]{'.strlen(hash($algorithm, '')).'}';
-
-        if (preg_match('/\\A\\$'.$algorithm.'\\$v=1\\$'.$hexPattern.'\\z/', $digest) === 1) {
-            return true;
-        }
-
-        // Bare hex is the legacy SHA-256 form only.
-        return $algorithm === TokenCodecService::DEFAULT_HASH_ALGORITHM && preg_match('/\\A'.$hexPattern.'\\z/', $digest) === 1;
     }
 }

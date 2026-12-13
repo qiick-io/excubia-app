@@ -530,12 +530,12 @@ it('rotates a key: previous secret works in the grace window and not after', fun
 });
 
 // The grace slot is verified by the digest's own tag, so a secret refused because its
-// `hash_algorithm` does not fit its digest must not start working again through a rotation.
-it('gives no grace to a secret its hash_algorithm already makes invalid', function (string $hashAlgorithm) {
+// `hash_algorithm` or `token_version` does not fit must not start working again through a rotation.
+it('gives no grace to a secret its row already makes invalid', function (string $column, string|int $value) {
     $user = apiKeyOwner();
     $oldPlain = plainApiKey($user);
     $apiKey = ApiKey::query()->sole();
-    DB::table('api_keys')->where('id', $apiKey->id)->update(['hash_algorithm' => $hashAlgorithm]);
+    DB::table('api_keys')->where('id', $apiKey->id)->update([$column => $value]);
 
     callWithApiKey($oldPlain)->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
 
@@ -543,13 +543,15 @@ it('gives no grace to a secret its hash_algorithm already makes invalid', functi
     $newPlain = pendingIssuedApiKeySecret();
 
     expect($apiKey->fresh())
+        ->previous_key_prefix->toBeNull()
         ->previous_key_hash->toBeNull()
         ->previous_key_valid_until->toBeNull();
     callWithApiKey($oldPlain)->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
     callWithApiKey($newPlain)->assertOk();
 })->with([
-    'unsupported algorithm' => ['md5'],
-    'algorithm that does not match the digest' => ['sha512'],
+    'unsupported algorithm' => ['hash_algorithm', 'md5'],
+    'algorithm that does not match the digest' => ['hash_algorithm', 'sha512'],
+    'unsupported token version' => ['token_version', 9],
 ]);
 
 it('keeps the exact expiry instant across offset and DST edges', function () {
