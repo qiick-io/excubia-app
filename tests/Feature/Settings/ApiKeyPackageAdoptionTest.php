@@ -14,10 +14,13 @@ use App\Models\Activity;
 use App\Models\ApiKey;
 use App\Models\User;
 use App\Notifications\ApiKeyExpiringNotification;
+use App\Services\ApiKeyDiagnosticReporterService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -285,6 +288,41 @@ it('denies a key whose stored IP allowlist is corrupted instead of reading it as
 
     callAdoptedKey($plainKey)->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
 })->skip(fn (): bool => DB::getDriverName() !== 'sqlite', 'MySQL and PostgreSQL refuse invalid JSON at the column; only SQLite can store it');
+
+it('reports a malformed stored IP allowlist after the response, once per key per hour', function (string $storedAllowlist) {
+    Exceptions::fake();
+    $plainKey = adoptedPlainKey(adoptedKeyOwner());
+    DB::table('api_keys')->update(['ip_allowlist' => $storedAllowlist]);
+    $isReported = fn (UnexpectedValueException $exception): bool => str_contains($exception->getMessage(), 'The stored ip_allowlist of API key');
+
+    callAdoptedKey($plainKey)->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
+    callAdoptedKey($plainKey)->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
+    Exceptions::assertReported($isReported);
+    Exceptions::assertReportedCount(1);
+
+    $this->travel(61)->minutes();
+    callAdoptedKey($plainKey)->assertUnauthorized();
+    Exceptions::assertReportedCount(2);
+})->with([
+    'an object' => ['{}'],
+    'JSON null' => ['null'],
+]);
+
+it('reports API key diagnostics only once the response is sent', function () {
+    Exceptions::fake();
+    $reporter = app(ApiKeyDiagnosticReporterService::class);
+
+    $reporter(new UnexpectedValueException('The stored ip_allowlist of API key k1 is not a JSON list: the key is denied.'));
+    $reporter(new UnexpectedValueException('The stored ip_allowlist of API key k1 is not a JSON list: the key is denied.'));
+    $reporter(new RuntimeException('usage stamp failed'));
+    $reporter(new RuntimeException('usage stamp failed'));
+    Exceptions::assertNothingReported();
+
+    app(DeferredCallbackCollection::class)->invoke();
+
+    // The stored-data diagnostic is throttled per key and problem; any other failure is never dropped.
+    Exceptions::assertReportedCount(3);
+});
 
 it('refuses IPv4-mapped IPv6 allowlist entries, which the matcher turns into IPv4', function (string $entry) {
     $this->actingAs(adoptedKeyOwner())
