@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c6fe1e30709268a5f39db75630a10ad1",
+    "content-hash": "5d242f0ad1f9a527bf53035db18d635d",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -5225,12 +5225,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-api-keys.git",
-                "reference": "c42b6796f076e2820c2b62a757923efd32bb7dcb"
+                "reference": "b11be3641dfc83b7fd1e80f4e1bcbce1e58a6621"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-api-keys/zipball/c42b6796f076e2820c2b62a757923efd32bb7dcb",
-                "reference": "c42b6796f076e2820c2b62a757923efd32bb7dcb",
+                "url": "https://api.github.com/repos/qiick-io/laravel-api-keys/zipball/b11be3641dfc83b7fd1e80f4e1bcbce1e58a6621",
+                "reference": "b11be3641dfc83b7fd1e80f4e1bcbce1e58a6621",
                 "shasum": ""
             },
             "require": {
@@ -5292,7 +5292,8 @@
                 "issues": "https://github.com/qiick-io/laravel-api-keys/issues",
                 "source": "https://github.com/qiick-io/laravel-api-keys"
             },
-            "time": "2026-12-05T13:35:22+00:00"
+            "time": "2026-12-13T10:14:53+00:00",
+            "published-time": "2026-12-13T10:14:58+00:00"
         },
         {
             "name": "qiick/laravel-audit",
@@ -5456,12 +5457,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-mcp-oauth.git",
-                "reference": "078dfa47c0365aa2844b71fa7d7b8351cd1b0dd1"
+                "reference": "3ceecc6cbcbe8a89b3125cb9107d570ae680c161"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-mcp-oauth/zipball/078dfa47c0365aa2844b71fa7d7b8351cd1b0dd1",
-                "reference": "078dfa47c0365aa2844b71fa7d7b8351cd1b0dd1",
+                "url": "https://api.github.com/repos/qiick-io/laravel-mcp-oauth/zipball/3ceecc6cbcbe8a89b3125cb9107d570ae680c161",
+                "reference": "3ceecc6cbcbe8a89b3125cb9107d570ae680c161",
                 "shasum": ""
             },
             "require": {
@@ -5533,8 +5534,8 @@
                 "issues": "https://github.com/qiick-io/laravel-mcp-oauth/issues",
                 "source": "https://github.com/qiick-io/laravel-mcp-oauth"
             },
-            "time": "2026-12-13T11:50:03+00:00",
-            "published-time": "2026-12-13T11:50:07+00:00"
+            "time": "2026-12-13T12:49:18+00:00",
+            "published-time": "2026-12-13T12:49:23+00:00"
         },
         {
             "name": "qiick/laravel-oidc",

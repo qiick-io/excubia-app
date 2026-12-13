@@ -9,7 +9,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Qiick\Access\Enums\ActorKindEnum;
-use Qiick\ApiKeys\ScopeSet;
+use Qiick\ApiKeys\ScopeSetData;
 use Qiick\McpOAuth\Http\Middleware\McpBearerAuthenticationMiddleware;
 use Qiick\McpOAuth\Http\Middleware\McpChallengeMiddleware;
 use Qiick\McpOAuth\McpOAuthServer;
@@ -46,8 +46,8 @@ final readonly class AuthenticateMcpMiddleware
 
             return app(McpBearerAuthenticationMiddleware::class)->handle($request, function (Request $request) use ($next): Response {
                 $credential = $request->attributes->get(ApiKey::class);
-                $scopes = $request->attributes->get(ScopeSet::class);
-                abort_unless($credential instanceof ApiKey && $scopes instanceof ScopeSet, 401);
+                $scopes = $request->attributes->get(ScopeSetData::class);
+                abort_unless($credential instanceof ApiKey && $scopes instanceof ScopeSetData, 401);
 
                 $limitKey = 'excubia:mcp-oauth:'.$credential->public_id;
                 $maximumRequests = config()->integer('api-keys.default_rate_limit_per_minute');

@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Qiick\Access\Resources\ResourceRegistryService;
 use Qiick\ApiKeys\Enums\CredentialKindEnum;
+use Qiick\ApiKeys\TokenCodecService;
 use Qiick\McpOAuth\Contracts\GrantCeilingContract;
 use Qiick\McpOAuth\Contracts\GrantStoreContract;
 use Qiick\McpOAuth\Data\ConsentDecisionData;
@@ -64,6 +65,9 @@ final class McpOAuthGrantService implements GrantCeilingContract, GrantStoreCont
             // A synthetic prefix outside TokenCodec's namespace cannot authenticate as an API key.
             'key_prefix' => 'oauth_'.Str::random(24),
             'key_hash' => hash('sha256', random_bytes(32)),
+            // The schema has no defaults for the digest metadata (laravel-api-keys pre-RC contract).
+            'token_version' => TokenCodecService::DEFAULT_TOKEN_VERSION,
+            'hash_algorithm' => TokenCodecService::DEFAULT_HASH_ALGORITHM,
             'metadata' => ['resource_scopes' => $decision->resourceScopes],
         ])->saveQuietly();
         $this->pendingCredentials[$decision] = $credential;

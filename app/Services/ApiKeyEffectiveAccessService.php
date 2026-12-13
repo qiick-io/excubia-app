@@ -10,7 +10,7 @@ use App\Enums\ApiKeyScopeEnum;
 use App\Models\ApiKey;
 use App\Models\User;
 use Illuminate\Support\Arr;
-use Qiick\ApiKeys\ScopeSet;
+use Qiick\ApiKeys\ScopeSetData;
 
 /** Describes what the installed MCP tools expose under the principal's current ceiling. */
 final readonly class ApiKeyEffectiveAccessService
@@ -27,7 +27,7 @@ final readonly class ApiKeyEffectiveAccessService
     public function preview(User $owner, array $selectedScopes, bool $isOAuthClient = false): array
     {
         $grantable = array_column(ApiKeyScopeEnum::scopesCreatorMayGrant($owner), 'value');
-        $scopes = ScopeSet::parseStoredExpanded($selectedScopes, $this->authorizer)->narrowedTo($grantable);
+        $scopes = ScopeSetData::parseStoredExpanded($selectedScopes, $this->authorizer)->narrowedTo($grantable);
 
         return $this->describe($scopes, $owner->is_active, isOAuthClient: $isOAuthClient);
     }
@@ -35,7 +35,7 @@ final readonly class ApiKeyEffectiveAccessService
     /** @return array{can: string, cannot: string} */
     public function forKey(ApiKey $key): array
     {
-        $storedScopes = ScopeSet::parseStoredExpanded($key->scopes, $this->authorizer);
+        $storedScopes = ScopeSetData::parseStoredExpanded($key->scopes, $this->authorizer);
         $scopes = $storedScopes->narrowedTo($this->authorizer->availableOwnerScopes($key, $storedScopes->valuesOfferedToAuthorizer()));
 
         return $this->describe(
@@ -46,7 +46,7 @@ final readonly class ApiKeyEffectiveAccessService
     }
 
     /** @return array{can: string, cannot: string} */
-    private function describe(ScopeSet $scopes, bool $isActive, bool $canWrite = true, bool $isOAuthClient = false): array
+    private function describe(ScopeSetData $scopes, bool $isActive, bool $canWrite = true, bool $isOAuthClient = false): array
     {
         $allowed = [];
         $denied = [];

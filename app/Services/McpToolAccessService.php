@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\ApiKeyScopeEnum as ScopeName;
-use Qiick\ApiKeys\Scope;
-use Qiick\ApiKeys\ScopeSet;
+use Qiick\ApiKeys\ScopeData;
+use Qiick\ApiKeys\ScopeSetData;
 
 /** The resource requirements for tool discovery, execution and access summaries. */
 final readonly class McpToolAccessService
@@ -37,7 +37,7 @@ final readonly class McpToolAccessService
     public function __construct(private SettingsRepositoryService $settings) {}
 
     /** @param array<string, mixed>|null $arguments Null queries discovery across allowed targets. */
-    public function allowsTool(string $name, ScopeSet $granted, ?array $arguments = null): bool
+    public function allowsTool(string $name, ScopeSetData $granted, ?array $arguments = null): bool
     {
         if (! in_array($name, $this->settings->aiEnabledTools(), true)) {
             return false;
@@ -53,10 +53,10 @@ final readonly class McpToolAccessService
     }
 
     /** @param list<ScopeName> $requirements */
-    private function allowsRequirements(ScopeSet $granted, array $requirements): bool
+    private function allowsRequirements(ScopeSetData $granted, array $requirements): bool
     {
         foreach ($requirements as $requirement) {
-            $scope = Scope::tryFromString($requirement->value);
+            $scope = ScopeData::tryFromString($requirement->value);
 
             if ($scope === null || ! $granted->allows($scope)) {
                 return false;

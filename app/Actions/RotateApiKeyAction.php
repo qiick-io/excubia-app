@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Qiick\ApiKeys\Contracts\ClockContract;
 use Qiick\ApiKeys\RotationService;
-use Qiick\ApiKeys\TokenCodec;
+use Qiick\ApiKeys\TokenCodecService;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
@@ -29,7 +29,7 @@ final class RotateApiKeyAction
 {
     public function __construct(
         private readonly RotationService $rotationService,
-        private readonly TokenCodec $tokenCodec,
+        private readonly TokenCodecService $tokenCodec,
         private readonly ClockContract $clock,
     ) {}
 
@@ -79,6 +79,7 @@ final class RotateApiKeyAction
                 'previous_key_prefix' => $rotation->previousKeyPrefix,
                 'last_rotated_at' => $rotation->lastRotatedAt,
                 'token_version' => $rotation->tokenVersion,
+                'hash_algorithm' => $rotation->hashAlgorithm,
                 'expires_at' => $expiresAt,
             ])->saveQuietly();
 

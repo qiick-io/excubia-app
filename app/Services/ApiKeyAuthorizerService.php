@@ -10,14 +10,14 @@ use App\Models\User;
 use Closure;
 use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Contracts\TeamContextContract;
-use Qiick\ApiKeys\AuthorizationDecision;
+use Qiick\ApiKeys\AuthorizationDecisionData;
 use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
 use Qiick\ApiKeys\Contracts\KeyAuthorizerContract;
 use Qiick\ApiKeys\Contracts\ScopeVocabularyContract;
-use Qiick\ApiKeys\KeyContext;
-use Qiick\ApiKeys\ResourceRestrictions;
-use Qiick\ApiKeys\Scope;
-use Qiick\ApiKeys\ScopeSet;
+use Qiick\ApiKeys\KeyContextData;
+use Qiick\ApiKeys\ResourceRestrictionsData;
+use Qiick\ApiKeys\ScopeData;
+use Qiick\ApiKeys\ScopeSetData;
 
 /**
  * Excubia's rules on top of qiick/laravel-api-keys (fleet ceiling): a key acts as its owner, so it
@@ -35,11 +35,11 @@ class ApiKeyAuthorizerService implements KeyAuthorizerContract, ScopeVocabularyC
         private readonly TeamContextContract $teams,
     ) {}
 
-    public function authorizeActor(ApiKeyRecordContract $record, KeyContext $context): AuthorizationDecision
+    public function authorizeActor(ApiKeyRecordContract $record, KeyContextData $context): AuthorizationDecisionData
     {
         return $record instanceof ApiKey && $this->isOwnerActive($record)
-            ? AuthorizationDecision::allow()
-            : AuthorizationDecision::deny('The API key owner is no longer active.');
+            ? AuthorizationDecisionData::allow()
+            : AuthorizationDecisionData::deny('The API key owner is no longer active.');
     }
 
     /** Reused by the saved-key summary to deny access for an inactive binding. */
@@ -63,26 +63,26 @@ class ApiKeyAuthorizerService implements KeyAuthorizerContract, ScopeVocabularyC
     /**
      * The required scope was already checked against the narrowed set: nothing more to decide.
      */
-    public function authorizeScopes(ApiKeyRecordContract $record, ScopeSet $granted, ?Scope $required, KeyContext $context): AuthorizationDecision
+    public function authorizeScopes(ApiKeyRecordContract $record, ScopeSetData $granted, ?ScopeData $required, KeyContextData $context): AuthorizationDecisionData
     {
-        return AuthorizationDecision::allow();
+        return AuthorizationDecisionData::allow();
     }
 
-    public function authorizeCredentialCeiling(ApiKeyRecordContract $record, ScopeSet $granted, ?Scope $required, KeyContext $context): AuthorizationDecision
+    public function authorizeCredentialCeiling(ApiKeyRecordContract $record, ScopeSetData $granted, ?ScopeData $required, KeyContextData $context): AuthorizationDecisionData
     {
         $scope = $required === null ? null : ApiKeyScopeEnum::tryFrom($required->value());
 
         return $record instanceof ApiKey && ($required === null || $scope !== null)
             && $this->allowsMcp($record, $scope?->isWrite() === true)
-            ? AuthorizationDecision::allow()
-            : AuthorizationDecision::deny('The credential perimeter does not authorize this request.');
+            ? AuthorizationDecisionData::allow()
+            : AuthorizationDecisionData::deny('The credential perimeter does not authorize this request.');
     }
 
     /**
      * @param  list<string>  $knownScopes
      * @return list<string>
      */
-    public function scopesCreatorMayGrant(ApiKeyRecordContract $record, array $knownScopes, KeyContext $context): array
+    public function scopesCreatorMayGrant(ApiKeyRecordContract $record, array $knownScopes, KeyContextData $context): array
     {
         return $record instanceof ApiKey ? $this->availableOwnerScopes($record, $knownScopes) : [];
     }
@@ -143,14 +143,14 @@ class ApiKeyAuthorizerService implements KeyAuthorizerContract, ScopeVocabularyC
      *
      * @return list<never>
      */
-    public function rateLimit(ApiKeyRecordContract $record, KeyContext $context): array
+    public function rateLimit(ApiKeyRecordContract $record, KeyContextData $context): array
     {
         return [];
     }
 
-    public function authorizeResources(ApiKeyRecordContract $record, ResourceRestrictions $resources, KeyContext $context): AuthorizationDecision
+    public function authorizeResources(ApiKeyRecordContract $record, ResourceRestrictionsData $resources, KeyContextData $context): AuthorizationDecisionData
     {
-        return AuthorizationDecision::deny('Excubia keys carry no resource restrictions.');
+        return AuthorizationDecisionData::deny('Excubia keys carry no resource restrictions.');
     }
 
     /**

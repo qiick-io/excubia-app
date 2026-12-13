@@ -287,6 +287,11 @@ class ApiKey extends Model implements ApiKeyRecordContract
         return $this->ceiling_principal_id;
     }
 
+    public function name(): string
+    {
+        return $this->name;
+    }
+
     public function description(): ?string
     {
         return $this->description;

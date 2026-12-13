@@ -264,7 +264,7 @@ it('lists the scope vocabulary from the scope enum', function () {
 
 it('renders the expiry notice by mail and in the bell without the secret', function () {
     $apiKey = ApiKey::factory()->create(['name' => 'Deploy bot']);
-    $notification = new ApiKeyExpiringNotification($apiKey, new DateTimeImmutable('2026-12-01T09:00:00+00:00'));
+    $notification = new ApiKeyExpiringNotification($apiKey->public_id, new DateTimeImmutable('2026-12-01T09:00:00+00:00'));
     $owner = $apiKey->owner;
 
     $mail = $notification->toMail($owner);
@@ -417,7 +417,7 @@ it('gives keys a UUIDv7 public id and puts it, not the row id, in the expiry bel
     adoptedPlainKey($owner);
     $apiKey = ApiKey::query()->sole();
     $factoryKey = ApiKey::factory()->create();
-    $bell = (new ApiKeyExpiringNotification($apiKey, new DateTimeImmutable('2026-12-01T09:00:00+00:00')))->toArray($owner);
+    $bell = (new ApiKeyExpiringNotification($apiKey->public_id, new DateTimeImmutable('2026-12-01T09:00:00+00:00')))->toArray($owner);
 
     expect(Str::isUuid($apiKey->public_id, 7))->toBeTrue()
         ->and(Str::isUuid($factoryKey->public_id, 7))->toBeTrue()
