@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
-use Qiick\ApiKeys\TokenCodec;
+use Qiick\ApiKeys\TokenCodecService;
 
 /**
  * Personal API keys (#315, #351): Settings → API keys (web session only); AuthenticateApiKeyMiddleware
@@ -84,7 +84,7 @@ it('creates a key, shows it once and stores only the hash of the full token', fu
         ->and($apiKey->owner_id)->toBe($user->id)
         ->and($apiKey->created_by)->toBe($user->id)
         ->and($apiKey->public_id)->not->toBeEmpty()
-        ->and($apiKey->key_hash)->toBe(app(TokenCodec::class)->hash($plainKey))
+        ->and($apiKey->key_hash)->toBe(app(TokenCodecService::class)->hash($plainKey))
         ->and($apiKey->key_prefix)->toBe(apiKeyPrefixOf($plainKey))
         ->and($apiKey->key_prefix)->toStartWith('exc_test_')
         ->and(strlen($apiKey->key_prefix))->toBe(strlen('exc_test_') + 8)
@@ -359,7 +359,7 @@ it('refuses a presented token with a trailing newline at the pattern boundary', 
     $user = apiKeyOwner();
     $plainKey = plainApiKey($user);
 
-    expect(app(TokenCodec::class)->prefixOf($plainKey."\n", now()->toDateTimeImmutable()))->toBeNull()
+    expect(app(TokenCodecService::class)->prefixOf($plainKey."\n", now()->toDateTimeImmutable()))->toBeNull()
         ->and(preg_match(EXCUBIA_TOKEN_PATTERN, $plainKey."\n"))->toBe(0);
 
     callWithApiKey($plainKey."\n")->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
@@ -515,7 +515,7 @@ it('rotates a key: previous secret works in the grace window and not after', fun
 
     expect($newPlain)->not->toBe($oldPlain)
         ->and($newPlain)->toStartWith($apiKey->key_prefix)
-        ->and($apiKey->previous_key_hash)->toBe(app(TokenCodec::class)->hash($oldPlain))
+        ->and($apiKey->previous_key_hash)->toBe(app(TokenCodecService::class)->hash($oldPlain))
         ->and($apiKey->previous_key_valid_until?->toDateTimeString())->toBe('2026-11-18 12:00:00')
         ->and(Activity::query()->where('event', 'rotated')->count())->toBe(1)
         ->and(json_encode(Activity::query()->get()))->not->toContain($newPlain)
@@ -528,6 +528,31 @@ it('rotates a key: previous secret works in the grace window and not after', fun
     callWithApiKey($oldPlain)->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
     callWithApiKey($newPlain)->assertOk();
 });
+
+// The grace slot is verified by the digest's own tag, so a secret refused because its
+// `hash_algorithm` or `token_version` does not fit must not start working again through a rotation.
+it('gives no grace to a secret its row already makes invalid', function (string $column, string|int $value) {
+    $user = apiKeyOwner();
+    $oldPlain = plainApiKey($user);
+    $apiKey = ApiKey::query()->sole();
+    DB::table('api_keys')->where('id', $apiKey->id)->update([$column => $value]);
+
+    callWithApiKey($oldPlain)->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
+
+    $this->actingAs($user)->post(route('api-keys.rotate', $apiKey))->assertRedirect(route('api-keys.index'));
+    $newPlain = pendingIssuedApiKeySecret();
+
+    expect($apiKey->fresh())
+        ->previous_key_prefix->toBeNull()
+        ->previous_key_hash->toBeNull()
+        ->previous_key_valid_until->toBeNull();
+    callWithApiKey($oldPlain)->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
+    callWithApiKey($newPlain)->assertOk();
+})->with([
+    'unsupported algorithm' => ['hash_algorithm', 'md5'],
+    'algorithm that does not match the digest' => ['hash_algorithm', 'sha512'],
+    'unsupported token version' => ['token_version', 9],
+]);
 
 it('keeps the exact expiry instant across offset and DST edges', function () {
     Date::setTestNow('2026-03-01 12:00:00');
@@ -782,9 +807,9 @@ it('notifies the owner and the issuer once for every key within the seven-day no
 
     $this->artisan('api-keys:notify-expiring')->assertSuccessful();
 
-    Notification::assertSentTo($owner, ApiKeyExpiringNotification::class, fn (ApiKeyExpiringNotification $notification): bool => $notification->apiKey->is($inWindow));
-    Notification::assertSentTo($owner, ApiKeyExpiringNotification::class, fn (ApiKeyExpiringNotification $notification): bool => $notification->apiKey->is($soon));
-    Notification::assertSentTo($issuer, ApiKeyExpiringNotification::class, fn (ApiKeyExpiringNotification $notification): bool => $notification->apiKey->is($inWindow));
+    Notification::assertSentTo($owner, ApiKeyExpiringNotification::class, fn (ApiKeyExpiringNotification $notification): bool => $notification->apiKeyId === $inWindow->public_id);
+    Notification::assertSentTo($owner, ApiKeyExpiringNotification::class, fn (ApiKeyExpiringNotification $notification): bool => $notification->apiKeyId === $soon->public_id);
+    Notification::assertSentTo($issuer, ApiKeyExpiringNotification::class, fn (ApiKeyExpiringNotification $notification): bool => $notification->apiKeyId === $inWindow->public_id);
     Notification::assertCount(3);
 
     // expiry_notified_at makes the next daily run skip both keys.

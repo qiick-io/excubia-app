@@ -15,15 +15,17 @@ use Illuminate\Support\Facades\Date;
 /**
  * Warns that a personal API key will expire soon (#351): database (bell) and mail. Never carries
  * the plaintext secret — only the public prefix, name and expiry. Sent by qiick/laravel-api-keys'
- * `api-keys:notify-expiring` (`api-keys.expiry.notification`), which builds it from the key
- * record and its expiry.
+ * `api-keys:notify-expiring` (`api-keys.expiry.notification`), which builds it from the key's
+ * public ID and its expiry; the key is loaded when the notice renders, so the queue holds no model.
  */
 class ApiKeyExpiringNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
+    private ?ApiKey $apiKey = null;
+
     public function __construct(
-        public readonly ApiKey $apiKey,
+        public readonly string $apiKeyId,
         public readonly DateTimeImmutable $expiresAt,
     ) {}
 
@@ -40,10 +42,10 @@ class ApiKeyExpiringNotification extends Notification implements ShouldQueue
         $expiresAt = Date::instance($this->expiresAt)->toFormattedDateString();
 
         return (new MailMessage)
-            ->subject(__('API key “:name” expires soon', ['name' => $this->apiKey->name]))
+            ->subject(__('API key “:name” expires soon', ['name' => $this->apiKey()->name]))
             ->line(__('Your API key “:name” (:prefix) expires on :date.', [
-                'name' => $this->apiKey->name,
-                'prefix' => $this->apiKey->key_prefix,
+                'name' => $this->apiKey()->name,
+                'prefix' => $this->apiKey()->key_prefix,
                 'date' => $expiresAt,
             ]))
             ->action(__('Manage API keys'), route('api-keys.index'));
@@ -56,11 +58,16 @@ class ApiKeyExpiringNotification extends Notification implements ShouldQueue
     {
         return [
             'type' => 'api_key_expiring',
-            'api_key_id' => $this->apiKey->public_id,
-            'key_name' => $this->apiKey->name,
-            'key_prefix' => $this->apiKey->key_prefix,
+            'api_key_id' => $this->apiKeyId,
+            'key_name' => $this->apiKey()->name,
+            'key_prefix' => $this->apiKey()->key_prefix,
             'expires_at' => Date::instance($this->expiresAt)->toIso8601String(),
             'url' => route('api-keys.index'),
         ];
+    }
+
+    private function apiKey(): ApiKey
+    {
+        return $this->apiKey ??= ApiKey::query()->where('public_id', $this->apiKeyId)->firstOrFail();
     }
 }

@@ -84,7 +84,8 @@ use Qiick\Access\Resources\ResourceRegistryService;
 use Qiick\AiConversations\Contracts\ConversationArtifactEraserContract;
 use Qiick\AiConversations\Contracts\ConversationPolicyContract;
 use Qiick\AiConversations\Events\ConversationChangedEvent;
-use Qiick\ApiKeys\ApiKeyAuthenticator;
+use Qiick\ApiKeys\ApiKeyAuthenticationService;
+use Qiick\ApiKeys\ApiKeyUsageService;
 use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
 use Qiick\ApiKeys\Contracts\ApiKeyExportRepositoryContract;
 use Qiick\ApiKeys\Contracts\ApiKeyRepositoryContract;
@@ -93,10 +94,9 @@ use Qiick\ApiKeys\Contracts\ClockContract;
 use Qiick\ApiKeys\Contracts\ExpiryRecipientResolverContract;
 use Qiick\ApiKeys\Contracts\KeyAuthorizerContract;
 use Qiick\ApiKeys\Contracts\ScopeVocabularyContract;
-use Qiick\ApiKeys\FailedAttemptLimiter;
-use Qiick\ApiKeys\IpAllowlist;
-use Qiick\ApiKeys\TokenCodec;
-use Qiick\ApiKeys\UsageRecorder;
+use Qiick\ApiKeys\FailedAttemptLimiterService;
+use Qiick\ApiKeys\IpAllowlistService;
+use Qiick\ApiKeys\TokenCodecService;
 use Qiick\Audit\Contracts\OrganisationResolverContract;
 use Qiick\Excubia\Contracts\HttpClientContract;
 use Qiick\Excubia\Services\SymfonyHttpClientService;
@@ -222,16 +222,16 @@ class AppServiceProvider extends ServiceProvider
         // Used only by the personal data export (PersonalDataExportService).
         $this->app->bind(ApiKeyExportRepositoryContract::class, ApiKeyErasureRepositoryService::class);
 
-        $this->app->bind(ApiKeyAuthenticator::class, fn (Application $app): ApiKeyAuthenticator => new ApiKeyAuthenticator(
-            codec: $app->make(TokenCodec::class),
+        $this->app->bind(ApiKeyAuthenticationService::class, fn (Application $app): ApiKeyAuthenticationService => new ApiKeyAuthenticationService(
+            codec: $app->make(TokenCodecService::class),
             repository: $app->make(ApiKeyRepositoryContract::class),
             authorizer: $app->make(KeyAuthorizerContract::class),
             vocabulary: $app->make(ScopeVocabularyContract::class),
-            ipAllowlist: new IpAllowlist,
-            usageRecorder: new UsageRecorder,
+            ipAllowlist: new IpAllowlistService,
+            usageRecorder: new ApiKeyUsageService,
             clock: $app->make(ClockContract::class),
             attemptLimiter: $app->make(AttemptLimiterContract::class),
-            failedAttemptLimiter: $app->make(FailedAttemptLimiter::class),
+            failedAttemptLimiter: $app->make(FailedAttemptLimiterService::class),
             usageThrottleSeconds: config()->integer('api-keys.usage_throttle_seconds', 60),
             bypassThrottleOnIpChange: config()->boolean('api-keys.usage_bypass_throttle_on_ip_change', true),
             defaultRateLimitPerMinute: config()->integer('api-keys.default_rate_limit_per_minute', 60),

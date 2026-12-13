@@ -11,8 +11,8 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Qiick\ApiKeys\Contracts\ClockContract;
 use Qiick\ApiKeys\Enums\CredentialKindEnum;
-use Qiick\ApiKeys\ScopeSet;
-use Qiick\ApiKeys\TokenCodec;
+use Qiick\ApiKeys\ScopeSetData;
+use Qiick\ApiKeys\TokenCodecService;
 use Qiick\McpOAuth\Contracts\ApiKeyAuthenticatorContract;
 use Qiick\McpOAuth\Contracts\GrantAuthorizerContract;
 use Qiick\McpOAuth\Contracts\McpCredentialBinderContract;
@@ -26,7 +26,7 @@ final readonly class McpOAuthCredentialService implements ApiKeyAuthenticatorCon
     public function __construct(
         private ApiKeyAuthorizerService $authorizer,
         private AuthenticateApiKeyMiddleware $apiKeys,
-        private TokenCodec $tokens,
+        private TokenCodecService $tokens,
         private ClockContract $clock,
     ) {}
 
@@ -62,7 +62,7 @@ final readonly class McpOAuthCredentialService implements ApiKeyAuthenticatorCon
             return AuthorizationDecisionData::invalidToken('The grant is no longer available.');
         }
 
-        $scopes = ScopeSet::parseStoredExpanded($grant->scopes, $this->authorizer);
+        $scopes = ScopeSetData::parseStoredExpanded($grant->scopes, $this->authorizer);
         $scopes = $scopes->narrowedTo($this->authorizer->availableOwnerScopes($credential, $scopes->valuesOfferedToAuthorizer()));
 
         if ($scopes->isEmpty()) {
@@ -70,7 +70,7 @@ final readonly class McpOAuthCredentialService implements ApiKeyAuthenticatorCon
         }
 
         $request->attributes->set(ApiKey::class, $credential);
-        $request->attributes->set(ScopeSet::class, $scopes);
+        $request->attributes->set(ScopeSetData::class, $scopes);
 
         return AuthorizationDecisionData::allow();
     }
