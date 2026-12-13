@@ -834,7 +834,7 @@
     "pageLoad": {
         "loading": "Ergebnisse werden geladen",
         "error": "Ergebnisse konnten nicht geladen werden",
-        "description": "Versuche erneut, diese Ergebnisse zu laden.",
+        "description": "Versuchen Sie erneut, diese Ergebnisse zu laden.",
         "retrying": "Erneuter Versuch…",
         "retry": "Erneut versuchen"
     },
@@ -2578,7 +2578,7 @@
         "empty": "Noch keine Benachrichtigungen.",
         "emptyTitle": "Alles erledigt",
         "emptyUnread": "Keine ungelesenen Benachrichtigungen",
-        "unreadPageEmpty": "Lade weitere, um ältere ungelesene Benachrichtigungen zu finden.",
+        "unreadPageEmpty": "Laden Sie weitere, um ältere ungelesene Benachrichtigungen zu finden.",
         "showAll": "Alle anzeigen",
         "filter": "Benachrichtigungen filtern",
         "all": "Alle",
