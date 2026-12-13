@@ -426,15 +426,30 @@ it('answers an address outside the IP allowlist exactly like an unknown key, so 
     $plainKey = plainApiKey($user);
     ApiKey::query()->sole()->forceFill(['ip_allowlist' => ['203.0.113.10']])->save();
 
-    $blocked = callWithApiKey($plainKey)
-        ->assertUnauthorized()
-        ->assertJsonPath('error', 'invalid_token')
-        ->assertHeader('WWW-Authenticate', 'Bearer error="invalid_token"');
+    $queriesOf = function (Closure $call): array {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $call();
+        DB::disableQueryLog();
+
+        return array_column(DB::getQueryLog(), 'query');
+    };
+
+    $blockedQueries = $queriesOf(function () use ($plainKey, &$blocked): void {
+        $blocked = callWithApiKey($plainKey)
+            ->assertUnauthorized()
+            ->assertJsonPath('error', 'invalid_token')
+            ->assertHeader('WWW-Authenticate', 'Bearer error="invalid_token"');
+    });
     ApiKey::query()->sole()->delete();
-    $unknown = callWithApiKey($plainKey);
+    $unknownQueries = $queriesOf(function () use ($plainKey, &$unknown): void {
+        $unknown = callWithApiKey($plainKey);
+    });
 
     expect($blocked->json())->toBe($unknown->json())
-        ->and($blocked->headers->get('WWW-Authenticate'))->toBe($unknown->headers->get('WWW-Authenticate'));
+        ->and($blocked->headers->get('WWW-Authenticate'))->toBe($unknown->headers->get('WWW-Authenticate'))
+        // No owner or principal is loaded for a key the address may not use.
+        ->and($blockedQueries)->toBe($unknownQueries);
 });
 
 it('answers every API-key refusal with the fleet RFC 6750 shape', function () {
