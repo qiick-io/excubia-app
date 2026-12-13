@@ -2,7 +2,7 @@ import { CircleCheck, Info, TriangleAlert } from 'lucide-react';
 import i18n from '@/lib/i18n';
 import {
     createNotificationsSource,
-    defaultNotificationItem,
+    unknownNotificationItem,
 } from '@/lib/notifications-api';
 import type {
     DatabaseNotificationRow,
@@ -73,7 +73,7 @@ function toNotificationItem(row: DatabaseNotificationRow): NotificationItem {
     const { data } = row;
 
     if (!isAlertNotification(data)) {
-        return defaultNotificationItem(row);
+        return unknownNotificationItem(row);
     }
 
     const isGoodNews = data.count === 1 && GOOD_NEWS_EVENTS.has(data.event);
@@ -82,6 +82,7 @@ function toNotificationItem(row: DatabaseNotificationRow): NotificationItem {
     return {
         id: row.id,
         icon: isGoodNews ? CircleCheck : isSevere ? TriangleAlert : Info,
+        tone: isGoodNews ? 'success' : isSevere ? 'destructive' : 'info',
         title: alertTitle(data),
         body: data.body,
         link: data.url,

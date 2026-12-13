@@ -836,6 +836,13 @@
     "confirmDestructive": {
         "typeToConfirm": "Digita \"{{name}}\" per confermare"
     },
+    "pageLoad": {
+        "loading": "Caricamento dei risultati",
+        "error": "Impossibile caricare i risultati",
+        "description": "Riprova a caricare questi risultati.",
+        "retrying": "Nuovo tentativo…",
+        "retry": "Riprova"
+    },
     "users": {
         "confirm": {
             "deleteTitle": "Eliminare l’utente “{{name}}”?",
@@ -2637,6 +2644,17 @@
         "description": "Aggiornamenti per te, dal più recente.",
         "loading": "Caricamento…",
         "empty": "Nessuna notifica.",
+        "emptyTitle": "Sei in pari",
+        "emptyUnread": "Nessuna notifica non letta",
+        "unreadPageEmpty": "Carica altre per cercare notifiche non lette più vecchie.",
+        "showAll": "Mostra tutte",
+        "filter": "Filtra le notifiche",
+        "all": "Tutte",
+        "unread": "Non lette",
+        "today": "Oggi",
+        "yesterday": "Ieri",
+        "earlier": "Precedenti",
+        "loadMore": "Carica altre",
         "loadFailed": "Impossibile caricare le notifiche. Riprova più tardi.",
         "updateFailed": "Impossibile aggiornare la notifica.",
         "untitled": "Notifica",

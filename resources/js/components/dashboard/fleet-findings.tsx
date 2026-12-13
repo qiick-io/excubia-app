@@ -5,6 +5,7 @@ import { EntityBarChart } from '@/components/charts/entity-bar-chart';
 import { TimeSeriesChart } from '@/components/charts/time-series-chart';
 import { Card } from '@/components/ui/card';
 import { formatInstant } from '@/lib/date-format';
+import { formatNumber } from '@/lib/format';
 import { findingsCount } from '@/lib/report-format';
 import type { ProjectRow } from '@/types';
 import type { TrendPoint } from '@/types/dashboard';
@@ -38,7 +39,8 @@ export function FleetFindings({
         entities.some(({ value }) => value !== entities[0].value);
     const dailyFindings = t('report.overview.findings');
     const comparison = t('charts.findingsByProject');
-    const formatCount = (value: number) => value.toLocaleString(locale);
+    const formatCount = (value: number) =>
+        formatNumber(value, undefined, locale);
     const formatDay = (day: string) =>
         formatInstant(`${day}T00:00:00Z`, locale, 'UTC', {
             day: 'numeric',

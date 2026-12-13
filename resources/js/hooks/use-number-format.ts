@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatNumber } from '@/lib/format';
 
 export type FormatNumber = (
     value: number,
@@ -11,12 +12,9 @@ export function useNumberFormat(): FormatNumber {
     const { i18n } = useTranslation();
     const locale = i18n.resolvedLanguage ?? i18n.language;
 
-    return useMemo(() => {
-        const formatter = new Intl.NumberFormat(locale);
-
-        return (value: number, options?: Intl.NumberFormatOptions) =>
-            options
-                ? value.toLocaleString(locale, options)
-                : formatter.format(value);
-    }, [locale]);
+    return useMemo(
+        () => (value: number, options?: Intl.NumberFormatOptions) =>
+            formatNumber(value, options, locale),
+        [locale],
+    );
 }

@@ -25,6 +25,7 @@ import { findingsCount } from '@/lib/report-format';
 import projectsRoutes from '@/routes/projects';
 import type { LiveHealthSummary, ProjectRow } from '@/types';
 import { useDateFormat } from '@/lib/date-format';
+import { formatNumber } from '@/lib/format';
 
 const LIVE_HEALTH_POLL_MS = 60_000;
 /**
@@ -128,9 +129,11 @@ export function ProjectsCard({
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     {isLargeFleet && (
                                                         <span className="tabular-nums">
-                                                            {findingsCount(
-                                                                report.counts,
-                                                            ).toLocaleString(
+                                                            {formatNumber(
+                                                                findingsCount(
+                                                                    report.counts,
+                                                                ),
+                                                                undefined,
                                                                 i18n.language,
                                                             )}
                                                         </span>

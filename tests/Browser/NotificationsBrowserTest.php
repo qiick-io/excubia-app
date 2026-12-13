@@ -28,6 +28,7 @@ it('exposes list semantics only for populated notifications in every theme', fun
 
     visitA11y($path, $mode)
         ->click('[data-test="notifications-bell"]')
+        ->assertSee('You’re all caught up')
         ->assertSee('No notifications yet.')
         ->assertNotPresent('[role="dialog"] [role="list"]')
         ->assertNoAccessibilityIssues(1);

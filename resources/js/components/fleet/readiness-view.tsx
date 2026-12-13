@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import fleetRoutes from '@/routes/fleet';
 import projectsRoutes from '@/routes/projects';
 import { useDateFormat } from '@/lib/date-format';
+import { formatNumber } from '@/lib/format';
 import { Rocket } from 'lucide-react';
 import { useState } from 'react';
 import { dismissalText, ProjectLink } from '@/components/fleet/project-details';
@@ -190,7 +191,11 @@ export function ReadinessView({ readiness }: { readiness: Readiness }) {
                 />
                 <KpiTile
                     label={t('fleet.readiness.blockers')}
-                    value={projectsPerBlocker.size.toLocaleString(locale)}
+                    value={formatNumber(
+                        projectsPerBlocker.size,
+                        undefined,
+                        locale,
+                    )}
                     secondary={
                         worstBlocker
                             ? t('fleet.readiness.kpi.worstBlocker', {

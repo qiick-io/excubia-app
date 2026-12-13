@@ -58,7 +58,7 @@ const AI_PANEL_SHORTCUT =
 export function AppSidebar() {
     const { t } = useTranslation();
     const { isCurrentUrl } = useCurrentUrl();
-    const { sidebarProjects, notifications } = usePage().props;
+    const { sidebarProjects, notifications, auth } = usePage().props;
     const { state: sidebarState, isMobile } = useSidebar();
     const isIconOnly = sidebarState === 'collapsed' && !isMobile;
     const toSidebarEntity = (project: SidebarProject): SidebarEntity => {
@@ -249,6 +249,7 @@ export function AppSidebar() {
                     <NotificationsBell
                         source={notificationsSource}
                         unreadCount={notifications.unread_count}
+                        timeZone={auth.user?.timezone}
                     />
                     <AppNavUser />
                 </SidebarFooter>

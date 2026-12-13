@@ -1,0 +1,18 @@
+# Excubia App
+
+> Self-hosted health dashboard for Laravel projects.
+
+Base URL: https://github.com/qiick-io/excubia-app/blob/develop/
+
+## Start here
+
+- [README](README.md): what Excubia is, install and status
+- [Self-hosting](docs/self-hosting.md): Composer, Docker, configuration, upgrades
+- [Privacy](docs/privacy.md): personal data, processors, export and erasure
+- [MCP](docs/mcp.md): optional MCP server for coding agents
+- [Beta readiness](docs/beta-readiness.md): fleet checklist for 1.0
+
+## Agents
+
+- [AGENTS.md](AGENTS.md): hard rules for agents and contributors
+- [Security policy](SECURITY.md): supported versions and private reporting
