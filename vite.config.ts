@@ -48,6 +48,8 @@ export default defineConfig({
             'resources/js/components/timeline.tsx',
             'resources/js/routes/**',
             'resources/js/wayfinder/**',
+            // Synced from the standards pack; CI denyWarnings would fail require-array-sort-compare on .sort().
+            'scripts/check-i18n-plurals.mjs',
         ],
         options: {
             denyWarnings: true,

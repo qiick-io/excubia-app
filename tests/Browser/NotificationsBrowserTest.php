@@ -7,8 +7,10 @@ use App\Enums\RoleEnum;
 use App\Enums\SeverityEnum;
 use App\Models\Project;
 use App\Models\User;
+use App\Notifications\AlertNotification;
 use App\Services\AlertDispatcherService;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Support\Str;
 
 require_once __DIR__.'/BrowserSeedHelpers.php';
 
@@ -28,6 +30,7 @@ it('exposes list semantics only for populated notifications in every theme', fun
 
     visitA11y($path, $mode)
         ->click('[data-test="notifications-bell"]')
+        ->assertSee('You’re all caught up')
         ->assertSee('No notifications yet.')
         ->assertNotPresent('[role="dialog"] [role="list"]')
         ->assertNoAccessibilityIssues(1);
@@ -58,7 +61,8 @@ it('opens the bell, follows a notification to the finding and marks it read', fu
         ->assertPresent('[data-test="notifications-bell"][aria-label="Notifications, 1 unread"]')
         ->click('[data-test="notifications-bell"]')
         ->assertSee('Mark all as read')
-        ->assertSee('finding.new in Billing API')
+        ->assertSee('New finding in Billing API')
+        ->assertDontSee('finding.new')
         ->assertSee('laravel/framework: CVE-2026-0001')
         ->assertPresent('[data-test="notifications-item"][data-unread]')
         ->assertNoJavaScriptErrors();
@@ -83,6 +87,32 @@ it('opens the bell, follows a notification to the finding and marks it read', fu
         ->assertPresent('[data-test="notifications-bell"][aria-label="Notifications"]')
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
+
+it('renders unknown types with the generic title and refuses external links', function () {
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+    $this->actingAs($admin);
+    $admin->notifications()->create([
+        'id' => (string) Str::uuid(),
+        'type' => AlertNotification::class,
+        'data' => [
+            'type' => 'custom.unknown',
+            'title' => 'Raw title must not appear',
+            'body' => 'Raw body must not appear',
+            'url' => 'https://evil.example/phish',
+        ],
+        'read_at' => null,
+    ]);
+
+    visit(route('dashboard', absolute: false))
+        ->click('[data-test="notifications-bell"]')
+        ->assertSee('Notification')
+        ->assertDontSee('Raw title must not appear')
+        ->assertDontSee('Raw body must not appear')
+        ->assertDontSee('evil.example')
+        ->assertNotPresent('[data-test="notifications-item"] a')
+        ->assertPresent('[data-test="notifications-item"]')
+        ->assertNoJavaScriptErrors();
+});
 
 it('keeps the bell in the sidebar footer above the user menu, also in the icon-only sidebar', function (string $scheme) {
     $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);

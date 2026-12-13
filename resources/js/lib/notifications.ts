@@ -2,7 +2,7 @@ import { CircleCheck, Info, TriangleAlert } from 'lucide-react';
 import i18n from '@/lib/i18n';
 import {
     createNotificationsSource,
-    defaultNotificationItem,
+    unknownNotificationItem,
 } from '@/lib/notifications-api';
 import type {
     DatabaseNotificationRow,
@@ -37,9 +37,20 @@ function isAlertNotification(
 }
 
 /**
+ * Localised label for a server event code via the alerts history allowlist
+ * (`alerts.eventLabels.*`). Unknown codes use the generic untitled fallback —
+ * never the raw slug.
+ */
+function localisedEventLabel(event: string): string {
+    const key = `alerts.eventLabels.${event}`;
+
+    return i18n.exists(key) ? i18n.t(key) : i18n.t('notifications.untitled');
+}
+
+/**
  * The drawer title of an alert notification: "30 new findings in Billing API" for a report
  * push that only raised new findings, "5 alerts in Billing API" for another group, else the
- * event and the project, as the alert history and the alert mail show them.
+ * localised event label and the project, as the alert history shows them.
  */
 function alertTitle(alert: AlertNotificationData): string {
     const project = alert.project?.name ?? '';
@@ -56,10 +67,12 @@ function alertTitle(alert: AlertNotificationData): string {
         );
     }
 
+    const eventLabel = localisedEventLabel(alert.event);
+
     return project === ''
-        ? alert.event
+        ? eventLabel
         : i18n.t('notifications.alert.single', {
-              event: alert.event,
+              event: eventLabel,
               project,
           });
 }
@@ -67,13 +80,14 @@ function alertTitle(alert: AlertNotificationData): string {
 /**
  * Maps a stored notification to the drawer's item. Alerts get a status icon, a localised title,
  * their summary and the link to where the user acts (the finding, the findings tab or the
- * project); any other type falls back to its `title`, `body` and `url`.
+ * project); any other type uses {@link unknownNotificationItem} (generic title, no body;
+ * same-origin `url` only when the row still has one).
  */
 function toNotificationItem(row: DatabaseNotificationRow): NotificationItem {
     const { data } = row;
 
     if (!isAlertNotification(data)) {
-        return defaultNotificationItem(row);
+        return unknownNotificationItem(row);
     }
 
     const isGoodNews = data.count === 1 && GOOD_NEWS_EVENTS.has(data.event);
@@ -82,6 +96,7 @@ function toNotificationItem(row: DatabaseNotificationRow): NotificationItem {
     return {
         id: row.id,
         icon: isGoodNews ? CircleCheck : isSevere ? TriangleAlert : Info,
+        tone: isGoodNews ? 'success' : isSevere ? 'destructive' : 'info',
         title: alertTitle(data),
         body: data.body,
         link: data.url,
