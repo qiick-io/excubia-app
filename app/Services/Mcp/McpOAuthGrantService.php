@@ -119,9 +119,9 @@ final class McpOAuthGrantService implements GrantCeilingContract, GrantStoreCont
         return $this->record($credential);
     }
 
-    public function revoke(string $grantId, ?string $actorIdentifier, RevocationReasonEnum $reason): void
+    public function revoke(string $grantId, ?string $actorIdentifier, RevocationReasonEnum $reason): bool
     {
-        $this->revokeMatching($this->credentials()->where('public_id', $grantId), $reason);
+        return $this->revokeMatching($this->credentials()->where('public_id', $grantId), $reason) === 1;
     }
 
     public function revokeAllForClient(string $clientId, ?string $actorIdentifier, RevocationReasonEnum $reason): void
@@ -163,10 +163,13 @@ final class McpOAuthGrantService implements GrantCeilingContract, GrantStoreCont
         return ApiKey::query()->useWritePdo()->where('credential_kind', CredentialKindEnum::OauthGrant->value);
     }
 
-    /** @param Builder<ApiKey> $credentials */
-    private function revokeMatching(Builder $credentials, RevocationReasonEnum $reason): void
+    /**
+     * @param  Builder<ApiKey>  $credentials
+     * @return int how many credentials this conditional update moved from active to revoked
+     */
+    private function revokeMatching(Builder $credentials, RevocationReasonEnum $reason): int
     {
-        $credentials->whereNull('revoked_at')->update(['revoked_at' => now(), 'revocation_reason' => $reason->value]);
+        return $credentials->whereNull('revoked_at')->update(['revoked_at' => now(), 'revocation_reason' => $reason->value]);
     }
 
     private function record(ApiKey $credential): GrantRecordData
