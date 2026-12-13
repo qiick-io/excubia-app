@@ -508,6 +508,20 @@ it('preserves API-key authentication when the OAuth transport adapter receives a
     expect(fn () => $adapter->authenticate($invalid, 'invalid'))->toThrow(HttpResponseException::class);
 });
 
+it('reports whether its revoke moved an OAuth grant from active to revoked', function (): void {
+    $grant = ApiKey::factory()->for(mcpUser(), 'owner')->create([
+        'credential_kind' => CredentialKindEnum::OauthGrant->value,
+        'oauth_client_id' => Str::uuid()->toString(),
+    ]);
+    $grants = app(GrantStoreContract::class);
+
+    expect($grants->revoke($grant->public_id, null, RevocationReasonEnum::User))->toBeTrue()
+        // Already revoked, here or by another path: the package records no second revoke.
+        ->and($grants->revoke($grant->public_id, null, RevocationReasonEnum::Client))->toBeFalse()
+        ->and($grants->revoke(Str::uuid()->toString(), null, RevocationReasonEnum::User))->toBeFalse()
+        ->and($grant->fresh()->revocation_reason)->toBe(RevocationReasonEnum::User->value);
+});
+
 it('limits OAuth grant retention to revoked credentials and preserves API keys', function (): void {
     $owner = mcpUser();
     $client = Str::uuid()->toString();
