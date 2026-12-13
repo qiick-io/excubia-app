@@ -680,7 +680,6 @@
             "disabledDescription": "When you enable two-factor authentication, you will be prompted for a secure pin during login. This pin can be retrieved from a TOTP-supported application on your phone.",
             "enable": "Enable 2FA",
             "disable": "Disable 2FA",
-            "continueSetup": "Continue setup",
             "recoveryCodes": {
                 "title": "2FA recovery codes",
                 "description": "Recovery codes let you regain access if you lose your 2FA device. Store them in a secure password manager.",
@@ -692,6 +691,7 @@
                 "regenerateHint": "Each recovery code can be used once to access your account and will be removed after use. If you need more, click <bold>Regenerate codes</bold> above."
             },
             "setup": {
+                "loadFailed": "Could not load two-factor setup. Choose Enable 2FA to try again.",
                 "setupKey": "Authenticator setup key",
                 "manualEntry": "or, enter the code manually",
                 "enabledTitle": "Two-factor authentication enabled",

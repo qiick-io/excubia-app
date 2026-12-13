@@ -3,7 +3,6 @@ import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { Check, Copy, ScanLine } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import AlertError from '@/components/alert-error';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,9 +23,9 @@ import {
     InputOTPGroup,
     InputOTPSlot,
 } from '@/components/ui/input-otp';
-import { Spinner } from '@/components/ui/spinner';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useClipboard } from '@/hooks/use-clipboard';
+import type { TwoFactorSetupData } from '@/hooks/use-two-factor-auth';
 import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
 import { confirm } from '@/routes/two-factor';
 import { useReturnFocus } from '@/hooks/use-return-focus';
@@ -57,18 +56,15 @@ function GridScanIcon() {
     );
 }
 
+/** Shows the QR code and its matching manual key once both are available. */
 function TwoFactorSetupStep({
     qrCodeSvg,
     manualSetupKey,
     buttonText,
     onNextStep,
-    errors,
-}: {
-    qrCodeSvg: string | null;
-    manualSetupKey: string | null;
+}: TwoFactorSetupData & {
     buttonText: string;
     onNextStep: () => void;
-    errors: string[];
 }) {
     const { t } = useTranslation();
     const { resolvedAppearance } = useAppearance();
@@ -77,73 +73,53 @@ function TwoFactorSetupStep({
 
     return (
         <>
-            {errors?.length ? (
-                <AlertError errors={errors} />
-            ) : (
-                <>
-                    <div className="mx-auto flex max-w-md overflow-hidden">
-                        <div className="mx-auto aspect-square w-64 rounded-lg border border-border">
-                            <div className="z-10 flex h-full w-full items-center justify-center p-5">
-                                {qrCodeSvg ? (
-                                    <div
-                                        className="aspect-square w-full rounded-lg bg-white p-2 [&_svg]:size-full"
-                                        dangerouslySetInnerHTML={{
-                                            __html: qrCodeSvg,
-                                        }}
-                                        style={{
-                                            filter:
-                                                resolvedAppearance === 'dark'
-                                                    ? 'invert(1) brightness(1.5)'
-                                                    : undefined,
-                                        }}
-                                    />
-                                ) : (
-                                    <Spinner />
-                                )}
-                            </div>
-                        </div>
+            <div className="mx-auto flex max-w-md overflow-hidden">
+                <div className="mx-auto aspect-square w-64 rounded-lg border border-border">
+                    <div className="z-10 flex h-full w-full items-center justify-center p-5">
+                        <div
+                            className="aspect-square w-full rounded-lg bg-white p-2 [&_svg]:size-full"
+                            dangerouslySetInnerHTML={{ __html: qrCodeSvg }}
+                            style={{
+                                filter:
+                                    resolvedAppearance === 'dark'
+                                        ? 'invert(1) brightness(1.5)'
+                                        : undefined,
+                            }}
+                        />
                     </div>
+                </div>
+            </div>
 
-                    <div className="flex w-full space-x-5">
-                        <Button className="w-full" onClick={onNextStep}>
-                            {buttonText}
-                        </Button>
-                    </div>
+            <div className="flex w-full space-x-5">
+                <Button className="w-full" onClick={onNextStep}>
+                    {buttonText}
+                </Button>
+            </div>
 
-                    <div className="relative flex w-full items-center justify-center">
-                        <div className="absolute inset-0 top-1/2 h-px w-full bg-border" />
-                        <span className="relative bg-card px-2 py-1">
-                            {t('settings.twoFactor.setup.manualEntry')}
-                        </span>
-                    </div>
+            <div className="relative flex w-full items-center justify-center">
+                <div className="absolute inset-0 top-1/2 h-px w-full bg-border" />
+                <span className="relative bg-card px-2 py-1">
+                    {t('settings.twoFactor.setup.manualEntry')}
+                </span>
+            </div>
 
-                    {manualSetupKey ? (
-                        <InputGroup>
-                            <InputGroupInput
-                                aria-label={t(
-                                    'settings.twoFactor.setup.setupKey',
-                                )}
-                                readOnly
-                                value={manualSetupKey}
-                                className="font-mono"
-                            />
-                            <InputGroupAddon align="inline-end">
-                                <InputGroupButton
-                                    size="icon-xs"
-                                    aria-label={t('secretOnce.copy')}
-                                    onClick={() => void copy(manualSetupKey)}
-                                >
-                                    <IconComponent aria-hidden="true" />
-                                </InputGroupButton>
-                            </InputGroupAddon>
-                        </InputGroup>
-                    ) : (
-                        <div className="flex h-control w-full items-center justify-center">
-                            <Spinner />
-                        </div>
-                    )}
-                </>
-            )}
+            <InputGroup>
+                <InputGroupInput
+                    aria-label={t('settings.twoFactor.setup.setupKey')}
+                    readOnly
+                    value={manualSetupKey}
+                    className="font-mono"
+                />
+                <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                        size="icon-xs"
+                        aria-label={t('secretOnce.copy')}
+                        onClick={() => void copy(manualSetupKey)}
+                    >
+                        <IconComponent aria-hidden="true" />
+                    </InputGroupButton>
+                </InputGroupAddon>
+            </InputGroup>
         </>
     );
 }
@@ -244,27 +220,18 @@ function TwoFactorVerificationStep({
 }
 
 type Props = {
-    isOpen: boolean;
     onClose: () => void;
     requiresConfirmation: boolean;
     twoFactorEnabled: boolean;
-    qrCodeSvg: string | null;
-    manualSetupKey: string | null;
-    clearSetupData: () => void;
-    fetchSetupData: () => Promise<void>;
-    errors: string[];
+    setupData: TwoFactorSetupData | null;
 };
 
+/** Controls enrollment steps within a dialog backed by fresh setup data. */
 export default function TwoFactorSetupModal({
-    isOpen,
     onClose,
     requiresConfirmation,
     twoFactorEnabled,
-    qrCodeSvg,
-    manualSetupKey,
-    clearSetupData,
-    fetchSetupData,
-    errors,
+    setupData,
 }: Props) {
     const { t } = useTranslation();
     const returnFocus = useReturnFocus('#two-factor-setup-trigger');
@@ -299,18 +266,10 @@ export default function TwoFactorSetupModal({
         };
     }, [twoFactorEnabled, showVerificationStep, t]);
 
-    const resetModalState = useCallback(() => {
-        if (twoFactorEnabled) {
-            clearSetupData();
-        }
-
-        setShowVerificationStep(false);
-    }, [clearSetupData, twoFactorEnabled]);
-
     const handleClose = useCallback(() => {
-        resetModalState();
+        setShowVerificationStep(false);
         onClose();
-    }, [onClose, resetModalState]);
+    }, [onClose]);
 
     const handleModalNextStep = useCallback(() => {
         if (requiresConfirmation) {
@@ -319,24 +278,14 @@ export default function TwoFactorSetupModal({
             return;
         }
 
-        clearSetupData();
         handleClose();
-    }, [requiresConfirmation, clearSetupData, handleClose]);
-
-    const fetchSetupDataRef = useRef(fetchSetupData);
-
-    useEffect(() => {
-        fetchSetupDataRef.current = fetchSetupData;
-    }, [fetchSetupData]);
-
-    useEffect(() => {
-        if (isOpen && !qrCodeSvg) {
-            void fetchSetupDataRef.current();
-        }
-    }, [isOpen, qrCodeSvg]);
+    }, [requiresConfirmation, handleClose]);
 
     return (
-        <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
+        <Dialog
+            open={setupData !== null}
+            onOpenChange={(open) => !open && handleClose()}
+        >
             <DialogContent
                 onOpenAutoFocus={returnFocus.onOpenAutoFocus}
                 onCloseAutoFocus={returnFocus.onCloseAutoFocus}
@@ -357,13 +306,13 @@ export default function TwoFactorSetupModal({
                             onBack={() => setShowVerificationStep(false)}
                         />
                     ) : (
-                        <TwoFactorSetupStep
-                            qrCodeSvg={qrCodeSvg}
-                            manualSetupKey={manualSetupKey}
-                            buttonText={modalConfig.buttonText}
-                            onNextStep={handleModalNextStep}
-                            errors={errors}
-                        />
+                        setupData && (
+                            <TwoFactorSetupStep
+                                {...setupData}
+                                buttonText={modalConfig.buttonText}
+                                onNextStep={handleModalNextStep}
+                            />
+                        )
                     )}
                 </div>
             </DialogContent>
