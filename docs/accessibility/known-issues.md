@@ -18,6 +18,8 @@ The 4 December 2026 audit of Excubia 0.1.0-beta.1 identified the gaps below. The
 
 **Serious · WCAG 2.4.3 and 2.1.1.** Escape returns focus to the keyboard help or command palette opener, the notifications bell, the project action that opened confirmation, or the two-factor setup control. The server-flashed push-token dialog returns to the main content after the creation or rotation flow. The light and dark browser checks verify exact dialog and control names, keyboard dismissal and focus return. They also cover the accessible setup-key, copy and verification controls and the shared dialog and sheet close targets. [Excubia #456](https://github.com/qiick-io/excubia-app/issues/456) · [app-ui #358](https://github.com/qiick-io/app-ui/pull/358)
 
+The two-factor setup dialog opens once the QR code and setup key are available. Choose **Enable 2FA** again after cancelling or if setup could not load. If password confirmation expires, confirm your password and then select **Enable 2FA** on the Security page.
+
 ### KI-02 · Project colour field labels
 
 **Moderate · WCAG 1.3.1, 3.3.2 and 4.1.2.** Both hex inputs reference their visible labels. The adjacent swatches have distinct, translated picker names. The light and dark smoke tests assert the exact text field names and keyboard access.
