@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "cf2696e3b0cc404325d7e8500f23693a",
+    "content-hash": "e0907be9e6c2a3e07a1817cd3aadd4af",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -5458,12 +5458,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-mcp-oauth.git",
-                "reference": "b9d0752f685255e7765d3431478365d60232ef28"
+                "reference": "3ceecc6cbcbe8a89b3125cb9107d570ae680c161"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-mcp-oauth/zipball/b9d0752f685255e7765d3431478365d60232ef28",
-                "reference": "b9d0752f685255e7765d3431478365d60232ef28",
+                "url": "https://api.github.com/repos/qiick-io/laravel-mcp-oauth/zipball/3ceecc6cbcbe8a89b3125cb9107d570ae680c161",
+                "reference": "3ceecc6cbcbe8a89b3125cb9107d570ae680c161",
                 "shasum": ""
             },
             "require": {
