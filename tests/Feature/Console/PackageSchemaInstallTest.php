@@ -7,7 +7,7 @@ use App\Models\Principal;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Qiick\ApiKeys\TokenCodec;
+use Qiick\ApiKeys\TokenCodecService;
 
 it('installs a package-compatible schema for rotated credentials with enforced principal tenancy', function (): void {
     $this->artisan('access:check')->assertSuccessful();
@@ -15,7 +15,7 @@ it('installs a package-compatible schema for rotated credentials with enforced p
 
     expect(array_column(Schema::getColumns('principals'), 'nullable', 'name')['organisation_id'])->toBeTrue();
 
-    $codec = app(TokenCodec::class);
+    $codec = app(TokenCodecService::class);
     $previous = $codec->issue();
     $current = $codec->reissueForPrefix($previous->keyPrefix);
     $apiKey = ApiKey::factory()->create([

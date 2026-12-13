@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f3ea7931e0421f08bcf8a45d82c86a41",
+    "content-hash": "99249e35f1512da24ecc82ab3ae1c27f",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -5225,12 +5225,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-api-keys.git",
-                "reference": "c42b6796f076e2820c2b62a757923efd32bb7dcb"
+                "reference": "b11be3641dfc83b7fd1e80f4e1bcbce1e58a6621"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-api-keys/zipball/c42b6796f076e2820c2b62a757923efd32bb7dcb",
-                "reference": "c42b6796f076e2820c2b62a757923efd32bb7dcb",
+                "url": "https://api.github.com/repos/qiick-io/laravel-api-keys/zipball/b11be3641dfc83b7fd1e80f4e1bcbce1e58a6621",
+                "reference": "b11be3641dfc83b7fd1e80f4e1bcbce1e58a6621",
                 "shasum": ""
             },
             "require": {
@@ -5292,7 +5292,8 @@
                 "issues": "https://github.com/qiick-io/laravel-api-keys/issues",
                 "source": "https://github.com/qiick-io/laravel-api-keys"
             },
-            "time": "2026-12-05T13:35:22+00:00"
+            "time": "2026-12-13T10:14:53+00:00",
+            "published-time": "2026-12-13T10:14:58+00:00"
         },
         {
             "name": "qiick/laravel-audit",
@@ -15509,5 +15510,5 @@
         "php": "^8.4"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

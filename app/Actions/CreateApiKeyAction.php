@@ -14,8 +14,8 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Qiick\ApiKeys\Contracts\ClockContract;
 use Qiick\ApiKeys\Contracts\LifetimePolicyContract;
-use Qiick\ApiKeys\LifetimeAssertion;
-use Qiick\ApiKeys\TokenCodec;
+use Qiick\ApiKeys\LifetimeAssertionService;
+use Qiick\ApiKeys\TokenCodecService;
 
 /**
  * Creates a personal API key (#315, #351) for an owner and returns the plain token once. The hash
@@ -24,7 +24,7 @@ use Qiick\ApiKeys\TokenCodec;
 final class CreateApiKeyAction
 {
     public function __construct(
-        private readonly TokenCodec $tokenCodec,
+        private readonly TokenCodecService $tokenCodec,
         private readonly LifetimePolicyContract $lifetimePolicy,
         private readonly ClockContract $clock,
         private readonly ErasureOrchestratorService $erasure,
@@ -42,7 +42,7 @@ final class CreateApiKeyAction
         $creator ??= $owner;
         $now = $this->clock->now();
         $expiresAt = $apiKeyData->expiresAt ?? ApiKeyData::defaultExpiryAt($now, config()->integer('api-keys.max_lifetime_days'));
-        LifetimeAssertion::assertAllows($this->lifetimePolicy, $expiresAt, $now);
+        LifetimeAssertionService::assertAllows($this->lifetimePolicy, $expiresAt, $now);
         $token = $this->tokenCodec->issue();
         $scopes = array_map(
             fn (ApiKeyScopeEnum $scope): string => $scope->value,
@@ -67,6 +67,7 @@ final class CreateApiKeyAction
                 'key_prefix' => $token->keyPrefix,
                 'key_hash' => $token->keyHash,
                 'token_version' => $token->tokenVersion,
+                'hash_algorithm' => $token->hashAlgorithm,
             ])->saveQuietly();
 
             activity('api-keys')

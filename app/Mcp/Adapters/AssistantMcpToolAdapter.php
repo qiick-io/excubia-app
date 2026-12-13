@@ -18,7 +18,7 @@ use Laravel\Ai\Tools\Request as AssistantToolRequest;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Tool;
-use Qiick\ApiKeys\ScopeSet;
+use Qiick\ApiKeys\ScopeSetData;
 
 /**
  * One Assistant tool served over MCP (#234), as externa-core's `RegistryMcpToolAdapter` bridges its
@@ -101,9 +101,9 @@ final class AssistantMcpToolAdapter extends Tool
     public function shouldRegister(McpToolAccessService $access, ApiKeyAuthorizerService $authorizer, HttpRequest $httpRequest): bool
     {
         $apiKey = $httpRequest->attributes->get(ApiKey::class);
-        $granted = $httpRequest->attributes->get(ScopeSet::class);
+        $granted = $httpRequest->attributes->get(ScopeSetData::class);
 
-        return $apiKey instanceof ApiKey && $granted instanceof ScopeSet
+        return $apiKey instanceof ApiKey && $granted instanceof ScopeSetData
             && $access->allowsTool($this->toolName, $granted)
             && ($this->toolClass::kind() === AiToolKindEnum::Read || $authorizer->allowsMcp($apiKey, true));
     }
@@ -117,10 +117,10 @@ final class AssistantMcpToolAdapter extends Tool
         }
 
         $httpRequest = request();
-        $granted = $httpRequest->attributes->get(ScopeSet::class);
+        $granted = $httpRequest->attributes->get(ScopeSetData::class);
         $access = app(McpToolAccessService::class);
 
-        if (! $granted instanceof ScopeSet
+        if (! $granted instanceof ScopeSetData
             || ! $this->shouldRegister($access, app(ApiKeyAuthorizerService::class), $httpRequest)
             || ! $access->allowsTool($this->toolName, $granted, $request->all())) {
             return Response::error('This key cannot use the tool on that resource.');

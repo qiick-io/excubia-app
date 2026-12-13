@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
 use Qiick\ApiKeys\Contracts\ApiKeyRepositoryContract;
 use Qiick\ApiKeys\Enums\CredentialKindEnum;
-use Qiick\ApiKeys\ExpiryNoticeClaimSql;
+use Qiick\ApiKeys\ExpiryNoticeClaimSqlService;
 use RuntimeException;
 use Throwable;
 
@@ -113,7 +113,7 @@ class ApiKeyRepositoryService implements ApiKeyRepositoryContract
     /**
      * @return list<ApiKey>
      */
-    public function expiringUnnotified(DateTimeImmutable $until): iterable
+    public function expiringUnnotified(DateTimeImmutable $from, DateTimeImmutable $until): iterable
     {
         return array_values(ApiKey::query()
             ->with(['owner', 'creator'])
@@ -121,7 +121,7 @@ class ApiKeyRepositoryService implements ApiKeyRepositoryContract
             ->whereNull('revoked_at')
             ->whereNull('expiry_notified_at')
             ->whereNotNull('expires_at')
-            ->where('expires_at', '>', now())
+            ->where('expires_at', '>', $from)
             ->where('expires_at', '<=', $until)
             ->get()
             ->all());
@@ -174,7 +174,7 @@ class ApiKeyRepositoryService implements ApiKeyRepositoryContract
 
     /**
      * The unsent notice row of the key, matched on the expiry the command selected
-     * ({@see ExpiryNoticeClaimSql::expiryWindow()}); null for a key without an expiry.
+     * ({@see ExpiryNoticeClaimSqlService::expiryWindow()}); null for a key without an expiry.
      */
     private function forSelectedExpiry(ApiKeyRecordContract $record): ?Builder
     {
@@ -184,7 +184,7 @@ class ApiKeyRepositoryService implements ApiKeyRepositoryContract
             return null;
         }
 
-        [$expiresFrom, $expiresUntil] = ExpiryNoticeClaimSql::expiryWindow($expiresAt);
+        [$expiresFrom, $expiresUntil] = ExpiryNoticeClaimSqlService::expiryWindow($expiresAt);
 
         return ApiKey::query()
             ->where('public_id', $record->publicId())
