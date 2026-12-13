@@ -680,7 +680,6 @@
             "disabledDescription": "Quando attivi l'autenticazione a due fattori, all'accesso ti verrà chiesto un PIN sicuro. Puoi leggere il PIN in un'app compatibile TOTP sul tuo telefono.",
             "enable": "Attiva 2FA",
             "disable": "Disattiva 2FA",
-            "continueSetup": "Continua la configurazione",
             "recoveryCodes": {
                 "title": "Codici di recupero 2FA",
                 "description": "I codici di recupero ti permettono di riottenere l’accesso se perdi il dispositivo 2FA. Conservali in un password manager sicuro.",
@@ -692,6 +691,7 @@
                 "regenerateHint": "Ogni codice di recupero può essere usato una sola volta per accedere al tuo account e viene poi rimosso. Se te ne servono altri, fai clic su <bold>Rigenera i codici</bold> qui sopra."
             },
             "setup": {
+                "loadFailed": "Impossibile caricare la configurazione a due fattori. Seleziona Attiva 2FA per riprovare.",
                 "setupKey": "Chiave di configurazione dell’app di autenticazione",
                 "manualEntry": "oppure inserisci il codice manualmente",
                 "enabledTitle": "Autenticazione a due fattori attivata",
