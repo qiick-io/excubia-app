@@ -283,7 +283,7 @@ it('denies a key whose stored IP allowlist is corrupted instead of reading it as
     $plainKey = adoptedPlainKey(adoptedKeyOwner());
     DB::table('api_keys')->update(['ip_allowlist' => '["203.0.113.10"']);
 
-    callAdoptedKey($plainKey)->assertForbidden()->assertJsonPath('error', 'ip_not_allowed');
+    callAdoptedKey($plainKey)->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
 })->skip(fn (): bool => DB::getDriverName() !== 'sqlite', 'MySQL and PostgreSQL refuse invalid JSON at the column; only SQLite can store it');
 
 it('refuses IPv4-mapped IPv6 allowlist entries, which the matcher turns into IPv4', function (string $entry) {

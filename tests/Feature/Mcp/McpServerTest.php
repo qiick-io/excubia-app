@@ -199,9 +199,8 @@ it('answers every MCP API-key refusal with the fleet RFC 6750 shape', function (
         ->assertJsonPath('error', 'invalid_token');
 
     mcpCall($ipKey, 'ping')
-        ->assertForbidden()
-        ->assertJsonPath('error', 'ip_not_allowed')
-        ->assertJsonPath('message', 'API key is not allowed from this IP address.');
+        ->assertUnauthorized()
+        ->assertJsonPath('error', 'invalid_token');
     expect((string) mcpCall($ipKey, 'ping')->headers->get('WWW-Authenticate'))->not->toContain('insufficient_scope');
 });
 
