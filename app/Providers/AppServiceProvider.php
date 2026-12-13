@@ -23,6 +23,7 @@ use App\Policies\UserGroupPolicy;
 use App\Services\AccessResponderService;
 use App\Services\ActiveUsersService;
 use App\Services\ApiKeyAuthorizerService;
+use App\Services\ApiKeyDiagnosticReporterService;
 use App\Services\ApiKeyErasureRepositoryService;
 use App\Services\ApiKeyExpiryRecipientService;
 use App\Services\ApiKeyRepositoryService;
@@ -235,6 +236,7 @@ class AppServiceProvider extends ServiceProvider
             usageThrottleSeconds: config()->integer('api-keys.usage_throttle_seconds', 60),
             bypassThrottleOnIpChange: config()->boolean('api-keys.usage_bypass_throttle_on_ip_change', true),
             defaultRateLimitPerMinute: config()->integer('api-keys.default_rate_limit_per_minute', 60),
+            exceptionReporter: $app->make(ApiKeyDiagnosticReporterService::class),
         ));
     }
 

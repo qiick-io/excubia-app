@@ -421,16 +421,35 @@ it('rejects a key without the scope the route needs, including an empty scope li
         ->assertJsonPath('error', 'insufficient_scope');
 });
 
-it('rejects an address outside the IP allowlist with ip_not_allowed', function () {
+it('answers an address outside the IP allowlist exactly like an unknown key, so the key is not revealed', function () {
     $user = apiKeyOwner();
     $plainKey = plainApiKey($user);
     ApiKey::query()->sole()->forceFill(['ip_allowlist' => ['203.0.113.10']])->save();
 
-    callWithApiKey($plainKey)
-        ->assertForbidden()
-        ->assertJsonPath('error', 'ip_not_allowed')
-        ->assertJsonPath('message', 'API key is not allowed from this IP address.')
-        ->assertHeaderMissing('WWW-Authenticate');
+    $queriesOf = function (Closure $call): array {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $call();
+        DB::disableQueryLog();
+
+        return array_column(DB::getQueryLog(), 'query');
+    };
+
+    $blockedQueries = $queriesOf(function () use ($plainKey, &$blocked): void {
+        $blocked = callWithApiKey($plainKey)
+            ->assertUnauthorized()
+            ->assertJsonPath('error', 'invalid_token')
+            ->assertHeader('WWW-Authenticate', 'Bearer error="invalid_token"');
+    });
+    ApiKey::query()->sole()->delete();
+    $unknownQueries = $queriesOf(function () use ($plainKey, &$unknown): void {
+        $unknown = callWithApiKey($plainKey);
+    });
+
+    expect($blocked->json())->toBe($unknown->json())
+        ->and($blocked->headers->get('WWW-Authenticate'))->toBe($unknown->headers->get('WWW-Authenticate'))
+        // No owner or principal is loaded for a key the address may not use.
+        ->and($blockedQueries)->toBe($unknownQueries);
 });
 
 it('answers every API-key refusal with the fleet RFC 6750 shape', function () {
@@ -466,10 +485,11 @@ it('answers every API-key refusal with the fleet RFC 6750 shape', function () {
         ->assertJsonPath('error', 'insufficient_scope')
         ->assertJsonPath('scope', 'reports:read')
         ->assertHeader('WWW-Authenticate', 'Bearer error="insufficient_scope", scope="reports:read"');
+    // The IP is checked before the secret is matched, so a blocked address gets the unknown-key answer (laravel-api-keys #149).
     callWithApiKey($ipKey)
-        ->assertForbidden()
-        ->assertJsonPath('error', 'ip_not_allowed')
-        ->assertHeaderMissing('WWW-Authenticate');
+        ->assertUnauthorized()
+        ->assertJsonPath('error', 'invalid_token')
+        ->assertHeader('WWW-Authenticate', 'Bearer error="invalid_token"');
     callWithApiKey($readKey, '/__test/api-key-write')
         ->assertForbidden()
         ->assertJsonPath('error', 'insufficient_scope')
