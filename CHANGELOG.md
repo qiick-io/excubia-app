@@ -21,6 +21,12 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
+- **Package switches from item 250** (qiick-io/laravel-oidc#199, qiick-io/laravel-http-basics#110, qiick-io/laravel-mcp-oauth#148).
+  - The SSO switches of laravel-oidc are read through its new `SsoSettingsContract`, bound to Settings → Application (`OidcSsoSettingsService`).
+  - A settings store that cannot be read keeps SSO-only mode enforced instead of reopening password sign-in.
+  - CSP is always enforced: `config/http-basics.php` no longer reads `HTTP_BASICS_CSP_MODE`.
+  - **Upgrade:** delete `HTTP_BASICS_CSP_MODE` from `.env` and rebuild the config cache (`excubia:upgrade` does).
+
 - **Feature switches move from `.env` to audited settings** (Team Leader item 250). The assistant is turned on in Settings → AI → Models and self-monitoring is turned off in Settings → Performance. Both pages need `can-manage-project-settings`, and each change is recorded in the activity log (`settings_updated`). The defaults stay the same: the assistant is off and self-monitoring is on. The global AI and MCP write switches are removed (decision 2026-12-05). Writes in the assistant still wait for the user's approval. Over MCP they need the tool's resource write scope, which a creator can grant only when their role allows that write. Settings → AI → Tools still turns off single tools.
 
 - **Shared NIST password policy and Argon2id hashing** (qiick/laravel-access#148). Passwords follow NIST SP 800-63B-4: 15 to 128 characters, no composition rules, the package's common-password blocklist and Excubia's context-specific words. Strong is the only policy, since password sign-in does not always challenge a second factor. Every password writer (setup, reset, change, administrator create and edit, `excubia:create-user`, the seeder) validates the password, and writers outside a form request store an explicit Argon2id hash. New-password fields show the policy guidance; the strength meter rates length only. The Have I Been Pwned check moves out of the Strong policy into its own setting, off by default. A legacy bcrypt hash moves to Argon2id at the next sign-in. Also adopts laravel-access #141, #143 and #145 (`PrincipalDirectoryContract`, role and group public UUIDs in resource grants, portable grant effects).

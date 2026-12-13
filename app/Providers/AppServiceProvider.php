@@ -37,6 +37,7 @@ use App\Services\MemoisedUncompromisedVerifierService;
 use App\Services\OidcBreakGlassPolicyService;
 use App\Services\OidcSecondFactorChallengeService;
 use App\Services\OidcSettingsRepositoryService;
+use App\Services\OidcSsoSettingsService;
 use App\Services\OidcUserProvisioningService;
 use App\Services\ProjectPerimeterService;
 use App\Services\ResourceAccessGovernanceService;
@@ -104,6 +105,7 @@ use Qiick\HttpBasics\Contracts\SupportedLocalesContract;
 use Qiick\Oidc\Contracts\BreakGlassPolicyContract;
 use Qiick\Oidc\Contracts\ProviderConfigurationRepositoryContract;
 use Qiick\Oidc\Contracts\SecondFactorChallengeContract;
+use Qiick\Oidc\Contracts\SsoSettingsContract;
 use Qiick\Oidc\Contracts\UserProvisioningContract;
 use Qiick\Oidc\Services\SsoOnlyModeService;
 use Qiick\Oidc\Services\UserLinkingService;
@@ -114,6 +116,7 @@ use Qiick\Settings\Contracts\SettingsSchemaContract;
 use RuntimeException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Throwable;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -246,6 +249,7 @@ class AppServiceProvider extends ServiceProvider
     protected function registerOidcBindings(): void
     {
         $this->app->bind(ProviderConfigurationRepositoryContract::class, OidcSettingsRepositoryService::class);
+        $this->app->bind(SsoSettingsContract::class, OidcSsoSettingsService::class);
         $this->app->bind(UserProvisioningContract::class, OidcUserProvisioningService::class);
         $this->app->bind(SecondFactorChallengeContract::class, OidcSecondFactorChallengeService::class);
         $this->app->bind(BreakGlassPolicyContract::class, OidcBreakGlassPolicyService::class);
@@ -253,8 +257,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(UserLinkingService::class, fn (Application $app): UserLinkingService => new UserLinkingService(
             userProvisioning: $app->make(UserProvisioningContract::class),
             events: $app->make(Dispatcher::class),
-            isAutoLinkEnabled: $app->make(SettingsRepositoryService::class)->isOidcAutoLinkEnabled(),
-            isJitEnabled: $app->make(SettingsRepositoryService::class)->isOidcJitProvisioningEnabled(),
+            isAutoLinkEnabled: $app->make(SsoSettingsContract::class)->isAutoLinkEnabled(),
+            isJitEnabled: $app->make(SsoSettingsContract::class)->isUserProvisioningEnabled(),
             isVerifiedEmailRequired: config()->boolean('oidc.require_verified_email', true),
             allowedDomains: [],
             emailColumn: 'email',
@@ -264,10 +268,20 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(SsoOnlyModeService::class, fn (Application $app): SsoOnlyModeService => new SsoOnlyModeService(
             configurationRepository: $app->make(ProviderConfigurationRepositoryContract::class),
             breakGlassPolicy: $app->make(BreakGlassPolicyContract::class),
-            isOnlyModeConfigured: $app->make(SettingsRepositoryService::class)->isOidcOnlyEnabled(),
+            isOnlyModeConfigured: $this->isSsoOnlyEnabledOrUnreadable($app),
             buttonLabel: $app->make(SettingsRepositoryService::class)->oidcButtonLabel(),
             breakGlassQueryParameter: 'local',
         ));
+    }
+
+    /** A settings outage keeps SSO-only mode on, as the package's own binding does. */
+    private function isSsoOnlyEnabledOrUnreadable(Application $app): bool
+    {
+        try {
+            return $app->make(SsoSettingsContract::class)->isSsoOnlyEnabled();
+        } catch (Throwable) {
+            return true;
+        }
     }
 
     /**
