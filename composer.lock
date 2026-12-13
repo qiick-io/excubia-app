@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9f8b41342d9599916138ff5df0035d84",
+    "content-hash": "536ec2f8947cdf480044679fdf9ac0c5",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -5377,12 +5377,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-http-basics.git",
-                "reference": "dc73757c1ae2f352b0e94ab93b9d9ef47831188e"
+                "reference": "0c14a9573985e76526191d2a811269ee3c312580"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-http-basics/zipball/dc73757c1ae2f352b0e94ab93b9d9ef47831188e",
-                "reference": "dc73757c1ae2f352b0e94ab93b9d9ef47831188e",
+                "url": "https://api.github.com/repos/qiick-io/laravel-http-basics/zipball/0c14a9573985e76526191d2a811269ee3c312580",
+                "reference": "0c14a9573985e76526191d2a811269ee3c312580",
                 "shasum": ""
             },
             "require": {
@@ -5449,7 +5449,8 @@
                 "issues": "https://github.com/qiick-io/laravel-http-basics/issues",
                 "source": "https://github.com/qiick-io/laravel-http-basics"
             },
-            "time": "2026-12-12T11:55:34+00:00"
+            "time": "2026-12-13T11:49:33+00:00",
+            "published-time": "2026-12-13T11:49:38+00:00"
         },
         {
             "name": "qiick/laravel-mcp-oauth",
@@ -5543,12 +5544,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-oidc.git",
-                "reference": "5be6a2071a43bb9e5e3851e55887d222ef636eeb"
+                "reference": "d03cd0b79ac140d239b5511dada2424022da5c2f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-oidc/zipball/5be6a2071a43bb9e5e3851e55887d222ef636eeb",
-                "reference": "5be6a2071a43bb9e5e3851e55887d222ef636eeb",
+                "url": "https://api.github.com/repos/qiick-io/laravel-oidc/zipball/d03cd0b79ac140d239b5511dada2424022da5c2f",
+                "reference": "d03cd0b79ac140d239b5511dada2424022da5c2f",
                 "shasum": ""
             },
             "require": {
@@ -5617,7 +5618,8 @@
                 "issues": "https://github.com/qiick-io/laravel-oidc/issues",
                 "source": "https://github.com/qiick-io/laravel-oidc"
             },
-            "time": "2026-12-11T20:23:54+00:00"
+            "time": "2026-12-13T11:49:48+00:00",
+            "published-time": "2026-12-13T11:49:53+00:00"
         },
         {
             "name": "qiick/laravel-outbound",

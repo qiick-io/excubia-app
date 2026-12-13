@@ -131,3 +131,16 @@ it('keeps X-Frame-Options off JSON responses and gives the HTML health check the
         ->assertHeader('X-Content-Type-Options', 'nosniff')
         ->assertHeaderContains('Cache-Control', 'no-store');
 });
+
+it('lets no environment variable weaken CSP enforcement', function () {
+    putenv('HTTP_BASICS_CSP_MODE=off');
+
+    try {
+        $config = require base_path('config/http-basics.php');
+    } finally {
+        putenv('HTTP_BASICS_CSP_MODE');
+    }
+
+    expect($config['security']['csp']['mode'])->toBe('enforce')
+        ->and(file_get_contents(base_path('config/http-basics.php')))->not->toContain("env('HTTP_BASICS_CSP_MODE'");
+});

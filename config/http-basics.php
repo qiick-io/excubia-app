@@ -15,7 +15,9 @@ return [
 
         'csp' => [
 
-            'mode' => env('HTTP_BASICS_CSP_MODE', 'enforce'),
+            // No env read (the package removed HTTP_BASICS_CSP_MODE): a deploy cannot weaken
+            // enforcement. A rollout window changes this literal in a reviewed commit.
+            'mode' => 'enforce',
             'profile' => env('HTTP_BASICS_CSP_PROFILE', 'strict'),
 
         ],
