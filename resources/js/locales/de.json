@@ -686,7 +686,7 @@
                 "regenerateHint": "Jeder Wiederherstellungscode kann einmal für den Zugriff auf Ihr Konto verwendet werden und wird danach entfernt. Wenn Sie weitere benötigen, klicken Sie oben auf <bold>Codes neu erzeugen</bold>."
             },
             "setup": {
-                "loadFailed": "Die Zwei-Faktor-Einrichtung konnte nicht geladen werden. Wähle 2FA aktivieren, um es erneut zu versuchen.",
+                "loadFailed": "Die Zwei-Faktor-Einrichtung konnte nicht geladen werden. Wählen Sie 2FA aktivieren, um es erneut zu versuchen.",
                 "setupKey": "Einrichtungsschlüssel für die Authenticator-App",
                 "manualEntry": "oder geben Sie den Code manuell ein",
                 "enabledTitle": "Zwei-Faktor-Authentifizierung aktiviert",

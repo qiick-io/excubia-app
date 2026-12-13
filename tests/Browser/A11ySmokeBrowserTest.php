@@ -305,7 +305,7 @@ it('prepares only one complete two-factor setup and discards late data after can
                     window.enableRequests += 1;
                 }
             });
-            window.fetch = async (input, options) => {
+            window.fetch = (input, options) => {
                 if (new URL(input.url ?? input, location.href).pathname !== '/user/two-factor-secret-key') {
                     return fetchFromServer(input, options);
                 }
@@ -313,18 +313,25 @@ it('prepares only one complete two-factor setup and discards late data after can
                 window.setupKeyRequests += 1;
                 if (window.setupKeyRequests === 1) {
                     // A key replaced after the QR request must never be shown with that QR.
-                    return Response.json({ secretKey: 'replacement-setup-key' });
+                    return Promise.resolve(Response.json({ secretKey: 'replacement-setup-key' }));
                 }
 
-                const response = await fetchFromServer(input, options);
+                const response = fetchFromServer(input, options);
                 if (window.setupKeyRequests === 2) {
-                    return new Promise((resolve) => {
+                    const lateResponse = response.then(async (receivedResponse) => {
+                        // Buffer the body too, so no network work remains after release.
+                        const payload = await receivedResponse.json();
+                        receivedResponse.json = () => Promise.resolve(payload);
+                        const release = Promise.withResolvers();
                         window.heldSetupSignal = options.signal;
                         window.releaseSetupKey = async () => {
-                            resolve(response);
-                            await new Promise(requestAnimationFrame);
+                            release.resolve();
+                            return (await lateResponse).status;
                         };
+                        await release.promise;
+                        return receivedResponse;
                     });
+                    return lateResponse;
                 }
 
                 return response;
@@ -339,6 +346,7 @@ it('prepares only one complete two-factor setup and discards late data after can
         ->keys($setupTrigger, 'Enter')
         ->assertScript('() => typeof window.releaseSetupKey === "function"')
         ->assertVisible($setupTrigger.'[aria-busy="true"]')
+        ->assertScript("() => Number(getComputedStyle(document.querySelector('{$setupTrigger}')).opacity) < 1")
         ->assertNotPresent('[role=dialog]')
         ->keys($setupTrigger, 'Enter')
         ->keys(Selector::getByRoleSelector('button', ['name' => 'Cancel', 'exact' => true]), 'Enter')
@@ -349,14 +357,17 @@ it('prepares only one complete two-factor setup and discards late data after can
         ->assertVisible($setupKey)
         ->keys(':focus', 'Escape')
         ->assertNotPresent('[role=dialog]');
-    $page->script('() => window.releaseSetupKey()');
+    expect($page->script('() => window.releaseSetupKey()'))->toBe(200);
     $page->assertNotPresent('[role=dialog]')
         ->assertScript('() => window.setupKeyRequests === 3');
 });
 
 it('returns from expired two-factor setup to password confirmation and Security', function (): void {
+    $passwordTimeoutSeconds = 60;
+    config(['auth.password_timeout' => $passwordTimeoutSeconds]);
+    $this->freezeTime();
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value))
-        ->withSession(['auth.password_confirmed_at' => time()]);
+        ->withSession(['auth.password_confirmed_at' => now()->timestamp]);
     $securityPath = route('security.edit', absolute: false);
     $setupTrigger = '#two-factor-setup-trigger';
     $page = visitA11y($securityPath, 'light')->assertVisible($setupTrigger);
@@ -368,7 +379,11 @@ it('returns from expired two-factor setup to password confirmation and Security'
                 if (new URL(input.url ?? input, location.href).pathname === '/user/two-factor-qr-code') {
                     window.fetch = fetchFromServer;
                     return new Promise((resolve) => {
-                        window.requestSetupQr = () => resolve(fetchFromServer(input, options));
+                        window.requestSetupQr = async () => {
+                            const response = await fetchFromServer(input, options);
+                            resolve(response);
+                            return response.status;
+                        };
                     });
                 }
 
@@ -379,8 +394,8 @@ it('returns from expired two-factor setup to password confirmation and Security'
 
     $page->keys($setupTrigger, 'Enter')
         ->assertScript('() => typeof window.requestSetupQr === "function"');
-    $this->travel(4)->hours();
-    $page->script('() => window.requestSetupQr()');
+    $this->travel($passwordTimeoutSeconds + 1)->seconds();
+    expect($page->script('() => window.requestSetupQr()'))->toBe(423);
     $page->assertPathIs(route('password.confirm', absolute: false))
         ->assertNotPresent('[role=dialog]')
         ->type('password', 'password')

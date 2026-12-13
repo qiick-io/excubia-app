@@ -162,6 +162,7 @@ export default function ManageTwoFactor(props: Props) {
                             id="two-factor-setup-trigger"
                             ref={setupTriggerRef}
                             type="button"
+                            className="aria-disabled:opacity-50"
                             aria-busy={isPreparingSetup}
                             aria-disabled={isPreparingSetup}
                             onClick={startSetup}
