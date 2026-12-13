@@ -22,10 +22,10 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 ### Changed
 
 - **Package switches from item 250** (qiick-io/laravel-oidc#199, qiick-io/laravel-http-basics#110, qiick-io/laravel-mcp-oauth#148).
-  - The SSO switches of laravel-oidc are read through its new `SsoSettingsContract`, bound to Settings → Application (`OidcSsoSettingsService`).
-  - A settings store that cannot be read keeps SSO-only mode enforced instead of reopening password sign-in.
-  - CSP is always enforced: `config/http-basics.php` no longer reads `HTTP_BASICS_CSP_MODE`.
-  - **Upgrade:** delete `HTTP_BASICS_CSP_MODE` from `.env` and rebuild the config cache (`excubia:upgrade` does).
+    - The SSO switches of laravel-oidc are read through its new `SsoSettingsContract`, bound to Settings → Application (`OidcSsoSettingsService`).
+    - A settings store that cannot be read keeps SSO-only mode enforced instead of reopening password sign-in.
+    - CSP is always enforced: `config/http-basics.php` no longer reads `HTTP_BASICS_CSP_MODE`.
+    - **Upgrade:** delete `HTTP_BASICS_CSP_MODE` from `.env` and rebuild the config cache (`excubia:upgrade` does).
 
 - **Feature switches move from `.env` to audited settings** (Team Leader item 250). The assistant is turned on in Settings → AI → Models and self-monitoring is turned off in Settings → Performance. Both pages need `can-manage-project-settings`, and each change is recorded in the activity log (`settings_updated`). The defaults stay the same: the assistant is off and self-monitoring is on. The global AI and MCP write switches are removed (decision 2026-12-05). Writes in the assistant still wait for the user's approval. Over MCP they need the tool's resource write scope, which a creator can grant only when their role allows that write. Settings → AI → Tools still turns off single tools.
 
