@@ -86,13 +86,13 @@ Put a TLS reverse proxy (Caddy, Traefik, nginx) in front of port 8080 and set `A
 
 Check the published origin with `docker compose port app 8080`, including your usual Compose files. A binding on `0.0.0.0` or `[::]` listens on every interface. Restrict it using the [private origin configuration below](#reject-cleartext-machine-requests-at-the-edge). Production Docker startup warns about catch-all trust such as `*`, `0.0.0.0/0` and `::/0`. Run `docker compose exec app php artisan excubia:check-trusted-proxies` to check a running container.
 
-The app sends `X-Frame-Options`, `nosniff`, `Referrer-Policy` and `Permissions-Policy` itself; with an `https://` `APP_URL` it also sends `Strict-Transport-Security` (one year) from the literal in `config/http-basics.php` on requests it sees as https, which behind a proxy needs `TRUSTED_PROXIES` (Laravel Cloud's load balancer is trusted automatically). Change HSTS or the CSP profile only in that file (the package no longer reads `HTTP_BASICS_*` security-header variables). `excubia:upgrade` warns when `APP_URL` is https and no proxy is trusted.
+The app sends `X-Frame-Options`, `nosniff`, `Referrer-Policy` and `Permissions-Policy` itself. `Strict-Transport-Security` comes from the literal `security.hsts.max_age_seconds` in `config/http-basics.php` (default 0 / off; set `31536000` for a one-year production HTTPS install) on requests the app sees as https, which behind a proxy needs `TRUSTED_PROXIES` (Laravel Cloud's load balancer is trusted automatically). Change HSTS or the CSP profile only in that file (the package no longer reads `HTTP_BASICS_*` security-header variables). `excubia:upgrade` warns when `APP_URL` is https and no proxy is trusted.
 
 #### Content Security Policy at the edge
 
 The application's strict profile sends a nonce-based policy on web pages. The reference Caddy edge sends a restrictive policy on the redirects and errors it generates. Preserve the application's CSP headers on proxied responses. Apply `Content-Security-Policy: default-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'` to any static documents or error pages rendered by another server, with explicit trusted sources where those pages need resources. Verify the policy on a browser page, a standalone uploaded SVG and an edge error against the public host.
 
-Before upgrading, remove retired security-header variables (`HTTP_BASICS_CSP`, `HTTP_BASICS_CSP_REPORT_ONLY`, `HTTP_BASICS_CSP_PROFILE`, `HTTP_BASICS_HSTS_MAX_AGE_SECONDS`) and set the desired CSP profile / HSTS max-age as literals in `config/http-basics.php`. The published defaults use the strict CSP profile and a one-year HSTS max-age.
+Before upgrading, remove retired security-header variables (`HTTP_BASICS_CSP`, `HTTP_BASICS_CSP_REPORT_ONLY`, `HTTP_BASICS_CSP_PROFILE`, `HTTP_BASICS_HSTS_MAX_AGE_SECONDS`) and set the desired CSP profile / HSTS max-age as literals in `config/http-basics.php`. The published defaults use the strict CSP profile and HSTS off (`max_age_seconds` 0); production HTTPS installs set `31536000` there.
 
 #### Reject cleartext machine requests at the edge
 
