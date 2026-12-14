@@ -10,6 +10,7 @@ namespace App\Services;
  * The push token stays on the operator surface and must never appear in this text: the agent
  * installs the package, sets non-secret env keys and the scheduler, then asks the operator to
  * paste `EXCUBIA_APP_TOKEN` from the dialog and to run one push so the project page shows a report.
+ * The project name is sanitised so newlines or fence characters cannot act as instructions in the prompt.
  */
 class ProjectSetupPromptService
 {
@@ -17,17 +18,21 @@ class ProjectSetupPromptService
 
     public const SCHEDULE_LINE = "Schedule::command('excubia:push')->daily();";
 
+    /** Long enough for a real product name; short enough to keep the prompt bounded. */
+    private const PROJECT_NAME_MAX_CHARS = 120;
+
     /**
      * @return non-empty-string
      */
     public function forMonitoredProject(string $projectName, string $appUrl): string
     {
+        $safeProjectName = $this->sanitiseProjectName($projectName);
         $trimmedUrl = rtrim($appUrl, '/');
         $composerRequire = self::COMPOSER_REQUIRE;
         $scheduleLine = self::SCHEDULE_LINE;
 
         return <<<PROMPT
-Connect the Laravel project “{$projectName}” to this Excubia instance so it can send health reports.
+Connect the Laravel project “{$safeProjectName}” to this Excubia instance so it can send health reports.
 
 Do this in the project's own repository (not inside Excubia):
 
@@ -39,5 +44,22 @@ Do this in the project's own repository (not inside Excubia):
 
 Keep secrets out of shared transcripts. Report only whether the push succeeded and the project page shows a report.
 PROMPT;
+    }
+
+    /**
+     * Flattens control characters and prompt-fence markers so an admin-chosen name cannot
+     * inject instructions into the copied AI prompt.
+     *
+     * @return non-empty-string
+     */
+    public function sanitiseProjectName(string $projectName): string
+    {
+        $withoutControls = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $projectName) ?? '';
+        $withoutFences = str_replace(['`', '"', "\u{201C}", "\u{201D}", "\u{2018}", "\u{2019}"], '', $withoutControls);
+        $collapsed = preg_replace('/\s+/u', ' ', $withoutFences) ?? '';
+        $trimmed = trim($collapsed);
+        $limited = mb_substr($trimmed, 0, self::PROJECT_NAME_MAX_CHARS);
+
+        return $limited !== '' ? $limited : 'project';
     }
 }
