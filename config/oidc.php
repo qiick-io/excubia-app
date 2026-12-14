@@ -57,7 +57,9 @@ return [
 
         'server_origin' => env('OIDC_SERVER_ORIGIN'),
 
-        'allow_private_hosts' => filter_var(env('OIDC_ALLOW_PRIVATE_HOSTS', false), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) === true,
+        // Literal only (package RC): set true in a reviewed local/lab commit for a private IdP.
+        // Never from OIDC_ALLOW_PRIVATE_HOSTS — that variable refuses the boot.
+        'allow_private_hosts' => false,
 
     ],
 

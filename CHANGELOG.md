@@ -9,6 +9,10 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ## [Unreleased]
 
+### Changed
+
+- **qiick packages at `1.0.0-rc.1` (`^1.0@RC`)**: `laravel-access`, `laravel-api-keys`, `laravel-audit`, `laravel-http-basics`, `laravel-mcp-oauth`, `laravel-oidc`, `laravel-outbound`, `laravel-settings`. Additive product migration expands live `activity_log`, `settings`, outbound webhook and OIDC identity columns; production does not need a database reset. Audit chain verification stays unkeyed (`config/audit.php`) so historical `sha256:v1` digests keep verifying. `excubia:upgrade` preserves legacy `MCP_OAUTH_ENABLED` / `MCP_OAUTH_CIMD_ENABLED` opt-outs into Settings (fail-closed ordinary boot while they remain), runs `settings:reencrypt`, and package `:check` commands. Security headers and `oidc.http.allow_private_hosts` are literals in published config. **Upgrade:** remove retired Cloud / `.env` keys listed under [Laravel Cloud environment cleanup](docs/self-hosting.md#laravel-cloud-environment-cleanup-qiick-package-rcs); keep legacy MCP opt-outs set for one `excubia:upgrade --force`, then delete them.
+
 ### Added
 
 - OpenVEX next to the SBOM (app-ui F54 pilot, item 210): each GitHub release attaches `excubia-app-<tag>.openvex.json`, built by `scripts/generate-openvex.mjs` from the reviewed statements in `security/vex-statements.json` and attested on the release's source archive. The first statement marks GHSA-fm9p-5jp3-v552 (laravel/framework `enforceSameOrigin()` open redirect) `not_affected`: Excubia never calls that method. The release SBOM workflow moves to the current app-ui pin, which also attests the SBOMs and the source archive (F36).

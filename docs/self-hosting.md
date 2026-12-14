@@ -86,13 +86,13 @@ Put a TLS reverse proxy (Caddy, Traefik, nginx) in front of port 8080 and set `A
 
 Check the published origin with `docker compose port app 8080`, including your usual Compose files. A binding on `0.0.0.0` or `[::]` listens on every interface. Restrict it using the [private origin configuration below](#reject-cleartext-machine-requests-at-the-edge). Production Docker startup warns about catch-all trust such as `*`, `0.0.0.0/0` and `::/0`. Run `docker compose exec app php artisan excubia:check-trusted-proxies` to check a running container.
 
-The app sends `X-Frame-Options`, `nosniff`, `Referrer-Policy` and `Permissions-Policy` itself; in production with an `https://` `APP_URL` the app also sends `Strict-Transport-Security` (one year) by default on requests it sees as https, which behind a proxy needs `TRUSTED_PROXIES` (Laravel Cloud's load balancer is trusted automatically); set `HTTP_BASICS_HSTS_MAX_AGE_SECONDS=0` if your proxy sends its own, or another number of seconds (it was `EXCUBIA_HSTS_MAX_AGE` before 1.0). `excubia:upgrade` warns when `APP_URL` is https and no proxy is trusted.
+The app sends `X-Frame-Options`, `nosniff`, `Referrer-Policy` and `Permissions-Policy` itself; with an `https://` `APP_URL` it also sends `Strict-Transport-Security` (one year) from the literal in `config/http-basics.php` on requests it sees as https, which behind a proxy needs `TRUSTED_PROXIES` (Laravel Cloud's load balancer is trusted automatically). Change HSTS or the CSP profile only in that file (the package no longer reads `HTTP_BASICS_*` security-header variables). `excubia:upgrade` warns when `APP_URL` is https and no proxy is trusted.
 
 #### Content Security Policy at the edge
 
 The application's strict profile sends a nonce-based policy on web pages. The reference Caddy edge sends a restrictive policy on the redirects and errors it generates. Preserve the application's CSP headers on proxied responses. Apply `Content-Security-Policy: default-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'` to any static documents or error pages rendered by another server, with explicit trusted sources where those pages need resources. Verify the policy on a browser page, a standalone uploaded SVG and an edge error against the public host.
 
-Before upgrading an installation with `HTTP_BASICS_CSP` or `HTTP_BASICS_CSP_REPORT_ONLY` set, remove the overrides to adopt the strict profile. Set `HTTP_BASICS_CSP_PROFILE=vite` if the installation still needs its custom policy while migrating.
+Before upgrading, remove retired security-header variables (`HTTP_BASICS_CSP`, `HTTP_BASICS_CSP_REPORT_ONLY`, `HTTP_BASICS_CSP_PROFILE`, `HTTP_BASICS_HSTS_MAX_AGE_SECONDS`) and set the desired CSP profile / HSTS max-age as literals in `config/http-basics.php`. The published defaults use the strict CSP profile and a one-year HSTS max-age.
 
 #### Reject cleartext machine requests at the edge
 
@@ -493,7 +493,21 @@ Read the [changelog](../CHANGELOG.md) first: every version has **Upgrade notes**
 | `composer create-project`     | **Install once.** It copies the app into a new directory. It is not how later releases reach you.                                                                                                                                                                                                                                                                                                              |
 | Your git remote               | Once you push that tree to **your** repository, it tracks your commits. It does not follow `qiick-io/excubia-app` by itself.                                                                                                                                                                                                                                                                                   |
 | Recommended update channel    | **Git:** check out or merge a release tag `vX.Y.Z` (Path A).                                                                                                                                                                                                                                                                                                                                                   |
-| `php artisan excubia:upgrade` | Runs after the code is on the new release: clears any on-disk config cache first, then `migrate --force`, the permission and system project sync, the package `:check` commands, `optimize:clear`, `queue:restart`. It never rebuilds `config:cache` (the deploy pipeline's `optimize` / `config:cache` does). It runs no `composer` or `npm`. Opt-in: `--sync-upstream=vX.Y.Z` merges the official tag first. |
+| `php artisan excubia:upgrade` | Runs after the code is on the new release: clears any on-disk config cache first, then `migrate --force`, preserves legacy MCP OAuth env opt-outs into Settings, `settings:reencrypt`, the permission and system project sync, the package `:check` commands, `optimize:clear`, `queue:restart`. It never rebuilds `config:cache` (the deploy pipeline's `optimize` / `config:cache` does). It runs no `composer` or `npm`. Opt-in: `--sync-upstream=vX.Y.Z` merges the official tag first. |
+
+### Laravel Cloud environment cleanup (qiick package RCs)
+
+Remove these variables from the Laravel Cloud environment (and any `.env`) before the next ordinary boot after `excubia:upgrade --force`. With any of them still set, the matching package refuses to start:
+
+| Variable | Replacement |
+| --- | --- |
+| `MCP_OAUTH_ENABLED` | Settings → Integrations → Allow AI clients to connect with OAuth (`excubia:upgrade` carries a `false` opt-out into Settings and audits it) |
+| `MCP_OAUTH_CIMD_ENABLED` | Settings → Integrations → Allow Client ID Metadata Documents (same upgrade path) |
+| `MCP_OAUTH_MIGRATIONS_CLIENT_ORGANISATION_TRIGGER` | `mcp-oauth.migrations.client_organisation_trigger` in product config (only if you published a non-default) |
+| `HTTP_BASICS_HSTS_MAX_AGE_SECONDS`, `HTTP_BASICS_CSP_PROFILE`, and other `HTTP_BASICS_*` security-header keys | Literals in `config/http-basics.php` |
+| `OIDC_ALLOW_PRIVATE_HOSTS` | `oidc.http.allow_private_hosts` in `config/oidc.php` (lab / private IdP only) |
+
+Production on Laravel Cloud that already omitted the three MCP boot-blocking variables needs no MCP env cleanup; still remove any leftover `HTTP_BASICS_*` security-header or `OIDC_ALLOW_PRIVATE_HOSTS` keys. After upgrade, run `php artisan mcp-oauth:check`, `php artisan audit:check` and `php artisan settings:verify`.
 | Docker                        | Pull a newer GHCR image tag and keep the volume (Path C). The container migrates on start.                                                                                                                                                                                                                                                                                                                     |
 
 ### Database migrations
