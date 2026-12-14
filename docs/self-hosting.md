@@ -499,22 +499,34 @@ Read the [changelog](../CHANGELOG.md) first: every version has **Upgrade notes**
 | `composer create-project`     | **Install once.** It copies the app into a new directory. It is not how later releases reach you.                                                                                                                                                                                                                                                                                                                                                                                           |
 | Your git remote               | Once you push that tree to **your** repository, it tracks your commits. It does not follow `qiick-io/excubia-app` by itself.                                                                                                                                                                                                                                                                                                                                                                |
 | Recommended update channel    | **Git:** check out or merge a release tag `vX.Y.Z` (Path A).                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `php artisan excubia:upgrade` | Runs after the code is on the new release: clears any on-disk config cache first, then `migrate --force`, preserves legacy MCP OAuth env opt-outs into Settings, `settings:reencrypt`, the permission and system project sync, the package `:check` commands, `optimize:clear`, `queue:restart`. It never rebuilds `config:cache` (the deploy pipeline's `optimize` / `config:cache` does). It runs no `composer` or `npm`. Opt-in: `--sync-upstream=vX.Y.Z` merges the official tag first. |
+| `php artisan excubia:upgrade` | Runs after the code is on the new release: clears any on-disk config cache first, then `migrate --force`, preserves legacy MCP OAuth env opt-outs into Settings, `settings:reencrypt`, the legacy audit chain checkpoint + `audit:seal` / `audit:verify`, the permission and system project sync, the package `:check` commands, `optimize:clear`, `queue:restart`. It never rebuilds `config:cache` (the deploy pipeline's `optimize` / `config:cache` does). It runs no `composer` or `npm`. Opt-in: `--sync-upstream=vX.Y.Z` merges the official tag first. |
 | Docker                        | Pull a newer GHCR image tag and keep the volume (Path C). The container migrates on start.                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ### Laravel Cloud environment cleanup (qiick package RCs)
 
-Remove these variables from the Laravel Cloud environment (and any `.env`) before the next ordinary boot after `excubia:upgrade --force`. With any of them still set, the matching package refuses to start:
+Remove these variables from the Laravel Cloud environment (and any `.env`) before the next ordinary boot after `excubia:upgrade --force`. Prefer switching MCP OAuth / CIMD off in Settings → Integrations on the current build first, then remove the variables, then deploy: `composer install` runs `package:discover`, which the fail-closed guard refuses while the retired MCP switches remain set.
 
-| Variable                                                                                                      | Replacement                                                                                                                                |
-| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `MCP_OAUTH_ENABLED`                                                                                           | Settings → Integrations → Allow AI clients to connect with OAuth (`excubia:upgrade` carries a `false` opt-out into Settings and audits it) |
-| `MCP_OAUTH_CIMD_ENABLED`                                                                                      | Settings → Integrations → Allow Client ID Metadata Documents (same upgrade path)                                                           |
-| `MCP_OAUTH_MIGRATIONS_CLIENT_ORGANISATION_TRIGGER`                                                            | `mcp-oauth.migrations.client_organisation_trigger` in product config (only if you published a non-default)                                 |
-| `HTTP_BASICS_HSTS_MAX_AGE_SECONDS`, `HTTP_BASICS_CSP_PROFILE`, and other `HTTP_BASICS_*` security-header keys | Literals in `config/http-basics.php`                                                                                                       |
-| `OIDC_ALLOW_PRIVATE_HOSTS`                                                                                    | `oidc.http.allow_private_hosts` in `config/oidc.php` (lab / private IdP only)                                                              |
+**Refuse the boot under rc.1** (save any off choices in Settings first):
 
-Production on Laravel Cloud that already omitted the three MCP boot-blocking variables needs no MCP env cleanup; still remove any leftover `HTTP_BASICS_*` security-header or `OIDC_ALLOW_PRIVATE_HOSTS` keys. After upgrade, run `php artisan mcp-oauth:check`, `php artisan audit:check` and `php artisan settings:verify`.
+| Variable | Replacement |
+| --- | --- |
+| `MCP_OAUTH_ENABLED` | Settings → Integrations → Allow AI clients to connect with OAuth (`excubia:upgrade` carries a `false` opt-out into Settings and audits it when the upgrade command itself can run with the variable still set) |
+| `MCP_OAUTH_CIMD_ENABLED` | Settings → Integrations → Allow Client ID Metadata Documents (same upgrade path) |
+| `MCP_OAUTH_MIGRATIONS_CLIENT_ORGANISATION_TRIGGER` | `mcp-oauth.migrations.client_organisation_trigger` in product config (only if you published a non-default) |
+| `OIDC_ALLOW_PRIVATE_HOSTS` | `oidc.http.allow_private_hosts` in `config/oidc.php` (lab / private IdP only) |
+| `OIDC_ONLY`, `OIDC_JIT`, `OIDC_SSO_ONLY`, `OIDC_FRONTCHANNEL_LOGOUT` | Settings → Application / the published `config/oidc.php` literals (package RC no longer reads these env keys) |
+| `OUTBOUND_WEBHOOK_AUTO_DISABLE`, `OUTBOUND_WEBHOOK_AUTO_DISABLE_NO_SUCCESS_DAYS`, `OUTBOUND_WEBHOOK_AUTO_DISABLE_MIN_CONSECUTIVE_FAILURES`, `OUTBOUND_WEBHOOK_AUTO_DISABLE_NOTIFY_OWNER`, `OUTBOUND_WEBHOOK_RESPECT_RETRY_AFTER`, `OUTBOUND_WEBHOOK_RETRY_PRESET`, `OUTBOUND_WEBHOOK_RETRY_JITTER`, `OUTBOUND_WEBHOOK_TIMEOUT_SECONDS`, `OUTBOUND_WEBHOOK_DEFAULT_MAX_CONCURRENCY` | Literals in `config/outbound.php` |
+
+**No longer read** (safe to delete; they do nothing or are ignored):
+
+| Variable | Replacement |
+| --- | --- |
+| `HTTP_BASICS_HSTS_MAX_AGE_SECONDS`, `HTTP_BASICS_CSP_PROFILE`, `HTTP_BASICS_CSP`, `HTTP_BASICS_CSP_REPORT_ONLY`, `HTTP_BASICS_CSP_MODE`, `HTTP_BASICS_SECURITY_ENABLED` | Literals in `config/http-basics.php` (HSTS default `0`; set `31536000` for production HTTPS) |
+| `EXCUBIA_HSTS_MAX_AGE`, `EXCUBIA_MCP_ENABLED` | HSTS in `config/http-basics.php`; MCP availability through Settings / routes |
+
+Before upgrading a database that already sealed activity rows on develop, run `php artisan audit:verify` on that build and keep the output. `excubia:upgrade` then clears incomplete pre-rc.1 seals, writes a `legacy_chain_checkpoint` audit row with those head hashes, reseals under the keyed chain (`audit.chain.keyed` package default), and fails if `audit:verify` does not pass. Confirm production has no anonymised / erasure activity rows that would need separate digest handling, and no `webhook_endpoint_secrets.is_legacy_raw = 1` rows (rc.1 expects `whsec_` secrets).
+
+After upgrade, run `php artisan mcp-oauth:check`, `php artisan audit:check`, `php artisan audit:verify` and `php artisan settings:verify`.
 
 ### Database migrations
 

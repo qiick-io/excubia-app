@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Services\Upgrade\LegacyAuditChainCheckpointService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Qiick\Audit\Models\Activity;
+
+/**
+ * Develop-era seals keep content_hash without chain_position. After the rc.1 schema expand
+ * those digests cannot verify; the upgrade clears them, checkpoints the old heads, and
+ * reseals under the keyed package default so audit:verify passes without a table reset.
+ */
+it('reseals incomplete legacy seals under the keyed chain and verifies', function (): void {
+    expect(config('audit.chain.keyed'))->toBeTrue();
+
+    $publicId = (string) Str::uuid();
+    $legacyHash = 'sha256:v1:'.str_repeat('ab', 32);
+
+    DB::table('activity_log')->insert([
+        'log_name' => 'default',
+        'description' => 'pre-rc.1 sealed row',
+        'event' => 'created',
+        'public_id' => $publicId,
+        'schema_version' => Activity::currentSchemaVersion(),
+        'chain_key' => null,
+        'content_hash' => $legacyHash,
+        'previous_hash' => null,
+        'chain_position' => null,
+        'personal_digest' => 'sha256:v1:'.str_repeat('cd', 32),
+        'personal_salt' => str_repeat('ef', 16),
+        'is_erasure_record' => false,
+        'created_at' => now('UTC')->subHour(),
+        'updated_at' => now('UTC')->subHour(),
+    ]);
+
+    $service = app(LegacyAuditChainCheckpointService::class);
+    $heads = $service->captureHeads();
+
+    expect($heads)->toHaveCount(1)
+        ->and($heads[0]['public_id'])->toBe($publicId)
+        ->and($heads[0]['content_hash'])->toBe($legacyHash);
+
+    $service->finishAfterSchemaExpand($heads);
+
+    $row = DB::table('activity_log')->where('public_id', $publicId)->first();
+
+    expect($row->content_hash)->not->toBeNull()
+        ->and($row->content_hash)->not->toBe($legacyHash)
+        ->and($row->chain_position)->toBe(1)
+        ->and(str_starts_with((string) $row->content_hash, 'hmac-sha256:v1:'))->toBeTrue();
+
+    expect(DB::table('activity_log')
+        ->where('log_name', LegacyAuditChainCheckpointService::CHECKPOINT_LOG_NAME)
+        ->where('event', LegacyAuditChainCheckpointService::CHECKPOINT_EVENT)
+        ->exists())->toBeTrue();
+
+    $this->artisan('audit:verify')->assertSuccessful();
+});
+
+it('skips a second checkpoint when the upgrade step is re-run', function (): void {
+    activity(LegacyAuditChainCheckpointService::CHECKPOINT_LOG_NAME)
+        ->event(LegacyAuditChainCheckpointService::CHECKPOINT_EVENT)
+        ->withProperties(['source' => 'upgrade', 'cleared_sealed_rows' => 0, 'legacy_heads' => []])
+        ->log('already recorded');
+
+    // Older than the seal delay so a no-op finish still seals nothing new and verifies.
+    DB::table('activity_log')
+        ->where('event', LegacyAuditChainCheckpointService::CHECKPOINT_EVENT)
+        ->update([
+            'created_at' => now('UTC')->subHour(),
+            'updated_at' => now('UTC')->subHour(),
+        ]);
+
+    app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([]);
+
+    expect(DB::table('activity_log')
+        ->where('event', LegacyAuditChainCheckpointService::CHECKPOINT_EVENT)
+        ->count())->toBe(1);
+});

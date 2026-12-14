@@ -6,6 +6,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Schema\ColumnDefinition;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -64,6 +65,7 @@ return new class extends Migration
     private function align(): void
     {
         $this->expandActivityLog();
+        $this->clearIncompleteLegacySeals();
         $this->expandSettings();
         $this->expandOutbound();
         $this->expandOidc();
@@ -109,7 +111,15 @@ return new class extends Migration
                 $table->boolean('is_erasure_record')->default(false)->index();
                 $table->unsignedBigInteger('chain_position')->nullable();
                 $table->dateTime('previous_created_at')->nullable();
-                $binary($table->string('chain_partition', 64)->nullable()->storedAs("coalesce(chain_key, '')"));
+                // SQLite refuses ADD of a STORED generated column; virtualAs works and still
+                // backs the unique (chain_partition, chain_position) index audit:check expects.
+                $chainPartition = $binary($table->string('chain_partition', 64)->nullable());
+
+                if (Schema::getConnection()->getDriverName() === 'sqlite') {
+                    $chainPartition->virtualAs("coalesce(chain_key, '')");
+                } else {
+                    $chainPartition->storedAs("coalesce(chain_key, '')");
+                }
 
                 // MySQL commits DDL per statement; a retry skips columns already present.
                 foreach ($existingColumns as $column) {
@@ -144,6 +154,27 @@ return new class extends Migration
                 $table->unique(['chain_partition', 'chain_position'], 'activity_log_chain_position_unique');
             });
         }
+    }
+
+    /**
+     * Pre-rc.1 seals have content_hash without chain_position. The rc.1 hash payload includes
+     * position fields, so those digests cannot verify; clear them so audit:seal can rebuild.
+     */
+    private function clearIncompleteLegacySeals(): void
+    {
+        if (! Schema::hasTable('activity_log') || ! Schema::hasColumn('activity_log', 'chain_position')) {
+            return;
+        }
+
+        DB::table('activity_log')
+            ->whereNotNull('content_hash')
+            ->whereNull('chain_position')
+            ->update([
+                'content_hash' => null,
+                'previous_hash' => null,
+                'personal_digest' => null,
+                'personal_salt' => null,
+            ]);
     }
 
     private function renameMorphIndexes(): void

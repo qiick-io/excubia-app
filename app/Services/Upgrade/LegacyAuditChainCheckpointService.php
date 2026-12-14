@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Upgrade;
+
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use RuntimeException;
+
+/**
+ * One-time upgrade step for activity_log rows sealed before laravel-audit rc.1.
+ *
+ * Those rows keep content_hash without chain_position. The rc.1 content payload includes
+ * chain_position and previous_created_at, so the hashes cannot verify and keyed=false does
+ * not help. Capture each chain's head hash before the schema expand clears them, write a
+ * legacy_chain_checkpoint activity row, then seal and verify under the keyed default.
+ */
+final class LegacyAuditChainCheckpointService
+{
+    public const string CHECKPOINT_EVENT = 'legacy_chain_checkpoint';
+
+    public const string CHECKPOINT_LOG_NAME = 'audit';
+
+    /**
+     * Head of each chain still carrying a pre-rc.1 seal (hash set, position missing).
+     *
+     * @return list<array{chain_key: string|null, public_id: string, content_hash: string}>
+     */
+    public function captureHeads(): array
+    {
+        if (! $this->hasActivityLogTable()) {
+            return [];
+        }
+
+        $hasChainPosition = Schema::hasColumn('activity_log', 'chain_position');
+
+        $query = DB::table('activity_log')->whereNotNull('content_hash');
+
+        if ($hasChainPosition) {
+            $query->whereNull('chain_position');
+        }
+
+        $heads = [];
+
+        foreach ($query->orderByDesc('id')->get(['id', 'chain_key', 'public_id', 'content_hash']) as $row) {
+            $chainKey = is_string($row->chain_key) ? $row->chain_key : null;
+            $mapKey = $chainKey ?? '';
+
+            if (isset($heads[$mapKey])) {
+                continue;
+            }
+
+            $heads[$mapKey] = [
+                'chain_key' => $chainKey,
+                'public_id' => (string) $row->public_id,
+                'content_hash' => (string) $row->content_hash,
+            ];
+        }
+
+        return array_values($heads);
+    }
+
+    /**
+     * Clear leftover incomplete seals, record the checkpoint once, then seal and verify.
+     *
+     * @param  list<array{chain_key: string|null, public_id: string, content_hash: string}>  $heads
+     */
+    public function finishAfterSchemaExpand(array $heads): void
+    {
+        if (! $this->hasActivityLogTable()) {
+            return;
+        }
+
+        $clearedRows = $this->clearIncompleteSeals();
+
+        if ($heads !== [] || $clearedRows > 0) {
+            $this->writeCheckpointWhenMissing($heads, $clearedRows);
+        }
+
+        if (Artisan::call('audit:seal') !== 0) {
+            throw new RuntimeException(trim(Artisan::output()) ?: 'audit:seal failed during the legacy chain checkpoint.');
+        }
+
+        if (Artisan::call('audit:verify') !== 0) {
+            throw new RuntimeException(trim(Artisan::output()) ?: 'audit:verify failed after the legacy chain checkpoint.');
+        }
+    }
+
+    public function clearIncompleteSeals(): int
+    {
+        if (! Schema::hasColumn('activity_log', 'chain_position')) {
+            return 0;
+        }
+
+        return DB::table('activity_log')
+            ->whereNotNull('content_hash')
+            ->whereNull('chain_position')
+            ->update([
+                'content_hash' => null,
+                'previous_hash' => null,
+                'personal_digest' => null,
+                'personal_salt' => null,
+            ]);
+    }
+
+    /**
+     * @param  list<array{chain_key: string|null, public_id: string, content_hash: string}>  $heads
+     */
+    private function writeCheckpointWhenMissing(array $heads, int $clearedRows): void
+    {
+        $alreadyWritten = DB::table('activity_log')
+            ->where('log_name', self::CHECKPOINT_LOG_NAME)
+            ->where('event', self::CHECKPOINT_EVENT)
+            ->exists();
+
+        if ($alreadyWritten) {
+            return;
+        }
+
+        activity(self::CHECKPOINT_LOG_NAME)
+            ->event(self::CHECKPOINT_EVENT)
+            ->withProperties([
+                'source' => 'upgrade',
+                'cleared_sealed_rows' => $clearedRows,
+                'legacy_heads' => $heads,
+            ])
+            ->log('Recorded pre-rc.1 audit chain heads before resealing under the keyed chain.');
+    }
+
+    private function hasActivityLogTable(): bool
+    {
+        return Schema::hasTable('activity_log');
+    }
+}

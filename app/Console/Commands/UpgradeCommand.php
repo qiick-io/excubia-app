@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Actions\PreserveLegacyMcpOAuthOptOutsAction;
 use App\Services\SystemHealthService;
+use App\Services\Upgrade\LegacyAuditChainCheckpointService;
 use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
 use App\Services\Upgrade\UpgradeGitService;
 use App\Traits\EnsuresFreshConfigurationForUpgradeTrait;
@@ -13,6 +14,7 @@ use Illuminate\Console\Command;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 
 /**
@@ -100,6 +102,8 @@ class UpgradeCommand extends Command
         $this->line('  npm ci && npm run build');
         $this->newLine();
 
+        $legacyAuditHeads = [];
+
         if (! $this->option('no-migrate')) {
             if ($this->hasLegacySettingsData()) {
                 $this->error('This release adopts qiick/laravel-settings and reshapes the settings table (pre-1.0).');
@@ -109,6 +113,8 @@ class UpgradeCommand extends Command
 
                 return self::FAILURE;
             }
+
+            $legacyAuditHeads = app(LegacyAuditChainCheckpointService::class)->captureHeads();
 
             $this->info('Running migrate --force…');
             $code = $this->call('migrate', ['--force' => true]);
@@ -129,6 +135,16 @@ class UpgradeCommand extends Command
         $code = $this->call('settings:reencrypt');
         if ($code !== self::SUCCESS) {
             return $code;
+        }
+
+        $this->info('Recording the legacy audit chain checkpoint and resealing…');
+
+        try {
+            app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand($legacyAuditHeads);
+        } catch (RuntimeException $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
         }
 
         // New permissions and the built-in roles' defaults (SyncPermissionsAction), and the
