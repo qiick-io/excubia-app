@@ -24,6 +24,7 @@ import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { apiKeyResources } from '@/lib/api-key-resources';
 import { isDatePickerTimeZone } from '@/lib/date-picker';
+import { formatDateTime } from '@/lib/format';
 import { apiKeyStatus } from '@/lib/api-key-scopes';
 import { normalizePaginated } from '@/lib/pagination';
 import { filterValuesToParams } from '@/lib/filter-bar';
@@ -436,11 +437,12 @@ export default function ApiKeysSettingsPage({
                 reason={issuedApiKey?.reason ?? 'created'}
                 previousSecretValidUntil={
                     issuedApiKey?.previous_key_valid_until
-                        ? new Date(
+                        ? formatDateTime(
                               issuedApiKey.previous_key_valid_until,
-                          ).toLocaleString(i18n.language, {
-                              timeZone: userTimezone,
-                          })
+                              undefined,
+                              i18n.language,
+                              userTimezone,
+                          )
                         : undefined
                 }
                 onAcknowledge={() => {

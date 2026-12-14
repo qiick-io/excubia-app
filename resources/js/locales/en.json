@@ -832,6 +832,13 @@
     "confirmDestructive": {
         "typeToConfirm": "Type \"{{name}}\" to confirm"
     },
+    "pageLoad": {
+        "loading": "Loading results",
+        "error": "Could not load results",
+        "description": "Try again to load these results.",
+        "retrying": "Trying again…",
+        "retry": "Retry"
+    },
     "users": {
         "confirm": {
             "deleteTitle": "Delete user “{{name}}”?",
@@ -2570,6 +2577,17 @@
         "description": "Updates for you, newest first.",
         "loading": "Loading…",
         "empty": "No notifications yet.",
+        "emptyTitle": "You’re all caught up",
+        "emptyUnread": "No unread notifications",
+        "unreadPageEmpty": "Load more to look for older unread notifications.",
+        "showAll": "Show all",
+        "filter": "Filter notifications",
+        "all": "All",
+        "unread": "Unread",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "earlier": "Earlier",
+        "loadMore": "Load more",
         "loadFailed": "The notifications could not be loaded. Try again later.",
         "updateFailed": "The notification could not be updated.",
         "untitled": "Notification",
