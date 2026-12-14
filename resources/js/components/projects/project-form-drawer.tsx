@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { useForm } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,7 +33,6 @@ import { useReturnFocus } from '@/hooks/use-return-focus';
 import { STRING_LIMITS } from '@/lib/string-limits';
 import projects from '@/routes/projects';
 import type { ProjectRow, ProjectVisibility } from '@/types';
-import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 type ProjectFormData = {
     name: string;
@@ -82,10 +82,6 @@ export function ProjectFormDrawer({
 }: ProjectFormDrawerProps) {
     const { t } = useTranslation();
     const form = useForm<ProjectFormData>({ ...EMPTY_PROJECT_FORM });
-    useFocusFirstInvalid(form.errors, {
-        summary: t('a11y.fixHighlightedFields'),
-        isProcessing: form.processing,
-    });
 
     const returnFocus = useReturnFocus(returnFocusTargetSelector);
 
@@ -168,6 +164,11 @@ export function ProjectFormDrawer({
                     }
                 }}
             >
+                <FormValidationFocus
+                    errors={form.errors}
+                    isProcessing={form.processing}
+                    summary={t('a11y.fixHighlightedFields')}
+                />
                 <DrawerBody>
                     <FieldGroup className="gap-4">
                         <Field data-invalid={nameError ? true : undefined}>

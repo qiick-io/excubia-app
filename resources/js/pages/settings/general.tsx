@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +20,6 @@ import SettingsLayout from '@/layouts/settings/layout';
 import { edit as editProject } from '@/routes/project';
 import type { BreadcrumbItem, ProjectSettingsForm } from '@/types';
 import { edit as editProfile } from '@/routes/profile';
-import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 type GeneralProjectSettings = Pick<
     ProjectSettingsForm,
@@ -150,8 +150,13 @@ export default function ProjectSettingsPage({
                     className="space-y-12"
                     noValidate
                 >
-                    {({ processing, recentlySuccessful, errors }) => (                        <>
-                            <FocusValidationErrors errors={errors} isProcessing={processing} />
+                    {({ processing, recentlySuccessful, errors }) => (
+                        <>
+                            <FormValidationFocus
+                                summary={t('a11y.fixHighlightedFields')}
+                                errors={errors}
+                                isProcessing={processing}
+                            />
                             <div className="space-y-6">
                                 <Heading
                                     variant="small"
@@ -523,20 +528,3 @@ export default function ProjectSettingsPage({
         </AppLayout>
     );
 }
-
-function FocusValidationErrors({
-    errors,
-    isProcessing = false,
-}: {
-    errors: Record<string, unknown>;
-    isProcessing?: boolean;
-}) {
-    const { t } = useTranslation();
-    useFocusFirstInvalid(errors, {
-        summary: t('a11y.fixHighlightedFields'),
-        isProcessing,
-    });
-
-    return null;
-}
-

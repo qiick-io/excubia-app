@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { useForm } from '@inertiajs/react';
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,7 +27,6 @@ import { STRING_LIMITS } from '@/lib/string-limits';
 import { timezoneComboboxOptions } from '@/lib/timezone-combobox-options';
 import users from '@/routes/users';
 import type { AdminRoleRef, AdminUserRow } from '@/types/admin';
-import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 const EMPTY_USER_FORM = {
     first_name: '',
@@ -77,10 +77,6 @@ export function UserFormDrawer({
 }: UserFormDrawerProps) {
     const { t } = useTranslation();
     const form = useForm({ ...EMPTY_USER_FORM });
-    useFocusFirstInvalid(form.errors, {
-        summary: t('a11y.fixHighlightedFields'),
-        isProcessing: form.processing,
-    });
 
     const timezoneOptions = useMemo(
         () => timezoneComboboxOptions(timezones, form.data.timezone),
@@ -203,6 +199,11 @@ export function UserFormDrawer({
                     }
                 }}
             >
+                <FormValidationFocus
+                    errors={form.errors}
+                    isProcessing={form.processing}
+                    summary={t('a11y.fixHighlightedFields')}
+                />
                 <DrawerBody>
                     <p className="mb-4 text-sm text-muted-foreground">
                         {t('users.form.requiredHint')}

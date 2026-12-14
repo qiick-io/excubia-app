@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { Head, router, useForm } from '@inertiajs/react';
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,7 +21,6 @@ import SettingsLayout from '@/layouts/settings/layout';
 import { edit as editProfile } from '@/routes/profile';
 import rolesRoutes from '@/routes/roles';
 import type { AdminRoleRow, BreadcrumbItem, PermissionGroup } from '@/types';
-import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 /**
  * Create or edit a role and its permissions. Built-in roles render read-only
@@ -41,15 +41,6 @@ export default function AdminRoleForm({
         name: role?.name ?? '',
         permissions: [] as string[],
     });
-
-    useFocusFirstInvalid(form.errors, {
-
-        summary: t('a11y.fixHighlightedFields'),
-
-        isProcessing: form.processing,
-
-    });
-
 
     useEffect(() => {
         const permissions = role?.permissions ?? [];
@@ -142,6 +133,11 @@ export default function AdminRoleForm({
                                     }
                                 }}
                             >
+                                <FormValidationFocus
+                                    errors={form.errors}
+                                    isProcessing={form.processing}
+                                    summary={t('a11y.fixHighlightedFields')}
+                                />
                                 <div className="flex flex-wrap items-center justify-between gap-4">
                                     <div>
                                         <h1 className="text-xl font-semibold tracking-tight">

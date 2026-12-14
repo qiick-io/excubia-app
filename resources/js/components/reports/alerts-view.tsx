@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { router, useForm } from '@inertiajs/react';
 import { BellOff, MoreHorizontal, Plus, Trash2, Wrench } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -66,7 +67,6 @@ import type {
 import { useDateFormat } from '@/lib/date-format';
 import { DatePicker } from '@/components/admin/date-picker';
 import { hasInvalidDateDraft } from '@/lib/date-format';
-import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 const DURATIONS = ['1h', '24h', '7d', 'forever'] as const;
 
@@ -508,10 +508,6 @@ function MaintenanceWindowDrawer({
         start_time: '02:00',
         duration_minutes: '60',
     });
-    useFocusFirstInvalid(form.errors, {
-        summary: t('a11y.fixHighlightedFields'),
-        isProcessing: form.processing,
-    });
 
     const timezoneOptions = useMemo(
         () =>
@@ -552,6 +548,11 @@ function MaintenanceWindowDrawer({
                     }
                 }}
             >
+                <FormValidationFocus
+                    errors={form.errors}
+                    isProcessing={form.processing}
+                    summary={t('a11y.fixHighlightedFields')}
+                />
                 <DrawerBody>
                     <FieldGroup className="gap-4">
                         <Field

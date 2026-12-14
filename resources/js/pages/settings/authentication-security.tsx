@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,7 +31,6 @@ import type {
     ProjectSettingsForm,
 } from '@/types';
 import { edit as editProfile } from '@/routes/profile';
-import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 type SecurityProjectSettings = Pick<
     ProjectSettingsForm,
@@ -171,8 +171,13 @@ export default function ProjectSecuritySettingsPage({
                     className="space-y-12"
                     noValidate
                 >
-                    {({ processing, recentlySuccessful, errors }) => (                        <>
-                            <FocusValidationErrors errors={errors} isProcessing={processing} />
+                    {({ processing, recentlySuccessful, errors }) => (
+                        <>
+                            <FormValidationFocus
+                                summary={t('a11y.fixHighlightedFields')}
+                                errors={errors}
+                                isProcessing={processing}
+                            />
                             <input
                                 type="hidden"
                                 name="two_factor_required"
@@ -700,20 +705,3 @@ export default function ProjectSecuritySettingsPage({
         </AppLayout>
     );
 }
-
-function FocusValidationErrors({
-    errors,
-    isProcessing = false,
-}: {
-    errors: Record<string, unknown>;
-    isProcessing?: boolean;
-}) {
-    const { t } = useTranslation();
-    useFocusFirstInvalid(errors, {
-        summary: t('a11y.fixHighlightedFields'),
-        isProcessing,
-    });
-
-    return null;
-}
-

@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -39,7 +40,6 @@ import SettingsLayout from '@/layouts/settings/layout';
 import { edit } from '@/routes/profile';
 import { send } from '@/routes/verification';
 import type { BreadcrumbItem } from '@/types';
-import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 /** The signed-in user's alert emails (#22) and in-app alerts (#296), from ProfileController::edit(). */
 type AlertSubscription = {
@@ -140,8 +140,13 @@ export default function Profile({
                             className="space-y-6"
                             noValidate
                         >
-                            {({ processing, recentlySuccessful, errors }) => (                                <>
-                                    <FocusValidationErrors errors={errors} isProcessing={processing} />
+                            {({ processing, recentlySuccessful, errors }) => (
+                                <>
+                                    <FormValidationFocus
+                                        summary={t('a11y.fixHighlightedFields')}
+                                        errors={errors}
+                                        isProcessing={processing}
+                                    />
                                     <FieldGroup className="gap-6">
                                         <Field
                                             data-invalid={
@@ -422,8 +427,13 @@ function AlertEmails({ subscription }: { subscription: AlertSubscription }) {
                 className="space-y-6"
                 noValidate
             >
-                {({ processing, recentlySuccessful, errors }) => (                    <>
-                        <FocusValidationErrors errors={errors} isProcessing={processing} />
+                {({ processing, recentlySuccessful, errors }) => (
+                    <>
+                        <FormValidationFocus
+                            summary={t('a11y.fixHighlightedFields')}
+                            errors={errors}
+                            isProcessing={processing}
+                        />
                         <BooleanField
                             name="has_alert_emails"
                             label={t('settings.profile.alertsEnabled')}
@@ -473,20 +483,3 @@ function AlertEmails({ subscription }: { subscription: AlertSubscription }) {
         </div>
     );
 }
-
-function FocusValidationErrors({
-    errors,
-    isProcessing = false,
-}: {
-    errors: Record<string, unknown>;
-    isProcessing?: boolean;
-}) {
-    const { t } = useTranslation();
-    useFocusFirstInvalid(errors, {
-        summary: t('a11y.fixHighlightedFields'),
-        isProcessing,
-    });
-
-    return null;
-}
-

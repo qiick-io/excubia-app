@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { InertiaFormProps } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
 import type { MutableRefObject } from 'react';
@@ -49,7 +50,9 @@ export function ApiKeyCreateDrawer({
     onSubmit,
 }: ApiKeyCreateDrawerProps) {
     const { t } = useTranslation();
+    const drawerBodyRef = useRef<HTMLDivElement | null>(null);
     useFocusFirstInvalid(form.errors, {
+        rootRef: drawerBodyRef,
         summary: t('a11y.fixHighlightedFields'),
         isProcessing: form.processing,
     });
@@ -114,7 +117,7 @@ export function ApiKeyCreateDrawer({
                             </DrawerDescription>
                         </DrawerHeader>
 
-                        <DrawerBody>
+                        <DrawerBody ref={drawerBodyRef}>
                             <ApiKeyForm
                                 id="api-key-create-form"
                                 values={form.data}

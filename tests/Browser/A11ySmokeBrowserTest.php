@@ -22,6 +22,25 @@ beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
 });
 
+it('focuses and announces the first invalid AI price cell in form order', function (string $mode): void {
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+
+    visitA11y(route('ai-prices.edit', absolute: false), $mode)
+        ->resize(390, 600)
+        ->press('Add model')
+        ->click('[data-test="ai-prices-save"]')
+        ->assertPresent('input[aria-label^="Model of row"][aria-invalid="true"]:focus')
+        ->assertScript(<<<'JS'
+            () => {
+                const control = document.activeElement;
+                const error = document.getElementById(control.getAttribute('aria-describedby'));
+                const announcement = document.getElementById('app-live-assertive');
+                return Boolean(error?.textContent?.trim() && announcement?.textContent.includes(error.textContent.trim()));
+            }
+            JS)
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
+
 it('has no critical or serious axe issues on login in light, dark and high contrast', function () {
     foreach (['light', 'dark', 'high-contrast'] as $mode) {
         $page = visitA11y('/login', $mode)
