@@ -30,6 +30,7 @@ import type {
     ProjectSettingsForm,
 } from '@/types';
 import { edit as editProfile } from '@/routes/profile';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 type SecurityProjectSettings = Pick<
     ProjectSettingsForm,
@@ -171,6 +172,7 @@ export default function ProjectSecuritySettingsPage({
                     noValidate
                 >
                     {({ processing, recentlySuccessful, errors }) => (
+                        <FocusValidationErrors errors={errors} isProcessing={processing} />
                         <>
                             <input
                                 type="hidden"
@@ -699,3 +701,20 @@ export default function ProjectSecuritySettingsPage({
         </AppLayout>
     );
 }
+
+function FocusValidationErrors({
+    errors,
+    isProcessing = false,
+}: {
+    errors: Record<string, unknown>;
+    isProcessing?: boolean;
+}) {
+    const { t } = useTranslation();
+    useFocusFirstInvalid(errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing,
+    });
+
+    return null;
+}
+

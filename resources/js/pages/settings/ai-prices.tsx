@@ -24,6 +24,7 @@ import type { BreadcrumbItem } from '@/types';
 import { edit as editProfile } from '@/routes/profile';
 import { DatePicker } from '@/components/admin/date-picker';
 import { hasInvalidDateDraft } from '@/lib/date-format';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 /** The price fields of a row, as AiPriceService::PRICE_FIELDS. */
 const PRICE_FIELDS = [
@@ -93,6 +94,11 @@ export default function AiPricesSettings({
     const form = useForm<{ prices: FormRow[] }>({
         prices: prices.map(toFormRow),
     });
+    useFocusFirstInvalid(form.errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing: form.processing,
+    });
+
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: t('settingsNavigation.title'), href: editProfile() },

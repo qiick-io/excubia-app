@@ -20,6 +20,7 @@ import SettingsLayout from '@/layouts/settings/layout';
 import { edit as editProfile } from '@/routes/profile';
 import rolesRoutes from '@/routes/roles';
 import type { AdminRoleRow, BreadcrumbItem, PermissionGroup } from '@/types';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 /**
  * Create or edit a role and its permissions. Built-in roles render read-only
@@ -40,6 +41,15 @@ export default function AdminRoleForm({
         name: role?.name ?? '',
         permissions: [] as string[],
     });
+
+    useFocusFirstInvalid(form.errors, {
+
+        summary: t('a11y.fixHighlightedFields'),
+
+        isProcessing: form.processing,
+
+    });
+
 
     useEffect(() => {
         const permissions = role?.permissions ?? [];

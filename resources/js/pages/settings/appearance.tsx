@@ -40,6 +40,7 @@ import type {
     ThemePresetSlug,
 } from '@/types';
 import { edit as editProfile } from '@/routes/profile';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 /**
  * Re-apply the saved theme CSS (shared Inertia props) over the live preview.
@@ -137,6 +138,7 @@ export default function Appearance({
                     noValidate
                 >
                     {({ processing, recentlySuccessful, errors }) => (
+                        <FocusValidationErrors errors={errors} isProcessing={processing} />
                         <>
                             <div className="space-y-6">
                                 <Heading
@@ -494,3 +496,20 @@ export default function Appearance({
         </AppLayout>
     );
 }
+
+function FocusValidationErrors({
+    errors,
+    isProcessing = false,
+}: {
+    errors: Record<string, unknown>;
+    isProcessing?: boolean;
+}) {
+    const { t } = useTranslation();
+    useFocusFirstInvalid(errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing,
+    });
+
+    return null;
+}
+

@@ -39,6 +39,7 @@ import SettingsLayout from '@/layouts/settings/layout';
 import { edit } from '@/routes/profile';
 import { send } from '@/routes/verification';
 import type { BreadcrumbItem } from '@/types';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 /** The signed-in user's alert emails (#22) and in-app alerts (#296), from ProfileController::edit(). */
 type AlertSubscription = {
@@ -140,6 +141,7 @@ export default function Profile({
                             noValidate
                         >
                             {({ processing, recentlySuccessful, errors }) => (
+                        <FocusValidationErrors errors={errors} isProcessing={processing} />
                                 <>
                                     <FieldGroup className="gap-6">
                                         <Field
@@ -422,6 +424,7 @@ function AlertEmails({ subscription }: { subscription: AlertSubscription }) {
                 noValidate
             >
                 {({ processing, recentlySuccessful, errors }) => (
+                        <FocusValidationErrors errors={errors} isProcessing={processing} />
                     <>
                         <BooleanField
                             name="has_alert_emails"
@@ -472,3 +475,20 @@ function AlertEmails({ subscription }: { subscription: AlertSubscription }) {
         </div>
     );
 }
+
+function FocusValidationErrors({
+    errors,
+    isProcessing = false,
+}: {
+    errors: Record<string, unknown>;
+    isProcessing?: boolean;
+}) {
+    const { t } = useTranslation();
+    useFocusFirstInvalid(errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing,
+    });
+
+    return null;
+}
+

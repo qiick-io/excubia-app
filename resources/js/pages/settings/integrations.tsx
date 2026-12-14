@@ -38,6 +38,7 @@ import SettingsLayout from '@/layouts/settings/layout';
 import { edit as editProfile } from '@/routes/profile';
 import integrationsRoutes from '@/routes/project/integrations';
 import type { BreadcrumbItem } from '@/types';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 type IntegrationsSettings = {
     webhook_url: string | null;
@@ -190,6 +191,7 @@ export default function ProjectIntegrationsSettings({
                     noValidate
                 >
                     {({ processing, recentlySuccessful, errors }) => (
+                        <FocusValidationErrors errors={errors} isProcessing={processing} />
                         <>
                             <div className="space-y-6">
                                 <Heading
@@ -758,3 +760,20 @@ function TestRow({
 }
 
 /** Last success / last error of the webhook, as externa-core's delivery cards. */
+
+function FocusValidationErrors({
+    errors,
+    isProcessing = false,
+}: {
+    errors: Record<string, unknown>;
+    isProcessing?: boolean;
+}) {
+    const { t } = useTranslation();
+    useFocusFirstInvalid(errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing,
+    });
+
+    return null;
+}
+

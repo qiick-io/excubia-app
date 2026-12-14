@@ -24,6 +24,7 @@ import { STRING_LIMITS } from '@/lib/string-limits';
 import projectGroupsRoutes from '@/routes/project-groups';
 import projectsRoutes from '@/routes/projects';
 import type { AdminProjectGroupRow } from '@/types/admin';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 const EMPTY_PROJECT_GROUP_FORM = {
     name: '',
@@ -54,6 +55,11 @@ export function ProjectGroupFormDrawer({
 }: ProjectGroupFormDrawerProps) {
     const { t } = useTranslation();
     const form = useForm({ ...EMPTY_PROJECT_GROUP_FORM });
+    useFocusFirstInvalid(form.errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing: form.processing,
+    });
+
     const initialProjectOptions = useMemo(
         () =>
             (editing?.projects ?? []).map((project) => ({

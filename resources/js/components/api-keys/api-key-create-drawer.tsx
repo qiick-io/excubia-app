@@ -18,6 +18,7 @@ import {
     DrawerTitle,
 } from '@/components/ui/drawer';
 import apiKeysRoutes from '@/routes/api-keys';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 type ApiKeyCreateDrawerProps = {
     form: InertiaFormProps<ApiKeyFormValues>;
@@ -48,6 +49,11 @@ export function ApiKeyCreateDrawer({
     onSubmit,
 }: ApiKeyCreateDrawerProps) {
     const { t } = useTranslation();
+    useFocusFirstInvalid(form.errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing: form.processing,
+    });
+
     const query = new URLSearchParams();
 
     for (const scope of form.data.scopes) {

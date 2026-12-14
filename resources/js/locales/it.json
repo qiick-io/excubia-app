@@ -140,7 +140,8 @@
         "scrollableContent": "Contenuto scorrevole",
         "scrollableTable": "Tabella scorrevole",
         "openTableRow": "Premi Invio o Spazio per aprire questa riga.",
-        "pageActions": "Azioni della pagina"
+        "pageActions": "Azioni della pagina",
+        "fixHighlightedFields": "Correggi i campi evidenziati"
     },
     "auth": {
         "login": {

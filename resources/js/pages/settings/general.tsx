@@ -19,6 +19,7 @@ import SettingsLayout from '@/layouts/settings/layout';
 import { edit as editProject } from '@/routes/project';
 import type { BreadcrumbItem, ProjectSettingsForm } from '@/types';
 import { edit as editProfile } from '@/routes/profile';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 type GeneralProjectSettings = Pick<
     ProjectSettingsForm,
@@ -150,6 +151,7 @@ export default function ProjectSettingsPage({
                     noValidate
                 >
                     {({ processing, recentlySuccessful, errors }) => (
+                        <FocusValidationErrors errors={errors} isProcessing={processing} />
                         <>
                             <div className="space-y-6">
                                 <Heading
@@ -522,3 +524,20 @@ export default function ProjectSettingsPage({
         </AppLayout>
     );
 }
+
+function FocusValidationErrors({
+    errors,
+    isProcessing = false,
+}: {
+    errors: Record<string, unknown>;
+    isProcessing?: boolean;
+}) {
+    const { t } = useTranslation();
+    useFocusFirstInvalid(errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing,
+    });
+
+    return null;
+}
+

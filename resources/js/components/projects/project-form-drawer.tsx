@@ -32,6 +32,7 @@ import { useReturnFocus } from '@/hooks/use-return-focus';
 import { STRING_LIMITS } from '@/lib/string-limits';
 import projects from '@/routes/projects';
 import type { ProjectRow, ProjectVisibility } from '@/types';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 type ProjectFormData = {
     name: string;
@@ -81,6 +82,11 @@ export function ProjectFormDrawer({
 }: ProjectFormDrawerProps) {
     const { t } = useTranslation();
     const form = useForm<ProjectFormData>({ ...EMPTY_PROJECT_FORM });
+    useFocusFirstInvalid(form.errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing: form.processing,
+    });
+
     const returnFocus = useReturnFocus(returnFocusTargetSelector);
 
     useEffect(() => {
