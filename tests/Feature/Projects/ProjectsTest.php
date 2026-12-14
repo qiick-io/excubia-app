@@ -91,10 +91,16 @@ it('creates a project and shows its push token once', function () {
 
     [$project, $token] = createProjectWithToken($admin, 'Shop Front');
 
+    $setupPrompt = session(SessionKey::FLASH_DATA)['pushToken']['setup_prompt'] ?? null;
+
     expect($project->slug)->toBe('shop-front')
         ->and($project->is_enabled)->toBeTrue()
         ->and($token)->toStartWith('excubia_')
-        ->and($project->push_token_hash)->toBe(hash('sha256', $token));
+        ->and($project->push_token_hash)->toBe(hash('sha256', $token))
+        ->and($setupPrompt)->toBeString()
+        ->and($setupPrompt)->toContain('composer require qiick/excubia-core')
+        ->and($setupPrompt)->toContain('not Settings')
+        ->and($setupPrompt)->not->toContain($token);
 
     $this->actingAs($admin)->get(route('projects.index'))
         ->assertInertia(fn (Assert $page) => $page->hasFlash('pushToken.token', $token));

@@ -127,7 +127,7 @@ touch database/database.sqlite && php artisan migrate
 composer run dev
 ```
 
-Open `/setup` to create your account. `php artisan db:seed` also creates the super-admin `INITIAL_SUPER_ADMIN_EMAIL` from `.env` only when `INITIAL_SUPER_ADMIN_PASSWORD` is set, is not `password` (any case) and passes the password policy (at least 15 characters, not a common password). Otherwise it skips with a warning and never changes an existing user. `excubia:create-user` uses the same validation.
+Open the link from `php artisan excubia:setup-link` (`/setup#token=…`) to create the first owner. Agent-oriented steps: [docs/setup-with-your-ai.md](docs/setup-with-your-ai.md). In `local` and `testing` only, `php artisan db:seed` may create `INITIAL_SUPER_ADMIN_EMAIL` when `INITIAL_SUPER_ADMIN_PASSWORD` is set, is not `password` (any case) and passes the password policy; elsewhere it skips and points at the setup link. `excubia:create-user` refuses a fresh instance and uses the same password validation for later accounts.
 
 ### Checks
 

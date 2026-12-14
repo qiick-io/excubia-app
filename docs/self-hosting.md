@@ -6,6 +6,7 @@ Excubia App is in **beta** (`1.0.0-beta`). The ingest API and the excubia-core c
 - [Install with Docker](#install-with-docker)
 - [Install on a server (Composer, Forge, Ploi or by hand)](#install-on-a-server-composer-forge-ploi-or-by-hand)
 - [First run](#first-run)
+- [Set up with your AI](./setup-with-your-ai.md)
 - [Scheduler and queue](#scheduler-and-queue)
 - [Sizing](#sizing)
 - [Health probes](#health-probes)
@@ -220,7 +221,14 @@ php artisan excubia:install -n --force \
   --db=pgsql --db-host=127.0.0.1 --db-port=5432 --db-database=excubia --db-username=excubia --db-password=secret
 ```
 
-The installer creates no user: run `php artisan excubia:setup-link` and open the one-time `APP_URL/setup#token=…` link it prints to create the first admin ([First run](#first-run)). Then add the cron entry and the queue worker ([Scheduler and queue](#scheduler-and-queue)).
+The installer creates no user. End every fresh install with the browser setup link:
+
+```bash
+php artisan excubia:setup-link
+# Open the printed APP_URL/setup#token=… link within one hour ([First run](#first-run)).
+```
+
+Then add the cron entry and the queue worker ([Scheduler and queue](#scheduler-and-queue)). A copyable agent prompt lives in [Set up with your AI](./setup-with-your-ai.md).
 
 > **Install only, not the update channel.** Composer copies the app once and never updates it. To upgrade, follow [Upgrades](#upgrades).
 
@@ -262,14 +270,12 @@ Add the cron entry and a queue worker as in [Scheduler and queue](#scheduler-and
 
 ## First run
 
-Open the one-time setup link: `php artisan excubia:setup-link` prints it on the server. It works once and expires after an hour; a new one replaces the previous. Without it `/setup` only explains how to get one, so nobody who finds a fresh install first can claim its super-admin account.
+Open the one-time setup link: `php artisan excubia:setup-link` prints it on the server. It works once and expires after an hour; a new one replaces the previous. Without it `/setup` only explains how to get one, so nobody who finds a fresh install first can claim its super-admin account. The first owner is created **only** through that browser link (proof of identity stays with the person who opens it).
 
-1. **Admin.** Create the first account. It becomes super-admin and is logged in. There is no public sign-up: add more users later under **Users**. Once any account exists, GET `/setup` always shows the closed page.
-2. **First project.** Under **Projects**, create the first Laravel app to watch. The create flow shows the push token **once**, with what the project needs: `composer require qiick/excubia-core:^1.0@beta`, the `EXCUBIA_APP_URL` / `EXCUBIA_APP_TOKEN` lines for its `.env`, an optional `excubia.json` that turns on runtime monitoring and exception capture, and the scheduler lines. Run `php artisan excubia:push` once in the project to send the first report.
+1. **Owner.** Create the first account on `/setup`. It becomes super-admin and is logged in. There is no public sign-up. Once any account exists, GET `/setup` always shows the closed page, and `excubia:create-user` can add later users when mail is not configured.
+2. **First project.** Under **Projects**, create the first Laravel app to watch. The create flow shows the push token **once** on that operator surface (keep it there). Copy **Ask your AI** for the non-secret steps: `composer require qiick/excubia-core:^1.0@beta`, `EXCUBIA_APP_URL`, scheduler line, optional `excubia.json`, and how to verify. Paste `EXCUBIA_APP_TOKEN` into the monitored project's `.env` yourself. Run `php artisan excubia:push` once in that project and confirm the report on the project page — no Settings visit required.
 
-On a server without a browser at hand, `php artisan excubia:create-user` creates an account from the CLI instead (the first one becomes super-admin).
-
-`php artisan db:seed` creates the initial super-admin, locally too, only when `INITIAL_SUPER_ADMIN_PASSWORD` is explicitly set, is not `password` (any case) and passes the configured password policy. Otherwise it says which condition failed and skips the admin. It never rewrites an existing account. `php artisan excubia:create-user` applies the same check, so a known or weak password cannot bootstrap a server from the CLI either. The install paths (`excubia:install`, `excubia:upgrade`, the Docker entrypoint) seed only the permissions and the system project.
+`php artisan db:seed` creates the initial super-admin **only in `local` and `testing`**, and only when `INITIAL_SUPER_ADMIN_PASSWORD` is set, is not `password` (any case) and passes the password policy. Outside those environments it skips and points at `excubia:setup-link`. It never rewrites an existing account. `excubia:create-user` refuses a fresh instance (no users yet) with the same setup-link instruction, and applies the same password checks for later accounts. The install paths (`excubia:install`, `excubia:upgrade`, the Docker entrypoint) seed only the permissions and the system project.
 
 ## Scheduler and queue
 
@@ -683,7 +689,7 @@ The runtime types the system project records ([Excubia watches itself](#excubia-
 
 ### Example admin account
 
-Outside `local` and `testing`, an error when the user `superadmin@example.com` exists with the password `password` (the development seeder's account of earlier `.env.example` files, for example after `migrate --seed` on a server), a warning when that user exists with another password. Log in as another super-admin and delete it under **Users**, or change its email and password under **Settings → Profile**. If it is the only account, create your own first with `php artisan excubia:create-user --role=super-admin`.
+Outside `local` and `testing`, an error when the user `superadmin@example.com` exists with the password `password` (the development seeder's account of earlier `.env.example` files, for example after `migrate --seed` on a server), a warning when that user exists with another password. Log in as another super-admin and delete it under **Users**, or change its email and password under **Settings → Profile**. If it is the only account, create another owner through the UI or `php artisan excubia:create-user --role=super-admin` after setup is closed.
 
 ### Version and compatibility
 

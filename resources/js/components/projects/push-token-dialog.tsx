@@ -17,7 +17,7 @@ import { useReturnFocus } from '@/hooks/use-return-focus';
 
 /**
  * Shows a push token flashed by the server once, with the setup the project needs to push
- * its reports. The token is kept only in component state and is gone once closed.
+ * its reports. The token stays on this operator surface; the AI prompt never includes it.
  */
 export function PushTokenDialog() {
     const { t } = useTranslation();
@@ -74,6 +74,14 @@ export function PushTokenDialog() {
                     copiedText={copiedText}
                     copy={copy}
                 />
+                {pushToken?.setup_prompt ? (
+                    <CopySnippet
+                        label={t('projects.token.setupPrompt')}
+                        text={pushToken.setup_prompt}
+                        copiedText={copiedText}
+                        copy={copy}
+                    />
+                ) : null}
 
                 <DialogFooter>
                     <Button type="button" onClick={() => setPushToken(null)}>

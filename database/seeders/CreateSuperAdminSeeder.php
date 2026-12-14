@@ -11,14 +11,12 @@ use App\Services\InitialSuperAdminPasswordService;
 use Illuminate\Database\Seeder;
 
 /**
- * Creates the initial super-admin from config/super_admin.php, so a fresh install can sign in.
+ * Seeds a development or test super-admin from config/super_admin.php.
  *
- * The password gate is shared with `excubia:create-user` (#225): the admin is created, locally
- * too, only when the password from .env is set, is not the known default and meets
- * Password::defaults(). A skipped seed always says which condition failed.
- *
- * Never rewrites an existing user: re-seeding or upgrading must not reset an admin's password,
- * activation, verification or roles.
+ * Fresh production and staging instances create the first owner only through the browser
+ * setup link (`excubia:setup-link`). This seeder runs only in `local` and `testing`, and only
+ * when the password from .env is set, is not the known default and meets Password::defaults().
+ * A skipped seed always says which condition failed. It never rewrites an existing user.
  */
 class CreateSuperAdminSeeder extends Seeder
 {
@@ -27,6 +25,12 @@ class CreateSuperAdminSeeder extends Seeder
 
     public function run(InitialSuperAdminPasswordService $initialSuperAdminPassword, CreateUserAction $createUser): void
     {
+        if (! app()->environment(self::ENVIRONMENTS)) {
+            $this->command?->warn('Skipped the initial super-admin. Use php artisan excubia:setup-link.');
+
+            return;
+        }
+
         $configuredPassword = config('super_admin.password');
         $password = is_string($configuredPassword) ? $configuredPassword : null;
 

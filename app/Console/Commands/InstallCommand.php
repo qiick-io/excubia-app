@@ -161,10 +161,16 @@ class InstallCommand extends Command
         $this->info('Install complete.');
         // The link is printed by its own command: it lands in the cache the app reads (the
         // installer's own config may still point at the store it booted with).
-        $this->line('Next: run php artisan excubia:setup-link and open the link it prints, at '.rtrim($appUrl, '/').'/setup, to create the first admin and project.');
-        $this->line('Run the scheduler and a queue worker: docs/self-hosting.md');
+        $this->line('Next: run php artisan excubia:setup-link, then open the printed '.$this->setupBrowserUrl($appUrl).' link in a browser to create the first owner.');
+        $this->line('The first owner is created only through that link. Run the scheduler and a queue worker: docs/self-hosting.md');
 
         return self::SUCCESS;
+    }
+
+    /** Browser path the setup fragment attaches to (`/setup#token=…`). */
+    private function setupBrowserUrl(string $appUrl): string
+    {
+        return rtrim($appUrl, '/').'/setup#token=…';
     }
 
     private function applyDatabase(string $env, string $db): string
