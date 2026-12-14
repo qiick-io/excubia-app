@@ -135,7 +135,8 @@
         "scrollableContent": "Scrollbarer Inhalt",
         "scrollableTable": "Scrollbare Tabelle",
         "openTableRow": "Drücken Sie die Eingabe- oder Leertaste, um diese Zeile zu öffnen.",
-        "pageActions": "Seitenaktionen"
+        "pageActions": "Seitenaktionen",
+        "fixHighlightedFields": "Markierte Felder korrigieren"
     },
     "auth": {
         "login": {

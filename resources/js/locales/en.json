@@ -135,7 +135,8 @@
         "scrollableContent": "Scrollable content",
         "scrollableTable": "Scrollable table",
         "openTableRow": "Press Enter or Space to open this row.",
-        "pageActions": "Page actions"
+        "pageActions": "Page actions",
+        "fixHighlightedFields": "Fix the highlighted fields"
     },
     "auth": {
         "login": {

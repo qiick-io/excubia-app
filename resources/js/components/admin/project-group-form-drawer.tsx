@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { useForm } from '@inertiajs/react';
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -54,6 +55,7 @@ export function ProjectGroupFormDrawer({
 }: ProjectGroupFormDrawerProps) {
     const { t } = useTranslation();
     const form = useForm({ ...EMPTY_PROJECT_GROUP_FORM });
+
     const initialProjectOptions = useMemo(
         () =>
             (editing?.projects ?? []).map((project) => ({
@@ -126,6 +128,11 @@ export function ProjectGroupFormDrawer({
                     }
                 }}
             >
+                <FormValidationFocus
+                    errors={form.errors}
+                    isProcessing={form.processing}
+                    summary={t('a11y.fixHighlightedFields')}
+                />
                 <DrawerBody>
                     <FieldGroup className="gap-4">
                         <Field

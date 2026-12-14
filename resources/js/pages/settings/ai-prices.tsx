@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { useState } from 'react';
 import { Head, useForm } from '@inertiajs/react';
 import { CalendarPlus, Info, Plus, RotateCcw, Trash2 } from 'lucide-react';
@@ -6,6 +7,7 @@ import Heading from '@/components/heading';
 import { SettingsFormActions } from '@/components/settings-form-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
     Table,
@@ -126,10 +128,6 @@ export default function AiPricesSettings({
         ]);
 
     const errors = form.errors as Record<string, string | undefined>;
-    const rowError = (index: number): string | undefined =>
-        Object.entries(errors).find(([key]) =>
-            key.startsWith(`prices.${index}.`),
-        )?.[1];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -152,6 +150,11 @@ export default function AiPricesSettings({
                         });
                     }}
                 >
+                    <FormValidationFocus
+                        errors={form.errors}
+                        isProcessing={form.processing}
+                        summary={t('a11y.fixHighlightedFields')}
+                    />
                     <Heading
                         variant="small"
                         title={t('settings.aiPrices.title')}
@@ -268,7 +271,6 @@ export default function AiPricesSettings({
                                 {form.data.prices.map((row, index) => {
                                     const label =
                                         `${row.provider} ${row.model}`.trim();
-                                    const error = rowError(index);
 
                                     return (
                                         <TableRow key={index}>
@@ -317,13 +319,24 @@ export default function AiPricesSettings({
                                                                 ? true
                                                                 : undefined
                                                         }
+                                                        aria-describedby={
+                                                            errors[
+                                                                `prices.${index}.${key}`
+                                                            ]
+                                                                ? `ai-price-${index}-${key}-error`
+                                                                : undefined
+                                                        }
                                                     />
-                                                    {key === 'model' &&
-                                                    error ? (
-                                                        <p className="mt-1 text-sm text-destructive">
-                                                            {error}
-                                                        </p>
-                                                    ) : null}
+                                                    <FieldError
+                                                        id={`ai-price-${index}-${key}-error`}
+                                                        role="none"
+                                                    >
+                                                        {
+                                                            errors[
+                                                                `prices.${index}.${key}`
+                                                            ]
+                                                        }
+                                                    </FieldError>
                                                 </TableCell>
                                             ))}
                                             <TableCell className="min-w-36 align-top">
@@ -394,7 +407,24 @@ export default function AiPricesSettings({
                                                                 ? true
                                                                 : undefined
                                                         }
+                                                        aria-describedby={
+                                                            errors[
+                                                                `prices.${index}.${field}`
+                                                            ]
+                                                                ? `ai-price-${index}-${field}-error`
+                                                                : undefined
+                                                        }
                                                     />
+                                                    <FieldError
+                                                        id={`ai-price-${index}-${field}-error`}
+                                                        role="none"
+                                                    >
+                                                        {
+                                                            errors[
+                                                                `prices.${index}.${field}`
+                                                            ]
+                                                        }
+                                                    </FieldError>
                                                 </TableCell>
                                             ))}
                                             <TableCell

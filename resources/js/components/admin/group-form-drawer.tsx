@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { useForm } from '@inertiajs/react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -68,6 +69,7 @@ export function GroupFormDrawer({
 }: GroupFormDrawerProps) {
     const { t } = useTranslation();
     const form = useForm({ ...EMPTY_GROUP_FORM });
+
     // Only a super-admin changes their own access (#151); the server enforces it too.
     const isRolesLocked = editing !== null && !editing.can_change_roles;
     const roleOptions = withSelectedRoles(roles, editing?.roles ?? []);
@@ -135,6 +137,11 @@ export function GroupFormDrawer({
                     }
                 }}
             >
+                <FormValidationFocus
+                    errors={form.errors}
+                    isProcessing={form.processing}
+                    summary={t('a11y.fixHighlightedFields')}
+                />
                 <DrawerBody>
                     <FieldGroup className="gap-4">
                         <Field

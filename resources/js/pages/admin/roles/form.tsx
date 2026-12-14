@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { Head, router, useForm } from '@inertiajs/react';
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -132,6 +133,11 @@ export default function AdminRoleForm({
                                     }
                                 }}
                             >
+                                <FormValidationFocus
+                                    errors={form.errors}
+                                    isProcessing={form.processing}
+                                    summary={t('a11y.fixHighlightedFields')}
+                                />
                                 <div className="flex flex-wrap items-center justify-between gap-4">
                                     <div>
                                         <h1 className="text-xl font-semibold tracking-tight">

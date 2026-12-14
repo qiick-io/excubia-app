@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -141,6 +142,11 @@ export default function Profile({
                         >
                             {({ processing, recentlySuccessful, errors }) => (
                                 <>
+                                    <FormValidationFocus
+                                        summary={t('a11y.fixHighlightedFields')}
+                                        errors={errors}
+                                        isProcessing={processing}
+                                    />
                                     <FieldGroup className="gap-6">
                                         <Field
                                             data-invalid={
@@ -423,6 +429,11 @@ function AlertEmails({ subscription }: { subscription: AlertSubscription }) {
             >
                 {({ processing, recentlySuccessful, errors }) => (
                     <>
+                        <FormValidationFocus
+                            summary={t('a11y.fixHighlightedFields')}
+                            errors={errors}
+                            isProcessing={processing}
+                        />
                         <BooleanField
                             name="has_alert_emails"
                             label={t('settings.profile.alertsEnabled')}
