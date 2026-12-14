@@ -92,11 +92,15 @@ final class LegacyAuditChainCheckpointService
         }
 
         if (Artisan::call('audit:seal') !== 0) {
-            throw new RuntimeException(trim(Artisan::output()) ?: 'audit:seal failed during the legacy chain checkpoint.');
+            $sealOutput = trim((string) Artisan::output());
+
+            throw new RuntimeException($sealOutput !== '' ? $sealOutput : 'audit:seal failed during the legacy chain checkpoint.');
         }
 
         if (Artisan::call('audit:verify') !== 0) {
-            throw new RuntimeException(trim(Artisan::output()) ?: 'audit:verify failed after the legacy chain checkpoint.');
+            $verifyOutput = trim((string) Artisan::output());
+
+            throw new RuntimeException($verifyOutput !== '' ? $verifyOutput : 'audit:verify failed after the legacy chain checkpoint.');
         }
     }
 

@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Services\Upgrade\LegacyAuditChainCheckpointService;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Qiick\Audit\Models\Activity;
+use RuntimeException;
 
 /**
  * Develop-era seals keep content_hash without chain_position. After the rc.1 schema expand
@@ -73,9 +75,59 @@ it('skips a second checkpoint when the upgrade step is re-run', function (): voi
             'updated_at' => now('UTC')->subHour(),
         ]);
 
-    app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([]);
+    app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([
+        [
+            'chain_key' => null,
+            'public_id' => 'already-recorded',
+            'content_hash' => 'sha256:v1:'.str_repeat('11', 32),
+        ],
+    ]);
 
     expect(DB::table('activity_log')
         ->where('event', LegacyAuditChainCheckpointService::CHECKPOINT_EVENT)
         ->count())->toBe(1);
+});
+
+it('is a no-op when there are no incomplete seals to capture', function (): void {
+    $service = app(LegacyAuditChainCheckpointService::class);
+
+    expect($service->captureHeads())->toBe([])
+        ->and($service->clearIncompleteSeals())->toBe(0);
+
+    $service->finishAfterSchemaExpand([]);
+});
+
+it('throws when audit:seal fails during the checkpoint', function (): void {
+    Artisan::partialMock()
+        ->shouldReceive('call')
+        ->once()
+        ->with('audit:seal')
+        ->andReturn(1);
+    Artisan::partialMock()
+        ->shouldReceive('output')
+        ->once()
+        ->andReturn("seal failed\n");
+
+    expect(fn () => app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([]))
+        ->toThrow(RuntimeException::class, 'seal failed');
+});
+
+it('throws when audit:verify fails during the checkpoint', function (): void {
+    Artisan::partialMock()
+        ->shouldReceive('call')
+        ->once()
+        ->with('audit:seal')
+        ->andReturn(0);
+    Artisan::partialMock()
+        ->shouldReceive('call')
+        ->once()
+        ->with('audit:verify')
+        ->andReturn(1);
+    Artisan::partialMock()
+        ->shouldReceive('output')
+        ->once()
+        ->andReturn("verify failed\n");
+
+    expect(fn () => app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([]))
+        ->toThrow(RuntimeException::class, 'verify failed');
 });
