@@ -11,11 +11,11 @@ use App\Models\User;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Qiick\Outbound\Contracts\WebhookSecretResolverContract;
 use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
 use Qiick\Outbound\Models\WebhookEndpoint;
 use Qiick\Outbound\Webhooks\WebhookException;
 use Qiick\Outbound\Webhooks\WebhookMessage;
-use Qiick\Outbound\Webhooks\WebhookSecretResolverContract;
 
 /**
  * The signed alert webhook (#22) on qiick/laravel-outbound: Excubia has one instance-level

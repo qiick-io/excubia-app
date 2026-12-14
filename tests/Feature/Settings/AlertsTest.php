@@ -25,6 +25,7 @@ use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
 use Qiick\Outbound\Contracts\HostResolverContract;
+use Qiick\Outbound\Contracts\WebhookSecretResolverContract;
 use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
 use Qiick\Outbound\Enums\WebhookDeliveryStatusEnum;
 use Qiick\Outbound\Http\PinnedHttpClient;
@@ -34,7 +35,6 @@ use Qiick\Outbound\Models\WebhookEndpoint;
 use Qiick\Outbound\Ssrf\RemoteUrlGuard;
 use Qiick\Outbound\Testing\FakeHostResolver;
 use Qiick\Outbound\Webhooks\StandardWebhookSigner;
-use Qiick\Outbound\Webhooks\WebhookSecretResolverContract;
 
 /**
  * Alerts (#22): Settings → Integrations, the events a report raises, delivery to the signed

@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Schema\ColumnDefinition;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -75,11 +75,10 @@ return new class extends Migration
             return;
         }
 
-        $binaryCollation = match (DB::getDriverName()) {
-            'mysql' => DB::connection()->isMaria() ? 'utf8mb4_nopad_bin' : 'utf8mb4_0900_bin',
-            'mariadb' => 'utf8mb4_nopad_bin',
-            default => null,
-        };
+        $connection = Schema::getConnection();
+        $binaryCollation = $connection instanceof MySqlConnection
+            ? ($connection->isMaria() ? 'utf8mb4_nopad_bin' : 'utf8mb4_0900_bin')
+            : null;
 
         $binary = static function (ColumnDefinition $column) use ($binaryCollation): ColumnDefinition {
             if ($binaryCollation !== null) {
@@ -151,14 +150,14 @@ return new class extends Migration
     {
         $indexes = collect(Schema::getIndexes('activity_log'));
 
-        if ($indexes->contains(static fn (array $index): bool => ($index['name'] ?? '') === 'subject')) {
+        if ($indexes->contains(static fn (array $index): bool => $index['name'] === 'subject')) {
             Schema::table('activity_log', static function (Blueprint $table): void {
                 $table->dropIndex('subject');
                 $table->index(['subject_type', 'subject_id'], 'activity_log_subject');
             });
         }
 
-        if ($indexes->contains(static fn (array $index): bool => ($index['name'] ?? '') === 'causer')) {
+        if ($indexes->contains(static fn (array $index): bool => $index['name'] === 'causer')) {
             Schema::table('activity_log', static function (Blueprint $table): void {
                 $table->dropIndex('causer');
                 $table->index(['causer_type', 'causer_id'], 'activity_log_causer');
