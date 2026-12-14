@@ -17,7 +17,7 @@ use RuntimeException;
  * not help. Capture each chain's head hash before the schema expand clears them, write a
  * legacy_chain_checkpoint activity row, then seal and verify under the keyed default.
  */
-final class LegacyAuditChainCheckpointService
+class LegacyAuditChainCheckpointService
 {
     public const string CHECKPOINT_EVENT = 'legacy_chain_checkpoint';
 
@@ -64,14 +64,14 @@ final class LegacyAuditChainCheckpointService
                 continue;
             }
 
+            // whereNotNull('content_hash') already dropped nulls; drivers return a string.
+            /** @var string $contentHash */
+            $contentHash = $row->content_hash;
+            /** @var int|string $rowId */
+            $rowId = $row->id;
             $publicId = $hasPublicId && is_string($row->public_id ?? null)
                 ? $row->public_id
-                : (is_scalar($row->id) ? (string) $row->id : '');
-            $contentHash = is_string($row->content_hash) ? $row->content_hash : '';
-
-            if ($contentHash === '') {
-                continue;
-            }
+                : (string) $rowId;
 
             $heads[$mapKey] = [
                 'chain_key' => $chainKey,

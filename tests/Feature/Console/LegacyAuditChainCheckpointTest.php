@@ -8,6 +8,7 @@ use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Qiick\Audit\Models\Activity;
 
@@ -170,6 +171,54 @@ it('throws a default message when audit:seal fails with empty output', function 
         ->toThrow(RuntimeException::class, 'audit:seal failed during the legacy chain checkpoint.');
 });
 
+it('throws a default message when audit:verify fails with empty output', function (): void {
+    Artisan::partialMock()
+        ->shouldReceive('call')
+        ->once()
+        ->with('audit:seal')
+        ->andReturn(0);
+    Artisan::partialMock()
+        ->shouldReceive('call')
+        ->once()
+        ->with('audit:verify')
+        ->andReturn(1);
+    Artisan::partialMock()
+        ->shouldReceive('output')
+        ->once()
+        ->andReturn('   ');
+
+    expect(fn () => app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([]))
+        ->toThrow(RuntimeException::class, 'audit:verify failed after the legacy chain checkpoint.');
+});
+
+it('keeps one head per chain when several incomplete seals share a chain_key', function (): void {
+    $older = (string) Str::uuid();
+    $newer = (string) Str::uuid();
+
+    foreach ([$older, $newer] as $index => $publicId) {
+        DB::table('activity_log')->insert([
+            'log_name' => 'default',
+            'description' => 'shared chain '.$index,
+            'event' => 'created',
+            'public_id' => $publicId,
+            'schema_version' => Activity::currentSchemaVersion(),
+            'chain_key' => 'org-a',
+            'content_hash' => 'sha256:v1:'.str_repeat((string) $index, 64),
+            'previous_hash' => null,
+            'chain_position' => null,
+            'is_erasure_record' => false,
+            'created_at' => now('UTC')->subHours(2 - $index),
+            'updated_at' => now('UTC')->subHours(2 - $index),
+        ]);
+    }
+
+    $heads = app(LegacyAuditChainCheckpointService::class)->captureHeads();
+
+    expect($heads)->toHaveCount(1)
+        ->and($heads[0]['public_id'])->toBe($newer)
+        ->and($heads[0]['chain_key'])->toBe('org-a');
+});
+
 it('runs the checkpoint step from excubia:upgrade', function (): void {
     $this->artisan(UpgradeCommand::class, [
         '--force' => true,
@@ -178,4 +227,49 @@ it('runs the checkpoint step from excubia:upgrade', function (): void {
     ])
         ->expectsOutputToContain('Recording the legacy audit chain checkpoint and resealing')
         ->assertSuccessful();
+});
+
+it('returns no heads when the content_hash column is missing', function (): void {
+    Schema::shouldReceive('hasTable')->with('activity_log')->andReturn(true);
+    Schema::shouldReceive('hasColumn')->with('activity_log', 'content_hash')->andReturn(false);
+
+    expect(app(LegacyAuditChainCheckpointService::class)->captureHeads())->toBe([]);
+});
+
+it('skips finish when the activity_log table is missing', function (): void {
+    Schema::shouldReceive('hasTable')->with('activity_log')->andReturn(false);
+
+    app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([
+        [
+            'chain_key' => null,
+            'public_id' => 'unused',
+            'content_hash' => 'sha256:v1:'.str_repeat('22', 32),
+        ],
+    ]);
+
+    expect(true)->toBeTrue();
+});
+
+it('skips clearing seals when chain_position is absent', function (): void {
+    Schema::shouldReceive('hasColumn')
+        ->with('activity_log', 'chain_position')
+        ->andReturn(false);
+
+    expect(app(LegacyAuditChainCheckpointService::class)->clearIncompleteSeals())->toBe(0);
+});
+
+it('fails excubia:upgrade when the legacy checkpoint throws', function (): void {
+    $checkpoint = Mockery::mock(LegacyAuditChainCheckpointService::class);
+    $checkpoint->shouldReceive('finishAfterSchemaExpand')
+        ->once()
+        ->andThrow(new RuntimeException('checkpoint seal refused'));
+    $this->app->instance(LegacyAuditChainCheckpointService::class, $checkpoint);
+
+    $this->artisan(UpgradeCommand::class, [
+        '--force' => true,
+        '--no-migrate' => true,
+        '--no-permissions' => true,
+    ])
+        ->expectsOutputToContain('checkpoint seal refused')
+        ->assertFailed();
 });
