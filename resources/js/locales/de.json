@@ -980,9 +980,10 @@
         "slugHint": "Slug: {{slug}} (ändert sich nicht).",
         "token": {
             "title": "Push-Token für „{{name}}“",
-            "description": "Kopiere das Token jetzt: Es wird nur einmal angezeigt. Füge diese Zeilen in die .env des Projekts ein und plane den Push.",
+            "description": "Kopiere das Token jetzt: Es wird nur einmal angezeigt. Behalte es auf diesem Bildschirm und kopiere dann den KI-Setup-Prompt (er enthält nie das Token).",
             "environment": ".env",
             "schedule": "routes/console.php",
+            "setupPrompt": "Frag deine KI",
             "copy": "Kopieren",
             "copied": "Kopiert",
             "done": "Fertig",

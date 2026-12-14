@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -13,7 +14,8 @@ use Illuminate\Support\Str;
  * operator gets the link from `php artisan excubia:setup-link` (or the installer) on the server.
  *
  * Only a SHA-256 hash of the token is kept, in the cache, for {@see self::TTL_SECONDS}; a new
- * link replaces the previous one, and creating the first admin consumes it.
+ * link replaces the previous one, and creating the first admin consumes it. The first owner is
+ * created only through that browser link; CLI and seeder paths stay closed while setup is open.
  */
 class SetupTokenService
 {
@@ -41,6 +43,12 @@ class SetupTokenService
         $instanceName = str(config()->string('app.name'))->trim()->substr(0, 255)->toString();
 
         return $instanceName !== '' ? $instanceName : 'Excubia';
+    }
+
+    /** True once any user exists: the browser setup wizard will not open again. */
+    public function isClosed(): bool
+    {
+        return User::query()->exists();
     }
 
     public function isValid(mixed $token): bool

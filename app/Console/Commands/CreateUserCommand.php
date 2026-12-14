@@ -8,6 +8,7 @@ use App\Actions\CreateUserAction;
 use App\Enums\RoleEnum;
 use App\Models\User;
 use App\Services\InitialSuperAdminPasswordService;
+use App\Services\SetupTokenService;
 use Closure;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Console\Command;
@@ -21,11 +22,11 @@ use function Laravel\Prompts\select;
 use function Laravel\Prompts\text;
 
 /**
- * Creates a dashboard user from the CLI.
+ * Creates a dashboard user from the CLI after the first owner exists.
  *
  * This is the way in when mail is not configured: there is no public sign-up. The email is
- * marked as verified because the operator created the account on the server. The first user
- * becomes super-admin by default, later users reader.
+ * marked as verified because the operator created the account on the server. The first owner
+ * is created only through the browser setup link; later users default to reader.
  */
 class CreateUserCommand extends Command
 {
@@ -33,16 +34,25 @@ class CreateUserCommand extends Command
         {--first-name= : First name}
         {--last-name= : Last name (optional)}
         {--email= : Login email}
-        {--role= : Role name (default: super-admin for the first user, reader afterwards)}';
+        {--role= : Role name (default: reader)}';
 
     protected $description = 'Create a dashboard user (the password is prompted)';
 
-    public function handle(CreateUserAction $createUser, InitialSuperAdminPasswordService $initialSuperAdminPassword): int
-    {
+    public function handle(
+        CreateUserAction $createUser,
+        InitialSuperAdminPasswordService $initialSuperAdminPassword,
+        SetupTokenService $setupTokens,
+    ): int {
+        if (! $setupTokens->isClosed()) {
+            $this->error('Create the first owner in the browser with php artisan excubia:setup-link.');
+
+            return self::FAILURE;
+        }
+
         // Built-in roles must exist even when `db:seed` was never run.
         $this->callSilently('db:seed', ['--class' => PermissionSeeder::class, '--force' => true]);
 
-        $defaultRole = User::query()->exists() ? RoleEnum::Reader->value : RoleEnum::SuperAdmin->value;
+        $defaultRole = RoleEnum::Reader->value;
         $roles = Role::query()->orderBy('name')->pluck('name')->all();
 
         $input = [

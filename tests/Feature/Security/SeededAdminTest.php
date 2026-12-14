@@ -12,10 +12,9 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 
 /**
- * The initial super-admin follows one fleet rule: in local and testing the password comes from
- * .env (the example default is `password`); on a server the admin is created only when that
- * password is set, differs from the known default and meets the password policy. An existing
- * account is never rewritten by a seed.
+ * The initial super-admin follows the AI-first first-owner rule: production and staging use
+ * the browser setup link. Local and testing may seed from .env when the password is set, is
+ * not the known default and meets the password policy. An existing account is never rewritten.
  */
 beforeEach(function () {
     Http::fake();
@@ -39,66 +38,16 @@ function configureInitialSuperAdminServer(): void
     app(SettingsRepositoryService::class)->save(['password_policy' => 'strong']);
 }
 
-it('creates a verified active super admin in production with a strong password', function () {
+it('skips the seeded super admin outside local and testing', function () {
     configureInitialSuperAdminServer();
     config(['super_admin.password' => 'V3ry-Str0ng-Passphrase-2026']);
 
     $this->artisan('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true])
-        ->assertSuccessful();
-
-    $user = User::query()->sole();
-
-    expect($user->email)->toBe('superadmin@example.com')
-        ->and($user->first_name)->toBe('Super')
-        ->and($user->is_active)->toBeTrue()
-        ->and($user->hasVerifiedEmail())->toBeTrue()
-        ->and($user->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue()
-        ->and(Hash::check('V3ry-Str0ng-Passphrase-2026', $user->password))->toBeTrue();
-});
-
-it('skips the seeded super admin in production when the password is the known default', function (string $password) {
-    configureInitialSuperAdminServer();
-    config(['super_admin.password' => $password]);
-
-    $this->artisan('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true])
-        ->expectsOutputToContain('must not be the known default')
-        ->assertSuccessful();
-
-    expect(User::query()->exists())->toBeFalse();
-})->with(['password', 'PASSWORD']);
-
-it('skips the seeded super admin in production when the password is weak', function () {
-    configureInitialSuperAdminServer();
-    config(['super_admin.password' => 'short']);
-
-    $this->artisan('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true])
-        ->expectsOutputToContain('does not meet the password policy')
+        ->expectsOutputToContain('excubia:setup-link')
         ->assertSuccessful();
 
     expect(User::query()->exists())->toBeFalse();
 });
-
-it('skips the seeded super admin in production when the password is based on an Excubia identifier', function () {
-    configureInitialSuperAdminServer();
-    config(['super_admin.password' => 'ExCuBiA--2026--2027']);
-
-    $this->artisan('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true])
-        ->expectsOutputToContain(__('access::passwords.context_specific'))
-        ->assertSuccessful();
-
-    expect(User::query()->exists())->toBeFalse();
-});
-
-it('skips the seeded super admin in production when the password is empty', function (?string $password) {
-    configureInitialSuperAdminServer();
-    config(['super_admin.password' => $password]);
-
-    $this->artisan('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true])
-        ->expectsOutputToContain('is not set')
-        ->assertSuccessful();
-
-    expect(User::query()->exists())->toBeFalse();
-})->with(['empty' => '', 'unset' => null]);
 
 it('leaves an existing user untouched when seeding in production', function () {
     configureInitialSuperAdminServer();
@@ -129,8 +78,31 @@ it('leaves an existing user untouched when seeding in production', function () {
         ->and($existing->hasRole(RoleEnum::SuperAdmin->value))->toBeFalse();
 });
 
+it('skips the local seeded admin with the known default password', function () {
+    config(['super_admin.password' => 'password']);
+
+    $this->seed(CreateSuperAdminSeeder::class);
+
+    expect(User::query()->exists())->toBeFalse();
+});
+
+it('creates a verified active super admin locally with a strong password', function () {
+    config(['super_admin.password' => 'V3ry-Str0ng-Passphrase-2026']);
+
+    $this->artisan('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true])
+        ->assertSuccessful();
+
+    $user = User::query()->sole();
+
+    expect($user->email)->toBe('superadmin@example.com')
+        ->and($user->first_name)->toBe('Super')
+        ->and($user->is_active)->toBeTrue()
+        ->and($user->hasVerifiedEmail())->toBeTrue()
+        ->and($user->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue()
+        ->and(Hash::check('V3ry-Str0ng-Passphrase-2026', $user->password))->toBeTrue();
+});
+
 it('creates the seeded super admin even when a soft-deleted user held the email', function () {
-    configureInitialSuperAdminServer();
     config(['super_admin.password' => 'V3ry-Str0ng-Passphrase-2026']);
     $deleted = User::factory()->create(['email' => 'superadmin@example.com']);
     app(DeleteUserAction::class)->execute($deleted);
@@ -140,14 +112,6 @@ it('creates the seeded super admin even when a soft-deleted user held the email'
 
     expect(User::query()->count())->toBe(1)
         ->and(User::withTrashed()->findOrFail($deleted->id)->email)->not->toBe('superadmin@example.com');
-});
-
-it('skips the local seeded admin with the known default password', function () {
-    config(['super_admin.password' => 'password']);
-
-    $this->seed(CreateSuperAdminSeeder::class);
-
-    expect(User::query()->exists())->toBeFalse();
 });
 
 it('stores the seeded admin password as an Argon2id hash', function () {

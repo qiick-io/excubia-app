@@ -32,13 +32,15 @@ it('requires recent password confirmation to start passkey enrolment', function 
         ->assertJsonStructure(['options' => ['challenge', 'user' => ['id']]]);
 });
 
-it('creates a user from the CLI who can log in', function () {
+it('creates a user from the CLI who can log in after setup is closed', function () {
+    User::factory()->create();
+
     $this->artisan('excubia:create-user')
         ->expectsQuestion('First name', 'Ada')
         ->expectsQuestion('Last name', 'Lovelace')
         ->expectsQuestion('Email', 'Ada@Example.com')
         ->expectsQuestion('Password', 'correct-horse-battery')
-        ->expectsChoice('Role', 'super-admin', ['admin', 'reader', 'super-admin'])
+        ->expectsChoice('Role', 'reader', ['admin', 'reader', 'super-admin'])
         ->assertSuccessful();
 
     $user = User::query()->where('email', 'ada@example.com')->firstOrFail();

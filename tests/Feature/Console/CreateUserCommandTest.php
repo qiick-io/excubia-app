@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\Http;
 use Laravel\Prompts\Prompt;
 
 /**
- * The CLI uses the same initial-admin password gate as the seeder: a known default or a weak
- * password can never be used to bootstrap a server, even by an operator at the console.
+ * After the first owner exists, the CLI uses the same password gate as the local seeder. On a
+ * fresh instance the command refuses and points at the browser setup link.
  */
 beforeEach(function () {
     Http::fake();
@@ -18,7 +18,22 @@ beforeEach(function () {
     Prompt::fallbackWhen(true);
 });
 
+it('refuses excubia:create-user on a fresh instance until the setup link is used', function () {
+    expect(User::query()->exists())->toBeFalse();
+
+    $this->artisan('excubia:create-user', [
+        '--first-name' => 'Ada',
+        '--last-name' => 'Lovelace',
+        '--email' => 'ada@example.com',
+    ])
+        ->expectsOutputToContain('excubia:setup-link')
+        ->assertFailed();
+
+    expect(User::query()->exists())->toBeFalse();
+});
+
 it('refuses the known default password from excubia:create-user on a server', function (string $password) {
+    User::factory()->create();
     app()['env'] = 'production';
     app(SettingsRepositoryService::class)->save(['password_policy' => 'strong']);
 
@@ -28,14 +43,15 @@ it('refuses the known default password from excubia:create-user on a server', fu
         '--email' => 'ada@example.com',
     ])
         ->expectsQuestion('Password', $password)
-        ->expectsChoice('Role', 'super-admin', ['admin', 'reader', 'super-admin'])
+        ->expectsChoice('Role', 'reader', ['admin', 'reader', 'super-admin'])
         ->expectsOutputToContain('must not be the known default')
         ->assertFailed();
 
-    expect(User::query()->exists())->toBeFalse();
+    expect(User::query()->where('email', 'ada@example.com')->exists())->toBeFalse();
 })->with(['password', 'PASSWORD']);
 
 it('refuses a weak password from excubia:create-user on a server', function () {
+    User::factory()->create();
     app()['env'] = 'production';
     app(SettingsRepositoryService::class)->save(['password_policy' => 'strong']);
 
@@ -45,14 +61,15 @@ it('refuses a weak password from excubia:create-user on a server', function () {
         '--email' => 'ada@example.com',
     ])
         ->expectsQuestion('Password', 'short')
-        ->expectsChoice('Role', 'super-admin', ['admin', 'reader', 'super-admin'])
+        ->expectsChoice('Role', 'reader', ['admin', 'reader', 'super-admin'])
         ->expectsOutputToContain('does not meet the password policy')
         ->assertFailed();
 
-    expect(User::query()->exists())->toBeFalse();
+    expect(User::query()->where('email', 'ada@example.com')->exists())->toBeFalse();
 });
 
 it('refuses the new account\'s name from excubia:create-user on a server', function () {
+    User::factory()->create();
     app()['env'] = 'production';
     app(SettingsRepositoryService::class)->save(['password_policy' => 'strong']);
 
@@ -62,14 +79,15 @@ it('refuses the new account\'s name from excubia:create-user on a server', funct
         '--email' => 'ada@example.com',
     ])
         ->expectsQuestion('Password', 'Lovelace-1815-1852!')
-        ->expectsChoice('Role', 'super-admin', ['admin', 'reader', 'super-admin'])
+        ->expectsChoice('Role', 'reader', ['admin', 'reader', 'super-admin'])
         ->expectsOutputToContain(__('access::passwords.context_specific'))
         ->assertFailed();
 
-    expect(User::query()->exists())->toBeFalse();
+    expect(User::query()->where('email', 'ada@example.com')->exists())->toBeFalse();
 });
 
-it('accepts a strong password from excubia:create-user on a server', function () {
+it('accepts a strong password from excubia:create-user on a server after setup is closed', function () {
+    User::factory()->create();
     app()['env'] = 'production';
     app(SettingsRepositoryService::class)->save(['password_policy' => 'strong']);
 
@@ -79,7 +97,7 @@ it('accepts a strong password from excubia:create-user on a server', function ()
         '--email' => 'ada@example.com',
     ])
         ->expectsQuestion('Password', 'V3ry-Str0ng-Passphrase-2026')
-        ->expectsChoice('Role', 'super-admin', ['admin', 'reader', 'super-admin'])
+        ->expectsChoice('Role', 'reader', ['admin', 'reader', 'super-admin'])
         ->assertSuccessful();
 
     expect(User::query()->where('email', 'ada@example.com')->exists())->toBeTrue();

@@ -980,9 +980,10 @@
         "slugHint": "Slug: {{slug}} (does not change).",
         "token": {
             "title": "Push token for “{{name}}”",
-            "description": "Copy the token now: it is shown only once. Add these lines to the project’s .env and schedule the push.",
+            "description": "Copy the token now: it is shown only once. Keep it on this screen, then copy the AI setup prompt (it never includes the token).",
             "environment": ".env",
             "schedule": "routes/console.php",
+            "setupPrompt": "Ask your AI",
             "copy": "Copy",
             "copied": "Copied",
             "done": "Done",

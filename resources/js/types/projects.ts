@@ -36,6 +36,8 @@ export type PushTokenFlash = {
     token: string;
     /** Base URL the project pushes to (`EXCUBIA_APP_URL`). */
     url: string;
+    /** Shareable setup prompt; never includes the push token. */
+    setup_prompt: string;
 };
 
 /** Finding severities of the excubia-core report, worst first. */
