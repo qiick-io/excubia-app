@@ -6,15 +6,15 @@ Format: [MADR-light](https://github.com/adr/madr/blob/main/docs/madr-light/templ
 
 ## Index
 
-| # | Title | Date | Status |
-|---|-------|------|--------|
-| 0001 | Product name Excubia and Watch-fire mark | 2026-10-30 | Accepted |
-| 0002 | Split into `excubia-core` and `excubia-app` | 2026-11-01 | Accepted |
-| 0003 | Push protocol v1 with aggregate privacy | 2026-11-02 | Accepted |
-| 0004 | MCP OAuth stays Laravel-native | 2026-11-20 | Accepted |
-| 0005 | Schema freeze at first stable release | 2026-11-20 | Accepted |
+| #    | Title                                             | Date       | Status   |
+| ---- | ------------------------------------------------- | ---------- | -------- |
+| 0001 | Product name Excubia and Watch-fire mark          | 2026-10-30 | Accepted |
+| 0002 | Split into `excubia-core` and `excubia-app`       | 2026-11-01 | Accepted |
+| 0003 | Push protocol v1 with aggregate privacy           | 2026-11-02 | Accepted |
+| 0004 | MCP OAuth stays Laravel-native                    | 2026-11-20 | Accepted |
+| 0005 | Schema freeze at first stable release             | 2026-11-20 | Accepted |
 | 0006 | API and MCP write authorization by resource scope | 2026-12-05 | Accepted |
-| 0007 | OpenTelemetry ingest only after 1.0 | 2026-12-14 | Accepted |
+| 0007 | OpenTelemetry ingest only after 1.0               | 2026-12-14 | Accepted |
 
 ## How to add a new ADR
 
