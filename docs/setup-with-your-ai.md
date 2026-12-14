@@ -23,11 +23,11 @@ Then help me register the first monitored Laravel project: I will create it in E
 
 ## What stays with you
 
-| Secret or proof | Where it stays |
-| --- | --- |
-| Setup link fragment (`#token=…`) | Your terminal and browser only. You run `php artisan excubia:setup-link` yourself; the agent must never run that command or see the printed URL. |
-| First owner password | Entered on `/setup` in the browser |
-| Project push token (`EXCUBIA_APP_TOKEN`) | Shown once in Excubia after project create/rotate; never in the AI prompt |
+| Secret or proof                          | Where it stays                                                                                                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Setup link fragment (`#token=…`)         | Your terminal and browser only. You run `php artisan excubia:setup-link` yourself; the agent must never run that command or see the printed URL. |
+| First owner password                     | Entered on `/setup` in the browser                                                                                                               |
+| Project push token (`EXCUBIA_APP_TOKEN`) | Shown once in Excubia after project create/rotate; never in the AI prompt                                                                        |
 
 ## After install
 
