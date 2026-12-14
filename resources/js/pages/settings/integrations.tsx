@@ -190,9 +190,8 @@ export default function ProjectIntegrationsSettings({
                     }
                     noValidate
                 >
-                    {({ processing, recentlySuccessful, errors }) => (
-                        <FocusValidationErrors errors={errors} isProcessing={processing} />
-                        <>
+                    {({ processing, recentlySuccessful, errors }) => (                        <>
+                            <FocusValidationErrors errors={errors} isProcessing={processing} />
                             <div className="space-y-6">
                                 <Heading
                                     variant="small"

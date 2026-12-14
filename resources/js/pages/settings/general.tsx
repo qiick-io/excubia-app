@@ -150,9 +150,8 @@ export default function ProjectSettingsPage({
                     className="space-y-12"
                     noValidate
                 >
-                    {({ processing, recentlySuccessful, errors }) => (
-                        <FocusValidationErrors errors={errors} isProcessing={processing} />
-                        <>
+                    {({ processing, recentlySuccessful, errors }) => (                        <>
+                            <FocusValidationErrors errors={errors} isProcessing={processing} />
                             <div className="space-y-6">
                                 <Heading
                                     variant="small"

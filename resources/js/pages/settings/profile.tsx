@@ -140,9 +140,8 @@ export default function Profile({
                             className="space-y-6"
                             noValidate
                         >
-                            {({ processing, recentlySuccessful, errors }) => (
-                        <FocusValidationErrors errors={errors} isProcessing={processing} />
-                                <>
+                            {({ processing, recentlySuccessful, errors }) => (                                <>
+                                    <FocusValidationErrors errors={errors} isProcessing={processing} />
                                     <FieldGroup className="gap-6">
                                         <Field
                                             data-invalid={
@@ -423,9 +422,8 @@ function AlertEmails({ subscription }: { subscription: AlertSubscription }) {
                 className="space-y-6"
                 noValidate
             >
-                {({ processing, recentlySuccessful, errors }) => (
+                {({ processing, recentlySuccessful, errors }) => (                    <>
                         <FocusValidationErrors errors={errors} isProcessing={processing} />
-                    <>
                         <BooleanField
                             name="has_alert_emails"
                             label={t('settings.profile.alertsEnabled')}

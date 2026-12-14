@@ -147,7 +147,8 @@ function FirstOwnerForm({
             noValidate
         >
             {({ errors, processing }) => (
-                        <FocusValidationErrors errors={errors} isProcessing={processing} />
+                        <>
+                            <FocusValidationErrors errors={errors} isProcessing={processing} />
                 <FieldGroup className="gap-6">
                     <p className="text-sm text-muted-foreground">
                         {t('auth.setup.requiredHint')}
@@ -209,6 +210,7 @@ function FirstOwnerForm({
                         {t('auth.setup.submit')}
                     </Button>
                 </FieldGroup>
+                        </>
             )}
         </Form>
     );
