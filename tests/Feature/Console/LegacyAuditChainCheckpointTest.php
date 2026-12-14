@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Qiick\Audit\Models\Activity;
-use RuntimeException;
 
 /**
  * Develop-era seals keep content_hash without chain_position. After the rc.1 schema expand
@@ -109,7 +108,7 @@ it('throws when audit:seal fails during the checkpoint', function (): void {
         ->andReturn("seal failed\n");
 
     expect(fn () => app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([]))
-        ->toThrow(RuntimeException::class, 'seal failed');
+        ->toThrow(\RuntimeException::class, 'seal failed');
 });
 
 it('throws when audit:verify fails during the checkpoint', function (): void {
@@ -129,5 +128,5 @@ it('throws when audit:verify fails during the checkpoint', function (): void {
         ->andReturn("verify failed\n");
 
     expect(fn () => app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([]))
-        ->toThrow(RuntimeException::class, 'verify failed');
+        ->toThrow(\RuntimeException::class, 'verify failed');
 });
