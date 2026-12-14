@@ -47,7 +47,6 @@ use Database\Seeders\PermissionSeeder;
 use Illuminate\Database\Schema\Builder;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
@@ -68,6 +67,7 @@ use Qiick\Outbound\Http\OutboundHttpStackData;
 use Qiick\Outbound\Models\WebhookDeliveryAttempt;
 use Qiick\Outbound\Ssrf\RemoteUrlGuard;
 use Qiick\Outbound\Ssrf\UnsafeUrlException;
+use Qiick\Settings\Contracts\SettingsContract;
 use Qiick\Standards\Conformance\Support\ConformanceBehaviourProbe;
 
 /** Seeds the built-in roles the behaviour hooks assert against. */
@@ -569,9 +569,14 @@ return [
                 ->where('key', $key)
                 ->value('value');
             $storedSecret = json_decode($stored, true, 512, JSON_THROW_ON_ERROR);
+            $encryption = DB::table('settings')
+                ->where('scope', SettingsRepositoryService::SCOPE_INSTANCE)
+                ->where('key', $key)
+                ->value('encryption');
 
             expect($storedSecret)->not->toBe($plainSecret)
-                ->and(Crypt::decryptString((string) $storedSecret))->toBe($plainSecret);
+                ->and(is_string($encryption) ? $encryption : '')->toStartWith('v3:')
+                ->and(app(SettingsContract::class)->secret($key)?->reveal())->toBe($plainSecret);
         }
 
         $apiKey = ApiKey::factory()->create(['owner_id' => $user->id]);
