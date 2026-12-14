@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Console\Commands\UpgradeCommand;
 use App\Services\Upgrade\LegacyAuditChainCheckpointService;
+use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Qiick\Audit\Models\Activity;
 
@@ -13,6 +16,27 @@ use Qiick\Audit\Models\Activity;
  * those digests cannot verify; the upgrade clears them, checkpoints the old heads, and
  * reseals under the keyed package default so audit:verify passes without a table reset.
  */
+beforeEach(function (): void {
+    Process::preventStrayProcesses();
+    Process::fake(function (PendingProcess $process) {
+        $joined = implode(' ', is_array($process->command) ? $process->command : [$process->command]);
+
+        if (str_contains($joined, 'artisan config:clear')) {
+            return Process::result("Configuration cache cleared successfully.\n");
+        }
+
+        if (str_contains($joined, 'rev-parse --is-inside-work-tree')) {
+            return Process::result("true\n");
+        }
+
+        if (str_contains($joined, 'status --porcelain')) {
+            return Process::result('');
+        }
+
+        throw new RuntimeException('Unexpected process (legacy audit checkpoint fake): '.$joined);
+    });
+});
+
 it('reseals incomplete legacy seals under the keyed chain and verifies', function (): void {
     expect(config('audit.chain.keyed'))->toBeTrue();
 
@@ -129,4 +153,29 @@ it('throws when audit:verify fails during the checkpoint', function (): void {
 
     expect(fn () => app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([]))
         ->toThrow(RuntimeException::class, 'verify failed');
+});
+
+it('throws a default message when audit:seal fails with empty output', function (): void {
+    Artisan::partialMock()
+        ->shouldReceive('call')
+        ->once()
+        ->with('audit:seal')
+        ->andReturn(1);
+    Artisan::partialMock()
+        ->shouldReceive('output')
+        ->once()
+        ->andReturn('');
+
+    expect(fn () => app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([]))
+        ->toThrow(RuntimeException::class, 'audit:seal failed during the legacy chain checkpoint.');
+});
+
+it('runs the checkpoint step from excubia:upgrade', function (): void {
+    $this->artisan(UpgradeCommand::class, [
+        '--force' => true,
+        '--no-migrate' => true,
+        '--no-permissions' => true,
+    ])
+        ->expectsOutputToContain('Recording the legacy audit chain checkpoint and resealing')
+        ->assertSuccessful();
 });

@@ -64,10 +64,19 @@ final class LegacyAuditChainCheckpointService
                 continue;
             }
 
+            $publicId = $hasPublicId && is_string($row->public_id ?? null)
+                ? $row->public_id
+                : (is_scalar($row->id) ? (string) $row->id : '');
+            $contentHash = is_string($row->content_hash) ? $row->content_hash : '';
+
+            if ($contentHash === '') {
+                continue;
+            }
+
             $heads[$mapKey] = [
                 'chain_key' => $chainKey,
-                'public_id' => $hasPublicId ? (string) $row->public_id : (string) $row->id,
-                'content_hash' => (string) $row->content_hash,
+                'public_id' => $publicId,
+                'content_hash' => $contentHash,
             ];
         }
 
