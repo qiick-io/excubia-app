@@ -102,8 +102,6 @@ class UpgradeCommand extends Command
         $this->line('  npm ci && npm run build');
         $this->newLine();
 
-        $legacyAuditHeads = [];
-
         if (! $this->option('no-migrate')) {
             if ($this->hasLegacySettingsData()) {
                 $this->error('This release adopts qiick/laravel-settings and reshapes the settings table (pre-1.0).');
@@ -113,8 +111,6 @@ class UpgradeCommand extends Command
 
                 return self::FAILURE;
             }
-
-            $legacyAuditHeads = app(LegacyAuditChainCheckpointService::class)->captureHeads();
 
             $this->info('Running migrate --force…');
             $code = $this->call('migrate', ['--force' => true]);
@@ -137,10 +133,12 @@ class UpgradeCommand extends Command
             return $code;
         }
 
-        $this->info('Recording the legacy audit chain checkpoint and resealing…');
+        // The rc.1 migration already wrote legacy_chain_checkpoint when it cleared seals;
+        // this step reseals and verifies (and checkpoints only if migrate was skipped).
+        $this->info('Resealing the audit chain after the legacy checkpoint…');
 
         try {
-            app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand($legacyAuditHeads);
+            app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand();
         } catch (RuntimeException $exception) {
             $this->error($exception->getMessage());
 

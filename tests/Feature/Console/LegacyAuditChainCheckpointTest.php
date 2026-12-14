@@ -219,14 +219,61 @@ it('keeps one head per chain when several incomplete seals share a chain_key', f
         ->and($heads[0]['chain_key'])->toBe('org-a');
 });
 
-it('runs the checkpoint step from excubia:upgrade', function (): void {
+it('runs the reseal step from excubia:upgrade', function (): void {
     $this->artisan(UpgradeCommand::class, [
         '--force' => true,
         '--no-migrate' => true,
         '--no-permissions' => true,
     ])
-        ->expectsOutputToContain('Recording the legacy audit chain checkpoint and resealing')
+        ->expectsOutputToContain('Resealing the audit chain after the legacy checkpoint')
         ->assertSuccessful();
+});
+
+it('writes the checkpoint on migrate alone so a migrate-only upgrade keeps the heads', function (): void {
+    $publicId = (string) Str::uuid();
+    $legacyHash = 'sha256:v1:'.str_repeat('aa', 32);
+
+    DB::table('activity_log')->insert([
+        'log_name' => 'default',
+        'description' => 'pre-rc.1 sealed row for migrate-only',
+        'event' => 'created',
+        'public_id' => $publicId,
+        'schema_version' => Activity::currentSchemaVersion(),
+        'chain_key' => null,
+        'content_hash' => $legacyHash,
+        'previous_hash' => null,
+        'chain_position' => null,
+        'is_erasure_record' => false,
+        'created_at' => now('UTC')->subHour(),
+        'updated_at' => now('UTC')->subHour(),
+    ]);
+
+    // Same path as database/migrations/2026_12_14_190000_align_package_schemas_for_rc1.php.
+    app(LegacyAuditChainCheckpointService::class)->checkpointAndClearIncompleteSeals();
+
+    $checkpoint = DB::table('activity_log')
+        ->where('log_name', LegacyAuditChainCheckpointService::CHECKPOINT_LOG_NAME)
+        ->where('event', LegacyAuditChainCheckpointService::CHECKPOINT_EVENT)
+        ->first();
+
+    expect($checkpoint)->not->toBeNull();
+
+    $properties = json_decode((string) $checkpoint->properties, true);
+    expect($properties['source'])->toBe('migrate')
+        ->and($properties['cleared_sealed_rows'])->toBe(1)
+        ->and($properties['legacy_heads'])->toHaveCount(1)
+        ->and($properties['legacy_heads'][0]['public_id'])->toBe($publicId)
+        ->and($properties['legacy_heads'][0]['content_hash'])->toBe($legacyHash);
+
+    expect(DB::table('activity_log')->where('public_id', $publicId)->value('content_hash'))->toBeNull();
+
+    // Docker / entrypoint: migrate already ran; upgrade --no-migrate only reseals.
+    app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand();
+
+    expect(DB::table('activity_log')
+        ->where('event', LegacyAuditChainCheckpointService::CHECKPOINT_EVENT)
+        ->count())->toBe(1)
+        ->and(DB::table('activity_log')->where('public_id', $publicId)->value('content_hash'))->not->toBeNull();
 });
 
 it('returns no heads when the content_hash column is missing', function (): void {

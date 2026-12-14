@@ -29,10 +29,10 @@ return [
             /*
              * Strict-Transport-Security max-age in seconds (#153, #478), on https requests only:
              * behind a TLS proxy set TRUSTED_PROXIES (Laravel Cloud is trusted automatically).
-             * Default 0 (off). Production HTTPS installs set 31536000 in a reviewed commit;
-             * set 0 when the proxy sends its own (it was HTTP_BASICS_HSTS_MAX_AGE_SECONDS).
+             * One year by default so production HTTPS keeps the develop-era header. Set 0 in a
+             * reviewed commit when the proxy sends its own (it was HTTP_BASICS_HSTS_MAX_AGE_SECONDS).
              */
-            'max_age_seconds' => 0,
+            'max_age_seconds' => 31536000,
 
         ],
 

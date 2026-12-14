@@ -84,11 +84,31 @@ class LegacyAuditChainCheckpointService
     }
 
     /**
-     * Clear leftover incomplete seals, record the checkpoint once, then seal and verify.
+     * Capture heads, write the checkpoint, and clear incomplete seals.
+     *
+     * The rc.1 schema migration calls this so migrate-only paths (Docker entrypoint)
+     * keep the pre-rc.1 head hashes. Idempotent when the checkpoint row already exists.
+     */
+    public function checkpointAndClearIncompleteSeals(): void
+    {
+        if (! $this->hasActivityLogTable()) {
+            return;
+        }
+
+        $heads = $this->captureHeads();
+        $clearedRows = $this->clearIncompleteSeals();
+
+        if ($heads !== [] || $clearedRows > 0) {
+            $this->writeCheckpointWhenMissing($heads, $clearedRows, 'migrate');
+        }
+    }
+
+    /**
+     * Clear leftover incomplete seals if any remain, then seal and verify under the keyed chain.
      *
      * @param  list<array{chain_key: string|null, public_id: string, content_hash: string}>  $heads
      */
-    public function finishAfterSchemaExpand(array $heads): void
+    public function finishAfterSchemaExpand(array $heads = []): void
     {
         if (! $this->hasActivityLogTable()) {
             return;
@@ -97,7 +117,7 @@ class LegacyAuditChainCheckpointService
         $clearedRows = $this->clearIncompleteSeals();
 
         if ($heads !== [] || $clearedRows > 0) {
-            $this->writeCheckpointWhenMissing($heads, $clearedRows);
+            $this->writeCheckpointWhenMissing($heads, $clearedRows, 'upgrade');
         }
 
         if (Artisan::call('audit:seal') !== 0) {
@@ -133,7 +153,7 @@ class LegacyAuditChainCheckpointService
     /**
      * @param  list<array{chain_key: string|null, public_id: string, content_hash: string}>  $heads
      */
-    private function writeCheckpointWhenMissing(array $heads, int $clearedRows): void
+    private function writeCheckpointWhenMissing(array $heads, int $clearedRows, string $source): void
     {
         $alreadyWritten = DB::table('activity_log')
             ->where('log_name', self::CHECKPOINT_LOG_NAME)
@@ -147,7 +167,7 @@ class LegacyAuditChainCheckpointService
         activity(self::CHECKPOINT_LOG_NAME)
             ->event(self::CHECKPOINT_EVENT)
             ->withProperties([
-                'source' => 'upgrade',
+                'source' => $source,
                 'cleared_sealed_rows' => $clearedRows,
                 'legacy_heads' => $heads,
             ])

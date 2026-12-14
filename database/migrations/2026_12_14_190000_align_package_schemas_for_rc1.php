@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Services\Upgrade\LegacyAuditChainCheckpointService;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Schema\ColumnDefinition;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -158,23 +158,12 @@ return new class extends Migration
 
     /**
      * Pre-rc.1 seals have content_hash without chain_position. The rc.1 hash payload includes
-     * position fields, so those digests cannot verify; clear them so audit:seal can rebuild.
+     * position fields, so those digests cannot verify. Capture each chain head and write the
+     * legacy_chain_checkpoint before clearing, so migrate-only upgrades (Docker) keep the hashes.
      */
     private function clearIncompleteLegacySeals(): void
     {
-        if (! Schema::hasTable('activity_log') || ! Schema::hasColumn('activity_log', 'chain_position')) {
-            return;
-        }
-
-        DB::table('activity_log')
-            ->whereNotNull('content_hash')
-            ->whereNull('chain_position')
-            ->update([
-                'content_hash' => null,
-                'previous_hash' => null,
-                'personal_digest' => null,
-                'personal_salt' => null,
-            ]);
+        app(LegacyAuditChainCheckpointService::class)->checkpointAndClearIncompleteSeals();
     }
 
     private function renameMorphIndexes(): void
