@@ -11,6 +11,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Added
 
+- **AI-first ergonomics item 1 (first monitored project and AI setup):** `docs/setup-with-your-ai.md` with a copyable install prompt linked from `llms.txt` and self-hosting (the operator runs `excubia:setup-link` themselves so the claim token never enters an AI transcript; the agent never uses `excubia:install --force`; after `create-project` the expected `.env` abort is documented with the operator's next steps); the project push-token dialog adds **Ask your AI** (sanitised project name, non-secret Composer / URL / scheduler / verify steps) while the push token stays on the operator surface. Screenshots under `docs/screenshots/ai-first-setup/` (light, dark, 390px).
+
 - OpenVEX next to the SBOM (app-ui F54 pilot, item 210): each GitHub release attaches `excubia-app-<tag>.openvex.json`, built by `scripts/generate-openvex.mjs` from the reviewed statements in `security/vex-statements.json` and attested on the release's source archive. The first statement marks GHSA-fm9p-5jp3-v552 (laravel/framework `enforceSameOrigin()` open redirect) `not_affected`: Excubia never calls that method. The release SBOM workflow moves to the current app-ui pin, which also attests the SBOMs and the source archive (F36).
 - Wire-format conformance (app-ui F53, item 210): C80 checks that API instants are RFC 3339 in UTC, C81 that the offered locales are BCP 47 tags, C82 that the profile time zone rule follows the IANA database; C83 (E.164) is skipped because Excubia stores no phone numbers.
 - **IETF rate limit fields on the push API** (Team Leader item 212). `/api/reports`, `/api/runtime` and `/api/exceptions` send `RateLimit-Policy` and `RateLimit` (draft-ietf-httpapi-ratelimit-headers-12) through laravel-http-basics' `ThrottleRequestsWithRateLimitHeadersMiddleware`. A `429` keeps `Retry-After`. `X-RateLimit-Limit` / `X-RateLimit-Remaining` are still sent and are deprecated. The package moves to its pre-RC develop commit; its renamed `SecurityHeadersPolicyData` replaces `SecurityHeadersPolicy` in the tests.
@@ -22,6 +24,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 - **AI-readable docs (F55, item 156):** `llms.txt` at the repository root maps the README, self-hosting, privacy, MCP and agent docs ([llmstxt.org](https://llmstxt.org/)). The convention check lands with app-ui #454; this file is the product half.
 
 ### Changed
+
+- **First-owner bootstrap (AI-first ergonomics item 1):** `excubia:create-user` refuses a fresh instance and points at `excubia:setup-link`; `CreateSuperAdminSeeder` runs only in `local` / `testing` (production/staging use the browser link). Later CLI users default to reader.
 
 - **app-ui Wave 2 (item 156):** pin and re-sync the standards pack to app-ui `7b381a9` (`#452` notification feed, `#453` shared drawer/form updates). Re-pull `@qiick/format` (account IANA zone) and `@qiick/notifications` (required `toItem`, `unknownNotificationItem`, same-origin links, unread filter and grouped history). Native `toLocale*` helpers go through `@qiick/format`. `SettingsFormActions` accepts optional `isDirty` from `#453`; callers that omit it keep Save enabled.
 

@@ -170,16 +170,18 @@ it('detects the last active super-admin', function () {
         ->and($guard->isLastSuperAdmin($second))->toBeFalse();
 });
 
-it('makes the first CLI user super-admin and later ones reader', function () {
+it('defaults CLI users to reader after the first owner exists', function () {
+    User::factory()->create();
+
     $this->artisan('excubia:create-user', ['--first-name' => 'Ada', '--last-name' => 'Lovelace', '--email' => 'ada@example.com'])
         ->expectsQuestion('Password', 'correct-horse-battery')
-        ->expectsChoice('Role', 'super-admin', ['admin', 'reader', 'super-admin'])
+        ->expectsChoice('Role', 'reader', ['admin', 'reader', 'super-admin'])
         ->assertSuccessful();
 
     $this->artisan('excubia:create-user', ['--first-name' => 'Bob', '--last-name' => 'Builder', '--email' => 'bob@example.com', '--role' => 'reader'])
         ->expectsQuestion('Password', 'correct-horse-battery')
         ->assertSuccessful();
 
-    expect(User::query()->where('email', 'ada@example.com')->sole()->getRoleNames()->all())->toBe(['super-admin'])
+    expect(User::query()->where('email', 'ada@example.com')->sole()->getRoleNames()->all())->toBe(['reader'])
         ->and(User::query()->where('email', 'bob@example.com')->sole()->getRoleNames()->all())->toBe(['reader']);
 });

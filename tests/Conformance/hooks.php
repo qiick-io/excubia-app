@@ -120,25 +120,24 @@ return [
         Http::fake(['https://api.pwnedpasswords.com/range/*' => Http::response('')]);
 
         $originalEnvironment = app()['env'];
+        $strongPassword = 'V3ry-Str0ng-Passphrase-2026';
 
         try {
             app()['env'] = 'production';
 
-            // The known default is refused, in any case.
+            // Fresh servers never bootstrap the owner from the seeder; use the setup link.
+            foreach (['password', 'PASSWORD', 'circuitmoonsto', $strongPassword] as $password) {
+                config(['super_admin.password' => $password]);
+                Artisan::call('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true]);
+                expect(User::query()->exists())->toBeFalse();
+            }
+
+            app()['env'] = 'testing';
+
             config(['super_admin.password' => 'password']);
             Artisan::call('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true]);
             expect(User::query()->exists())->toBeFalse();
 
-            config(['super_admin.password' => 'PASSWORD']);
-            Artisan::call('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true]);
-            expect(User::query()->exists())->toBeFalse();
-
-            // The password policy refuses a password just below its 15-character minimum.
-            config(['super_admin.password' => 'circuitmoonsto']);
-            Artisan::call('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true]);
-            expect(User::query()->exists())->toBeFalse();
-
-            $strongPassword = 'V3ry-Str0ng-Passphrase-2026';
             config(['super_admin.password' => $strongPassword]);
             Artisan::call('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true]);
 

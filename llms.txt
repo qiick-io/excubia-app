@@ -7,6 +7,7 @@ Base URL: https://github.com/qiick-io/excubia-app/blob/develop/
 ## Start here
 
 - [README](README.md): what Excubia is, install and status
+- [Set up with your AI](docs/setup-with-your-ai.md): copyable install and first-project prompts
 - [Self-hosting](docs/self-hosting.md): Composer, Docker, configuration, upgrades
 - [Privacy](docs/privacy.md): personal data, processors, export and erasure
 - [MCP](docs/mcp.md): optional MCP server for coding agents
