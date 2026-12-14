@@ -30,11 +30,13 @@ final class LegacyAuditChainCheckpointService
      */
     public function captureHeads(): array
     {
-        if (! $this->hasActivityLogTable()) {
+        if (! $this->hasActivityLogTable() || ! Schema::hasColumn('activity_log', 'content_hash')) {
             return [];
         }
 
         $hasChainPosition = Schema::hasColumn('activity_log', 'chain_position');
+        $hasChainKey = Schema::hasColumn('activity_log', 'chain_key');
+        $hasPublicId = Schema::hasColumn('activity_log', 'public_id');
 
         $query = DB::table('activity_log')->whereNotNull('content_hash');
 
@@ -42,10 +44,20 @@ final class LegacyAuditChainCheckpointService
             $query->whereNull('chain_position');
         }
 
+        $columns = ['id', 'content_hash'];
+
+        if ($hasChainKey) {
+            $columns[] = 'chain_key';
+        }
+
+        if ($hasPublicId) {
+            $columns[] = 'public_id';
+        }
+
         $heads = [];
 
-        foreach ($query->orderByDesc('id')->get(['id', 'chain_key', 'public_id', 'content_hash']) as $row) {
-            $chainKey = is_string($row->chain_key) ? $row->chain_key : null;
+        foreach ($query->orderByDesc('id')->get($columns) as $row) {
+            $chainKey = $hasChainKey && is_string($row->chain_key ?? null) ? $row->chain_key : null;
             $mapKey = $chainKey ?? '';
 
             if (isset($heads[$mapKey])) {
@@ -54,7 +66,7 @@ final class LegacyAuditChainCheckpointService
 
             $heads[$mapKey] = [
                 'chain_key' => $chainKey,
-                'public_id' => (string) $row->public_id,
+                'public_id' => $hasPublicId ? (string) $row->public_id : (string) $row->id,
                 'content_hash' => (string) $row->content_hash,
             ];
         }
