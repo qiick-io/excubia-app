@@ -24,9 +24,12 @@ While off, it blocks new authorizations and already-issued OAuth tokens. Unexpir
 tokens can resume when it is on again. API keys work in either state.
 
 Before upgrading a deployment that set `EXCUBIA_MCP_ENABLED=false` or
-`MCP_OAUTH_ENABLED=false`, turn off OAuth in Integrations to preserve that choice.
-Remove the retired variables after upgrading. To keep the entire MCP endpoint
-unreachable, block `/mcp` at the deployment's ingress.
+`MCP_OAUTH_ENABLED=false`, keep those variables set and run `php artisan excubia:upgrade --force`.
+The upgrade saves each opt-out into Settings → Integrations and audits it. Remove the retired
+variables (`MCP_OAUTH_ENABLED`, `MCP_OAUTH_CIMD_ENABLED`,
+`MCP_OAUTH_MIGRATIONS_CLIENT_ORGANISATION_TRIGGER`) before the next ordinary boot — with them
+still set the app refuses to start. To keep the entire MCP endpoint unreachable, block `/mcp`
+at the deployment's ingress.
 
 Run `php artisan mcp-oauth:check` after migrating. The package generates an
 encrypted signing key ring in the shared application database when a key pair

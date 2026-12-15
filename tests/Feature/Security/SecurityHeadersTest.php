@@ -83,7 +83,12 @@ it('prevents browser caching of authenticated JSON', function () {
         ->assertHeaderContains('Cache-Control', 'no-store');
 });
 
+it('publishes a one-year HSTS max-age by default', function () {
+    expect(config('http-basics.security.hsts.max_age_seconds'))->toBe(31536000);
+});
+
 it('sends HSTS only on https requests and only when configured', function () {
+    hstsMaxAge(0);
     $this->get('https://localhost/login')->assertOk()->assertHeaderMissing('Strict-Transport-Security');
 
     hstsMaxAge(31536000);

@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Actions\PreserveLegacyMcpOAuthOptOutsAction;
 use App\Services\SystemHealthService;
+use App\Services\Upgrade\LegacyAuditChainCheckpointService;
+use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
 use App\Services\Upgrade\UpgradeGitService;
 use App\Traits\EnsuresFreshConfigurationForUpgradeTrait;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 
 /**
@@ -113,6 +117,32 @@ class UpgradeCommand extends Command
             if ($code !== self::SUCCESS) {
                 return $code;
             }
+        }
+
+        $legacyVariables = LegacyMcpOAuthEnvironmentService::presentVariables();
+
+        if ($legacyVariables !== []) {
+            app(PreserveLegacyMcpOAuthOptOutsAction::class)->execute(LegacyMcpOAuthEnvironmentService::optOuts());
+            $this->info('Legacy MCP OAuth opt-outs are preserved in Settings. Remove '.implode(', ', $legacyVariables).' before booting the application.');
+        }
+
+        // Settings secrets move to the v3 envelope (OIDC client secret, notifier tokens).
+        $this->info('Running settings:reencrypt…');
+        $code = $this->call('settings:reencrypt');
+        if ($code !== self::SUCCESS) {
+            return $code;
+        }
+
+        // The rc.1 migration already wrote legacy_chain_checkpoint when it cleared seals;
+        // this step reseals and verifies (and checkpoints only if migrate was skipped).
+        $this->info('Resealing the audit chain after the legacy checkpoint…');
+
+        try {
+            app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand();
+        } catch (RuntimeException $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
         }
 
         // New permissions and the built-in roles' defaults (SyncPermissionsAction), and the

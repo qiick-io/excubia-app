@@ -1,0 +1,181 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Upgrade;
+
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use RuntimeException;
+
+/**
+ * One-time upgrade step for activity_log rows sealed before laravel-audit rc.1.
+ *
+ * Those rows keep content_hash without chain_position. The rc.1 content payload includes
+ * chain_position and previous_created_at, so the hashes cannot verify and keyed=false does
+ * not help. Capture each chain's head hash before the schema expand clears them, write a
+ * legacy_chain_checkpoint activity row, then seal and verify under the keyed default.
+ */
+class LegacyAuditChainCheckpointService
+{
+    public const string CHECKPOINT_EVENT = 'legacy_chain_checkpoint';
+
+    public const string CHECKPOINT_LOG_NAME = 'audit';
+
+    /**
+     * Head of each chain still carrying a pre-rc.1 seal (hash set, position missing).
+     *
+     * @return list<array{chain_key: string|null, public_id: string, content_hash: string}>
+     */
+    public function captureHeads(): array
+    {
+        if (! $this->hasActivityLogTable() || ! Schema::hasColumn('activity_log', 'content_hash')) {
+            return [];
+        }
+
+        $hasChainPosition = Schema::hasColumn('activity_log', 'chain_position');
+        $hasChainKey = Schema::hasColumn('activity_log', 'chain_key');
+        $hasPublicId = Schema::hasColumn('activity_log', 'public_id');
+
+        $query = DB::table('activity_log')->whereNotNull('content_hash');
+
+        if ($hasChainPosition) {
+            $query->whereNull('chain_position');
+        }
+
+        $columns = ['id', 'content_hash'];
+
+        if ($hasChainKey) {
+            $columns[] = 'chain_key';
+        }
+
+        if ($hasPublicId) {
+            $columns[] = 'public_id';
+        }
+
+        $heads = [];
+
+        foreach ($query->orderByDesc('id')->get($columns) as $row) {
+            $chainKey = $hasChainKey && is_string($row->chain_key ?? null) ? $row->chain_key : null;
+            $mapKey = $chainKey ?? '';
+
+            if (isset($heads[$mapKey])) {
+                continue;
+            }
+
+            // whereNotNull('content_hash') already dropped nulls; drivers return a string.
+            /** @var string $contentHash */
+            $contentHash = $row->content_hash;
+            /** @var int|string $rowId */
+            $rowId = $row->id;
+            $publicId = $hasPublicId && is_string($row->public_id ?? null)
+                ? $row->public_id
+                : (string) $rowId;
+
+            $heads[$mapKey] = [
+                'chain_key' => $chainKey,
+                'public_id' => $publicId,
+                'content_hash' => $contentHash,
+            ];
+        }
+
+        return array_values($heads);
+    }
+
+    /**
+     * Capture heads, write the checkpoint, and clear incomplete seals.
+     *
+     * The rc.1 schema migration calls this so migrate-only paths (Docker entrypoint)
+     * keep the pre-rc.1 head hashes. Idempotent when the checkpoint row already exists.
+     */
+    public function checkpointAndClearIncompleteSeals(): void
+    {
+        if (! $this->hasActivityLogTable()) {
+            return;
+        }
+
+        $heads = $this->captureHeads();
+        $clearedRows = $this->clearIncompleteSeals();
+
+        if ($heads !== [] || $clearedRows > 0) {
+            $this->writeCheckpointWhenMissing($heads, $clearedRows, 'migrate');
+        }
+    }
+
+    /**
+     * Clear leftover incomplete seals if any remain, then seal and verify under the keyed chain.
+     *
+     * @param  list<array{chain_key: string|null, public_id: string, content_hash: string}>  $heads
+     */
+    public function finishAfterSchemaExpand(array $heads = []): void
+    {
+        if (! $this->hasActivityLogTable()) {
+            return;
+        }
+
+        $clearedRows = $this->clearIncompleteSeals();
+
+        if ($heads !== [] || $clearedRows > 0) {
+            $this->writeCheckpointWhenMissing($heads, $clearedRows, 'upgrade');
+        }
+
+        if (Artisan::call('audit:seal') !== 0) {
+            $sealOutput = trim((string) Artisan::output());
+
+            throw new RuntimeException($sealOutput !== '' ? $sealOutput : 'audit:seal failed during the legacy chain checkpoint.');
+        }
+
+        if (Artisan::call('audit:verify') !== 0) {
+            $verifyOutput = trim((string) Artisan::output());
+
+            throw new RuntimeException($verifyOutput !== '' ? $verifyOutput : 'audit:verify failed after the legacy chain checkpoint.');
+        }
+    }
+
+    public function clearIncompleteSeals(): int
+    {
+        if (! Schema::hasColumn('activity_log', 'chain_position')) {
+            return 0;
+        }
+
+        return DB::table('activity_log')
+            ->whereNotNull('content_hash')
+            ->whereNull('chain_position')
+            ->update([
+                'content_hash' => null,
+                'previous_hash' => null,
+                'personal_digest' => null,
+                'personal_salt' => null,
+            ]);
+    }
+
+    /**
+     * @param  list<array{chain_key: string|null, public_id: string, content_hash: string}>  $heads
+     */
+    private function writeCheckpointWhenMissing(array $heads, int $clearedRows, string $source): void
+    {
+        $alreadyWritten = DB::table('activity_log')
+            ->where('log_name', self::CHECKPOINT_LOG_NAME)
+            ->where('event', self::CHECKPOINT_EVENT)
+            ->exists();
+
+        if ($alreadyWritten) {
+            return;
+        }
+
+        activity(self::CHECKPOINT_LOG_NAME)
+            ->event(self::CHECKPOINT_EVENT)
+            ->withProperties([
+                'source' => $source,
+                'cleared_sealed_rows' => $clearedRows,
+                'legacy_heads' => $heads,
+            ])
+            ->log('Recorded pre-rc.1 audit chain heads before resealing under the keyed chain.');
+    }
+
+    private function hasActivityLogTable(): bool
+    {
+        return Schema::hasTable('activity_log');
+    }
+}

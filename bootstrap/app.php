@@ -11,7 +11,9 @@ use App\Http\Middleware\PreventSensitiveResponseCachingMiddleware;
 use App\Http\Middleware\RecordIngestRejectionMiddleware;
 use App\Http\Middleware\UseHostBoundCookiesMiddleware;
 use App\Http\Responses\ErrorPageResponse;
+use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
 use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Bootstrap\RegisterProviders;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
@@ -24,9 +26,10 @@ use Qiick\Access\Http\Middleware\EnsureTwoFactorIsEnabledMiddleware;
 use Qiick\HttpBasics\Locale\SetLocaleMiddleware;
 use Qiick\HttpBasics\RequestId\AssignRequestIdMiddleware;
 use Qiick\HttpBasics\Security\SetSecurityHeadersMiddleware;
+use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\HttpFoundation\Response;
 
-return Application::configure(basePath: dirname(__DIR__))
+$application = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
@@ -99,3 +102,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // The qiick 403 / 404 / 500 / 503 pages for browser requests (#423).
         $exceptions->respond(fn (Response $response, Throwable $exception, Request $request): Response => ErrorPageResponse::from($response, $request));
     })->create();
+
+$application->beforeBootstrapping(RegisterProviders::class, static function (Application $app): void {
+    $command = PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === $app->basePath('artisan')
+        ? (new ArgvInput)->getFirstArgument()
+        : null;
+    LegacyMcpOAuthEnvironmentService::prepare($app, $command);
+});
+
+return $application;
