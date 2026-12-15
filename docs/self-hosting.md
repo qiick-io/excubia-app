@@ -504,9 +504,11 @@ Read the [changelog](../CHANGELOG.md) first: every version has **Upgrade notes**
 
 ### Laravel Cloud environment cleanup (qiick package RCs)
 
-Remove these variables from the Laravel Cloud environment (and any `.env`) before the next ordinary boot after `excubia:upgrade --force`. Prefer switching MCP OAuth / CIMD off in Settings → Integrations on the current build first, then remove the variables, then deploy: `composer install` runs `package:discover`, which the fail-closed guard refuses while the retired MCP switches remain set.
+Save any MCP OAuth or CIMD opt-outs in Settings → Integrations before deploying, or run `php artisan excubia:upgrade --force` with the retired MCP switches still set to preserve their off values. MCP OAuth rc.2 allows Composer and other build and upgrade commands to run with those switches present. It keeps OAuth off and refuses ordinary boots while a retired switch or its cached marker remains.
 
-**Refuse the boot under rc.1** (save any off choices in Settings first):
+Remove the retired MCP switches from the Laravel Cloud environment and any `.env`, then clear and rebuild any configuration and route caches built with them before serving traffic.
+
+**Retired variables** (save any off choices in Settings first):
 
 | Variable                                                                                                                                                                                                                                                                                                                                                                           | Replacement                                                                                                                                                                                                    |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
