@@ -30,6 +30,8 @@ final readonly class McpOAuthStepUpService implements ConsentStepUpContract
 
     public const string ADMIN_REVOKE = 'mcp-oauth.admin-revoke';
 
+    public const string PROVIDER = 'identity_provider';
+
     private const int FRESH_SECONDS = 300;
 
     private const int LOCK_SECONDS = 5;
@@ -42,6 +44,7 @@ final readonly class McpOAuthStepUpService implements ConsentStepUpContract
         private GenerateVerificationOptions $generatePasskey,
         private VerifyPasskey $verifyPasskey,
         private TwoFactorAuthenticationProvider $totp,
+        private McpOAuthProviderStepUpService $provider,
     ) {}
 
     /** @return list<string> */
@@ -50,10 +53,11 @@ final readonly class McpOAuthStepUpService implements ConsentStepUpContract
         return [
             ...($canUsePasskey && $user->passkeys()->useWritePdo()->exists() ? [self::PASSKEY] : []),
             ...($user->password !== null && $user->hasEnabledTwoFactorAuthentication() ? [self::PASSWORD_AND_TOTP] : []),
+            ...($this->provider->canConfirm($user) ? [self::PROVIDER] : []),
         ];
     }
 
-    /** @return array{attempt: string, public_key?: array<string, mixed>} */
+    /** @return array{attempt: string, public_key?: array<string, mixed>, redirect?: string} */
     public function begin(Request $request, User $user, string $purpose, string $target, string $method): array
     {
         abort_unless(in_array($method, $this->methods($user, true), true), 403);
@@ -61,12 +65,29 @@ final readonly class McpOAuthStepUpService implements ConsentStepUpContract
         $attempt = Str::random(48);
         $options = $method === self::PASSKEY ? ($this->generatePasskey)($user) : null;
 
-        Cache::put($context.':attempt:'.hash('sha256', $attempt), [
+        $attemptKey = $context.':attempt:'.hash('sha256', $attempt);
+        Cache::put($attemptKey, [
             'method' => $method,
             'options' => $options === null ? null : WebAuthn::toJson($options),
         ], self::FRESH_SECONDS);
 
-        return ['attempt' => $attempt, ...($options === null ? [] : ['public_key' => WebAuthn::toBrowserArray($options)])];
+        return [
+            'attempt' => $attempt,
+            ...($options === null ? [] : ['public_key' => WebAuthn::toBrowserArray($options)]),
+            ...($method === self::PROVIDER ? ['redirect' => $this->provider->begin($request, $attempt, $purpose, $target)] : []),
+        ];
+    }
+
+    public function recordProviderConfirmation(Request $request, User $user, string $purpose, string $target, string $attempt, int $authenticationTime): bool
+    {
+        if ($purpose === self::APPROVE && $request->session()->get('authToken') !== $target) {
+            return false;
+        }
+
+        $attemptKey = $this->context($request, $user, $purpose, $target).':attempt:'.hash('sha256', $attempt);
+
+        return (Cache::get($attemptKey)['method'] ?? null) === self::PROVIDER
+            && Cache::put($attemptKey.':provider-confirmed', $authenticationTime, self::FRESH_SECONDS);
     }
 
     /**
@@ -80,9 +101,13 @@ final readonly class McpOAuthStepUpService implements ConsentStepUpContract
         $confirmation = Cache::lock($attemptKey.':lock', self::LOCK_SECONDS)->get(fn () => Cache::pull($attemptKey));
         abort_unless(is_array($confirmation), 423);
         $method = $confirmation['method'];
+        $now = Date::now()->unix();
+        $authenticationTime = $method === self::PROVIDER ? Cache::pull($attemptKey.':provider-confirmed') : $now;
+        $expiresAt = is_int($authenticationTime) ? $authenticationTime + self::FRESH_SECONDS : 0;
         $isValid = match ($method) {
             self::PASSKEY => $this->verifyAssertion($user, $credentials['assertion'] ?? null, $confirmation['options']),
             self::PASSWORD_AND_TOTP => $this->verifyPasswordAndCode($user, $credentials),
+            self::PROVIDER => $expiresAt > $now && $this->provider->canConfirm($user),
             default => false,
         };
         activity('auth')->causedBy($user)->event('oauth_step_up')
@@ -91,9 +116,9 @@ final readonly class McpOAuthStepUpService implements ConsentStepUpContract
         abort_unless($isValid, 422);
 
         $proof = Str::random(48);
-        Cache::put($context.':proof:'.hash('sha256', $proof), $method, self::FRESH_SECONDS);
+        Cache::put($context.':proof:'.hash('sha256', $proof), $method, $expiresAt - $now);
 
-        return ['method' => $method, 'expires_at' => Date::now()->unix() + self::FRESH_SECONDS, 'proof' => $proof];
+        return ['method' => $method, 'expires_at' => $expiresAt, 'proof' => $proof];
     }
 
     public function ensureConfirmed(Request $request, Authenticatable $user, string $purpose, string $target): void
@@ -105,7 +130,8 @@ final readonly class McpOAuthStepUpService implements ConsentStepUpContract
 
         $key = $context.':proof:'.hash('sha256', $proof);
         $method = Cache::lock($key.':lock', self::LOCK_SECONDS)->get(fn () => Cache::pull($key));
-        abort_unless(in_array($method, [self::PASSKEY, self::PASSWORD_AND_TOTP], true), 423);
+        abort_unless(in_array($method, [self::PASSKEY, self::PASSWORD_AND_TOTP, self::PROVIDER], true)
+            && ($method !== self::PROVIDER || $this->provider->canConfirm($user)), 423);
     }
 
     public function browserUser(Request $request, ?Authenticatable $user): User

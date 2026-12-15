@@ -17,9 +17,11 @@ class RevokeUserBrowserSessionsController extends Controller
     public function __invoke(RevokeUserBrowserSessionsRequest $request, AdminRevokeBrowserSessionsAction $revoke, #[CurrentUser] User $administrator, ?User $user = null): RedirectResponse
     {
         $isComplete = $revoke->execute($administrator, $user);
-        Inertia::flash('toast', $isComplete
-            ? ['type' => 'success', 'message' => __('Browser sessions signed out.')]
-            : ['type' => 'warning', 'message' => __('Browser sessions signed out. Some connected apps could not be fully revoked.')]);
+        Inertia::flash('toast', match ($isComplete) {
+            true => ['type' => 'success', 'message' => __('Browser sessions signed out.')],
+            null => ['type' => 'info', 'message' => __('Browser sessions signed out. Connected app revocation has been queued.')],
+            false => ['type' => 'warning', 'message' => __('Browser sessions signed out. Some connected apps could not be fully revoked.')],
+        });
 
         return back();
     }

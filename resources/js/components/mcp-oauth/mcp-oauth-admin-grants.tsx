@@ -26,6 +26,7 @@ type Grant = {
     clientName: string | null;
     status: 'active' | 'revoked';
     canRevoke: boolean;
+    isRevocationPending: boolean;
     scopes: string[];
     revocationReason: string | null;
 };
@@ -78,7 +79,8 @@ function grantColumns(
             id: 'status',
             header: t('settings.connectedApps.status'),
             cell: ({ row: { original } }) =>
-                pending.includes(original.id) &&
+                (original.isRevocationPending ||
+                    pending.includes(original.id)) &&
                 original.status === 'active' ? (
                     <Badge variant="outline">
                         {t('settings.connectedApps.pending')}
@@ -162,16 +164,7 @@ export function McpOAuthAdminGrants({
                 if (!controller.signal.aborted) {
                     setOverview(next);
                     setListError(false);
-                    setPending((ids) =>
-                        ids.filter(
-                            (id) =>
-                                !next.grants.some(
-                                    (grant) =>
-                                        grant.id === id &&
-                                        grant.status === 'revoked',
-                                ),
-                        ),
-                    );
+                    setPending([]);
                 }
             })
             .catch(() => {
@@ -244,7 +237,9 @@ export function McpOAuthAdminGrants({
     const invalidFilter =
         (client.trim() && !validClient) || (user.trim() && !validUser);
     const hasPending = overview?.grants.some(
-        (grant) => grant.status === 'active' && pending.includes(grant.id),
+        (grant) =>
+            grant.status === 'active' &&
+            (grant.isRevocationPending || pending.includes(grant.id)),
     );
 
     return (
@@ -317,7 +312,11 @@ export function McpOAuthAdminGrants({
                         )}
                         {hasPending && (
                             <p>
-                                {t('settings.connectedApps.pendingDescription')}
+                                {t(
+                                    pending.length
+                                        ? 'settings.connectedApps.pendingDescription'
+                                        : 'settings.connectedApps.pendingRefresh',
+                                )}
                             </p>
                         )}
                     </AlertDescription>

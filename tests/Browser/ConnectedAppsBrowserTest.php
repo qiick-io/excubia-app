@@ -27,17 +27,17 @@ it('shows a pending revocation until refresh and offers confirmation for admin r
     ];
     $grant = ApiKey::factory()->create($attributes + ['owner_id' => $admin->id]);
     ApiKey::factory()->create($attributes + ['owner_id' => $member->id]);
-    DB::table('oauth_pending_revocations')->insert([
-        'id' => (string) Str::uuid(), 'grant_id' => $grant->public_id, 'client_id' => $client->getKey(),
-        'user_identifier' => (string) $admin->id, 'reason' => 'user', 'leased_until' => now()->addMinute(), 'created_at' => now(),
-    ]);
     $this->actingAs($admin);
 
     $page = visit('/settings/connected-apps')->waitForText('Monitoring client');
     $page->page()->getByRole('button', ['name' => 'Revoke access'])->click();
+    DB::table('oauth_pending_revocations')->insert([
+        'id' => (string) Str::uuid(), 'grant_id' => $grant->public_id, 'client_id' => $client->getKey(),
+        'user_identifier' => (string) $admin->id, 'reason' => 'user', 'leased_until' => now()->addMinute(), 'created_at' => now(),
+    ]);
     $page->page()->getByRole('alertdialog')->getByRole('button', ['name' => 'Revoke access'])->click();
     $page->waitForText('Revocation pending')->assertSee('Credentials are disabled.');
-    $page->press('Refresh list')->waitForText('Revocation pending');
+    $page->press('Refresh list')->waitForText('Revocation is pending.');
 
     $this->travel(2)->minutes();
     $this->artisan('mcp-oauth:complete-revocations')->assertSuccessful();

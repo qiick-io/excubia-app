@@ -21,7 +21,7 @@ final class McpOAuthStepUpController
         abort_unless(in_array($purpose, [McpOAuthStepUpService::APPROVE, McpOAuthStepUpService::ADMIN_REVOKE], true), 403);
         $input = $request->validate([
             'target' => ['required', 'string', 'max:128'],
-            'method' => ['nullable', Rule::in(['passkey', 'password_and_totp'])],
+            'method' => ['nullable', Rule::in(['passkey', 'password_and_totp', McpOAuthStepUpService::PROVIDER])],
             'attempt' => ['nullable', 'string', 'alpha_num:ascii', 'size:48'],
             'can_use_passkey' => ['sometimes', 'boolean'],
             'password' => ['nullable', 'string', 'max:1024'],

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Enums\ActivityEventEnum;
+use App\Jobs\RevokeAllUsersMcpOAuthGrantsJob;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Qiick\McpOAuth\Enums\RevocationReasonEnum;
@@ -17,7 +18,8 @@ class AdminRevokeBrowserSessionsAction
         private readonly RevokeAccountMcpOAuthGrantsAction $revokeOAuth,
     ) {}
 
-    public function execute(User $administrator, ?User $target): bool
+    /** Null indicates the installation-wide grant sweep was queued. */
+    public function execute(User $administrator, ?User $target): ?bool
     {
         DB::transaction(function () use ($administrator, $target): void {
             $revoked = $target === null
@@ -37,11 +39,11 @@ class AdminRevokeBrowserSessionsAction
             return $this->revokeOAuth->execute($target, RevocationReasonEnum::SessionsRevoked);
         }
 
-        $isComplete = true;
-        foreach (User::query()->useWritePdo()->lazyById() as $user) {
-            $isComplete = $this->revokeOAuth->execute($user, RevocationReasonEnum::SessionsRevoked) && $isComplete;
-        }
+        return rescue(function (): ?bool {
+            $lastUserId = (int) User::query()->useWritePdo()->max('id');
+            RevokeAllUsersMcpOAuthGrantsJob::dispatch($lastUserId);
 
-        return $isComplete;
+            return null;
+        }, false);
     }
 }

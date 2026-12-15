@@ -29,6 +29,7 @@ use Qiick\McpOAuth\Data\AdminGrantOverviewData;
 use Qiick\McpOAuth\Data\ConsentDecisionData;
 use Qiick\McpOAuth\Data\GrantRecordData;
 use Qiick\McpOAuth\Enums\RevocationReasonEnum;
+use Qiick\McpOAuth\Services\PendingRevocationsService;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use WeakMap;
 
@@ -193,12 +194,14 @@ final class McpOAuthGrantService implements AccountGrantStoreContract, AdminGran
             ->forPage($filters->page, AdminGrantFiltersData::pageSize())->get();
         $clientNames = Passport::client()->newQuery()->whereKey($page->pluck('oauth_client_id')->filter()->unique()->values()->all())
             ->pluck('name', 'id');
+        $pending = $this->pendingRevocations(array_values($page->pluck('public_id')->all()));
 
         $summaries = [];
         foreach ($page as $credential) {
             $owner = $credential->owner;
             $clientId = $credential->oauth_client_id ?? '';
             $isRevoked = $credential->revoked_at !== null;
+            $isPending = ! $isRevoked && in_array($credential->public_id, $pending, true);
             $clientName = $clientNames->get($clientId);
             $summaries[] = [
                 'id' => $credential->public_id,
@@ -207,7 +210,8 @@ final class McpOAuthGrantService implements AccountGrantStoreContract, AdminGran
                 'clientId' => $clientId,
                 'clientName' => is_string($clientName) ? $clientName : null,
                 'status' => $isRevoked ? 'revoked' : 'active',
-                'canRevoke' => ! $isRevoked && $owner instanceof User && ! $this->permissions->isSuperAdmin($owner),
+                'isRevocationPending' => $isPending,
+                'canRevoke' => ! $isRevoked && ! $isPending && $owner instanceof User && ! $this->permissions->isSuperAdmin($owner),
                 'scopes' => $credential->scopes,
                 'authorizedAt' => $credential->created_at?->format(DateTimeInterface::ATOM),
                 'revokedAt' => $credential->revoked_at?->format(DateTimeInterface::ATOM),
@@ -225,6 +229,15 @@ final class McpOAuthGrantService implements AccountGrantStoreContract, AdminGran
             active: $active,
             revoked: $revoked,
         );
+    }
+
+    /**
+     * @param  list<string>  $grantIds  already limited to the caller's grant perimeter
+     * @return list<string>
+     */
+    public function pendingRevocations(array $grantIds): array
+    {
+        return array_values(PendingRevocationsService::query()->whereIn('grant_id', $grantIds)->pluck('grant_id')->all());
     }
 
     public function findInOrganisation(string $organisationId, string $grantId): ?GrantRecordData

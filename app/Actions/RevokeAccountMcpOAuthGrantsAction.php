@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Jobs\RetryMcpOAuthGrantRevocationJob;
+use App\Jobs\RevokeUserMcpOAuthGrantsJob;
 use App\Models\User;
 use Qiick\McpOAuth\Actions\RevokeUserOAuthGrantsAction;
 use Qiick\McpOAuth\Enums\RevocationReasonEnum;
@@ -16,7 +17,7 @@ final readonly class RevokeAccountMcpOAuthGrantsAction
 {
     public function __construct(private RevokeUserOAuthGrantsAction $revoke) {}
 
-    public function execute(User $user, RevocationReasonEnum $reason): bool
+    public function execute(User $user, RevocationReasonEnum $reason, bool $shouldQueueAccountRetry = true): bool
     {
         try {
             $this->revoke->execute($user, $reason);
@@ -26,10 +27,19 @@ final readonly class RevokeAccountMcpOAuthGrantsAction
             report($incomplete);
             foreach ($incomplete->failures as $grantId => $failure) {
                 report($failure);
-                rescue(fn () => RetryMcpOAuthGrantRevocationJob::dispatch($grantId, $reason));
+                if ($shouldQueueAccountRetry) {
+                    rescue(fn () => RetryMcpOAuthGrantRevocationJob::dispatch($grantId, $reason));
+                } else {
+                    RetryMcpOAuthGrantRevocationJob::dispatch($grantId, $reason);
+                }
             }
         } catch (Throwable $failure) {
+            if (! $shouldQueueAccountRetry) {
+                throw $failure;
+            }
+
             report($failure);
+            rescue(fn () => RevokeUserMcpOAuthGrantsJob::dispatch($user->id, $reason));
         }
 
         return false;

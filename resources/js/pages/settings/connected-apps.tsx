@@ -150,7 +150,11 @@ function PersonalApps({
                     <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                         {hasPending && (
                             <p>
-                                {t('settings.connectedApps.pendingDescription')}
+                                {t(
+                                    localPending
+                                        ? 'settings.connectedApps.pendingDescription'
+                                        : 'settings.connectedApps.pendingRefresh',
+                                )}
                             </p>
                         )}
                         {hasError && (

@@ -5,13 +5,17 @@ declare(strict_types=1);
 use App\Actions\RevokeAccountMcpOAuthGrantsAction;
 use App\Enums\RoleEnum;
 use App\Jobs\RetryMcpOAuthGrantRevocationJob;
+use App\Jobs\RevokeUserMcpOAuthGrantsJob;
 use App\Models\Activity;
 use App\Models\ApiKey;
 use App\Models\Organisation;
 use App\Models\User;
 use App\Services\Mcp\McpOAuthAuditService;
+use App\Services\Mcp\McpOAuthGrantService;
+use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
@@ -19,10 +23,14 @@ use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Actions\VerifyPasskey;
 use Qiick\ApiKeys\Enums\CredentialKindEnum;
+use Qiick\McpOAuth\Contracts\AccountGrantStoreContract;
 use Qiick\McpOAuth\Contracts\AuditLoggerContract;
+use Qiick\McpOAuth\Contracts\GrantStoreContract;
 use Qiick\McpOAuth\Enums\RevocationReasonEnum;
 use Qiick\McpOAuth\Events\McpRefreshTokenReusedEvent;
 use Qiick\McpOAuth\McpOAuthServer;
+use Qiick\Oidc\Models\UserIdentity;
+use Qiick\Oidc\Testing\FakeIdentityProvider;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialRequestOptions;
 
@@ -81,7 +89,9 @@ it('keeps a held personal revoke pending until it appears in the 30 day history'
         'user_identifier' => (string) $owner->id, 'reason' => 'user', 'leased_until' => now()->addMinute(), 'created_at' => now(),
     ]);
 
-    $this->actingAs($owner)->deleteJson(route('connected-apps.destroy', $grant->public_id))->assertConflict();
+    $this->actingAs($owner)->get(route('connected-apps.index'))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('pendingRevocations', [$grant->public_id]));
+    $this->deleteJson(route('connected-apps.destroy', $grant->public_id))->assertConflict();
     $this->assertDatabaseHas('oauth_access_tokens', ['id' => $grant->public_id, 'revoked' => true]);
     $this->assertDatabaseHas('oauth_refresh_tokens', ['id' => $grant->public_id, 'revoked' => true]);
     $this->get(route('connected-apps.index'))->assertInertia(fn (AssertableInertia $page) => $page
@@ -165,6 +175,144 @@ it('retries the failed grant without revoking a connection authorized after the 
         ->and($later->fresh()->revoked_at)->toBeNull();
 });
 
+it('queues the entire account when an OAuth revocation fails before grants can be read', function (): void {
+    Queue::fake();
+    $owner = User::factory()->create();
+    $grant = lifecycleGrant($owner);
+    $this->app->instance(GrantStoreContract::class, Mockery::mock(AccountGrantStoreContract::class)
+        ->shouldReceive('activeAcrossOrganisationsForUser')->twice()->andThrow(new RuntimeException('Primary unavailable'))->getMock());
+
+    expect(app(RevokeAccountMcpOAuthGrantsAction::class)->execute($owner, RevocationReasonEnum::SessionsRevoked))->toBeFalse();
+    $retry = Queue::pushed(RevokeUserMcpOAuthGrantsJob::class)->sole();
+    expect($retry->userId)->toBe($owner->id);
+    expect(fn () => app()->call([$retry, 'handle']))->toThrow(RuntimeException::class, 'Primary unavailable');
+    Queue::assertPushed(RevokeUserMcpOAuthGrantsJob::class, 1);
+    app()->alias(McpOAuthGrantService::class, GrantStoreContract::class);
+    app()->call([$retry, 'handle']);
+
+    expect($grant->fresh()->revocation_reason)->toBe('sessions_revoked');
+});
+
+it('logs account and individual grant failures after the queue exhausts retries', function (): void {
+    Log::shouldReceive('error')->once()->withArgs(fn (string $message, array $context): bool => $context['user_id'] === 123);
+    Log::shouldReceive('error')->once()->withArgs(fn (string $message, array $context): bool => $context['grant_id'] === 'test-grant');
+    (new RevokeUserMcpOAuthGrantsJob(123, RevocationReasonEnum::SessionsRevoked))->failed();
+    (new RetryMcpOAuthGrantRevocationJob('test-grant', RevocationReasonEnum::SessionsRevoked))->failed();
+});
+
+it('requires a new MFA sign-in by the linked provider identity for SSO-only OAuth consent', function (string $subject, array $assurance, int $secondsAgo, bool $isAccepted, string $attemptedBypass = ''): void {
+    config(['app.url' => 'http://localhost', 'mcp-oauth.bind_consent_to_browser' => false]);
+    $issuer = 'https://idp.example.com';
+    $provider = FakeIdentityProvider::fake($issuer);
+    app(SettingsRepositoryService::class)->save([
+        'oidc_enabled' => true, 'oidc_issuer' => $issuer, 'oidc_client_id' => $provider->clientId,
+        'oidc_client_secret' => $provider->clientSecret, 'oidc_only' => true,
+    ]);
+    $owner = assignTestRole(User::factory()->create(['password' => null]), RoleEnum::SuperAdmin->value);
+    UserIdentity::query()->create(['user_id' => $owner->id, 'issuer' => $issuer, 'subject' => 'linked-account']);
+    $this->actingAs($owner);
+    $callback = 'https://client.example.com/callback';
+    $client = $this->postJson('/oauth/register', [
+        'client_name' => 'SSO consent client', 'redirect_uris' => [$callback], 'token_endpoint_auth_method' => 'none',
+    ])->assertCreated()->json('client_id');
+    $authorizeUrl = '/oauth/authorize?'.http_build_query([
+        'response_type' => 'code', 'client_id' => $client, 'redirect_uri' => $callback,
+        'resource' => app(McpOAuthServer::class)->resourceIdentifier(), 'scope' => 'mcp:use projects:read',
+        'code_challenge' => str_repeat('a', 43), 'code_challenge_method' => 'S256',
+    ]);
+    $this->get($authorizeUrl)->assertOk();
+    $authToken = session('authToken');
+    $context = ['purpose' => 'mcp-oauth.approve', 'target' => $authToken];
+    $endpoint = route('connected-apps.confirm');
+    $this->postJson($endpoint, $context + ['can_use_passkey' => true])
+        ->assertOk()->assertJsonPath('methods', ['identity_provider']);
+    $start = $this->postJson($endpoint, $context + ['method' => 'identity_provider'])->assertOk();
+    $cookie = $start->getCookie(config('session.cookie'), false);
+    $this->withCredentials()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
+    parse_str((string) parse_url($start->json('redirect'), PHP_URL_QUERY), $query);
+    expect($query['prompt'])->toBe('login')->and($query['max_age'])->toBe('0');
+    $callbackUrl = $provider->authorize($start->json('redirect'), [
+        'sub' => $subject, 'auth_time' => now()->unix() - $secondsAgo,
+    ] + $assurance);
+    if ($attemptedBypass === 'cancelled') {
+        $callbackUrl = route('oidc.callback', ['state' => $query['state'], 'error' => 'access_denied']);
+    }
+    if ($attemptedBypass === 'impersonation at callback') {
+        $this->withSession(['impersonated_by' => User::factory()->create()->id]);
+        session()->save();
+    }
+    if ($attemptedBypass === 'superseded consent') {
+        $this->get($authorizeUrl)->assertOk();
+    }
+    $this->get($callbackUrl)->assertOk()->assertViewHas('isConfirmed', $isAccepted);
+    if (in_array($attemptedBypass, ['impersonation at callback', 'superseded consent'], true)) {
+        $this->postJson($endpoint, $context + ['attempt' => $start->json('attempt')])->assertForbidden();
+
+        return;
+    }
+    if ($attemptedBypass === 'stale') {
+        $this->travel(4)->minutes();
+    }
+    $answer = $this->postJson($endpoint, $context + ['attempt' => $start->json('attempt')]);
+    $approval = ['auth_token' => $authToken, 'scopes' => ['projects:read']];
+    if ($isAccepted) {
+        $proof = $answer->assertOk()->json('proof');
+        $headers = ['X-OAuth-Step-Up' => $proof];
+        switch ($attemptedBypass) {
+            case 'stale':
+                $this->travel(1)->minute();
+                $this->postJson('/oauth/authorize', $approval, $headers)->assertStatus(423);
+                break;
+            case 'other user':
+                $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value))
+                    ->postJson('/oauth/authorize', $approval, $headers)->assertForbidden();
+                break;
+            case 'impersonation':
+                $this->withSession(['impersonated_by' => User::factory()->create()->id])
+                    ->postJson('/oauth/authorize', $approval, $headers)->assertForbidden();
+                break;
+            case 'replay':
+                $this->postJson('/oauth/authorize', array_replace($approval, ['scopes' => ['reports:read']]), $headers)
+                    ->assertUnprocessable();
+                $this->postJson('/oauth/authorize', $approval, $headers)->assertStatus(423);
+                break;
+            default:
+                $this->post('/oauth/authorize', $approval, $headers)->assertRedirectContains('code=');
+                $this->postJson($endpoint, $context + ['attempt' => $start->json('attempt')])->assertForbidden();
+        }
+    } else {
+        $answer->assertUnprocessable();
+        $this->postJson('/oauth/authorize', $approval)->assertStatus(423);
+    }
+})->with([
+    'accepted AMR' => ['linked-account', ['amr' => ['pwd', 'otp']], 0, true],
+    'accepted ACR' => ['linked-account', ['acr' => 'urn:qiick:loa:mfa'], 0, true],
+    'password only' => ['linked-account', ['amr' => ['pwd'], 'acr' => 'urn:qiick:loa:pwd'], 0, false],
+    'old but within OIDC clock leeway' => ['linked-account', ['amr' => ['mfa']], 15, false],
+    'different account' => ['other-account', ['amr' => ['mfa']], 0, false],
+    'cancelled at the provider' => ['linked-account', ['amr' => ['mfa']], 0, false, 'cancelled'],
+    'impersonation by the callback' => ['linked-account', ['amr' => ['mfa']], 0, false, 'impersonation at callback'],
+    'superseded consent at the callback' => ['linked-account', ['amr' => ['mfa']], 0, false, 'superseded consent'],
+    'stale proof' => ['linked-account', ['amr' => ['mfa']], 0, true, 'stale'],
+    'proof from another user' => ['linked-account', ['amr' => ['mfa']], 0, true, 'other user'],
+    'proof while impersonating' => ['linked-account', ['amr' => ['mfa']], 0, true, 'impersonation'],
+    'replayed proof' => ['linked-account', ['amr' => ['mfa']], 0, true, 'replay'],
+]);
+
+it('cannot obtain an approval proof with an incorrect local password', function (): void {
+    $owner = User::factory()->create();
+    lifecycleTotp($owner);
+    $this->mock(TwoFactorAuthenticationProvider::class)->shouldNotReceive('verify');
+    $context = ['purpose' => 'mcp-oauth.approve', 'target' => Str::random(40)];
+    $endpoint = route('connected-apps.confirm');
+    $start = $this->actingAs($owner)->withSession(['authToken' => $context['target']])
+        ->postJson($endpoint, $context + ['method' => 'password_and_totp'])->assertOk();
+    $cookie = $start->getCookie(config('session.cookie'), false);
+    $this->withCredentials()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
+    $this->postJson($endpoint, $context + ['attempt' => $start->json('attempt'), 'password' => 'wrong-password', 'code' => '123456'])
+        ->assertUnprocessable()->assertJsonMissingPath('proof');
+});
+
 it('filters and counts organisation grants and requires fresh step-up for an exact, unprotected grant', function (): void {
     $administrator = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $protected = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
@@ -205,6 +353,20 @@ it('filters and counts organisation grants and requires fresh step-up for an exa
     $this->deleteJson($revoke($grant), headers: ['X-OAuth-Step-Up' => lifecycleProof($organisation.'/'.$grant->public_id)])->assertNoContent();
     expect($grant->fresh()->revocation_reason)->toBe('admin_grant');
     $this->assertDatabaseHas('oauth_refresh_tokens', ['id' => $grant->public_id, 'revoked' => true]);
+});
+
+it('shows a queued organisation grant revocation without a browser session marker', function (): void {
+    $administrator = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $owner = User::factory()->create();
+    $grant = lifecycleGrant($owner);
+    DB::table('oauth_pending_revocations')->insert([
+        'id' => (string) Str::uuid(), 'grant_id' => $grant->public_id, 'client_id' => $grant->oauth_client_id,
+        'user_identifier' => (string) $owner->id, 'reason' => 'admin_grant', 'leased_until' => now()->addMinute(), 'created_at' => now(),
+    ]);
+
+    $this->actingAs($administrator)->getJson(route('mcp-oauth.admin.grants.index', ['organisationId' => $administrator->organisation_id]))
+        ->assertOk()->assertJsonPath('grants.0.id', $grant->public_id)
+        ->assertJsonPath('grants.0.isRevocationPending', true)->assertJsonPath('grants.0.canRevoke', false);
 });
 
 it('offers only enrolled strong confirmation methods and requests passkey user verification', function (): void {

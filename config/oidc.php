@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\ConfirmBrowserSessionSsoMiddleware;
+use App\Http\Middleware\ConfirmMcpOAuthSsoMiddleware;
 
 /*
  * Excubia's overrides of the qiick/laravel-oidc defaults (vendor/qiick/laravel-oidc/config/oidc.php).
@@ -28,7 +29,7 @@ return [
 
         'prefix' => 'auth/oidc',
 
-        'middleware' => ['web', 'throttle:10,1,oidc', ConfirmBrowserSessionSsoMiddleware::class, 'guest'],
+        'middleware' => ['web', 'throttle:10,1,oidc', ConfirmMcpOAuthSsoMiddleware::class, ConfirmBrowserSessionSsoMiddleware::class, 'guest'],
 
     ],
 
