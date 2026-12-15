@@ -25,7 +25,10 @@ Excubia adopts the same Option A pattern: this app is the OAuth authorization se
 
 Install and upgrade must provision Passport keys before OAuth can be enabled. MCP and REST share one entitlement model. Third-party OAuth clients build on the same server.
 
+With the package's consent and lifecycle protections, HTTPS consent stays in its initiating browser. Approval and administrator grant revocation use Fortify's factors with a one-use proof for the target, session and credential state. The proof expires after five minutes. Global session and factor invalidation end independent OAuth access. Connected apps shows 30 days of history and organisation-level oversight for administrators.
+
 ## Links
 
 - Related: [0006 API and MCP write authorization](0006-api-mcp-write-authorization.md)
 - Package work: [qiick-io/laravel-mcp-oauth](https://github.com/qiick-io/laravel-mcp-oauth)
+- Package decision: [0009 Consent and grant lifecycle protections](https://github.com/qiick-io/laravel-mcp-oauth/blob/v1.0.0-rc.3/docs/adr/0009-consent-and-grant-lifecycle-protections.md)

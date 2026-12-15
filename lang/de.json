@@ -1,4 +1,7 @@
 {
+    "Credentials are disabled. Grant revocation is still pending.": "Die Zugangsdaten sind deaktiviert. Der Widerruf steht noch aus.",
+    "Some connected apps could not be fully revoked. Check Connected apps for their current status.": "Einige verbundene Apps konnten nicht vollständig widerrufen werden. Prüfe ihren Status unter Verbundene Apps.",
+    "Browser sessions signed out. Some connected apps could not be fully revoked.": "Browsersitzungen wurden beendet. Einige verbundene Apps konnten nicht vollständig widerrufen werden.",
     "This client has no effective access.": "Dieser Client hat keinen wirksamen Zugriff.",
     "This client can :actions in projects its owner can access.": "Dieser Client erlaubt Folgendes in Projekten, auf die sein Eigentümer Zugriff hat: :actions.",
     "Choose a dismissal kind.": "Grundkategorie auswählen.",

@@ -741,6 +741,47 @@
             "singleKeyShortcutsDescription": "Scorciatoie da tastiera senza tasti modificatori, come j / k negli elenchi. Disattivale se interferiscono con l’input vocale o altre tecnologie assistive."
         },
         "connectedApps": {
+            "revoke": "Revoca accesso",
+            "unknownClient": "App sconosciuta",
+            "personalTab": "Le tue app",
+            "adminTab": "Autorizzazioni dell’organizzazione",
+            "client": "App",
+            "owner": "Account",
+            "status": "Stato",
+            "reason": "Motivo",
+            "clientId": "Cerca per ID dell’app",
+            "userId": "ID dell’account",
+            "active": "Attiva",
+            "revoked": "Revocata",
+            "pending": "Revoca in corso",
+            "pendingDescription": "Le credenziali sono disabilitate. Aggiorna l’elenco per verificare quando la revoca è completata.",
+            "refresh": "Aggiorna elenco",
+            "listError": "Impossibile caricare le autorizzazioni dell’organizzazione. Aggiorna l’elenco per riprovare.",
+            "revokeError": "Impossibile revocare l’accesso. Aggiorna l’elenco e riprova.",
+            "invalidFilter": "Inserisci l’ID completo dell’app o dell’account.",
+            "confirmRevokeTitle": "Revoca l’accesso all’app",
+            "confirmRevoke": "{{name}} perderà l’accesso al tuo account Excubia.",
+            "confirmAdminRevoke": "{{name}} perderà l’accesso all’account Excubia di {{user}}.",
+            "counts": "{{active}} attive, {{revoked}} revocate",
+            "pagination": "Pagine delle autorizzazioni",
+            "previous": "Precedente",
+            "next": "Successiva",
+            "reasons": {
+                "user": "Revocata da te",
+                "admin": "Client bloccato da un amministratore",
+                "reuse": "Rilevato il riutilizzo del token di aggiornamento",
+                "reconsent": "Sostituita da una nuova autorizzazione",
+                "owner": "Proprietario del client cambiato",
+                "client": "Revocata dall’app",
+                "expired": "Autorizzazione scaduta",
+                "security": "Revocata per motivi di sicurezza",
+                "signed_out_everywhere": "Disconnessione da tutti i dispositivi",
+                "two_factor_reset": "Autenticazione a due fattori ripristinata",
+                "two_factor_disabled": "Autenticazione a due fattori disabilitata",
+                "sessions_revoked": "Sessioni revocate da un amministratore",
+                "admin_grant": "Autorizzazione revocata da un amministratore",
+                "unknown": "Motivo non disponibile"
+            },
             "description": "Controlla le app autorizzate ad accedere a Excubia.",
             "emptyTitle": "Nessuna app collegata",
             "emptyDescription": "Le app che autorizzi compariranno qui."
@@ -819,7 +860,10 @@
             "finding_restored": "Problema ripristinato",
             "finding_resurfaced": "Problema ricomparso",
             "project_groups_synced": "Gruppi di progetti sincronizzati",
-            "activity_exported": "Attività esportata"
+            "activity_exported": "Attività esportata",
+            "oauth_refresh_token_reused": "Rilevato il riutilizzo di un token di aggiornamento OAuth",
+            "oauth_step_up": "Conferma dell’identità OAuth",
+            "two_factor_changed": "Autenticazione a due fattori modificata"
         },
         "logs": {
             "default": "Applicazione",
@@ -2941,6 +2985,9 @@
     },
     "mcpOAuth": {
         "consent": {
+            "topLevel": "Apri il link di autorizzazione in una scheda del browser per continuare.",
+            "confirmApproval": "Conferma di voler concedere a {{name}} gli accessi selezionati.",
+            "sensitiveScopes": "Permessi sensibili",
             "formLabel": "Collega questo client",
             "client": "{{name}} ti riporterà a {{host}}.",
             "operator": "Gestito da {{name}}.",
@@ -2958,6 +3005,26 @@
             "deny": "Nega",
             "approve": "Collega"
         }
+    },
+    "stepUp": {
+        "title": "Conferma la tua identità",
+        "passkey": "Passkey",
+        "totp": "Codice di autenticazione",
+        "passwordAndTotp": "Password e codice di autenticazione",
+        "identityProvider": "Accedi di nuovo tramite il tuo provider",
+        "recoveryCode": "Codice di recupero",
+        "code": "Inserisci il codice di autenticazione",
+        "password": "Password attuale",
+        "confirm": "Conferma",
+        "anotherMethod": "Usa un altro metodo",
+        "loading": "Verifica dei metodi disponibili…",
+        "loadFailed": "Impossibile verificare i metodi di conferma disponibili.",
+        "blocked": "Non è disponibile un metodo di conferma per questa azione.",
+        "enrolMethod": "Aggiungi un metodo di conferma nelle impostazioni di sicurezza per continuare.",
+        "expired": "La conferma è scaduta. Conferma di nuovo per continuare.",
+        "invalid": "Impossibile verificare le credenziali. Riprova.",
+        "sessionEnded": "La sessione è terminata. Accedi di nuovo per continuare.",
+        "throttled": "Troppe richieste. Attendi un minuto prima di riprovare."
     },
     "passwordInput": {
         "show": "Mostra password",

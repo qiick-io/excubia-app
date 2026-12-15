@@ -11,7 +11,11 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
-- **qiick package release candidates (`^1.0@RC`).** `laravel-mcp-oauth`, `laravel-oidc`, and `laravel-settings` use `1.0.0-rc.2`. `laravel-access`, `laravel-api-keys`, `laravel-audit`, `laravel-http-basics`, and `laravel-outbound` use `1.0.0-rc.1`. The app records the Settings package's organisation settings deletion event in the audit log.
+- **MCP OAuth `1.0.0-rc.3`.** Approving a connection and revoking another user's grant require a user-verified passkey or password plus an authenticator code. OAuth consent uses a browser-binding cookie on HTTPS and opens only in a top-level tab. Signing out everywhere, resetting or disabling two-factor authentication, and administrator session revocation also revoke MCP OAuth access. Refresh-token reuse appears in the activity log. Connected apps shows pending revocations and 30 days of revoked grants. Administrators can filter and revoke organisation grants in the same settings page.
+
+    **Upgrade.** No OAuth schema changes are required. Restart any open authorization, and use the issuer's HTTPS URL to enable browser binding.
+
+- **qiick package release candidates (`^1.0@RC`).** `laravel-oidc` and `laravel-settings` use `1.0.0-rc.2`. `laravel-access`, `laravel-api-keys`, `laravel-audit`, `laravel-http-basics`, and `laravel-outbound` use `1.0.0-rc.1`. The app records the Settings package's organisation settings deletion event in the audit log.
 
     An additive migration expands the live `activity_log`, `settings`, outbound webhook, and OIDC identity columns in place. The migration checkpoints the pre-rc.1 audit chain head hashes in a `legacy_chain_checkpoint` row and clears incomplete seals. `excubia:upgrade` reseals under the package's default keyed chain, requires `audit:verify` to pass, and runs `settings:reencrypt` and the package `:check` commands. Security headers and `oidc.http.allow_private_hosts` are literals in published config. HSTS defaults to one year in `config/http-basics.php`. Set it to `0` when the proxy sends HSTS.
 

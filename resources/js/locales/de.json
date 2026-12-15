@@ -736,6 +736,47 @@
             "singleKeyShortcutsDescription": "Tastenkürzel ohne Zusatztasten, etwa j / k in Listen. Schalten Sie sie aus, wenn sie Spracheingabe oder andere assistive Technik stören."
         },
         "connectedApps": {
+            "revoke": "Zugriff widerrufen",
+            "unknownClient": "Unbekannte App",
+            "personalTab": "Deine Apps",
+            "adminTab": "Organisationsfreigaben",
+            "client": "App",
+            "owner": "Konto",
+            "status": "Status",
+            "reason": "Grund",
+            "clientId": "Nach App-ID suchen",
+            "userId": "Konto-ID",
+            "active": "Aktiv",
+            "revoked": "Widerrufen",
+            "pending": "Widerruf ausstehend",
+            "pendingDescription": "Die Zugangsdaten sind deaktiviert. Aktualisiere die Liste, um den Abschluss des Widerrufs zu prüfen.",
+            "refresh": "Liste aktualisieren",
+            "listError": "Die Organisationsfreigaben konnten nicht geladen werden. Aktualisiere die Liste und versuche es erneut.",
+            "revokeError": "Der Zugriff konnte nicht widerrufen werden. Aktualisiere die Liste und versuche es erneut.",
+            "invalidFilter": "Gib eine vollständige App- oder Konto-ID ein.",
+            "confirmRevokeTitle": "App-Zugriff widerrufen",
+            "confirmRevoke": "{{name}} verliert den Zugriff auf dein Excubia-Konto.",
+            "confirmAdminRevoke": "{{name}} verliert den Zugriff auf das Excubia-Konto von {{user}}.",
+            "counts": "{{active}} aktiv, {{revoked}} widerrufen",
+            "pagination": "Freigabeseiten",
+            "previous": "Zurück",
+            "next": "Weiter",
+            "reasons": {
+                "user": "Von dir widerrufen",
+                "admin": "Client wurde administrativ gesperrt",
+                "reuse": "Wiederverwendung eines Aktualisierungstokens erkannt",
+                "reconsent": "Durch eine neue Autorisierung ersetzt",
+                "owner": "Eigentümer des Clients wurde geändert",
+                "client": "Von der App widerrufen",
+                "expired": "Freigabe abgelaufen",
+                "security": "Aus Sicherheitsgründen widerrufen",
+                "signed_out_everywhere": "Auf allen Geräten abgemeldet",
+                "two_factor_reset": "Zwei-Faktor-Authentifizierung zurückgesetzt",
+                "two_factor_disabled": "Zwei-Faktor-Authentifizierung deaktiviert",
+                "sessions_revoked": "Sitzungen wurden administrativ widerrufen",
+                "admin_grant": "Freigabe wurde administrativ widerrufen",
+                "unknown": "Grund unbekannt"
+            },
             "description": "Prüfen Sie die Apps, die Sie für den Zugriff auf Excubia freigegeben haben.",
             "emptyTitle": "Keine verbundenen Apps",
             "emptyDescription": "Apps, die Sie freigeben, erscheinen hier."
@@ -814,7 +855,10 @@
             "finding_restored": "Befund wiederhergestellt",
             "finding_resurfaced": "Befund erneut aufgetreten",
             "project_groups_synced": "Projektgruppen synchronisiert",
-            "activity_exported": "Aktivität exportiert"
+            "activity_exported": "Aktivität exportiert",
+            "oauth_refresh_token_reused": "Wiederverwendung eines OAuth-Aktualisierungstokens erkannt",
+            "oauth_step_up": "OAuth-Identitätsbestätigung",
+            "two_factor_changed": "Zwei-Faktor-Authentifizierung geändert"
         },
         "logs": {
             "default": "Anwendung",
@@ -2863,6 +2907,9 @@
     },
     "mcpOAuth": {
         "consent": {
+            "topLevel": "Öffne den Autorisierungslink in einem Browser-Tab, um fortzufahren.",
+            "confirmApproval": "Bestätige, dass du {{name}} den ausgewählten Zugriff gewähren möchtest.",
+            "sensitiveScopes": "Sensible Berechtigungen",
             "formLabel": "Diesen Client verbinden",
             "client": "{{name}} leitet dich zu {{host}} zurück.",
             "operator": "Betrieben von {{name}}.",
@@ -2880,6 +2927,26 @@
             "deny": "Ablehnen",
             "approve": "Verbinden"
         }
+    },
+    "stepUp": {
+        "title": "Identität bestätigen",
+        "passkey": "Passkey",
+        "totp": "Authenticator-Code",
+        "passwordAndTotp": "Passwort und Authenticator-Code",
+        "identityProvider": "Erneut beim Identitätsanbieter anmelden",
+        "recoveryCode": "Wiederherstellungscode",
+        "code": "Authenticator-Code eingeben",
+        "password": "Aktuelles Passwort",
+        "confirm": "Bestätigen",
+        "anotherMethod": "Andere Methode verwenden",
+        "loading": "Verfügbare Methoden werden geprüft…",
+        "loadFailed": "Verfügbare Bestätigungsmethoden konnten nicht geprüft werden.",
+        "blocked": "Für diese Aktion ist keine geeignete Bestätigungsmethode verfügbar.",
+        "enrolMethod": "Füge in den Sicherheitseinstellungen eine Bestätigungsmethode hinzu, um fortzufahren.",
+        "expired": "Deine Bestätigung ist abgelaufen. Bestätige deine Identität erneut.",
+        "invalid": "Die Anmeldedaten konnten nicht geprüft werden. Versuche es erneut.",
+        "sessionEnded": "Deine Sitzung ist beendet. Melde dich erneut an.",
+        "throttled": "Zu viele Anfragen. Warte eine Minute und versuche es erneut."
     },
     "passwordInput": {
         "show": "Passwort anzeigen",

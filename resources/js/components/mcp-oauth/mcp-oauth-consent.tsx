@@ -5,6 +5,7 @@ import type { ApiKeyScopeResource } from '@/components/api-keys/api-key-scope-pi
 import { ApiKeyScopePicker } from '@/components/api-keys/api-key-scope-picker';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Field,
     FieldDescription,
@@ -21,7 +22,6 @@ import {
 } from '@/components/ui/select';
 import type { ApiKeyScopeAction } from '@/lib/api-key-scopes';
 import {
-    apiKeyAccessLevel,
     highestGrantableApiKeyAccessLevel,
     isApiKeyScope,
     withApiKeyAccessLevel,
@@ -32,6 +32,7 @@ export type McpOAuthConsentOption = {
     value: string;
     label: string;
     isGrantable: boolean;
+    isSensitive?: boolean;
     description?: string | null;
 };
 
@@ -90,7 +91,7 @@ export function mcpOAuthConsentResources(
     >();
 
     for (const option of scopeOptions) {
-        if (!isApiKeyScope(option.value)) {
+        if (option.isSensitive || !isApiKeyScope(option.value)) {
             continue;
         }
 
@@ -300,15 +301,23 @@ export function McpOAuthConsent({
 }: McpOAuthConsentProps) {
     const { t } = useTranslation();
     const effectiveAccessTitleId = useId();
+    const sensitiveScopeId = useId();
     const pickerResources = mcpOAuthConsentResources(resources, scopeOptions);
+    const sensitiveOptions = scopeOptions.filter(
+        (option) => option.isSensitive,
+    );
+    const sensitiveScopes = scopes.filter((scope) =>
+        sensitiveOptions.some((option) => option.value === scope),
+    );
+    const regularScopes = scopes.filter(
+        (scope) => !sensitiveScopes.includes(scope),
+    );
     const isOrganisationMissing = organisations.length > 1 && !organisation;
     const canApprove =
         canGrant &&
         !isProcessing &&
         !isOrganisationMissing &&
-        pickerResources.some(
-            (row) => apiKeyAccessLevel(scopes, row.resource) !== 'none',
-        );
+        scopes.length > 0;
 
     return (
         <form
@@ -340,15 +349,65 @@ export function McpOAuthConsent({
 
             {canGrant ? (
                 <>
-                    <ApiKeyScopePicker
-                        resources={pickerResources}
-                        value={scopes}
-                        error={errors.scopes}
-                        isDisabled={isProcessing}
-                        legend={t('mcpOAuth.consent.access')}
-                        description={t('mcpOAuth.consent.accessDescription')}
-                        onChange={onScopesChange}
-                    />
+                    {pickerResources.length > 0 && (
+                        <ApiKeyScopePicker
+                            resources={pickerResources}
+                            value={regularScopes}
+                            isDisabled={isProcessing}
+                            legend={t('mcpOAuth.consent.access')}
+                            description={t(
+                                'mcpOAuth.consent.accessDescription',
+                            )}
+                            onChange={(scopes) =>
+                                onScopesChange([...scopes, ...sensitiveScopes])
+                            }
+                        />
+                    )}
+                    {sensitiveOptions.length > 0 && (
+                        <fieldset className="grid gap-3">
+                            <legend className="mb-2 text-sm font-medium">
+                                {t('mcpOAuth.consent.sensitiveScopes')}
+                            </legend>
+                            {sensitiveOptions.map((option, index) => {
+                                const id = `${sensitiveScopeId}-${index}`;
+                                return (
+                                    <Field
+                                        key={option.value}
+                                        orientation="horizontal"
+                                    >
+                                        <Checkbox
+                                            id={id}
+                                            checked={sensitiveScopes.includes(
+                                                option.value,
+                                            )}
+                                            disabled={
+                                                isProcessing ||
+                                                !option.isGrantable
+                                            }
+                                            onCheckedChange={(checked) =>
+                                                onScopesChange(
+                                                    checked === true
+                                                        ? [
+                                                              ...scopes,
+                                                              option.value,
+                                                          ]
+                                                        : scopes.filter(
+                                                              (scope) =>
+                                                                  scope !==
+                                                                  option.value,
+                                                          ),
+                                                )
+                                            }
+                                        />
+                                        <FieldLabel htmlFor={id}>
+                                            {option.label}
+                                        </FieldLabel>
+                                    </Field>
+                                );
+                            })}
+                        </fieldset>
+                    )}
+                    <FieldError>{errors.scopes}</FieldError>
                     {children}
                     {effectiveAccess ? (
                         <section

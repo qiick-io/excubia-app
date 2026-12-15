@@ -76,4 +76,9 @@ it('previews only the final selection after rapid scope changes', function (): v
 
     $page->waitForText('This client can read report history')
         ->assertScript('() => window.consentPreview.scopes', [['reports:write']]);
+    $page->press('Connect')->waitForText('Confirm it’s you')->waitForText('No eligible confirmation method is available for this action.');
+    $page->page()->locator(':focus')->press('Escape');
+    $page->assertScript('() => document.activeElement?.textContent?.trim()', 'Connect')
+        ->assertScript('() => window.consentPreview.scopes', [['reports:write']]);
+
 });

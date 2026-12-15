@@ -7,13 +7,17 @@ namespace App\Actions;
 use App\Enums\ActivityEventEnum;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Qiick\McpOAuth\Enums\RevocationReasonEnum;
 
 /** Records the administrator and scope alongside a browser session revocation. */
 class AdminRevokeBrowserSessionsAction
 {
-    public function __construct(private readonly RevokeBrowserSessionsAction $revoke) {}
+    public function __construct(
+        private readonly RevokeBrowserSessionsAction $revoke,
+        private readonly RevokeAccountMcpOAuthGrantsAction $revokeOAuth,
+    ) {}
 
-    public function execute(User $administrator, ?User $target): void
+    public function execute(User $administrator, ?User $target): bool
     {
         DB::transaction(function () use ($administrator, $target): void {
             $revoked = $target === null
@@ -28,5 +32,16 @@ class AdminRevokeBrowserSessionsAction
 
             $activity->log('Browser sessions revoked by an administrator');
         });
+
+        if ($target !== null) {
+            return $this->revokeOAuth->execute($target, RevocationReasonEnum::SessionsRevoked);
+        }
+
+        $isComplete = true;
+        foreach (User::query()->useWritePdo()->lazyById() as $user) {
+            $isComplete = $this->revokeOAuth->execute($user, RevocationReasonEnum::SessionsRevoked) && $isComplete;
+        }
+
+        return $isComplete;
     }
 }

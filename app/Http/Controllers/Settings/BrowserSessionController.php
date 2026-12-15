@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Settings;
 
+use App\Actions\RevokeAccountMcpOAuthGrantsAction;
 use App\Actions\RevokeOwnBrowserSessionsAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ListQueryRequest;
@@ -19,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
+use Qiick\McpOAuth\Enums\RevocationReasonEnum;
 
 /** Shows the viewer's active browser sign-ins and applies their confirmed sign-out choices. */
 class BrowserSessionController extends Controller
@@ -36,12 +38,22 @@ class BrowserSessionController extends Controller
         ]);
     }
 
-    public function destroy(RevokeOwnBrowserSessionsRequest $request, #[CurrentUser] User $user, RevokeOwnBrowserSessionsAction $revoke, ?string $publicId = null): RedirectResponse
+    public function destroy(RevokeOwnBrowserSessionsRequest $request, #[CurrentUser] User $user, RevokeOwnBrowserSessionsAction $revoke, RevokeAccountMcpOAuthGrantsAction $revokeOAuth, ?string $publicId = null): RedirectResponse
     {
         $revoked = $revoke->execute($user, $publicId);
         abort_if($publicId !== null && $revoked === 0, 404);
 
-        if ($publicId === null || $publicId === $request->session()->get(BrowserSession::SESSION_KEY)) {
+        if ($publicId === null) {
+            $isComplete = $revokeOAuth->execute($user, RevocationReasonEnum::SignedOutEverywhere);
+            $redirect = $this->signOut($request);
+            if (! $isComplete) {
+                Inertia::flash('toast', ['type' => 'warning', 'message' => __('Browser sessions signed out. Some connected apps could not be fully revoked.')]);
+            }
+
+            return $redirect;
+        }
+
+        if ($publicId === $request->session()->get(BrowserSession::SESSION_KEY)) {
             return $this->signOut($request);
         }
 

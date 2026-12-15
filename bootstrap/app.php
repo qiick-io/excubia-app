@@ -84,6 +84,10 @@ $application = Application::configure(basePath: dirname(__DIR__))
             'current_password',
             'password',
             'password_confirmation',
+            'auth_token',
+            'assertion',
+            'attempt',
+            'code',
             'setup_token',
             // Settings secrets (OIDC, Slack, Telegram) and the alert webhook URL.
             'oidc_client_secret',
