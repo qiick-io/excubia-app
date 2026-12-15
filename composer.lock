@@ -880,7 +880,8 @@
                 "issues": "https://github.com/googleapis/php-jwt/issues",
                 "source": "https://github.com/googleapis/php-jwt/tree/v7.3.0"
             },
-            "time": "2026-12-09T00:57:42+00:00"
+            "time": "2026-12-09T00:57:42+00:00",
+            "published-time": "2026-12-09T01:22:25+00:00"
         },
         {
             "name": "fruitcake/php-cors",
@@ -1140,7 +1141,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T17:25:11+00:00"
+            "time": "2026-12-10T17:25:11+00:00",
+            "published-time": "2026-12-10T17:26:21+00:00"
         },
         {
             "name": "guzzlehttp/promises",
@@ -1224,7 +1226,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-21T03:48:02+00:00"
+            "time": "2026-11-21T03:48:02+00:00",
+            "published-time": "2026-11-21T03:48:27+00:00"
         },
         {
             "name": "guzzlehttp/psr7",
@@ -1345,7 +1348,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-06T00:13:29+00:00"
+            "time": "2026-12-06T00:13:29+00:00",
+            "published-time": "2026-12-06T00:14:35+00:00"
         },
         {
             "name": "guzzlehttp/uri-template",
@@ -3116,7 +3120,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-28T14:19:41+00:00"
+            "time": "2026-11-28T14:19:41+00:00",
+            "published-time": "2026-11-28T14:27:14+00:00"
         },
         {
             "name": "league/uri-interfaces",
@@ -3200,7 +3205,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-28T14:18:10+00:00"
+            "time": "2026-11-28T14:18:10+00:00",
+            "published-time": "2026-11-28T14:27:18+00:00"
         },
         {
             "name": "monolog/monolog",
@@ -3782,7 +3788,8 @@
                 "issues": "https://github.com/paragonie/constant_time_encoding/issues",
                 "source": "https://github.com/paragonie/constant_time_encoding"
             },
-            "time": "2026-11-18T13:55:22+00:00"
+            "time": "2026-11-18T13:55:22+00:00",
+            "published-time": "2026-11-18T13:55:46+00:00"
         },
         {
             "name": "paragonie/random_compat",
@@ -3832,7 +3839,8 @@
                 "issues": "https://github.com/paragonie/random_compat/issues",
                 "source": "https://github.com/paragonie/random_compat"
             },
-            "time": "2020-10-15T08:29:30+00:00"
+            "time": "2020-10-15T08:29:30+00:00",
+            "published-time": "2020-10-15T08:34:16+00:00"
         },
         {
             "name": "php-http/discovery",
@@ -4170,40 +4178,41 @@
         },
         {
             "name": "phpseclib/phpseclib",
-            "version": "3.0.59",
+            "version": "4.0.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/phpseclib/phpseclib.git",
-                "reference": "527959f6f26591d532c07cf1c426585ef7279fa9"
+                "reference": "44303c95a83b6071229cdea56cdcd52712730476"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpseclib/phpseclib/zipball/527959f6f26591d532c07cf1c426585ef7279fa9",
-                "reference": "527959f6f26591d532c07cf1c426585ef7279fa9",
+                "url": "https://api.github.com/repos/phpseclib/phpseclib/zipball/44303c95a83b6071229cdea56cdcd52712730476",
+                "reference": "44303c95a83b6071229cdea56cdcd52712730476",
                 "shasum": ""
             },
             "require": {
-                "paragonie/constant_time_encoding": "^1|^2|^3",
-                "paragonie/random_compat": "^1.4|^2.0|^9.99.99",
-                "php": ">=5.6.1"
+                "paragonie/constant_time_encoding": "^2|^3",
+                "php": ">=8.1",
+                "symfony/polyfill-php82": "^1.26"
             },
             "require-dev": {
-                "phpunit/phpunit": "*"
+                "brianium/paratest": "7.27.5",
+                "ext-xml": "*",
+                "php-parallel-lint/php-parallel-lint": "1.4.0",
+                "phpunit/phpunit": "13.4.6",
+                "squizlabs/php_codesniffer": "4.0.4",
+                "vimeo/psalm": "7.6.0"
             },
             "suggest": {
                 "ext-dom": "Install the DOM extension to load XML formatted public keys.",
                 "ext-gmp": "Install the GMP (GNU Multiple Precision) extension in order to speed up arbitrary precision integer arithmetic operations.",
                 "ext-libsodium": "SSH2/SFTP can make use of some algorithms provided by the libsodium-php extension.",
-                "ext-mcrypt": "Install the Mcrypt extension in order to speed up a few other cryptographic operations.",
                 "ext-openssl": "Install the OpenSSL extension in order to speed up a wide variety of cryptographic operations."
             },
             "type": "library",
             "autoload": {
-                "files": [
-                    "phpseclib/bootstrap.php"
-                ],
                 "psr-4": {
-                    "phpseclib3\\": "phpseclib/"
+                    "phpseclib4\\": "phpseclib/"
                 }
             },
             "notification-url": "https://packagist.org/downloads/",
@@ -4235,10 +4244,15 @@
                     "name": "Graham Campbell",
                     "email": "graham@alt-three.com",
                     "role": "Developer"
+                },
+                {
+                    "name": "Jack Worman",
+                    "email": "jack.worman@proton.me",
+                    "role": "Developer"
                 }
             ],
             "description": "PHP Secure Communications Library - Pure-PHP implementations of RSA, AES, SSH2, SFTP, X.509 etc.",
-            "homepage": "http://phpseclib.sourceforge.net",
+            "homepage": "https://phpseclib.com/",
             "keywords": [
                 "BigInteger",
                 "aes",
@@ -4260,7 +4274,7 @@
             ],
             "support": {
                 "issues": "https://github.com/phpseclib/phpseclib/issues",
-                "source": "https://github.com/phpseclib/phpseclib/tree/3.0.59"
+                "source": "https://github.com/phpseclib/phpseclib/tree/4.0.4"
             },
             "funding": [
                 {
@@ -4276,7 +4290,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-20T07:39:42+00:00"
+            "time": "2026-11-20T07:41:04+00:00",
+            "published-time": "2026-11-20T07:46:17+00:00"
         },
         {
             "name": "phpstan/phpdoc-parser",
@@ -4590,7 +4605,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-client"
             },
-            "time": "2023-09-23T14:17:50+00:00"
+            "time": "2023-09-23T14:17:50+00:00",
+            "published-time": "2023-09-23T14:18:12+00:00"
         },
         {
             "name": "psr/http-factory",
@@ -4645,7 +4661,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-factory"
             },
-            "time": "2024-04-15T12:06:14+00:00"
+            "time": "2024-04-15T12:06:14+00:00",
+            "published-time": "2024-05-10T07:32:19+00:00"
         },
         {
             "name": "psr/http-message",
@@ -4698,7 +4715,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-message/tree/2.0"
             },
-            "time": "2023-04-04T09:54:51+00:00"
+            "time": "2023-04-04T09:54:51+00:00",
+            "published-time": "2023-04-04T09:55:35+00:00"
         },
         {
             "name": "psr/http-server-handler",
@@ -5456,16 +5474,16 @@
         },
         {
             "name": "qiick/laravel-mcp-oauth",
-            "version": "v1.0.0-rc.1",
+            "version": "v1.0.0-rc.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-mcp-oauth.git",
-                "reference": "b1ab4c9333f0fbab271d8d1478d2e284bf840c92"
+                "reference": "1ce3e6ffc2c44a187737b3ccd3086f1673bd71fe"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-mcp-oauth/zipball/b1ab4c9333f0fbab271d8d1478d2e284bf840c92",
-                "reference": "b1ab4c9333f0fbab271d8d1478d2e284bf840c92",
+                "url": "https://api.github.com/repos/qiick-io/laravel-mcp-oauth/zipball/1ce3e6ffc2c44a187737b3ccd3086f1673bd71fe",
+                "reference": "1ce3e6ffc2c44a187737b3ccd3086f1673bd71fe",
                 "shasum": ""
             },
             "require": {
@@ -5533,24 +5551,25 @@
                 "issues": "https://github.com/qiick-io/laravel-mcp-oauth/issues",
                 "source": "https://github.com/qiick-io/laravel-mcp-oauth"
             },
-            "time": "2026-12-14T16:14:07+00:00"
+            "time": "2026-12-15T00:16:49+00:00",
+            "published-time": "2026-12-15T00:16:58+00:00"
         },
         {
             "name": "qiick/laravel-oidc",
-            "version": "v1.0.0-rc.1",
+            "version": "v1.0.0-rc.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-oidc.git",
-                "reference": "8d805c07c208990fc96a0c13ea3c642c68d2fdbb"
+                "reference": "3a5bc3c6653b39e0ad36b01b2c8fcf0515cbb504"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-oidc/zipball/8d805c07c208990fc96a0c13ea3c642c68d2fdbb",
-                "reference": "8d805c07c208990fc96a0c13ea3c642c68d2fdbb",
+                "url": "https://api.github.com/repos/qiick-io/laravel-oidc/zipball/3a5bc3c6653b39e0ad36b01b2c8fcf0515cbb504",
+                "reference": "3a5bc3c6653b39e0ad36b01b2c8fcf0515cbb504",
                 "shasum": ""
             },
             "require": {
-                "firebase/php-jwt": "^7.1.1",
+                "firebase/php-jwt": "^7.3.0",
                 "guzzlehttp/guzzle": "^7.17.4 || ^8.6.4",
                 "illuminate/auth": "^12.0 || ^13.0",
                 "illuminate/cache": "^12.0 || ^13.0",
@@ -5562,7 +5581,7 @@
                 "illuminate/support": "^12.0 || ^13.0",
                 "illuminate/validation": "^12.0 || ^13.0",
                 "php": "^8.4",
-                "phpseclib/phpseclib": "^3.0.58",
+                "phpseclib/phpseclib": "^4.0.4",
                 "qiick/laravel-outbound": "^1.0.0-rc.1"
             },
             "require-dev": {
@@ -5614,7 +5633,8 @@
                 "issues": "https://github.com/qiick-io/laravel-oidc/issues",
                 "source": "https://github.com/qiick-io/laravel-oidc"
             },
-            "time": "2026-12-14T09:25:27+00:00"
+            "time": "2026-12-15T00:50:10+00:00",
+            "published-time": "2026-12-15T00:50:19+00:00"
         },
         {
             "name": "qiick/laravel-outbound",
@@ -5702,16 +5722,16 @@
         },
         {
             "name": "qiick/laravel-settings",
-            "version": "v1.0.0-rc.1",
+            "version": "v1.0.0-rc.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-settings.git",
-                "reference": "834a0ef844b7dfe8c5ce8611706232d083342c54"
+                "reference": "439717988aeb177e55987603f7a5c00a1fd60b5a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-settings/zipball/834a0ef844b7dfe8c5ce8611706232d083342c54",
-                "reference": "834a0ef844b7dfe8c5ce8611706232d083342c54",
+                "url": "https://api.github.com/repos/qiick-io/laravel-settings/zipball/439717988aeb177e55987603f7a5c00a1fd60b5a",
+                "reference": "439717988aeb177e55987603f7a5c00a1fd60b5a",
                 "shasum": ""
             },
             "require": {
@@ -5766,7 +5786,8 @@
                 "issues": "https://github.com/qiick-io/laravel-settings/issues",
                 "source": "https://github.com/qiick-io/laravel-settings"
             },
-            "time": "2026-12-14T12:51:15+00:00"
+            "time": "2026-12-15T00:53:59+00:00",
+            "published-time": "2026-12-15T00:56:32+00:00"
         },
         {
             "name": "ramsey/collection",
@@ -6713,7 +6734,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-16T14:15:10+00:00"
+            "time": "2026-09-16T14:15:10+00:00",
+            "published-time": "2026-11-04T11:25:34+00:00"
         },
         {
             "name": "symfony/error-handler",
@@ -8191,7 +8213,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-25T15:50:05+00:00"
+            "time": "2026-09-25T15:50:05+00:00",
+            "published-time": "2026-09-30T10:23:35+00:00"
         },
         {
             "name": "symfony/polyfill-php81",
@@ -8351,7 +8374,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-25T15:50:05+00:00"
+            "time": "2026-09-25T15:50:05+00:00",
+            "published-time": "2026-09-30T10:23:32+00:00"
         },
         {
             "name": "symfony/polyfill-php84",
@@ -15457,6 +15481,6 @@
     "platform": {
         "php": "^8.4"
     },
-    "platform-dev": [],
-    "plugin-api-version": "2.2.0"
+    "platform-dev": {},
+    "plugin-api-version": "2.11.0"
 }

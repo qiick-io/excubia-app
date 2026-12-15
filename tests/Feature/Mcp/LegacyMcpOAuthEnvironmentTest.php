@@ -9,10 +9,9 @@ use App\Services\Mcp\McpCimdSettingsService;
 use App\Services\Mcp\McpOAuthSettingsService;
 use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
 use Illuminate\Config\Repository;
-use Illuminate\Foundation\Application;
-use Illuminate\Foundation\Bootstrap\RegisterProviders;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Process;
+use Qiick\McpOAuth\RetiredEnvironmentGuard;
 
 beforeEach(function (): void {
     Process::preventStrayProcesses();
@@ -41,32 +40,31 @@ afterEach(function (): void {
     unset($_ENV['MCP_OAUTH_ENABLED'], $_ENV['MCP_OAUTH_CIMD_ENABLED'], $_SERVER['MCP_OAUTH_ENABLED'], $_SERVER['MCP_OAUTH_CIMD_ENABLED']);
 });
 
-it('allows package registration during maintenance and refuses an ordinary boot with retired switches', function (): void {
-    $application = new Application(base_path());
-    $configuration = new Repository(['mcp-oauth' => ['mcp_enabled' => true]]);
-    $application->instance('config', $configuration);
+it('allows product build commands with a retired switch and retains the refusal in cached config', function (string $command): void {
+    $configuration = new Repository;
+    $server = $_SERVER;
+    $_SERVER['argv'] = ['artisan', $command];
     putenv('MCP_OAUTH_CIMD_ENABLED=false');
     $_ENV['MCP_OAUTH_CIMD_ENABLED'] = 'false';
 
     try {
-        expect(fn () => LegacyMcpOAuthEnvironmentService::prepare($application, null))
-            ->toThrow(RuntimeException::class, 'Run php artisan excubia:upgrade --force');
-
-        LegacyMcpOAuthEnvironmentService::prepare($application, 'excubia:upgrade');
-
-        expect(require base_path('vendor/qiick/laravel-mcp-oauth/config/mcp-oauth.php'))->toBeArray()
-            ->and($configuration->get('mcp-oauth.mcp_enabled'))->toBeFalse();
-
-        $application['events']->dispatch('bootstrapped: '.RegisterProviders::class, [$application]);
+        LegacyMcpOAuthEnvironmentService::prepare($this->app, $command);
+        RetiredEnvironmentGuard::assertMayBoot($configuration);
 
         expect(LegacyMcpOAuthEnvironmentService::optOuts())->toBe([
             McpCimdSettingsService::KEY => 'MCP_OAUTH_CIMD_ENABLED',
         ]);
-    } finally {
+
         putenv('MCP_OAUTH_CIMD_ENABLED');
-        unset($_ENV['MCP_OAUTH_CIMD_ENABLED'], $_SERVER['MCP_OAUTH_CIMD_ENABLED']);
+        unset($_ENV['MCP_OAUTH_CIMD_ENABLED']);
+        $_SERVER['argv'] = ['artisan', 'queue:work'];
+
+        expect(fn () => RetiredEnvironmentGuard::assertMayBoot(new Repository($configuration->all())))
+            ->toThrow(InvalidArgumentException::class, 'MCP_OAUTH_CIMD_ENABLED was removed');
+    } finally {
+        $_SERVER = $server;
     }
-});
+})->with(['excubia:record-build', 'vendor:publish', 'wayfinder:generate']);
 
 it('carries retired environment opt-outs into durable settings and audits only the first upgrade', function (): void {
     config(['app.url' => 'https://excubia.example.com', 'cache.default' => 'database']);

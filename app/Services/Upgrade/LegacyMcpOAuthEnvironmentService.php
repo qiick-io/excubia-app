@@ -8,12 +8,11 @@ use App\Services\Mcp\McpCimdSettingsService;
 use App\Services\Mcp\McpOAuthSettingsService;
 use Illuminate\Config\Repository;
 use Illuminate\Foundation\Application;
-use Illuminate\Foundation\Bootstrap\RegisterProviders;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Env;
-use RuntimeException;
+use Qiick\McpOAuth\RetiredEnvironmentGuard;
 
-/** Allows maintenance to carry retired switches over while keeping ordinary boots closed. */
+/** Preserves retired MCP OAuth opt-outs and lets the upgrade clear older config caches. */
 final class LegacyMcpOAuthEnvironmentService
 {
     private const array SWITCHES = [
@@ -44,54 +43,17 @@ final class LegacyMcpOAuthEnvironmentService
     /** Runs after Laravel has selected the environment file and before package config loads. */
     public static function prepare(Application $app, ?string $command): void
     {
-        $variables = self::presentVariables();
+        RetiredEnvironmentGuard::allowCommands('excubia:record-build', 'vendor:publish', 'wayfinder:generate');
 
-        if (! in_array($command, ['excubia:upgrade', 'config:clear'], true)) {
-            if ($variables !== []) {
-                throw new RuntimeException(
-                    'Found retired environment variables '.implode(', ', $variables).'. '
-                    .'Run php artisan excubia:upgrade --force with them still set to save and audit the opt-outs, then remove them. '
-                    .'If the values were already removed, restore the off values for the upgrade or save the off choices on the previous build.',
-                );
-            }
-
+        if (! $app->configurationIsCached() || ! in_array($command, ['excubia:upgrade', 'config:clear'], true)) {
             return;
         }
 
+        // A pre-RC cache may still hold the retired config keys. Only the commands
+        // that discard that cache may ignore those keys in memory.
         $config = $app->make(Repository::class);
-
-        if ($app->configurationIsCached()) {
-            $published = $config->array('mcp-oauth', []);
-            Arr::forget($published, ['enabled', 'cimd.enabled']);
-            $config->set('mcp-oauth', $published);
-        }
-
-        if ($variables === []) {
-            return;
-        }
-
-        // Keep OAuth closed during maintenance and hide the switches only while the package registers.
-        // Restore the original inputs so the upgrade and its fresh worker can read them.
-        $config->set('mcp-oauth.mcp_enabled', false);
-        $environmentValues = array_intersect_key($_ENV, array_flip($variables));
-        $serverValues = array_intersect_key($_SERVER, array_flip($variables));
-        $processValues = [];
-
-        foreach ($variables as $variable) {
-            $processValues[$variable] = getenv($variable);
-            unset($_ENV[$variable], $_SERVER[$variable]);
-            putenv($variable);
-        }
-
-        $app->afterBootstrapping(RegisterProviders::class, static function () use ($processValues, $environmentValues, $serverValues): void {
-            $_ENV = array_replace($_ENV, $environmentValues);
-            $_SERVER = array_replace($_SERVER, $serverValues);
-
-            foreach ($processValues as $variable => $value) {
-                if ($value !== false) {
-                    putenv($variable.'='.$value);
-                }
-            }
-        });
+        $published = $config->array('mcp-oauth', []);
+        Arr::forget($published, ['enabled', 'cimd.enabled']);
+        $config->set('mcp-oauth', $published);
     }
 }
