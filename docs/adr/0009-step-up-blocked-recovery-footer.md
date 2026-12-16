@@ -27,3 +27,4 @@ The footer opens the existing account Security route and the user restarts the a
 ## Links
 
 - [App UI footer decision](https://github.com/qiick-io/app-ui/pull/469)
+- Implementation: [Excubia #751](https://github.com/qiick-io/excubia-app/pull/751)
