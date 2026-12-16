@@ -1,9 +1,9 @@
-import { router } from '@inertiajs/react';
+import { router } from "@inertiajs/react";
 
 /** Current path + query from the browser (avoids stale Inertia URL). */
 export function locationPageUrl(): string {
-    if (typeof window === 'undefined') {
-        return '/';
+    if (typeof window === "undefined") {
+        return "/";
     }
 
     return window.location.pathname + window.location.search;
@@ -11,15 +11,13 @@ export function locationPageUrl(): string {
 
 /** Read a query param from an Inertia page URL (`/path?query`). */
 export function getQueryParam(pageUrl: string, key: string): string | null {
-    const qIndex = pageUrl.indexOf('?');
+    const qIndex = pageUrl.indexOf("?");
 
     if (qIndex === -1) {
         return null;
     }
 
-    return new URLSearchParams(pageUrl.slice(qIndex + 1).split('#', 1)[0]).get(
-        key,
-    );
+    return new URLSearchParams(pageUrl.slice(qIndex + 1).split("#", 1)[0]).get(key);
 }
 
 /** Set/clear multiple query params without a network round-trip.
@@ -27,18 +25,13 @@ export function getQueryParam(pageUrl: string, key: string): string | null {
  * here races open multi-select `fetch()` calls (browser connection limit) and
  * leaves pickers stuck on Loading….
  */
-function replaceQueryParams(
-    pageUrl: string,
-    updates: Record<string, string | null>,
-): void {
-    const qIndex = pageUrl.indexOf('?');
+function replaceQueryParams(pageUrl: string, updates: Record<string, string | null>): void {
+    const qIndex = pageUrl.indexOf("?");
     const path = qIndex === -1 ? pageUrl : pageUrl.slice(0, qIndex);
-    const params = new URLSearchParams(
-        qIndex === -1 ? '' : pageUrl.slice(qIndex + 1),
-    );
+    const params = new URLSearchParams(qIndex === -1 ? "" : pageUrl.slice(qIndex + 1));
 
     for (const [key, value] of Object.entries(updates)) {
-        if (value === null || value === '') {
+        if (value === null || value === "") {
             params.delete(key);
         } else {
             params.set(key, value);
@@ -46,19 +39,17 @@ function replaceQueryParams(
     }
 
     const qs = params.toString();
-    const next = qs === '' ? path : `${path}?${qs}`;
+    const next = qs === "" ? path : `${path}?${qs}`;
     const currentQs =
-        qIndex === -1
-            ? ''
-            : new URLSearchParams(pageUrl.slice(qIndex + 1)).toString();
-    const current = currentQs === '' ? path : `${path}?${currentQs}`;
+        qIndex === -1 ? "" : new URLSearchParams(pageUrl.slice(qIndex + 1)).toString();
+    const current = currentQs === "" ? path : `${path}?${currentQs}`;
 
     if (next === current) {
         return;
     }
 
-    if (typeof window !== 'undefined') {
-        window.history.replaceState(window.history.state ?? {}, '', next);
+    if (typeof window !== "undefined") {
+        window.history.replaceState(window.history.state ?? {}, "", next);
 
         return;
     }
@@ -75,8 +66,6 @@ function replaceQueryParams(
 }
 
 /** Convenience: mutate current location query. */
-export function patchLocationQuery(
-    updates: Record<string, string | null>,
-): void {
+export function patchLocationQuery(updates: Record<string, string | null>): void {
     replaceQueryParams(locationPageUrl(), updates);
 }

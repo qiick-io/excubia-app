@@ -1,5 +1,5 @@
-import Sortable from 'sortablejs';
-import type { Options } from 'sortablejs';
+import Sortable from "sortablejs";
+import type { Options } from "sortablejs";
 
 /** defaults for flat lists (Fields may override further). */
 const SORTABLE_LIST_DEFAULTS: Options = {
@@ -11,10 +11,7 @@ const SORTABLE_LIST_DEFAULTS: Options = {
 /**
  * Thin SortableJS factory — not a framework. Caller owns destroy() in useEffect cleanup.
  */
-export function createSortableList(
-    el: HTMLElement,
-    options: Options = {},
-): Sortable {
+export function createSortableList(el: HTMLElement, options: Options = {}): Sortable {
     return Sortable.create(el, {
         ...SORTABLE_LIST_DEFAULTS,
         ...options,

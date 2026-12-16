@@ -3,7 +3,7 @@
  * localStorage under one key per signed-in user, keyed by the public user id (never the email),
  * so one account never sees another's recent pages on a shared browser.
  */
-const RECENT_STORAGE_PREFIX = 'excubia.palette.recent';
+const RECENT_STORAGE_PREFIX = "excubia.palette.recent";
 
 /** The storage key of a user's recent pages. */
 export function commandPaletteRecentStorageKey(publicUserId: string): string {
@@ -19,8 +19,7 @@ export function clearCommandPaletteRecents(keptStorageKey?: string): void {
         Object.keys(localStorage)
             .filter(
                 (storageKey) =>
-                    storageKey.startsWith(RECENT_STORAGE_PREFIX) &&
-                    storageKey !== keptStorageKey,
+                    storageKey.startsWith(RECENT_STORAGE_PREFIX) && storageKey !== keptStorageKey,
             )
             .forEach((storageKey) => localStorage.removeItem(storageKey));
     } catch {

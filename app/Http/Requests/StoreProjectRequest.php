@@ -48,8 +48,16 @@ class StoreProjectRequest extends FormRequest
         ];
     }
 
+    /**
+     * Derive the slug from the name only when the client omitted it (the drawer
+     * has no slug field). An explicitly supplied slug is validated as given.
+     */
     protected function prepareForValidation(): void
     {
+        if ($this->exists('slug')) {
+            return;
+        }
+
         $this->merge(['slug' => Str::slug($this->string('name')->toString())]);
     }
 }

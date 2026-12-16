@@ -1,5 +1,5 @@
-import type { KpiDelta } from '@/components/charts/kpi-tile';
-import type { FormatNumber } from '@/hooks/use-number-format';
+import type { KpiDelta } from "@/components/charts/kpi-tile";
+import type { FormatNumber } from "@/hooks/use-number-format";
 
 /** Fractions below this get one decimal, so a small change does not read as "0%". */
 const ONE_DECIMAL_BELOW = 0.1;
@@ -25,7 +25,7 @@ export function localizeKpiDelta(
     if (previous === 0) {
         return {
             ...delta,
-            label: formatNumber(change, { signDisplay: 'exceptZero' }),
+            label: formatNumber(change, { signDisplay: "exceptZero" }),
         };
     }
 
@@ -35,8 +35,8 @@ export function localizeKpiDelta(
     return {
         ...delta,
         label: formatNumber(ratio, {
-            style: 'percent',
-            signDisplay: ratio > 0 ? 'always' : 'auto',
+            style: "percent",
+            signDisplay: ratio > 0 ? "always" : "auto",
             minimumFractionDigits: digits,
             maximumFractionDigits: digits,
             useGrouping: false,
