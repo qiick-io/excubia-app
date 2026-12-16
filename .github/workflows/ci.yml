@@ -77,12 +77,11 @@ jobs:
             MODE=lite
           fi
 
-          # A migration, the database config, per-driver SQL (the global search's JSON and
-          # collation handling) or a toolchain/stack change must see the whole matrix before it
-          # is merged, not after.
+          # Migrations, database config, per-driver SQL, the settings storage/query contract
+          # and toolchain changes exercise the whole database matrix before merge.
           while IFS= read -r f; do
             case "$f" in
-              composer.json|composer.lock|package.json|package-lock.json|.nvmrc|phpunit.xml|vite.config.ts|tsconfig.json|config/database.php|database/migrations/*|app/Services/GlobalSearchService.php|tests/Feature/Search/*|.github/workflows/ci.yml)
+              composer.json|composer.lock|package.json|package-lock.json|.nvmrc|phpunit.xml|vite.config.ts|tsconfig.json|config/database.php|database/migrations/*|app/Services/GlobalSearchService.php|tests/Feature/Search/*|tests/Feature/Settings/SettingsPackageAdoptionTest.php|.github/workflows/ci.yml)
                 MODE=full
                 echo "Full-mode trigger ($f)."
                 break
