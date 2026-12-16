@@ -182,7 +182,7 @@ it('deletes a project when the typed name matches', function () {
     expect(Project::query()->count())->toBe(0);
 });
 
-it('rejects project delete when the typed name is missing, wrong or stale', function () {
+it('rejects project delete when the typed name is missing, wrong, whitespace-padded or stale', function () {
     $project = Project::factory()->create(['name' => 'Shop Front']);
     $admin = projectActor();
 
@@ -192,6 +192,16 @@ it('rejects project delete when the typed name is missing, wrong or stale', func
 
     $this->actingAs($admin)
         ->delete(route('projects.destroy', $project), ['confirmation' => 'Shop Back'])
+        ->assertSessionHasErrors('confirmation');
+    expect(Project::query()->whereKey($project->id)->exists())->toBeTrue();
+
+    $this->actingAs($admin)
+        ->delete(route('projects.destroy', $project), ['confirmation' => ' Shop Front '])
+        ->assertSessionHasErrors('confirmation');
+    expect(Project::query()->whereKey($project->id)->exists())->toBeTrue();
+
+    $this->actingAs($admin)
+        ->delete(route('projects.destroy', $project), ['confirmation' => ['Shop Front']])
         ->assertSessionHasErrors('confirmation');
     expect(Project::query()->whereKey($project->id)->exists())->toBeTrue();
 

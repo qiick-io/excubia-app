@@ -7,7 +7,7 @@ import {
 } from 'react';
 import type { useTranslation } from 'react-i18next';
 import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
-import { firstInertiaError } from '@/lib/first-inertia-error';
+import { destructiveVisitOptions } from '@/lib/destructive-visit-options';
 import groupsRoutes from '@/routes/groups';
 import type { AdminGroupRow } from '@/types';
 
@@ -64,22 +64,12 @@ export function GroupLifecycleDialogs({
                     setDeleting(true);
                     router.delete(
                         groupsRoutes.destroy.url(pendingDeleteGroup.public_id),
-                        {
-                            preserveScroll: true,
-                            onFinish: () => setDeleting(false),
-                            onSuccess: () => {
-                                setPendingDeleteGroup(null);
-                                setSoftDeleteError(null);
-                            },
-                            onError: (errors) => {
-                                setSoftDeleteError(
-                                    firstInertiaError(
-                                        errors,
-                                        t('groups.confirm.actionFailed'),
-                                    ),
-                                );
-                            },
-                        },
+                        destructiveVisitOptions({
+                            setConfirming: setDeleting,
+                            setError: setSoftDeleteError,
+                            onSuccess: () => setPendingDeleteGroup(null),
+                            fallbackError: t('groups.confirm.actionFailed'),
+                        }),
                     );
                 }}
             />
@@ -113,20 +103,15 @@ export function GroupLifecycleDialogs({
                         ),
                         {
                             data: { confirmation: confirmation ?? '' },
-                            preserveScroll: true,
-                            onFinish: () => setDeleting(false),
-                            onSuccess: () => {
-                                setPendingForceDeleteGroup(null);
-                                setForceDeleteError(null);
-                            },
-                            onError: (errors) => {
-                                setForceDeleteError(
-                                    firstInertiaError(
-                                        errors,
-                                        t('groups.confirm.actionFailed'),
-                                    ),
-                                );
-                            },
+                            ...destructiveVisitOptions({
+                                setConfirming: setDeleting,
+                                setError: setForceDeleteError,
+                                onSuccess: () =>
+                                    setPendingForceDeleteGroup(null),
+                                fallbackError: t(
+                                    'groups.confirm.actionFailed',
+                                ),
+                            }),
                         },
                     );
                 }}

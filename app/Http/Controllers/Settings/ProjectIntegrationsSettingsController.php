@@ -107,8 +107,6 @@ class ProjectIntegrationsSettingsController extends Controller
         $this->settings->forget($request->staleSettingKeys());
         $this->logProjectSettingsUpdate($request, 'integrations', [...$values, 'webhook_url' => $request->webhookUrl()]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Settings saved.')]);
-
         return to_route('project.integrations.edit');
     }
 

@@ -11,6 +11,8 @@ use Illuminate\Validation\Validator;
 
 /**
  * Permanent project delete: the typed name must match literally before the row goes.
+ *
+ * `confirmation` is excluded from TrimStrings so surrounding whitespace is significant.
  */
 class DestroyProjectRequest extends FormRequest
 {
@@ -35,13 +37,19 @@ class DestroyProjectRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
+            if ($validator->errors()->has('confirmation')) {
+                return;
+            }
+
             $project = $this->route('project');
 
             if (! $project instanceof Project) {
                 return;
             }
 
-            if ($this->string('confirmation')->toString() !== $project->name) {
+            $confirmation = $this->input('confirmation');
+
+            if (! is_string($confirmation) || $confirmation !== $project->name) {
                 $validator->errors()->add(
                     'confirmation',
                     __('The typed name does not match.'),

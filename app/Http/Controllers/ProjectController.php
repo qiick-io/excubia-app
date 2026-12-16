@@ -86,7 +86,7 @@ class ProjectController extends Controller
         $saveLogo->execute($project, $request->logoUpload());
 
         $this->flashToken($project, $rotateToken->execute($project));
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Project created.')]);
+        InertiaFlashToast::flash('success', __('Project created.'));
 
         return to_route('projects.index');
     }
@@ -101,7 +101,7 @@ class ProjectController extends Controller
         );
         $saveLogo->execute($project, $request->logoUpload(), $request->boolean('remove_logo'));
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Project updated.')]);
+        InertiaFlashToast::flash('success', __('Project updated.'));
 
         return to_route('projects.index');
     }

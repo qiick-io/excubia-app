@@ -33,7 +33,7 @@ import type { FilterDefinition, FilterOption } from "@/lib/filter-bar";
 import { normalizePaginated } from "@/lib/pagination";
 import type { LaravelPaginated } from "@/lib/pagination";
 import { relativeTime } from "@/lib/report-format";
-import { firstInertiaError } from "@/lib/first-inertia-error";
+import { destructiveVisitOptions } from "@/lib/destructive-visit-options";
 import { cn } from "@/lib/utils";
 import projectGroupsRoutes from "@/routes/project-groups";
 import projectsRoutes from "@/routes/projects";
@@ -164,19 +164,12 @@ export default function ProjectsIndex({
             return;
         }
 
-        const options = {
-            preserveScroll: true,
-            onFinish: () => setConfirming(false),
-            onSuccess: () => {
-                setPending(null);
-                setConfirmError(null);
-            },
-            onError: (errors: Record<string, string>) => {
-                setConfirmError(
-                    firstInertiaError(errors, t("projects.confirm.actionFailed")),
-                );
-            },
-        };
+        const options = destructiveVisitOptions({
+            setConfirming,
+            setError: setConfirmError,
+            onSuccess: () => setPending(null),
+            fallbackError: t("projects.confirm.actionFailed"),
+        });
 
         setConfirmError(null);
         setConfirming(true);

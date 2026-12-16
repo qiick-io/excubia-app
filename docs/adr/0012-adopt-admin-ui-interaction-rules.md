@@ -18,9 +18,9 @@ Adopt the remaining Excubia gaps from the phase-2 brief:
 
 - Project and Users drawers use shared `FormFooterActions` with verb + object submit copy, a required-fields hint, and visible Name / field markers.
 - Connected apps personal/admin tabs are URL-backed (`?tab=admin`), Space activates the link, and Settings → Profile is the parent breadcrumb.
-- Permanent project and group force-delete require typing the name, validated again on the server before the mutation.
-- Destructive failures keep the dialog open while pending and surface via `ConfirmDestructiveDialog` `error` (local override until app-ui [#477](https://github.com/qiick-io/app-ui/pull/477) merges).
-- Flash toasts carry a per-delivery `id`; routine Appearance and Profile saves keep inline Saved only (legacy flash keys remain elsewhere).
+- Permanent project and group force-delete require typing the name, compared literally on the server (no TrimStrings) after authorization and perimeter resolution.
+- Destructive failures keep the dialog open (validation, HTTP and network) via `ConfirmDestructiveDialog` `error` (local override until app-ui [#477](https://github.com/qiick-io/app-ui/pull/477) merges and the registry pin is bumped).
+- Flash toasts carry a per-delivery `id` remembered for the app lifetime; routine Appearance, Profile, General, Localization, Sidebar and Integrations saves keep inline Saved only (legacy flash keys and distinct operation toasts remain).
 
 ## Alternatives rejected
 

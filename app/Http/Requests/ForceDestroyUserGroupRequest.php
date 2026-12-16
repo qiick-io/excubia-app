@@ -10,10 +10,10 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Permanent group delete from trash: requires a typed confirmation payload.
+ * Permanent group delete from trash: typed confirmation is checked in the controller
+ * after the trashed group is resolved and authorized (404 / 403 before confirmation).
  *
- * Exact name matching runs in the controller after the trashed group is resolved
- * under the actor's organisation perimeter (404 before policy).
+ * `confirmation` is excluded from TrimStrings so surrounding whitespace is significant.
  */
 class ForceDestroyUserGroupRequest extends FormRequest
 {
@@ -27,9 +27,7 @@ class ForceDestroyUserGroupRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            'confirmation' => ['required', 'string'],
-        ];
+        return [];
     }
 
     /**
@@ -37,7 +35,15 @@ class ForceDestroyUserGroupRequest extends FormRequest
      */
     public function assertConfirmationMatches(string $expectedName): void
     {
-        if ($this->string('confirmation')->toString() !== $expectedName) {
+        $confirmation = $this->input('confirmation');
+
+        if (! is_string($confirmation) || $confirmation === '') {
+            throw ValidationException::withMessages([
+                'confirmation' => __('validation.required', ['attribute' => 'confirmation']),
+            ]);
+        }
+
+        if ($confirmation !== $expectedName) {
             throw ValidationException::withMessages([
                 'confirmation' => __('The typed name does not match.'),
             ]);

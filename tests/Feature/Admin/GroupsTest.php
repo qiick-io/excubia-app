@@ -263,7 +263,7 @@ it('permanently deletes a trashed group when the typed name matches', function (
     expect(UserGroup::withTrashed()->where('public_id', $publicId)->exists())->toBeFalse();
 });
 
-it('rejects force-delete when the typed name is missing, wrong or stale', function () {
+it('rejects force-delete when the typed name is missing, wrong, whitespace-padded or stale', function () {
     $admin = groupMember(RoleEnum::Admin);
     $group = groupWithRoles('keep-me', [RoleEnum::Reader->value]);
     $publicId = $group->public_id;
@@ -276,6 +276,16 @@ it('rejects force-delete when the typed name is missing, wrong or stale', functi
 
     $this->actingAs($admin)
         ->delete(route('groups.force-destroy', $publicId), ['confirmation' => 'wrong-name'])
+        ->assertSessionHasErrors('confirmation');
+    expect(UserGroup::onlyTrashed()->where('public_id', $publicId)->exists())->toBeTrue();
+
+    $this->actingAs($admin)
+        ->delete(route('groups.force-destroy', $publicId), ['confirmation' => ' keep-me '])
+        ->assertSessionHasErrors('confirmation');
+    expect(UserGroup::onlyTrashed()->where('public_id', $publicId)->exists())->toBeTrue();
+
+    $this->actingAs($admin)
+        ->delete(route('groups.force-destroy', $publicId), ['confirmation' => ['keep-me']])
         ->assertSessionHasErrors('confirmation');
     expect(UserGroup::onlyTrashed()->where('public_id', $publicId)->exists())->toBeTrue();
 

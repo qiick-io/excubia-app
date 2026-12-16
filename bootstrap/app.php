@@ -47,8 +47,13 @@ $application = Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(PreventSensitiveResponseCachingMiddleware::class);
 
         // Pushed reports are stored as sent, so their strings are neither trimmed nor nulled.
-        $middleware->trimStrings(except: [fn (Request $request) => $request->is('api/*')]);
+        // Permanent-delete confirmation must keep surrounding whitespace for a literal match.
+        $middleware->trimStrings(except: [
+            'confirmation',
+            fn (Request $request) => $request->is('api/*'),
+        ]);
         $middleware->convertEmptyStringsToNull(except: [fn (Request $request) => $request->is('api/*')]);
+
 
         // The throttle is in Laravel's priority list and would be sorted ahead of the rejection
         // recorder, so its 429s were never counted (#244). Rate-limited pushes still cost one

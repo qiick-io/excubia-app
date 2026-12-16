@@ -117,9 +117,12 @@ it('G2: keeps another organisation\'s trashed group out of reach', function () {
     $restore = $this->actingAs($admin)->post(route('groups.restore', $group->public_id));
     $force = $this->actingAs($admin)
         ->delete(route('groups.force-destroy', $group->public_id), ['confirmation' => $group->name]);
+    $forceWithoutConfirmation = $this->actingAs($admin)
+        ->delete(route('groups.force-destroy', $group->public_id));
 
     $restore->assertNotFound();
     $force->assertNotFound();
+    $forceWithoutConfirmation->assertNotFound();
     expect(UserGroup::onlyTrashed()->whereKey($group->id)->exists())->toBeTrue();
 });
 
