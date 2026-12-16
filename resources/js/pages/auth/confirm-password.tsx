@@ -14,10 +14,13 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import AuthLayout from '@/layouts/auth-layout';
 import { configurePasskeysCsrf } from '@/lib/browser-cookies';
+import { logout } from '@/routes';
 import { confirm, confirmOptions } from '@/routes/passkey';
+import { request as requestPasswordReset } from '@/routes/password';
 import { store } from '@/routes/password/confirm';
 
 type Props = {
+    canRecoverAccount?: boolean;
     canManagePasskeys?: boolean;
     hasPasskeys?: boolean;
 };
@@ -30,6 +33,7 @@ type Props = {
  * while a passkey ceremony is in progress.
  */
 export default function ConfirmPassword({
+    canRecoverAccount = false,
     canManagePasskeys = false,
     hasPasskeys = false,
 }: Props) {
@@ -73,7 +77,12 @@ export default function ConfirmPassword({
         >
             <Head title={t('auth.confirmPassword.head')} />
 
-            <Form {...store.form()} resetOnSuccess={['password']} noValidate>
+            <Form
+                aria-label={t('auth.confirmPassword.submit')}
+                {...store.form()}
+                resetOnSuccess={['password']}
+                noValidate
+            >
                 {({ processing, errors }) => (
                     <FieldGroup className="gap-6">
                         <Field
@@ -148,6 +157,30 @@ export default function ConfirmPassword({
                         {passkeyErrorMessage}
                     </FieldError>
                 </div>
+            )}
+
+            {canRecoverAccount && (
+                <Form
+                    {...logout.form()}
+                    aria-label={t('auth.confirmPassword.recoverAccount')}
+                    onSuccess={() => router.visit(requestPasswordReset.url())}
+                    className="mt-6 grid gap-2"
+                >
+                    {({ processing }) => (
+                        <>
+                            <p className="text-sm text-muted-foreground">
+                                {t('auth.confirmPassword.recoveryHelp')}
+                            </p>
+                            <Button
+                                variant="outline"
+                                type="submit"
+                                disabled={processing}
+                            >
+                                {t('auth.confirmPassword.recoverAccount')}
+                            </Button>
+                        </>
+                    )}
+                </Form>
             )}
         </AuthLayout>
     );

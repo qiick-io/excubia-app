@@ -14,7 +14,7 @@ OAuth consent and admin connected-app revocation share a step-up dialog. When th
 
 ## Decision
 
-Adopt the shared App UI footer action in both dialogs. Show a warning and put **Set up passkey or 2FA** next to Cancel. Focus Cancel when the dialog opens.
+Adopt the shared App UI footer action in both dialogs. Show a warning and put **Set up passkey or 2FA** next to Cancel. Focus Cancel when the dialog opens. When Security requires confirmation and password reset is enabled, offer the existing email reset flow through an explicit sign-out action.
 
 ## Alternatives considered
 
@@ -22,7 +22,7 @@ Styling the body link more prominently would still leave the required action out
 
 ## Consequences
 
-The footer opens the existing account Security route and the user restarts the action after enrollment. The route and sensitive actions retain their existing confirmation checks.
+The footer opens the existing account Security route and the user restarts the action after enrollment. The Security route and sensitive actions retain their existing confirmation checks. People sign in again using their usual method after a reset, including SSO when required.
 
 ## Links
 

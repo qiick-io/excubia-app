@@ -148,7 +148,10 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
 
-        Fortify::confirmPasswordView(fn () => Inertia::render('auth/confirm-password'));
+        Fortify::confirmPasswordView(fn (Request $request) => Inertia::render('auth/confirm-password', [
+            'canRecoverAccount' => Features::enabled(Features::resetPasswords())
+                && $request->session()->get('url.intended') === route('security.edit'),
+        ]));
     }
 
     /**

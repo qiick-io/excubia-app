@@ -173,6 +173,8 @@
             "submit": "Reimposta password"
         },
         "confirmPassword": {
+            "recoverAccount": "Esci e reimposta la password",
+            "recoveryHelp": "Se non riesci a confermare la tua identità, reimposta la password di Excubia via email. Poi accedi come di consueto e torna alle impostazioni di sicurezza per configurare un metodo di conferma.",
             "title": "Conferma la password",
             "description": "Questa è un'area protetta dell'applicazione. Conferma la password per continuare.",
             "head": "Conferma password",

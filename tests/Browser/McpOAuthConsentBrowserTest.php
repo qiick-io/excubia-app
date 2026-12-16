@@ -10,7 +10,8 @@ use Qiick\McpOAuth\McpOAuthServer;
 
 it('previews only the final selection after rapid scope changes', function (string $mode): void {
     $this->seed(PermissionSeeder::class);
-    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    $user = User::factory()->create($mode === 'dark' ? ['password' => null] : []);
+    $this->actingAs(assignTestRole($user, RoleEnum::SuperAdmin->value));
 
     $callback = 'https://client.example.com/callback';
     $client = $this->postJson('/oauth/register', [
@@ -98,4 +99,16 @@ it('previews only the final selection after rapid scope changes', function (stri
     $page->page()->locator(':focus')->press('Escape');
     $page->assertScript('() => document.activeElement?.textContent?.trim()', 'Connect')
         ->assertScript('() => window.consentPreview.scopes', [['reports:write']]);
+
+    if ($mode === 'dark') {
+        $page->press('Connect')->waitForText('Set up passkey or 2FA');
+        $page->page()->locator(':focus')->press('Tab');
+        $page->assertScript('() => document.activeElement?.textContent?.trim()', 'Set up passkey or 2FA');
+        $page->page()->locator(':focus')->press('Enter');
+        $page->waitForText('Confirm your password')
+            ->assertPathIs('/user/confirm-password')
+            ->press('Sign out and reset password')
+            ->waitForText('Forgot password')
+            ->assertPathIs('/forgot-password');
+    }
 })->with(['light', 'dark']);

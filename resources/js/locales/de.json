@@ -168,6 +168,8 @@
             "submit": "Passwort zurücksetzen"
         },
         "confirmPassword": {
+            "recoverAccount": "Abmelden und Passwort zurücksetzen",
+            "recoveryHelp": "Wenn du deine Identität nicht bestätigen kannst, setze dein Excubia-Passwort per E-Mail zurück. Melde dich anschließend wie gewohnt an und richte in den Sicherheitseinstellungen eine Bestätigungsmethode ein.",
             "title": "Passwort bestätigen",
             "description": "Dies ist ein geschützter Bereich. Bitte bestätigen Sie Ihr Passwort, um fortzufahren.",
             "head": "Passwort bestätigen",
