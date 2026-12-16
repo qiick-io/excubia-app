@@ -77,6 +77,8 @@ Excubia is the optional self-hosted dashboard for `qiick/excubia-core`. The core
 - Read [docs/agents/excubia-product.md](docs/agents/excubia-product.md) before touching checks integration, migrations, tests, privacy, AI, MCP or architecture.
 - Read [docs/agents/excubia-workflow.md](docs/agents/excubia-workflow.md) before choosing an issue, working on a PR or preparing a release. The maintainer or Team Leader merges after the required checks pass.
 
+- Read [docs/agents/laravel-boost.md](docs/agents/laravel-boost.md) before Laravel PHP, Artisan, Inertia or framework test work. If `.ai/rules` exists, read its index, open matching rules and search it by task keyword before planning or editing.
+
 ## Quality gate before every push
 
 ```bash
