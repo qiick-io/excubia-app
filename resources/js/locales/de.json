@@ -168,6 +168,8 @@
             "submit": "Passwort zurücksetzen"
         },
         "confirmPassword": {
+            "recoverAccount": "Abmelden und Passwort zurücksetzen",
+            "recoveryHelp": "Wenn du deine Identität nicht bestätigen kannst, setze dein Excubia-Passwort per E-Mail zurück. Melde dich anschließend wie gewohnt an und richte in den Sicherheitseinstellungen eine Bestätigungsmethode ein.",
             "title": "Passwort bestätigen",
             "description": "Dies ist ein geschützter Bereich. Bitte bestätigen Sie Ihr Passwort, um fortzufahren.",
             "head": "Passwort bestätigen",
@@ -2944,6 +2946,7 @@
         "loadFailed": "Verfügbare Bestätigungsmethoden konnten nicht geprüft werden.",
         "blocked": "Für diese Aktion ist keine geeignete Bestätigungsmethode verfügbar.",
         "enrolMethod": "Füge in den Sicherheitseinstellungen eine Bestätigungsmethode hinzu, um fortzufahren.",
+        "setUpMethod": "Passkey oder 2FA einrichten",
         "expired": "Deine Bestätigung ist abgelaufen. Bestätige deine Identität erneut.",
         "invalid": "Die Anmeldedaten konnten nicht geprüft werden. Versuche es erneut.",
         "sessionEnded": "Deine Sitzung ist beendet. Melde dich erneut an.",

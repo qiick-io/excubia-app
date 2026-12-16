@@ -20,7 +20,8 @@ class PasswordConfirmationTest extends TestCase
         $response->assertOk();
 
         $response->assertInertia(fn (Assert $page) => $page
-            ->component('auth/confirm-password'),
+            ->component('auth/confirm-password')
+            ->where('canRecoverAccount', false),
         );
     }
 
