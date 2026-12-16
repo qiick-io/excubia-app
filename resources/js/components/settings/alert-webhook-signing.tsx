@@ -1,3 +1,4 @@
+import { KeyRound, Power } from 'lucide-react';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -65,10 +66,11 @@ export default function AlertWebhookSigning({
                 <div className="flex flex-wrap items-center gap-2">
                     <Button
                         type="button"
-                        variant="outline"
+                        variant="primary-outline"
                         disabled={!hasSavedUrl || isIssuing}
                         onClick={issueSecret}
                     >
+                        <KeyRound aria-hidden="true" />
                         {hasSecret
                             ? t('settings.integrations.rotateSecret')
                             : t('settings.integrations.generateSecret')}
@@ -149,9 +151,10 @@ export function AlertWebhookDeliveryStatus({
                     </p>
                     <Button
                         type="button"
-                        variant="outline"
+                        variant="primary-outline"
                         onClick={enableWebhook}
                     >
+                        <Power aria-hidden="true" />
                         {t('settings.integrations.reenableWebhook')}
                     </Button>
                 </div>

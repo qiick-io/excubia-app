@@ -247,13 +247,15 @@ class SettingsRepositoryService
     }
 
     /**
-     * Every setting, stored values over defaults.
+     * Declared non-secret instance settings, with stored values over defaults.
      *
      * @return array<string, mixed>
      */
     public function all(): array
     {
-        return $this->settings->all(self::GROUP_APP);
+        // Instance settings have no parent scope. The edit snapshot reads the group once even
+        // inside a transaction. Keep declared values and drop the generated secret flags.
+        return array_intersect_key($this->forEdit(), self::TYPES);
     }
 
     /**
