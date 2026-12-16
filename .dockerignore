@@ -1,6 +1,8 @@
 # Build context of the production image (#116): sources only, no local state or secrets.
 .git
 .github
+boost.json
+docs/agents/laravel-boost.md
 .claude
 .cursor
 .agents

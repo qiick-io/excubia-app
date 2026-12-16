@@ -35,7 +35,7 @@ The checks run inside each project through [`qiick/excubia-core`](https://github
 **On a server (Composer):** create a new site from Packagist, no git clone:
 
 ```bash
-composer create-project qiick/excubia-app my-excubia
+composer create-project --no-dev qiick/excubia-app my-excubia
 cd my-excubia
 nvm use   # Node 24
 php artisan excubia:install
