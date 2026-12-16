@@ -29,6 +29,7 @@ class ProjectGroupResource extends JsonResource
 
         return [
             'id' => $projectGroup->id,
+            'public_id' => $projectGroup->public_id,
             'name' => $projectGroup->name,
             'slug' => Str::slug($projectGroup->name),
             'description' => $projectGroup->description,

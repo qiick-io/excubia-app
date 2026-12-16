@@ -52,7 +52,7 @@ declare module '@tanstack/react-table' {
         cellClassName?: string;
         /** Render each cell in this column as a row header (`<th scope="row">`). */
         isRowHeader?: boolean;
-        /** Clicks inside the cell do not reach `onRowClick` (checkboxes, row actions). */
+        /** Clicks inside the cell do not activate the row (checkboxes, row actions). */
         isRowClickIgnored?: boolean;
     }
 }
@@ -78,7 +78,7 @@ export type DataTableProps<TData> = {
     onRowSelectionChange?: OnChangeFn<RowSelectionState>;
     /** Server paginator; renders the shared pagination footer when it is needed. */
     pagination?: TablePaginationState;
-    /** Opens a row by click or by pressing Enter or Space on the focused row. */
+    /** Opens a row by click or by pressing Enter or Space on the focused row. For navigation, use a link marked `data-row-primary-action` instead. */
     onRowClick?: (row: TData) => void;
     /** Extra props per `<tr>` (`data-test`, classes). */
     getRowProps?: (row: TData) => HTMLAttributes<HTMLTableRowElement> & {
@@ -97,6 +97,37 @@ export type DataTableProps<TData> = {
     columnPinning?: ColumnPinningState;
     className?: string;
 };
+
+/** Forward pointer clicks on a row's background to the native control in its name cell. */
+export function handleRowPrimaryAction(
+    event: MouseEvent<HTMLTableRowElement>,
+): void {
+    const { currentTarget, target } = event;
+
+    if (
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.shiftKey ||
+        !(target instanceof Element) ||
+        !currentTarget.contains(target)
+    ) {
+        return;
+    }
+
+    const control = target.closest(
+        'a, button, input, select, textarea, label, summary, [contenteditable], [tabindex], [role="button"], [role="checkbox"], [role="link"], [role="menuitem"]',
+    );
+
+    if (currentTarget.contains(control)) {
+        return;
+    }
+
+    currentTarget
+        .querySelector<HTMLElement>('[data-row-primary-action]')
+        ?.click();
+}
 
 /**
  * Sticky-cell props of a pinned column (docs/list-page.md, "Pinned columns"): native
@@ -155,6 +186,33 @@ function pinnedCellProps<TData>(
         'data-pinned': side,
         'data-pinned-edge': isEdge ? '' : undefined,
     };
+}
+
+/** Show the empty result inside the normal row structure after data has loaded. */
+function DataTableEmptyRow({
+    columnCount,
+    emptyState,
+}: {
+    columnCount: number;
+    emptyState?: ReactNode;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <TableRow className="hover:bg-transparent">
+            <TableCell colSpan={columnCount}>
+                {emptyState ?? (
+                    <Empty className="p-6 md:p-6">
+                        <EmptyHeader>
+                            <EmptyTitle className="text-sm font-normal text-muted-foreground">
+                                {t('common.noResults')}
+                            </EmptyTitle>
+                        </EmptyHeader>
+                    </Empty>
+                )}
+            </TableCell>
+        </TableRow>
+    );
 }
 
 /**
@@ -386,11 +444,14 @@ export function DataTable<TData>({
                                                 : rowProps?.['aria-describedby']
                                         }
                                         className={cn(
+                                            'has-[[data-row-primary-action]]:cursor-pointer',
                                             openRow &&
                                                 'cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                                             rowProps?.className,
                                         )}
-                                        onClick={openRow}
+                                        onClick={
+                                            openRow ?? handleRowPrimaryAction
+                                        }
                                         onKeyDown={
                                             openRow
                                                 ? handleRowKey
@@ -476,19 +537,10 @@ export function DataTable<TData>({
                             );
                         })
                     ) : (
-                        <TableRow className="hover:bg-transparent">
-                            <TableCell colSpan={columns.length}>
-                                {emptyState ?? (
-                                    <Empty className="p-6 md:p-6">
-                                        <EmptyHeader>
-                                            <EmptyTitle className="text-sm font-normal text-muted-foreground">
-                                                {t('common.noResults')}
-                                            </EmptyTitle>
-                                        </EmptyHeader>
-                                    </Empty>
-                                )}
-                            </TableCell>
-                        </TableRow>
+                        <DataTableEmptyRow
+                            columnCount={columns.length}
+                            emptyState={emptyState}
+                        />
                     )}
                 </TableBody>
             </Table>

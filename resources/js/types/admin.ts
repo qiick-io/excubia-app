@@ -88,6 +88,7 @@ type AdminProjectRef = {
 /** One row of `App\Http\Resources\ProjectGroupResource` (#252). */
 export type AdminProjectGroupRow = {
     id: number;
+    public_id: string;
     name: string;
     slug: string;
     description: string | null;
