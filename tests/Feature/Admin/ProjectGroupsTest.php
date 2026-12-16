@@ -135,6 +135,25 @@ it('answers the project picker with the visible projects as JSON', function () {
         ->assertJsonPath('data.0.name', 'Shop');
 });
 
+it('scopes the group project list and applies both the group and project access rules', function (): void {
+    $manager = projectGroupManager();
+    $visible = Project::factory()->create();
+    $hidden = Project::factory()->create(['visibility' => ProjectVisibilityEnum::Admins]);
+    Project::factory()->create();
+    $projectGroup = projectGroupWith('Client services', [$visible, $hidden]);
+    $url = route('project-groups.projects.index', $projectGroup->public_id);
+
+    $this->actingAs($manager)->get($url)
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('projects/index')
+            ->where('projectGroup.name', 'Client services')
+            ->has('projects.data', 1)
+            ->where('projects.data.0.id', $visible->id));
+
+    $this->actingAs(projectGroupActor(RoleEnum::Reader))->get($url)->assertForbidden();
+});
+
 it('narrows the dashboard to the projects of one group', function () {
     $reader = projectGroupActor(RoleEnum::Reader);
     $shop = Project::factory()->create(['name' => 'Shop']);

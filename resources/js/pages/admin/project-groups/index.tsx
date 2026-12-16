@@ -1,6 +1,6 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { Head, router } from '@inertiajs/react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import { Ellipsis, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDateFormat } from '@/lib/date-format';
@@ -17,6 +17,12 @@ import { PageLayout } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Drawer } from '@/components/ui/drawer';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { PermissionEnum } from '@/enums/permission-enum';
 import { useCan } from '@/hooks/use-can';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
@@ -49,10 +55,14 @@ function isGroupSortField(value: string): value is GroupSortField {
 function projectGroupColumns({
     t,
     dates,
+    canViewProjects,
+    openEdit,
     setPendingDeleteGroup,
 }: {
     t: ReturnType<typeof useTranslation>['t'];
     dates: ReturnType<typeof useDateFormat>;
+    canViewProjects: boolean;
+    openEdit: (group: AdminProjectGroupRow) => void;
     setPendingDeleteGroup: (group: AdminProjectGroupRow | null) => void;
 }): ColumnDef<AdminProjectGroupRow>[] {
     return [
@@ -66,12 +76,28 @@ function projectGroupColumns({
                     title={t('projectGroups.columns.name')}
                 />
             ),
-            cell: ({ row }) => (
-                <NameSlugCell
-                    name={row.original.name}
-                    slug={row.original.slug}
-                />
-            ),
+            cell: ({ row }) => {
+                const name = (
+                    <NameSlugCell
+                        name={row.original.name}
+                        slug={row.original.slug}
+                    />
+                );
+
+                return canViewProjects ? (
+                    <Link
+                        href={projectGroupsRoutes.projects.index.url(
+                            row.original.public_id,
+                        )}
+                        data-row-primary-action
+                        className="block rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                        {name}
+                    </Link>
+                ) : (
+                    name
+                );
+            },
         },
         {
             id: 'projects',
@@ -114,19 +140,42 @@ function projectGroupColumns({
                 isRowClickIgnored: true,
             },
             cell: ({ row }) =>
-                row.original.can_delete ? (
+                row.original.can_update || row.original.can_delete ? (
                     <DataTableRowActions
                         label={t('projectGroups.columns.actions')}
                     >
-                        <HeaderIconButton
-                            type="button"
-                            size="icon-sm"
-                            className="text-destructive hover:text-destructive"
-                            label={t('common.delete')}
-                            onClick={() => setPendingDeleteGroup(row.original)}
-                        >
-                            <Trash2 className="size-3.5" />
-                        </HeaderIconButton>
+                        <DropdownMenu modal={false}>
+                            <DropdownMenuTrigger asChild>
+                                <HeaderIconButton
+                                    type="button"
+                                    size="icon-sm"
+                                    label={t('a11y.moreActions')}
+                                >
+                                    <Ellipsis aria-hidden="true" />
+                                </HeaderIconButton>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                {row.original.can_update ? (
+                                    <DropdownMenuItem
+                                        onSelect={() => openEdit(row.original)}
+                                    >
+                                        <Pencil aria-hidden="true" />
+                                        {t('common.edit')}
+                                    </DropdownMenuItem>
+                                ) : null}
+                                {row.original.can_delete ? (
+                                    <DropdownMenuItem
+                                        variant="destructive"
+                                        onSelect={() =>
+                                            setPendingDeleteGroup(row.original)
+                                        }
+                                    >
+                                        <Trash2 aria-hidden="true" />
+                                        {t('common.delete')}
+                                    </DropdownMenuItem>
+                                ) : null}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     </DataTableRowActions>
                 ) : null,
         },
@@ -282,7 +331,13 @@ export default function AdminProjectGroupsIndex({
         visit({ sort: nextSort.id, direction: nextSort.direction });
     };
 
-    const columns = projectGroupColumns({ t, dates, setPendingDeleteGroup });
+    const columns = projectGroupColumns({
+        t,
+        dates,
+        canViewProjects: can(PermissionEnum.CanShowProjects),
+        openEdit,
+        setPendingDeleteGroup,
+    });
 
     return (
         <AppLayout
@@ -346,12 +401,6 @@ export default function AdminProjectGroupsIndex({
                                 left: ['name'],
                                 right: ['actions'],
                             }}
-                            onRowClick={openEdit}
-                            getRowProps={(group) => ({
-                                className: group.can_update
-                                    ? 'cursor-pointer'
-                                    : undefined,
-                            })}
                         />
                     )}
                 </PageLayout>

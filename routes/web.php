@@ -71,6 +71,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Projects are created and edited in a drawer on the list page.
     Route::resource('projects', ProjectController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('project-groups', ProjectGroupController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::get('project-groups/{projectGroup:public_id}/projects', [ProjectController::class, 'index'])->name('project-groups.projects.index');
     // Sidebar pins (#273).
     Route::post('projects/{project:slug}/pin', [ProjectPinController::class, 'store'])->name('projects.pin.store');
     Route::delete('projects/{project:slug}/pin', [ProjectPinController::class, 'destroy'])->name('projects.pin.destroy');

@@ -18,6 +18,7 @@ Format: [MADR-light](https://github.com/adr/madr/blob/main/docs/madr-light/templ
 | 0008 | Laravel Boost fleet agent tooling standard        | 2026-12-16 | Accepted |
 | 0009 | Step-up blocked recovery footer                   | 2026-12-16 | Accepted |
 | 0010 | Adopt shared Passkeys security section            | 2026-12-16 | Accepted |
+| 0011 | Project group and project navigation              | 2026-12-16 | Accepted |
 
 ## How to add a new ADR
 
