@@ -406,7 +406,8 @@ it('runs the TOTP challenge unless the id_token proves MFA at the IdP', function
 })->with([
     'required by settings, no amr' => [true, [], true],
     'turned on by the user, no amr' => [false, [], true],
-    'required by settings, amr mfa' => [true, ['amr' => ['pwd', 'mfa']], false],
+    'required by settings, requested MFA acr' => [true, ['acr' => 'urn:qiick:loa:mfa'], false],
+    'required by settings, amr mfa without requested acr' => [true, ['amr' => ['pwd', 'mfa']], true],
     'required by settings, amr pwd only' => [true, ['amr' => ['pwd']], true],
 ]);
 

@@ -6,6 +6,7 @@ use App\Actions\RegisterBrowserSessionAction;
 use App\Actions\RevokeBrowserSessionsAction;
 use App\Enums\ActivityEventEnum;
 use App\Models\Activity;
+use App\Models\ApiKey;
 use App\Models\BrowserSession;
 use App\Models\User;
 use Illuminate\Auth\SessionGuard;
@@ -15,9 +16,11 @@ use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Fortify\Fortify;
+use Qiick\ApiKeys\Enums\CredentialKindEnum;
 
 beforeEach(function () {
     config(['session.driver' => 'database']);
@@ -71,6 +74,12 @@ it('offers termination after a verified password change and revokes only the oth
 it('offers termination to the recovering browser before sign-in and only for the recovered account', function () {
     $user = User::factory()->create();
     $anotherUser = User::factory()->create();
+    $grants = collect([$user, $anotherUser])->map(fn (User $owner): ApiKey => ApiKey::factory()->create([
+        'owner_id' => $owner->id,
+        'organisation_id' => $owner->organisation_id,
+        'credential_kind' => CredentialKindEnum::OauthGrant->value,
+        'oauth_client_id' => (string) Str::uuid(),
+    ]));
     $sessionName = Config::string('session.cookie');
     $active = $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])->assertRedirect();
     $unrelated = $this->post(route('login.store'), ['email' => $anotherUser->email, 'password' => 'password'])->assertRedirect();
@@ -86,6 +95,8 @@ it('offers termination to the recovering browser before sign-in and only for the
         fn (AssertableInertia $page) => $page->component('auth/login')->whereType('sessionTerminationOfferKey', 'integer'),
     );
     $this->call('POST', route('security.revoke-other-browser-sessions'), ['user_id' => $anotherUser->id], $recoveryCookies)->assertRedirect();
+    expect($grants[0]->fresh()->revocation_reason)->toBe('sessions_revoked')
+        ->and($grants[1]->fresh()->revoked_at)->toBeNull();
 
     $this->call('GET', route('dashboard'), cookies: [$sessionName => $active->getCookie($sessionName, decrypt: false)->getValue()])
         ->assertRedirect(route('login'));

@@ -6,35 +6,46 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use Illuminate\Http\RedirectResponse;
+use App\Services\Mcp\McpOAuthGrantService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use Inertia\Response;
+use Inertia\Response as InertiaResponse;
 use Qiick\McpOAuth\Actions\RevokeConnectedAppAction;
 use Qiick\McpOAuth\Services\ConnectedAppsService;
+use Symfony\Component\HttpFoundation\Response;
 
 /** Users can review and revoke their own previously authorized clients. */
 class ConnectedAppsController extends Controller
 {
-    public function index(Request $request, ConnectedAppsService $connectedApps): Response
+    public function index(Request $request, ConnectedAppsService $connectedApps, McpOAuthGrantService $grants): InertiaResponse
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
 
+        $active = $connectedApps->forUser($user);
+        $pending = $grants->pendingRevocations(array_column($active, 'id'));
+        $organisation = $user->organisation_id;
+
         return Inertia::render('settings/connected-apps', [
-            'connectedApps' => $connectedApps->forUser($user),
+            'connectedApps' => $active,
+            'pendingRevocations' => $pending,
+            'revokedApps' => $connectedApps->historyForUser($user) ?? [],
+            'adminOrganisation' => $organisation !== null && $grants->canManageOrganisation($user, $organisation)
+                ? $organisation : null,
         ]);
     }
 
-    public function destroy(Request $request, string $grantId, ConnectedAppsService $connectedApps, RevokeConnectedAppAction $revoke): RedirectResponse
+    public function destroy(Request $request, string $grantId, ConnectedAppsService $connectedApps, RevokeConnectedAppAction $revoke): Response
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
 
         $grant = $connectedApps->activeGrantOf($user, $grantId);
         abort_if($grant === null, 404);
-        $revoke->execute($grant, $user);
+        if (! $revoke->execute($grant, $user)) {
+            return response()->json(['message' => __('Credentials are disabled. Grant revocation is still pending.')], 409);
+        }
 
-        return back();
+        return $request->expectsJson() ? response()->noContent() : back();
     }
 }

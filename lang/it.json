@@ -1,4 +1,11 @@
 {
+    "Browser sessions signed out. Connected app revocation has been queued.": "Sessioni del browser disconnesse. La revoca delle app connesse è in coda.",
+    "Other browser sessions signed out. Some connected apps could not be fully revoked.": "Altre sessioni del browser disconnesse. Impossibile completare la revoca di alcune app connesse.",
+    "Confirm your sign-in": "Conferma l’accesso",
+    "Return to the original tab to finish confirmation.": "Torna alla scheda originale per completare la conferma.",
+    "Credentials are disabled. Grant revocation is still pending.": "Le credenziali sono disabilitate. La revoca è ancora in corso.",
+    "Some connected apps could not be fully revoked. Check Connected apps for their current status.": "Impossibile completare la revoca di alcune app connesse. Controlla lo stato in App connesse.",
+    "Browser sessions signed out. Some connected apps could not be fully revoked.": "Sessioni del browser disconnesse. Impossibile completare la revoca di alcune app connesse.",
     "This client has no effective access.": "Questo client non ha accesso effettivo.",
     "This client can :actions in projects its owner can access.": "Nei progetti accessibili al titolare, questo client può :actions.",
     "Choose a dismissal kind.": "Scegli un tipo di archiviazione.",

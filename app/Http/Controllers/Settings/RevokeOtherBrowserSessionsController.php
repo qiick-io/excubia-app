@@ -20,9 +20,11 @@ class RevokeOtherBrowserSessionsController extends Controller
         $userId = $terminationOffer->eligibleUserId($request);
         abort_if($userId === null, 403);
         $publicId = $request->session()->get(BrowserSession::SESSION_KEY);
-        $revoke->execute($userId, is_string($publicId) ? $publicId : null);
+        $isComplete = $revoke->execute($userId, is_string($publicId) ? $publicId : null);
         $terminationOffer->dismiss($request);
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Other browser sessions signed out.')]);
+        Inertia::flash('toast', $isComplete
+            ? ['type' => 'success', 'message' => __('Other browser sessions signed out.')]
+            : ['type' => 'warning', 'message' => __('Browser sessions signed out. Some connected apps could not be fully revoked.')]);
 
         return back();
     }

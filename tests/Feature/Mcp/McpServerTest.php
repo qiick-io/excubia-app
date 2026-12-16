@@ -27,6 +27,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
+use Laravel\Fortify\Fortify;
 use Qiick\ApiKeys\Enums\CredentialKindEnum;
 use Qiick\McpOAuth\Contracts\AdminSwitchContract;
 use Qiick\McpOAuth\Contracts\ApiKeyAuthenticatorContract;
@@ -420,10 +422,16 @@ it('connects a new client without key provisioning and blocks its token while th
     ]);
 
     $owner = mcpUser();
+    $owner->forceFill([
+        'two_factor_secret' => Fortify::currentEncrypter()->encrypt('test-secret'),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+    $this->mock(TwoFactorAuthenticationProvider::class)->shouldReceive('verify')->with('test-secret', '123456')->andReturnTrue();
     $this->actingAs($owner);
     $assetVersion = app(HandleInertiaRequests::class)->version(Request::create($authorizationUrl));
     $page = $this->get($authorizationUrl, ['X-Inertia' => 'true', 'X-Inertia-Version' => $assetVersion ?? ''])->assertOk()
         ->assertJsonPath('component', 'oauth/authorize')
+        ->assertJsonPath('props.isApprovalStepUpRequired', true)
         ->assertJsonPath('props.options.canGrant', true)
         ->assertJsonCount(1, 'props.options.scopes')
         ->assertJsonPath('props.options.scopes.0.value', 'projects:read')
@@ -434,18 +442,32 @@ it('connects a new client without key provisioning and blocks its token while th
         ->assertJsonPath('can', 'This client can list projects in projects its owner can access.');
     $this->getJson(route('passport.authorizations.effective-access', ['organisation' => $owner->organisation_id, 'scopes' => ['reports:read']]))
         ->assertUnprocessable();
+    $confirmation = ['purpose' => 'mcp-oauth.approve', 'target' => $page->json('props.authToken')];
+    $confirm = function () use ($confirmation): array {
+        $start = $this->postJson(route('connected-apps.confirm'), $confirmation + ['method' => 'password_and_totp'])->assertOk();
+        $cookie = $start->getCookie('__Host-'.config('session.cookie'), false) ?? $start->getCookie(config('session.cookie'), false);
+        $this->withCredentials()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
+        $proof = $this->postJson(route('connected-apps.confirm'), $confirmation + ['attempt' => $start->json('attempt'), 'password' => 'password', 'code' => '123456'])
+            ->assertOk()->json('proof');
+
+        return ['X-OAuth-Step-Up' => $proof];
+    };
+    $this->withSession(['auth.password_confirmed_at' => now()->unix()])->postJson('/oauth/authorize', [
+        'auth_token' => $page->json('props.authToken'),
+        'scopes' => ['projects:read'],
+    ])->assertStatus(423);
     $this->postJson('/oauth/authorize', [
         'auth_token' => $page->json('props.authToken'),
         'scopes' => ['reports:read'],
-    ])->assertUnprocessable();
+    ], $confirm())->assertUnprocessable();
     $this->postJson('/oauth/authorize', [
         'auth_token' => $page->json('props.authToken'),
         'scopes' => ['findings:write'],
-    ])->assertUnprocessable();
+    ], $confirm())->assertUnprocessable();
     $authorization = $this->post('/oauth/authorize', [
         'auth_token' => $page->json('props.authToken'),
         'scopes' => ['projects:read'],
-    ])->assertRedirect();
+    ], $confirm())->assertRedirect();
 
     parse_str((string) parse_url($authorization->headers->get('Location'), PHP_URL_QUERY), $redirect);
     expect($redirect)->toHaveKeys(['code', 'state', 'iss']);

@@ -15,6 +15,7 @@ use App\Http\Controllers\Settings\DismissBrowserSessionTerminationOfferControlle
 use App\Http\Controllers\Settings\LocaleController;
 use App\Http\Controllers\Settings\MailSettingsController;
 use App\Http\Controllers\Settings\McpOAuthSettingsController;
+use App\Http\Controllers\Settings\McpOAuthStepUpController;
 use App\Http\Controllers\Settings\PerformanceSettingsController;
 use App\Http\Controllers\Settings\PersonalDataExportController;
 use App\Http\Controllers\Settings\PreviewApiKeyAccessController;
@@ -29,6 +30,7 @@ use App\Models\Setting;
 use App\Services\BrowserSessionVerificationService;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
+use Qiick\McpOAuth\McpOAuthAdminRoutes;
 
 // Accessible from the password reset confirmation before the user signs in again.
 Route::post('settings/security/revoke-other-browser-sessions', RevokeOtherBrowserSessionsController::class)
@@ -78,6 +80,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('connected-apps.index');
     Route::delete('settings/connected-apps/{grantId}', [ConnectedAppsController::class, 'destroy'])
         ->whereUuid('grantId')->name('connected-apps.destroy');
+    Route::post('settings/connected-apps/confirm', McpOAuthStepUpController::class)
+        ->middleware('throttle:12,1,oauth-step-up')->name('connected-apps.confirm');
+    McpOAuthAdminRoutes::registerGrantOversight('can:manage-mcp-oauth-grants');
 
     // Alert channels and default severities (#22), behind `can-manage-alerts` (SettingPolicy).
     Route::middleware('can:manageAlerts,'.Setting::class)->group(function () {

@@ -5,10 +5,13 @@ declare(strict_types=1);
 use App\Actions\RegisterBrowserSessionAction;
 use App\Enums\ActivityEventEnum;
 use App\Enums\RoleEnum;
+use App\Jobs\RevokeAllUsersMcpOAuthGrantsJob;
+use App\Jobs\RevokeUserMcpOAuthGrantsJob;
 use App\Models\BrowserSession;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Queue;
 use Qiick\Audit\Models\Activity;
 
 beforeEach(function () {
@@ -39,6 +42,7 @@ it('lets an administrator sign out a manageable account and records the scope', 
 });
 
 it('lets a super-admin end every browser session including their own', function () {
+    Queue::fake();
     $administrator = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $target = User::factory()->create();
     $register = app(RegisterBrowserSessionAction::class);
@@ -48,6 +52,8 @@ it('lets a super-admin end every browser session including their own', function 
     $this->actingAs($administrator)->post(route('users.revoke-all-browser-sessions'))->assertRedirect();
 
     expect(BrowserSession::query()->usable()->count())->toBe(0);
+    Queue::pushed(RevokeAllUsersMcpOAuthGrantsJob::class)->sole()->handle();
+    Queue::assertPushed(RevokeUserMcpOAuthGrantsJob::class, 2);
     $auditEntry = Activity::query()->where('event', ActivityEventEnum::BrowserSessionsRevoked->value)->sole();
     expect($auditEntry->properties->get('scope'))->toBe('all')
         ->and($auditEntry->properties->get('revoked_count'))->toBe(2);
