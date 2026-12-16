@@ -152,7 +152,7 @@ it('records refresh reuse with the public grant and affected token count', funct
     event(new McpRefreshTokenReusedEvent($client, 'pseudonymous-subject', $grant, 2));
 
     $entry = Activity::query()->where('event', 'oauth_refresh_token_reused')->sole();
-    expect($entry->properties->all())->toBe(['client_id' => $client, 'revoked_token_count' => 2, 'grant_id' => $grant, 'actor_kind' => 'unattended'])
+    expect($entry->properties->all())->toBeSameJson(['client_id' => $client, 'revoked_token_count' => 2, 'grant_id' => $grant, 'actor_kind' => 'unattended'])
         ->and($entry->causer_id)->toBeNull();
 });
 
