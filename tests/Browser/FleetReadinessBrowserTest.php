@@ -98,3 +98,84 @@ it('links the ready, blocked and plan tiles to filters on the readiness table', 
         ->assertSeeIn('#fleet-readiness tbody', 'Shop')
         ->assertDontSeeIn('#fleet-readiness tbody', 'Unreported project');
 });
+
+it('keeps readiness project rows reachable', function (int $width, int $height, string $verticalScroll, string $scheme): void {
+    foreach (range(1, 24) as $index) {
+        Project::factory()->create(['name' => 'Fleet project '.$index]);
+    }
+
+    $path = route('fleet.show', absolute: false);
+    $page = $scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode();
+
+    $page->resize($width, $height)
+        ->assertSeeIn('#fleet-readiness tbody', 'Shop')
+        ->assertCount('#fleet-readiness tbody tr', 25)
+        ->assertNoJavaScriptErrors();
+
+    $layout = $page->script(<<<'JS'
+        () => {
+            const frame = document.querySelector('#main-content');
+            const card = document.querySelector('#fleet-readiness');
+            const pane = card.closest('[data-slot="page-layout-scroll"]');
+            const tableScroller = card.querySelector('[data-slot="table-panel-scroll"]');
+            const header = card.querySelector('thead');
+            const rows = [...card.querySelectorAll('tbody tr')];
+            const lastRow = rows.at(-1);
+            const frameGap = frame.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom;
+
+            if (pane) {
+                pane.scrollTop = pane.scrollHeight;
+            }
+
+            tableScroller.scrollTop = tableScroller.scrollHeight;
+
+            const rowBounds = lastRow.getBoundingClientRect();
+            const headerBounds = header.getBoundingClientRect();
+            const tableTop = tableScroller.getBoundingClientRect().top + tableScroller.clientTop;
+            const paneTop = pane?.getBoundingClientRect().top ?? frame.getBoundingClientRect().top;
+            const paneBottom = pane ? paneTop + pane.clientHeight : frame.getBoundingClientRect().bottom;
+            const cardBounds = card.getBoundingClientRect();
+
+            return {
+                frameGap,
+                pageScroll: pane?.scrollTop ?? 0,
+                tableScroll: tableScroller.scrollTop,
+                headerOffset: headerBounds.top - tableTop,
+                tableViewport: tableScroller.clientHeight,
+                paneHeight: paneBottom - paneTop,
+                rowHeight: rowBounds.height,
+                hasNaturalRowHeights: rows.every(row => {
+                    const height = row.getBoundingClientRect().height;
+                    const firstCell = row.cells[0];
+                    return height >= 40 && height <= 42
+                        && firstCell.scrollHeight <= firstCell.clientHeight + 1;
+                }),
+                isLastRowUnclipped: rowBounds.top >= Math.max(0, headerBounds.bottom, paneTop, cardBounds.top) - 1
+                    && rowBounds.bottom <= Math.min(window.innerHeight, paneBottom, cardBounds.bottom, tableTop + tableScroller.clientHeight) + 1,
+            };
+        }
+    JS);
+
+    $diagnostic = sprintf('%dx%d %s %s', $width, $height, $scheme, json_encode($layout));
+
+    if ($verticalScroll === 'table') {
+        // Allow for PageLayout's 16px padding and the frame border.
+        expect($layout['frameGap'])->toBeBetween(0, 24, $diagnostic);
+    }
+
+    expect($layout['pageScroll'] > 0)->toBe($verticalScroll !== 'table', $diagnostic);
+    expect($layout['tableScroll'] > 0)->toBe($verticalScroll !== 'page', $diagnostic);
+
+    if ($verticalScroll !== 'page') {
+        expect($layout['tableViewport'])->toBeLessThanOrEqual($layout['paneHeight'], $diagnostic);
+        expect(abs($layout['headerOffset']))->toBeLessThanOrEqual(1, $diagnostic);
+    }
+
+    expect($layout['hasNaturalRowHeights'])->toBeTrue($diagnostic);
+    expect($layout['isLastRowUnclipped'])->toBeTrue($diagnostic);
+})->with([
+    'desktop' => [1440, 900, 'table'],
+    'short desktop' => [1440, 420, 'both'],
+    'phone' => [400, 800, 'page'],
+    'short phone' => [400, 667, 'page'],
+])->with(['light', 'dark']);
