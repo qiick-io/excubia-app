@@ -727,6 +727,15 @@
                 "runtime": "Laufzeit und geplante Aufgaben",
                 "alerts": "Alarme",
                 "maintenanceWindows": "Wartungsfenster"
+            },
+            "resourceDescriptions": {
+                "projects": "Kein Zugriff blendet Projekte aus. Lesen listet sie. Schreiben erstellt und aktualisiert sie.",
+                "reports": "Kein Zugriff blendet Berichte aus. Lesen listet sie. Schreiben erstellt und aktualisiert sie.",
+                "exceptions": "Kein Zugriff blendet Exceptions aus. Lesen listet sie. Schreiben bestätigt sie.",
+                "findings": "Kein Zugriff blendet Findings aus. Lesen listet sie. Schreiben aktualisiert sie.",
+                "runtime": "Kein Zugriff blendet Runtime aus. Lesen listet Checks. Schreiben ändert Runtime-Einstellungen.",
+                "alerts": "Kein Zugriff blendet Alerts aus. Lesen listet sie. Schreiben verwaltet Alert-Regeln.",
+                "maintenance-windows": "Kein Zugriff blendet Wartungsfenster aus. Lesen listet sie. Schreiben plant sie."
             }
         },
         "preferences": {

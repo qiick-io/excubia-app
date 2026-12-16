@@ -16,11 +16,12 @@ export function apiKeyResources(
         'maintenance-windows': t(
             'settings.apiKeys.resources.maintenanceWindows',
         ),
-    };
+    } as const;
 
     return Object.entries(labels).map(([resource, label]) => ({
         resource,
         label,
+        description: t(`settings.apiKeys.resourceDescriptions.${resource}`),
         availableActions: (['read', 'write'] as const).filter((action) =>
             scopes.includes(`${resource}:${action}`),
         ),

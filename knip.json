@@ -1,10 +1,15 @@
 {
     "$schema": "https://unpkg.com/knip@6/schema.json",
-    "entry": ["resources/js/pages/**/*.tsx"],
-    "project": ["resources/js/**/*.{ts,tsx}"],
+    "entry": [
+        "resources/js/pages/**/*.tsx"
+    ],
+    "project": [
+        "resources/js/**/*.{ts,tsx}"
+    ],
     "ignore": [
         "resources/js/components/ui/**",
         "resources/js/components/admin/data-table.tsx",
+        "resources/js/components/admin/data-table-content.tsx",
         "resources/js/components/admin/data-table-faceted-filter.tsx",
         "resources/js/components/charts/segmented-bar.tsx",
         "resources/js/components/charts/time-series-chart.tsx",
@@ -35,11 +40,22 @@
         "resources/js/lib/scalar-to-string.ts",
         "resources/js/lib/notifications-api.ts"
     ],
-    "ignoreDependencies": ["concurrently"],
-    "ignoreBinaries": ["oxlint"],
+    "ignoreDependencies": [
+        "concurrently"
+    ],
+    "ignoreBinaries": [
+        "oxlint"
+    ],
     "ignoreIssues": {
-        "resources/js/components/external-link.tsx": ["exports"],
-        "resources/js/components/form-footer-actions.tsx": ["types"],
-        "resources/js/components/step-up-dialog.tsx": ["exports", "types"]
+        "resources/js/components/external-link.tsx": [
+            "exports"
+        ],
+        "resources/js/components/form-footer-actions.tsx": [
+            "types"
+        ],
+        "resources/js/components/step-up-dialog.tsx": [
+            "exports",
+            "types"
+        ]
     }
 }

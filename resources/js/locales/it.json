@@ -732,6 +732,15 @@
                 "runtime": "Runtime e attività pianificate",
                 "alerts": "Avvisi",
                 "maintenanceWindows": "Finestre di manutenzione"
+            },
+            "resourceDescriptions": {
+                "projects": "Nessun accesso nasconde i progetti. Lettura li elenca. Scrittura li crea e aggiorna.",
+                "reports": "Nessun accesso nasconde i report. Lettura li elenca. Scrittura li crea e aggiorna.",
+                "exceptions": "Nessun accesso nasconde le eccezioni. Lettura le elenca. Scrittura le conferma.",
+                "findings": "Nessun accesso nasconde i finding. Lettura li elenca. Scrittura li aggiorna.",
+                "runtime": "Nessun accesso nasconde il runtime. Lettura elenca i check. Scrittura modifica le impostazioni.",
+                "alerts": "Nessun accesso nasconde gli alert. Lettura li elenca. Scrittura gestisce le regole.",
+                "maintenance-windows": "Nessun accesso nasconde le finestre di manutenzione. Lettura le elenca. Scrittura le pianifica."
             }
         },
         "preferences": {

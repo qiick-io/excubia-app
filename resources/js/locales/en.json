@@ -774,6 +774,15 @@
                 "runtime": "Runtime and scheduled tasks",
                 "alerts": "Alerts",
                 "maintenanceWindows": "Maintenance windows"
+            },
+            "resourceDescriptions": {
+                "projects": "No access hides projects. Read lists them. Write creates and updates them.",
+                "reports": "No access hides reports. Read lists them. Write creates and updates them.",
+                "exceptions": "No access hides exceptions. Read lists them. Write acknowledges them.",
+                "findings": "No access hides findings. Read lists them. Write updates them.",
+                "runtime": "No access hides runtime. Read lists checks. Write changes runtime settings.",
+                "alerts": "No access hides alerts. Read lists them. Write manages alert rules.",
+                "maintenance-windows": "No access hides maintenance windows. Read lists them. Write schedules them."
             }
         },
         "preferences": {
