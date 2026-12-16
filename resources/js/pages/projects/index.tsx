@@ -33,7 +33,7 @@ import type { FilterDefinition, FilterOption } from "@/lib/filter-bar";
 import { normalizePaginated } from "@/lib/pagination";
 import type { LaravelPaginated } from "@/lib/pagination";
 import { relativeTime } from "@/lib/report-format";
-import { toast } from "@/lib/toast";
+import { firstInertiaError } from "@/lib/first-inertia-error";
 import { cn } from "@/lib/utils";
 import projectGroupsRoutes from "@/routes/project-groups";
 import projectsRoutes from "@/routes/projects";
@@ -103,6 +103,7 @@ export default function ProjectsIndex({
     const [editing, setEditing] = useState<ProjectRow | null>(null);
     const [pending, setPending] = useState<PendingAction | null>(null);
     const [confirming, setConfirming] = useState(false);
+    const [confirmError, setConfirmError] = useState<string | null>(null);
 
     const breadcrumbs: BreadcrumbItem[] = useMemo(
         () =>
@@ -158,7 +159,7 @@ export default function ProjectsIndex({
         setEditing(null);
     };
 
-    const confirmPending = (): void => {
+    const confirmPending = (confirmation?: string): void => {
         if (pending === null) {
             return;
         }
@@ -166,17 +167,25 @@ export default function ProjectsIndex({
         const options = {
             preserveScroll: true,
             onFinish: () => setConfirming(false),
-            onSuccess: () => setPending(null),
-            onError: (errors: Record<string, string>) => {
+            onSuccess: () => {
                 setPending(null);
-                toast.error(Object.values(errors)[0]);
+                setConfirmError(null);
+            },
+            onError: (errors: Record<string, string>) => {
+                setConfirmError(
+                    firstInertiaError(errors, t("projects.confirm.actionFailed")),
+                );
             },
         };
 
+        setConfirmError(null);
         setConfirming(true);
 
         if (pending.kind === "delete") {
-            router.delete(projectsRoutes.destroy.url(pending.project.id), options);
+            router.delete(projectsRoutes.destroy.url(pending.project.id), {
+                data: { confirmation: confirmation ?? "" },
+                ...options,
+            });
         } else if (pending.kind === "rotate") {
             router.post(projectsRoutes.token.rotate.url(pending.project.id), {}, options);
         } else {
@@ -505,6 +514,7 @@ export default function ProjectsIndex({
                 onOpenChange={(open) => {
                     if (!open && !confirming) {
                         setPending(null);
+                        setConfirmError(null);
                     }
                 }}
                 title={t(`projects.confirm.${pending?.kind ?? "delete"}Title`, {
@@ -517,6 +527,7 @@ export default function ProjectsIndex({
                     pending ? `#project-${pending.project.id}-actions` : undefined
                 }
                 confirming={confirming}
+                error={confirmError}
                 onConfirm={confirmPending}
             />
 

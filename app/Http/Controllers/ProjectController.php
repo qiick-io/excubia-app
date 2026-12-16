@@ -11,6 +11,7 @@ use App\Actions\SaveProjectLogoAction;
 use App\Actions\UpdateProjectAction;
 use App\Data\ProjectListFilterData;
 use App\Enums\ProjectVisibilityEnum;
+use App\Http\Requests\DestroyProjectRequest;
 use App\Http\Requests\ListQueryRequest;
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
@@ -19,6 +20,7 @@ use App\Models\Project;
 use App\Models\ProjectGroup;
 use App\Services\EffectivePermissionResolverService;
 use App\Services\ProjectListService;
+use App\Support\InertiaFlashToast;
 use App\Traits\FlashesPushTokenTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -104,13 +106,11 @@ class ProjectController extends Controller
         return to_route('projects.index');
     }
 
-    public function destroy(Project $project, DeleteProjectAction $deleteProject): RedirectResponse
+    public function destroy(DestroyProjectRequest $request, Project $project, DeleteProjectAction $deleteProject): RedirectResponse
     {
-        Gate::authorize('delete', $project);
-
         $deleteProject->execute($project);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Project deleted.')]);
+        InertiaFlashToast::flash('success', __('Project deleted.'));
 
         return to_route('projects.index');
     }

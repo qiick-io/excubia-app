@@ -18,8 +18,9 @@ Adopt the remaining Excubia gaps from the phase-2 brief:
 
 - Project and Users drawers use shared `FormFooterActions` with verb + object submit copy, a required-fields hint, and visible Name / field markers.
 - Connected apps personal/admin tabs are URL-backed (`?tab=admin`), Space activates the link, and Settings → Profile is the parent breadcrumb.
-- Permanent project delete requires typing the project name. Groups single force-delete already did; Excubia has no permanent bulk delete path.
-- Destructive failures keep the dialog open while pending; in-dialog `error` waits on app-ui [#477](https://github.com/qiick-io/app-ui/pull/477) without local registry edits.
+- Permanent project and group force-delete require typing the name, validated again on the server before the mutation.
+- Destructive failures keep the dialog open while pending and surface via `ConfirmDestructiveDialog` `error` (local override until app-ui [#477](https://github.com/qiick-io/app-ui/pull/477) merges).
+- Flash toasts carry a per-delivery `id`; routine Appearance and Profile saves keep inline Saved only (legacy flash keys remain elsewhere).
 
 ## Alternatives rejected
 
@@ -32,4 +33,4 @@ Screen-level adoption only. Slug preview, themed outline actions, row navigation
 ## Links
 
 - [App UI #474 / ADR 0021](https://github.com/qiick-io/app-ui/pull/474)
-- Product adoption PR (this change)
+- [Excubia #761](https://github.com/qiick-io/excubia-app/pull/761)

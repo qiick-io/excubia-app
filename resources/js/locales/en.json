@@ -953,7 +953,8 @@
             "deleteTitle": "Delete group “{{name}}”?",
             "deleteDescription": "Members lose the roles of this group. You can restore it from the trash.",
             "forceDeleteTitle": "Permanently delete group “{{name}}”?",
-            "forceDeleteDescription": "This removes the group forever. It cannot be restored."
+            "forceDeleteDescription": "This removes the group forever. It cannot be restored.",
+            "actionFailed": "The group could not be deleted. Try again or cancel."
         },
         "actions": {
             "restore": "Restore",
@@ -1058,7 +1059,8 @@
             "rotateConfirm": "Issue new token",
             "revokeTitle": "Revoke the push token of “{{name}}”?",
             "revokeDescription": "Pushes from this project are rejected until you issue a new token.",
-            "revokeConfirm": "Revoke"
+            "revokeConfirm": "Revoke",
+            "actionFailed": "The project could not be deleted. Try again or cancel."
         },
         "system": "System",
         "visibility": {

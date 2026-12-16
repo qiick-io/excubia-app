@@ -172,13 +172,35 @@ it('updates a project and keeps its slug', function () {
         ->is_enabled->toBeFalse();
 });
 
-it('deletes a project', function () {
-    $project = Project::factory()->create();
+it('deletes a project when the typed name matches', function () {
+    $project = Project::factory()->create(['name' => 'Shop Front']);
 
-    $this->actingAs(projectActor())->delete(route('projects.destroy', $project))
+    $this->actingAs(projectActor())
+        ->delete(route('projects.destroy', $project), ['confirmation' => 'Shop Front'])
         ->assertRedirect(route('projects.index'));
 
     expect(Project::query()->count())->toBe(0);
+});
+
+it('rejects project delete when the typed name is missing, wrong or stale', function () {
+    $project = Project::factory()->create(['name' => 'Shop Front']);
+    $admin = projectActor();
+
+    $this->actingAs($admin)->delete(route('projects.destroy', $project))
+        ->assertSessionHasErrors('confirmation');
+    expect(Project::query()->whereKey($project->id)->exists())->toBeTrue();
+
+    $this->actingAs($admin)
+        ->delete(route('projects.destroy', $project), ['confirmation' => 'Shop Back'])
+        ->assertSessionHasErrors('confirmation');
+    expect(Project::query()->whereKey($project->id)->exists())->toBeTrue();
+
+    $project->update(['name' => 'Shop EU']);
+
+    $this->actingAs($admin)
+        ->delete(route('projects.destroy', $project), ['confirmation' => 'Shop Front'])
+        ->assertSessionHasErrors('confirmation');
+    expect(Project::query()->whereKey($project->id)->exists())->toBeTrue();
 });
 
 it('rotates the push token and invalidates the old one', function () {

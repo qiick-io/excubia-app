@@ -14,6 +14,8 @@ export type AppLayoutProps = {
 export type FlashToast = {
     type: 'success' | 'info' | 'warning' | 'error';
     message: string;
+    /** Per-delivery id so remounts do not replay the same flash (FB1). */
+    id?: string;
 };
 
 /** Props for guest/auth marketing-style layouts. */

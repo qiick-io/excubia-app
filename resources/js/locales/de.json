@@ -953,7 +953,8 @@
             "deleteTitle": "Gruppe „{{name}}“ löschen?",
             "deleteDescription": "Mitglieder verlieren die Rollen dieser Gruppe. Sie können sie aus dem Papierkorb wiederherstellen.",
             "forceDeleteTitle": "Gruppe „{{name}}“ endgültig löschen?",
-            "forceDeleteDescription": "Die Gruppe wird dauerhaft entfernt und kann nicht wiederhergestellt werden."
+            "forceDeleteDescription": "Die Gruppe wird dauerhaft entfernt und kann nicht wiederhergestellt werden.",
+            "actionFailed": "Die Gruppe konnte nicht gelöscht werden. Erneut versuchen oder abbrechen."
         },
         "title": "Gruppen",
         "newGroup": "Neue Gruppe",
@@ -1058,7 +1059,8 @@
             "rotateConfirm": "Neues Token erstellen",
             "revokeTitle": "Push-Token von „{{name}}“ widerrufen?",
             "revokeDescription": "Pushes von diesem Projekt werden abgelehnt, bis du ein neues Token erstellst.",
-            "revokeConfirm": "Widerrufen"
+            "revokeConfirm": "Widerrufen",
+            "actionFailed": "Das Projekt konnte nicht gelöscht werden. Erneut versuchen oder abbrechen."
         },
         "system": "System",
         "visibility": {

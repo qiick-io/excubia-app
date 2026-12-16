@@ -958,7 +958,8 @@
             "deleteTitle": "Eliminare il gruppo “{{name}}”?",
             "deleteDescription": "I membri perdono i ruoli di questo gruppo. Puoi ripristinarlo dal cestino.",
             "forceDeleteTitle": "Eliminare definitivamente il gruppo “{{name}}”?",
-            "forceDeleteDescription": "Il gruppo viene rimosso per sempre. Non può essere ripristinato."
+            "forceDeleteDescription": "Il gruppo viene rimosso per sempre. Non può essere ripristinato.",
+            "actionFailed": "Il gruppo non può essere eliminato. Riprova o annulla."
         },
         "title": "Gruppi",
         "newGroup": "Nuovo gruppo",
@@ -1063,7 +1064,8 @@
             "rotateConfirm": "Crea nuovo token",
             "revokeTitle": "Revocare il token di push di “{{name}}”?",
             "revokeDescription": "I push da questo progetto vengono rifiutati finché non crei un nuovo token.",
-            "revokeConfirm": "Revoca"
+            "revokeConfirm": "Revoca",
+            "actionFailed": "Il progetto non può essere eliminato. Riprova o annulla."
         },
         "system": "Sistema",
         "visibility": {

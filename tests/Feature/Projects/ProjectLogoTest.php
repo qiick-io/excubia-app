@@ -214,7 +214,9 @@ it('deletes the logo file with its project', function () {
     updateProjectLogo($admin, $project, ['logo' => UploadedFile::fake()->image('logo.png', 32, 32)]);
     $path = (string) $project->refresh()->logo_path;
 
-    $this->actingAs($admin)->delete(route('projects.destroy', $project))->assertRedirect();
+    $this->actingAs($admin)
+        ->delete(route('projects.destroy', $project), ['confirmation' => $project->name])
+        ->assertRedirect();
 
     Storage::disk(SaveProjectLogoAction::DEFAULT_DISK)->assertMissing($path);
 });
