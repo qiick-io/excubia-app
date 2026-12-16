@@ -66,6 +66,7 @@ export default defineConfig({
         ignorePatterns: [
             '.github/**',
             'composer.json',
+            'boost.json', // Boost writer format; oxfmt collapses short arrays
             'resources/js/components/ui/*',
             // Registry item (app-ui), formatted upstream; the drift check keeps it in sync.
             'resources/js/components/realtime/*',
