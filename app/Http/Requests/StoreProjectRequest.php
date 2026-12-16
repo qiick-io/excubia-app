@@ -31,7 +31,13 @@ class StoreProjectRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:100', Rule::unique(Project::class)->where('organisation_id', getPermissionsTeamId())],
-            'slug' => ['required', 'string', Rule::unique(Project::class)->where('organisation_id', getPermissionsTeamId())],
+            'slug' => [
+                'required',
+                'string',
+                'max:255',
+                'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/',
+                Rule::unique(Project::class)->where('organisation_id', getPermissionsTeamId()),
+            ],
             'is_enabled' => ['boolean'],
             ...$this->projectLogoRules(),
         ];
@@ -44,6 +50,7 @@ class StoreProjectRequest extends FormRequest
     {
         return [
             'slug.required' => __('The name must contain letters or digits.'),
+            'slug.regex' => __('The slug may only contain lowercase letters, numbers, and hyphens.'),
             'slug.unique' => __('A project with a similar name already exists.'),
         ];
     }

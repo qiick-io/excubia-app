@@ -146,6 +146,16 @@ it('validates the project name', function () {
     expect(Project::query()->count())->toBe(1);
 });
 
+it('rejects an explicitly malformed project slug', function () {
+    $admin = projectActor();
+
+    $this->actingAs($admin)
+        ->post(route('projects.store'), ['name' => 'Slash Path', 'slug' => 'a/b'])
+        ->assertSessionHasErrors('slug');
+
+    expect(Project::query()->count())->toBe(0);
+});
+
 it('updates a project and keeps its slug', function () {
     $admin = projectActor();
     $project = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
