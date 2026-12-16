@@ -1,60 +1,51 @@
-import type { ColumnDef } from '@tanstack/react-table';
-import { Head, Link, router, usePage } from '@inertiajs/react';
-import { FolderKanban, Plus } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { DataTable } from '@/components/admin/data-table';
-import type { DataTableSort } from '@/components/admin/data-table';
-import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
-import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
-import { NameSlugCell } from '@/components/admin/name-slug-cell';
-import { PageEmptyState } from '@/components/admin/page-empty-state';
-import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
-import { PageLayout } from '@/components/layout/page-layout';
-import { ProjectAvatar } from '@/components/projects/project-avatar';
-import { ProjectFormDrawer } from '@/components/projects/project-form-drawer';
-import { ProjectRowActions } from '@/components/projects/project-row-actions';
-import type { ProjectRowAction } from '@/components/projects/project-row-actions';
-import { PushTokenDialog } from '@/components/projects/push-token-dialog';
-import { CHECK_STATUS_VARIANTS } from '@/components/reports/check-details';
-import { SeverityCounts } from '@/components/reports/severity-badge';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Drawer } from '@/components/ui/drawer';
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { PermissionEnum } from '@/enums/permission-enum';
-import { useCan } from '@/hooks/use-can';
-import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
-import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
-import { useIsMobile } from '@/hooks/use-mobile';
-import AppLayout from '@/layouts/app-layout';
-import { filterValuesToParams } from '@/lib/filter-bar';
-import type { FilterDefinition, FilterOption } from '@/lib/filter-bar';
-import { normalizePaginated } from '@/lib/pagination';
-import type { LaravelPaginated } from '@/lib/pagination';
-import { relativeTime } from '@/lib/report-format';
-import { toast } from '@/lib/toast';
-import { cn } from '@/lib/utils';
-import projectGroupsRoutes from '@/routes/project-groups';
-import projectsRoutes from '@/routes/projects';
-import type { BreadcrumbItem, Paginated, ProjectRow } from '@/types';
-import { useDateFormat } from '@/lib/date-format';
+import type { ColumnDef } from "@tanstack/react-table";
+import { Head, Link, router, usePage } from "@inertiajs/react";
+import { FolderKanban, Plus } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { DataTable } from "@/components/admin/data-table";
+import type { DataTableSort } from "@/components/admin/data-table";
+import { DataTableColumnHeader } from "@/components/admin/data-table-column-header";
+import { FilterBar, FilterBarNoResults } from "@/components/admin/filter-bar";
+import { NameSlugCell } from "@/components/admin/name-slug-cell";
+import { PageEmptyState } from "@/components/admin/page-empty-state";
+import { ConfirmDestructiveDialog } from "@/components/confirm-destructive-dialog";
+import { PageLayout } from "@/components/layout/page-layout";
+import { ProjectAvatar } from "@/components/projects/project-avatar";
+import { ProjectFormDrawer } from "@/components/projects/project-form-drawer";
+import { ProjectRowActions } from "@/components/projects/project-row-actions";
+import type { ProjectRowAction } from "@/components/projects/project-row-actions";
+import { PushTokenDialog } from "@/components/projects/push-token-dialog";
+import { CHECK_STATUS_VARIANTS } from "@/components/reports/check-details";
+import { SeverityCounts } from "@/components/reports/severity-badge";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Drawer } from "@/components/ui/drawer";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { PermissionEnum } from "@/enums/permission-enum";
+import { useCan } from "@/hooks/use-can";
+import { useDebouncedServerSearch } from "@/hooks/use-debounced-server-search";
+import { useFilterBarVisit } from "@/hooks/use-filter-bar-visit";
+import { useIsMobile } from "@/hooks/use-mobile";
+import AppLayout from "@/layouts/app-layout";
+import { filterValuesToParams } from "@/lib/filter-bar";
+import type { FilterDefinition, FilterOption } from "@/lib/filter-bar";
+import { normalizePaginated } from "@/lib/pagination";
+import type { LaravelPaginated } from "@/lib/pagination";
+import { relativeTime } from "@/lib/report-format";
+import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
+import projectGroupsRoutes from "@/routes/project-groups";
+import projectsRoutes from "@/routes/projects";
+import type { BreadcrumbItem, Paginated, ProjectRow } from "@/types";
+import { useDateFormat } from "@/lib/date-format";
 
 /** Server sort fields of `ProjectListService::SORTABLE_COLUMNS` shown as column headers. */
-const PROJECT_SORT_FIELDS = [
-    'name',
-    'health',
-    'open_findings',
-    'last_report_at',
-] as const;
+const PROJECT_SORT_FIELDS = ["name", "health", "open_findings", "last_report_at"] as const;
 
 type ProjectSortField = (typeof PROJECT_SORT_FIELDS)[number];
 
-type SortDirection = 'asc' | 'desc';
+type SortDirection = "asc" | "desc";
 
 type Filters = {
     search?: string;
@@ -71,7 +62,7 @@ function isProjectSortField(value: string): value is ProjectSortField {
 }
 
 type PendingAction = {
-    kind: Exclude<ProjectRowAction, 'edit'>;
+    kind: Exclude<ProjectRowAction, "edit">;
     project: ProjectRow;
 };
 
@@ -91,7 +82,7 @@ export default function ProjectsIndex({
 }: {
     projects: LaravelPaginated<ProjectRow> | Paginated<ProjectRow>;
     filters?: Filters;
-    filterOptions: Record<'project' | 'group', FilterOption[]>;
+    filterOptions: Record<"project" | "group", FilterOption[]>;
     canChangeVisibility?: boolean;
     shouldOpenCreateDrawer?: boolean;
     projectGroup?: { id: string; name: string } | null;
@@ -104,15 +95,11 @@ export default function ProjectsIndex({
     const canCreate = !projectGroup && can(PermissionEnum.CanCreateProjects);
     const canEdit = can(PermissionEnum.CanEditProjects);
     const canDelete = can(PermissionEnum.CanDeleteProjects);
-    const [search, setSearch] = useState(filters.search ?? '');
+    const [search, setSearch] = useState(filters.search ?? "");
     const sort: ProjectSortField =
-        filters.sort !== undefined && isProjectSortField(filters.sort)
-            ? filters.sort
-            : 'name';
-    const direction: SortDirection = filters.direction ?? 'asc';
-    const [drawerOpen, setDrawerOpen] = useState(
-        canCreate && shouldOpenCreateDrawer,
-    );
+        filters.sort !== undefined && isProjectSortField(filters.sort) ? filters.sort : "name";
+    const direction: SortDirection = filters.direction ?? "asc";
+    const [drawerOpen, setDrawerOpen] = useState(canCreate && shouldOpenCreateDrawer);
     const [editing, setEditing] = useState<ProjectRow | null>(null);
     const [pending, setPending] = useState<PendingAction | null>(null);
     const [confirming, setConfirming] = useState(false);
@@ -122,19 +109,17 @@ export default function ProjectsIndex({
             projectGroup
                 ? [
                       {
-                          title: t('projectGroups.title'),
+                          title: t("projectGroups.title"),
                           href: projectGroupsRoutes.index.url(),
                       },
                       {
                           title: projectGroup.name,
-                          href: projectGroupsRoutes.projects.index.url(
-                              projectGroup.id,
-                          ),
+                          href: projectGroupsRoutes.projects.index.url(projectGroup.id),
                       },
                   ]
                 : [
                       {
-                          title: t('projects.title'),
+                          title: t("projects.title"),
                           href: projectsRoutes.index.url(),
                       },
                   ],
@@ -142,7 +127,7 @@ export default function ProjectsIndex({
     );
 
     useEffect(() => {
-        setSearch(filters.search ?? '');
+        setSearch(filters.search ?? "");
     }, [filters.search]);
 
     const visit = useFilterBarVisit();
@@ -157,7 +142,7 @@ export default function ProjectsIndex({
         }
     };
 
-    useDebouncedServerSearch(search, filters.search ?? '', onDebouncedSearch);
+    useDebouncedServerSearch(search, filters.search ?? "", onDebouncedSearch);
 
     const openDrawer = (project: ProjectRow | null): void => {
         if (project ? !canEdit : !canCreate) {
@@ -190,65 +175,56 @@ export default function ProjectsIndex({
 
         setConfirming(true);
 
-        if (pending.kind === 'delete') {
-            router.delete(
-                projectsRoutes.destroy.url(pending.project.id),
-                options,
-            );
-        } else if (pending.kind === 'rotate') {
-            router.post(
-                projectsRoutes.token.rotate.url(pending.project.id),
-                {},
-                options,
-            );
+        if (pending.kind === "delete") {
+            router.delete(projectsRoutes.destroy.url(pending.project.id), options);
+        } else if (pending.kind === "rotate") {
+            router.post(projectsRoutes.token.rotate.url(pending.project.id), {}, options);
         } else {
-            router.delete(
-                projectsRoutes.token.revoke.url(pending.project.id),
-                options,
-            );
+            router.delete(projectsRoutes.token.revoke.url(pending.project.id), options);
         }
     };
 
     const definitions: FilterDefinition[] = [
         {
-            key: 'project',
-            type: 'multiSelect',
-            label: t('fleet.project'),
+            key: "project",
+            type: "multiSelect",
+            label: t("fleet.project"),
             options: filterOptions.project,
         },
         ...(!projectGroup
             ? ([
                   {
-                      key: 'group',
-                      type: 'multiSelect',
-                      label: t('fleet.eol.projectGroup'),
+                      key: "group",
+                      type: "multiSelect",
+                      label: t("fleet.eol.projectGroup"),
                       options: filterOptions.group,
                   },
               ] satisfies FilterDefinition[])
             : []),
         {
-            key: 'severity',
-            type: 'multiSelect',
-            label: t('report.worstSeverity'),
-            options: (
-                ['critical', 'high', 'medium', 'low', 'info'] as const
-            ).map((value) => ({ value, label: t(`report.severity.${value}`) })),
+            key: "severity",
+            type: "multiSelect",
+            label: t("report.worstSeverity"),
+            options: (["critical", "high", "medium", "low", "info"] as const).map((value) => ({
+                value,
+                label: t(`report.severity.${value}`),
+            })),
         },
         {
-            key: 'staleness',
-            type: 'boolean',
-            label: t('dashboard.kpi.stale'),
-            queryValue: 'stale',
+            key: "staleness",
+            type: "boolean",
+            label: t("dashboard.kpi.stale"),
+            queryValue: "stale",
         },
     ];
     const filterValues = {
         project: filters.project,
         group: filters.group,
         severity: filters.severity,
-        staleness: filters.staleness === 'stale',
+        staleness: filters.staleness === "stale",
     };
     const clearFilters = () => {
-        setSearch('');
+        setSearch("");
         visit({
             search: null,
             project: null,
@@ -258,7 +234,7 @@ export default function ProjectsIndex({
         });
     };
     const hasActiveFilters =
-        search.trim() !== '' ||
+        search.trim() !== "" ||
         Object.values(filterValues).some((value) =>
             Array.isArray(value) ? value.length > 0 : value,
         );
@@ -268,20 +244,16 @@ export default function ProjectsIndex({
     // How to pin, once, while nothing is pinned (#294): the empty Pinned block in the sidebar
     // no longer explains it.
     const { sidebarProjects } = usePage().props;
-    const shouldShowPinHint =
-        !isListEmpty && sidebarProjects.pinned.length === 0;
+    const shouldShowPinHint = !isListEmpty && sidebarProjects.pinned.length === 0;
 
     const columns: ColumnDef<ProjectRow>[] = [
         {
-            accessorKey: 'name',
+            accessorKey: "name",
             enableSorting: true,
             header: ({ column }) => (
-                <DataTableColumnHeader
-                    column={column}
-                    title={t('projects.columns.project')}
-                />
+                <DataTableColumnHeader column={column} title={t("projects.columns.project")} />
             ),
-            meta: { cellClassName: 'max-w-[16rem]' },
+            meta: { cellClassName: "max-w-[16rem]" },
             cell: ({ row }) => {
                 const project = row.original;
 
@@ -302,9 +274,7 @@ export default function ProjectsIndex({
                                 name={project.name}
                                 slug={project.environment ?? project.slug}
                                 badge={
-                                    isMobile ? undefined : (
-                                        <ProjectStateBadges project={project} />
-                                    )
+                                    isMobile ? undefined : <ProjectStateBadges project={project} />
                                 }
                             />
                         </div>
@@ -313,13 +283,10 @@ export default function ProjectsIndex({
             },
         },
         {
-            accessorKey: 'health',
+            accessorKey: "health",
             enableSorting: true,
             header: ({ column }) => (
-                <DataTableColumnHeader
-                    column={column}
-                    title={t('projects.columns.health')}
-                />
+                <DataTableColumnHeader column={column} title={t("projects.columns.health")} />
             ),
             cell: ({ row }) => {
                 const health = row.original.health ? (
@@ -342,19 +309,15 @@ export default function ProjectsIndex({
             },
         },
         {
-            accessorKey: 'open_findings',
+            accessorKey: "open_findings",
             enableSorting: true,
             header: ({ column }) => (
-                <DataTableColumnHeader
-                    column={column}
-                    title={t('projects.columns.openFindings')}
-                />
+                <DataTableColumnHeader column={column} title={t("projects.columns.openFindings")} />
             ),
             cell: ({ row }) => {
                 const openFindings = row.original.open_findings;
 
-                return openFindings &&
-                    Object.values(openFindings).some((count) => count > 0) ? (
+                return openFindings && Object.values(openFindings).some((count) => count > 0) ? (
                     <SeverityCounts counts={openFindings} />
                 ) : (
                     <span className="text-sm text-muted-foreground">—</span>
@@ -362,22 +325,22 @@ export default function ProjectsIndex({
             },
         },
         {
-            id: 'failed_checks',
-            header: t('projects.columns.failedChecks'),
+            id: "failed_checks",
+            header: t("projects.columns.failedChecks"),
             cell: ({ row }) => {
                 const checks = row.original.checks;
 
                 return checks ? (
                     <span
                         className={cn(
-                            'text-sm tabular-nums',
+                            "text-sm tabular-nums",
                             checks.failed > 0
-                                ? 'font-medium text-destructive'
-                                : 'text-muted-foreground',
+                                ? "font-medium text-destructive"
+                                : "text-muted-foreground",
                         )}
-                        aria-label={t('projects.failedChecksLabel', checks)}
+                        aria-label={t("projects.failedChecksLabel", checks)}
                     >
-                        {t('projects.checksRatio', checks)}
+                        {t("projects.checksRatio", checks)}
                     </span>
                 ) : (
                     <span className="text-sm text-muted-foreground">—</span>
@@ -385,13 +348,10 @@ export default function ProjectsIndex({
             },
         },
         {
-            accessorKey: 'last_report_at',
+            accessorKey: "last_report_at",
             enableSorting: true,
             header: ({ column }) => (
-                <DataTableColumnHeader
-                    column={column}
-                    title={t('projects.lastReport')}
-                />
+                <DataTableColumnHeader column={column} title={t("projects.lastReport")} />
             ),
             cell: ({ row }) => {
                 const project = row.original;
@@ -406,10 +366,7 @@ export default function ProjectsIndex({
                                         tabIndex={0}
                                         className="rounded-sm text-sm whitespace-nowrap tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                     >
-                                        {relativeTime(
-                                            project.last_report_at,
-                                            i18n.language,
-                                        )}
+                                        {relativeTime(project.last_report_at, i18n.language)}
                                     </time>
                                 </TooltipTrigger>
                                 <TooltipContent>
@@ -418,11 +375,11 @@ export default function ProjectsIndex({
                             </Tooltip>
                         ) : (
                             <span className="text-sm text-muted-foreground">
-                                {t('projects.never')}
+                                {t("projects.never")}
                             </span>
                         )}
                         {project.is_stale ? (
-                            <Badge variant="muted">{t('projects.stale')}</Badge>
+                            <Badge variant="muted">{t("projects.stale")}</Badge>
                         ) : null}
                     </div>
                 );
@@ -430,11 +387,11 @@ export default function ProjectsIndex({
         },
         {
             size: 76,
-            id: 'actions',
-            header: t('projects.actions'),
+            id: "actions",
+            header: t("projects.actions"),
             meta: {
-                headerClassName: 'w-[1%] text-right',
-                cellClassName: 'text-right',
+                headerClassName: "w-[1%] text-right",
+                cellClassName: "text-right",
                 isRowClickIgnored: true,
             },
             cell: ({ row }) => (
@@ -443,7 +400,7 @@ export default function ProjectsIndex({
                     canEdit={canEdit}
                     canDelete={canDelete}
                     onAction={(action) => {
-                        if (action === 'edit') {
+                        if (action === "edit") {
                             openDrawer(row.original);
                         } else {
                             setPending({ kind: action, project: row.original });
@@ -461,30 +418,26 @@ export default function ProjectsIndex({
                 canCreate ? (
                     <Button type="button" onClick={() => openDrawer(null)}>
                         <Plus className="mr-1 size-4" />
-                        {t('projects.newProject')}
+                        {t("projects.newProject")}
                     </Button>
                 ) : undefined
             }
         >
-            <Head title={projectGroup?.name ?? t('projects.title')} />
+            <Head title={projectGroup?.name ?? t("projects.title")} />
 
             <Drawer
                 direction="right"
                 open={drawerOpen}
-                onOpenChange={(open) =>
-                    open ? setDrawerOpen(true) : closeDrawer()
-                }
+                onOpenChange={(open) => (open ? setDrawerOpen(true) : closeDrawer())}
             >
                 <PageLayout
-                    description={
-                        shouldShowPinHint ? t('projects.pinHint') : undefined
-                    }
+                    description={shouldShowPinHint ? t("projects.pinHint") : undefined}
                     filters={
                         <FilterBar
                             isDisabled={isFirstUse}
                             search={search}
                             onSearchChange={setSearch}
-                            searchPlaceholder={t('projects.searchPlaceholder')}
+                            searchPlaceholder={t("projects.searchPlaceholder")}
                             filters={definitions}
                             values={filterValues}
                             onValuesChange={(values) =>
@@ -499,22 +452,19 @@ export default function ProjectsIndex({
                             icon={FolderKanban}
                             title={t(
                                 projectGroup
-                                    ? 'projectGroups.emptyProjects'
-                                    : 'emptyState.projects.title',
+                                    ? "projectGroups.emptyProjects"
+                                    : "emptyState.projects.title",
                             )}
                             description={t(
                                 projectGroup
-                                    ? 'projectGroups.emptyProjectsDescription'
-                                    : 'emptyState.projects.description',
+                                    ? "projectGroups.emptyProjectsDescription"
+                                    : "emptyState.projects.description",
                             )}
                             action={
                                 canCreate ? (
-                                    <Button
-                                        type="button"
-                                        onClick={() => openDrawer(null)}
-                                    >
+                                    <Button type="button" onClick={() => openDrawer(null)}>
                                         <Plus className="size-4" />
-                                        {t('emptyState.projects.cta')}
+                                        {t("emptyState.projects.cta")}
                                     </Button>
                                 ) : undefined
                             }
@@ -530,8 +480,8 @@ export default function ProjectsIndex({
                             onSortChange={changeSort}
                             pagination={projects}
                             columnPinning={{
-                                left: ['name'],
-                                right: ['actions'],
+                                left: ["name"],
+                                right: ["actions"],
                             }}
                         />
                     )}
@@ -553,23 +503,18 @@ export default function ProjectsIndex({
             <ConfirmDestructiveDialog
                 open={pending !== null}
                 onOpenChange={(open) => {
-                    if (!open) {
+                    if (!open && !confirming) {
                         setPending(null);
                     }
                 }}
-                title={t(`projects.confirm.${pending?.kind ?? 'delete'}Title`, {
-                    name: pending?.project.name ?? '',
+                title={t(`projects.confirm.${pending?.kind ?? "delete"}Title`, {
+                    name: pending?.project.name ?? "",
                 })}
-                description={t(
-                    `projects.confirm.${pending?.kind ?? 'delete'}Description`,
-                )}
-                confirmLabel={t(
-                    `projects.confirm.${pending?.kind ?? 'delete'}Confirm`,
-                )}
+                description={t(`projects.confirm.${pending?.kind ?? "delete"}Description`)}
+                confirmLabel={t(`projects.confirm.${pending?.kind ?? "delete"}Confirm`)}
+                typedConfirmation={pending?.kind === "delete" ? pending.project.name : undefined}
                 returnFocusTargetSelector={
-                    pending
-                        ? `#project-${pending.project.id}-actions`
-                        : undefined
+                    pending ? `#project-${pending.project.id}-actions` : undefined
                 }
                 confirming={confirming}
                 onConfirm={confirmPending}
@@ -590,19 +535,13 @@ function ProjectStateBadges({ project }: { project: ProjectRow }) {
 
     return (
         <>
-            {project.is_enabled ? null : (
-                <Badge variant="muted">{t('projects.disabled')}</Badge>
-            )}
-            {project.is_system ? (
-                <Badge variant="info">{t('projects.system')}</Badge>
-            ) : null}
-            {project.visibility === 'admins' ? (
-                <Badge variant="outline">
-                    {t('projects.visibility.admins')}
-                </Badge>
+            {project.is_enabled ? null : <Badge variant="muted">{t("projects.disabled")}</Badge>}
+            {project.is_system ? <Badge variant="info">{t("projects.system")}</Badge> : null}
+            {project.visibility === "admins" ? (
+                <Badge variant="outline">{t("projects.visibility.admins")}</Badge>
             ) : null}
             {project.has_push_token || project.is_system ? null : (
-                <Badge variant="warning">{t('projects.noToken')}</Badge>
+                <Badge variant="warning">{t("projects.noToken")}</Badge>
             )}
         </>
     );

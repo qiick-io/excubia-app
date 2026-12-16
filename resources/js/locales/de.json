@@ -791,7 +791,8 @@
             },
             "description": "Prüfen Sie die Apps, die Sie für den Zugriff auf Excubia freigegeben haben.",
             "emptyTitle": "Keine verbundenen Apps",
-            "emptyDescription": "Apps, die Sie freigeben, erscheinen hier."
+            "emptyDescription": "Apps, die Sie freigeben, erscheinen hier.",
+            "tabsLabel": "Ansichten verbundener Apps"
         },
         "mail": {
             "description": "SMTP und Absender dieser Installation.",
@@ -942,7 +943,9 @@
             "rolesLocked": "Sie können Ihre eigenen Rollen nicht ändern.",
             "timezone": "Zeitzone",
             "groups": "Gruppen",
-            "groupsHint": "Optional. Mitglieder erben auch die Rollen jeder Gruppe. Bevorzuge die Gruppen-Seite, wenn viele Benutzer dasselbe Set teilen."
+            "groupsHint": "Optional. Mitglieder erben auch die Rollen jeder Gruppe. Bevorzuge die Gruppen-Seite, wenn viele Benutzer dasselbe Set teilen.",
+            "create": "Benutzer erstellen",
+            "save": "Benutzer speichern"
         }
     },
     "groups": {
@@ -1022,7 +1025,7 @@
         "sidebarShortcuts": "Projektschnellzugriff",
         "rowActions": "Aktionen für {{name}}",
         "editProject": "Projekt bearbeiten",
-        "create": "Erstellen",
+        "create": "Projekt erstellen",
         "formDescription": "Ein Projekt sendet seine Berichte mit excubia push an diese App, authentifiziert durch sein Push-Token.",
         "searchPlaceholder": "Projekte suchen…",
         "status": "Status",
@@ -1079,7 +1082,10 @@
             "change": "Datei ändern",
             "remove": "Logo entfernen",
             "hint": "PNG, JPEG, WebP oder SVG, bis 256 KB. Ohne Logo zeigt das Projekt seine Initialen."
-        }
+        },
+        "save": "Projekt speichern",
+        "requiredHint": "Mit * markierte Felder sind Pflichtfelder.",
+        "nameRequired": "Name *"
     },
     "dashboard": {
         "noAccess": "Du hast keinen Zugriff auf Projekte. Bitte einen Administrator um die Berechtigung projects.view.",

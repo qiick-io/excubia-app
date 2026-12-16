@@ -796,7 +796,8 @@
             },
             "description": "Controlla le app autorizzate ad accedere a Excubia.",
             "emptyTitle": "Nessuna app collegata",
-            "emptyDescription": "Le app che autorizzi compariranno qui."
+            "emptyDescription": "Le app che autorizzi compariranno qui.",
+            "tabsLabel": "Viste delle app collegate"
         },
         "mail": {
             "description": "SMTP e mittente di questa installazione.",
@@ -947,7 +948,9 @@
             "rolesLocked": "Non puoi cambiare i tuoi ruoli.",
             "timezone": "Fuso orario",
             "groups": "Gruppi",
-            "groupsHint": "Facoltativo. I membri ereditano anche i ruoli di ciascun gruppo. Preferisci la pagina Gruppi quando molti utenti condividono lo stesso insieme."
+            "groupsHint": "Facoltativo. I membri ereditano anche i ruoli di ciascun gruppo. Preferisci la pagina Gruppi quando molti utenti condividono lo stesso insieme.",
+            "create": "Crea utente",
+            "save": "Salva utente"
         }
     },
     "groups": {
@@ -1027,7 +1030,7 @@
         "sidebarShortcuts": "Scorciatoie dei progetti",
         "rowActions": "Azioni per {{name}}",
         "editProject": "Modifica progetto",
-        "create": "Crea",
+        "create": "Crea progetto",
         "formDescription": "Un progetto invia i suoi report a questa app con excubia push, autenticato dal suo token di push.",
         "searchPlaceholder": "Cerca progetti…",
         "status": "Stato",
@@ -1084,7 +1087,10 @@
             "change": "Cambia file",
             "remove": "Rimuovi logo",
             "hint": "PNG, JPEG, WebP o SVG, fino a 256 KB. Senza logo, il progetto mostra le sue iniziali."
-        }
+        },
+        "save": "Salva progetto",
+        "requiredHint": "I campi contrassegnati con * sono obbligatori.",
+        "nameRequired": "Nome *"
     },
     "dashboard": {
         "noAccess": "Non hai accesso ai progetti. Chiedi a un amministratore il permesso projects.view.",
