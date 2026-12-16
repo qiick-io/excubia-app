@@ -1,6 +1,6 @@
 import { useNumberFormat } from '@/hooks/use-number-format';
 import { Link, useForm } from '@inertiajs/react';
-import { ShieldCheck, Sparkles } from 'lucide-react';
+import { Save, ShieldCheck, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CardTableScroll } from '@/components/layout/card-table-scroll';
@@ -475,9 +475,10 @@ function BudgetCard({
                                 />
                                 <Button
                                     type="submit"
-                                    variant="outline"
+                                    variant="primary-outline"
                                     disabled={form.processing}
                                 >
+                                    <Save aria-hidden="true" />
                                     {t('common.save')}
                                 </Button>
                             </div>

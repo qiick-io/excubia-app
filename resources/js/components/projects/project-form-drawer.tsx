@@ -1,3 +1,4 @@
+import { ImageUp } from 'lucide-react';
 import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { useForm } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
@@ -405,7 +406,7 @@ function ProjectLogoField({
                     <div className="flex gap-2">
                         <Button
                             type="button"
-                            variant="outline"
+                            variant="primary-outline"
                             // Visible text first, then the field: "Change file Logo".
                             aria-labelledby="project-logo-choose project-logo-label"
                             aria-invalid={error ? true : undefined}
@@ -416,6 +417,7 @@ function ProjectLogoField({
                             }
                             onClick={() => input.current?.click()}
                         >
+                            <ImageUp aria-hidden="true" />
                             <span id="project-logo-choose">
                                 {previewUrl
                                     ? t('projects.logo.change')
