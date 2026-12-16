@@ -117,7 +117,10 @@ export default function FleetIndex({
             ) : view === 'eol' && calendar !== null ? (
                 <CalendarView calendar={calendar} />
             ) : view === 'readiness' && readiness !== null ? (
-                <PageLayout scrollContent>
+                // Viewport-fit: KPI tiles stay put; the Projects card fills the rest and its
+                // TablePanel scrolls (list-page.md). scrollContent clipped DataTable rows because
+                // TablePanel's flex-1 + overflow-hidden had no definite height inside the Card.
+                <PageLayout>
                     <ReadinessView readiness={readiness} />
                 </PageLayout>
             ) : null}

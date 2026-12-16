@@ -152,11 +152,14 @@ export function ReadinessView({ readiness }: { readiness: Readiness }) {
     );
 
     return (
-        <div className="flex flex-col gap-4">
+        // Fill the framed content area (KPI tiles + Projects card). The card takes the
+        // remaining height so DataTable's TablePanel gets a definite flex height and scrolls
+        // long rows under a sticky header (app-ui docs/list-page.md, docs/dashboard.md).
+        <div className="flex min-h-0 flex-1 flex-col gap-4">
             {/* The key numbers row of app-ui docs/charts.md: always four tiles, so no holes. */}
             <section
                 aria-label={t('charts.keyMetrics')}
-                className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+                className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
             >
                 <KpiTile
                     label={t('fleet.readiness.kpi.ready')}
@@ -223,8 +226,11 @@ export function ReadinessView({ readiness }: { readiness: Readiness }) {
                     }
                 />
             </section>
-            <Card id={READINESS_ID} className="scroll-mt-4">
-                <CardHeader className="pb-3">
+            <Card
+                id={READINESS_ID}
+                className="flex min-h-0 flex-1 scroll-mt-4 flex-col gap-4 py-4"
+            >
+                <CardHeader className="shrink-0 pb-0">
                     <CardTitle className="flex items-center gap-1">
                         {t('fleet.readiness.projectsTitle')}
                         <InfoHint
@@ -236,56 +242,62 @@ export function ReadinessView({ readiness }: { readiness: Readiness }) {
                         </InfoHint>
                     </CardTitle>
                 </CardHeader>
-                <CardContent className="flex flex-col gap-3">
-                    <FilterBar
-                        search={search}
-                        onSearchChange={setSearch}
-                        searchPlaceholder={t('projects.searchPlaceholder')}
-                        filters={[
-                            {
-                                key: 'status',
-                                type: 'select',
-                                label: t('fleet.status'),
-                                options: [
-                                    {
-                                        value: 'ready',
-                                        label: t('fleet.readiness.kpi.ready'),
-                                    },
-                                    {
-                                        value: 'blocked',
-                                        label: t('fleet.readiness.kpi.blocked'),
-                                    },
-                                    {
-                                        value: 'unknown',
-                                        label: t(
-                                            'fleet.readiness.status.unknown',
-                                        ),
-                                    },
-                                ],
-                            },
-                            {
-                                key: 'plan',
-                                type: 'boolean',
-                                label: t('fleet.readiness.kpi.plans'),
-                            },
-                        ]}
-                        values={{ status, plan: hasPlan }}
-                        onValuesChange={(values) =>
-                            visit({
-                                status:
-                                    typeof values.status === 'string'
-                                        ? values.status
-                                        : null,
-                                plan: values.plan === true ? '1' : null,
-                            })
-                        }
-                        onClearAll={clearFilters}
-                    />
+                <CardContent className="flex min-h-0 flex-1 flex-col gap-3">
+                    <div className="shrink-0">
+                        <FilterBar
+                            search={search}
+                            onSearchChange={setSearch}
+                            searchPlaceholder={t('projects.searchPlaceholder')}
+                            filters={[
+                                {
+                                    key: 'status',
+                                    type: 'select',
+                                    label: t('fleet.status'),
+                                    options: [
+                                        {
+                                            value: 'ready',
+                                            label: t(
+                                                'fleet.readiness.kpi.ready',
+                                            ),
+                                        },
+                                        {
+                                            value: 'blocked',
+                                            label: t(
+                                                'fleet.readiness.kpi.blocked',
+                                            ),
+                                        },
+                                        {
+                                            value: 'unknown',
+                                            label: t(
+                                                'fleet.readiness.status.unknown',
+                                            ),
+                                        },
+                                    ],
+                                },
+                                {
+                                    key: 'plan',
+                                    type: 'boolean',
+                                    label: t('fleet.readiness.kpi.plans'),
+                                },
+                            ]}
+                            values={{ status, plan: hasPlan }}
+                            onValuesChange={(values) =>
+                                visit({
+                                    status:
+                                        typeof values.status === 'string'
+                                            ? values.status
+                                            : null,
+                                    plan: values.plan === true ? '1' : null,
+                                })
+                            }
+                            onClearAll={clearFilters}
+                        />
+                    </div>
                     {filteredProjects.length === 0 ? (
                         <FilterBarNoResults onClearAll={clearFilters} />
                     ) : (
                         <DataTable
-                            className="[&_thead]:bg-card!"
+                            className="min-h-0 [&_thead]:bg-card!"
                             columns={readinessColumns(t, dates.day)}
                             data={filteredProjects}
                             getRowId={(row) => String(row.project.slug)}

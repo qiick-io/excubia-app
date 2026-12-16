@@ -98,3 +98,80 @@ it('links the ready, blocked and plan tiles to filters on the readiness table', 
         ->assertSeeIn('#fleet-readiness tbody', 'Shop')
         ->assertDontSeeIn('#fleet-readiness tbody', 'Unreported project');
 });
+
+/**
+ * The Projects card fills the remaining viewport under the KPI tiles; TablePanel scrolls
+ * inside it. Without that height chain, DataTable's flex-1 + overflow-hidden clipped rows.
+ */
+it('keeps readiness project rows at their natural height inside a filling card', function (string $scheme): void {
+    foreach (range(1, 8) as $index) {
+        Project::factory()->create([
+            'name' => 'Fleet project '.$index,
+            'slug' => 'fleet-project-'.$index,
+        ]);
+    }
+
+    $path = route('fleet.show', absolute: false);
+    $page = $scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode();
+
+    $page->resize(1440, 900)
+        ->assertSeeIn('#fleet-readiness tbody', 'Shop')
+        ->assertSeeIn('#fleet-readiness tbody', 'Fleet project 1')
+        ->assertNoJavaScriptErrors();
+
+    $desktopLayout = $page->script(<<<'JS'
+        () => {
+            const card = document.querySelector('#fleet-readiness');
+            const scroller = card?.querySelector('[data-slot="table-panel-scroll"]');
+            const row = card?.querySelector('tbody tr');
+            const cell = row?.querySelector('td');
+
+            if (!card || !scroller || !row || !cell) {
+                return { ok: false, reason: 'missing-nodes' };
+            }
+
+            const rowRect = row.getBoundingClientRect();
+            const cardRect = card.getBoundingClientRect();
+            const isRowInsideCard = rowRect.top >= cardRect.top - 1
+                && rowRect.bottom <= cardRect.bottom + 1;
+            // list-page.md: one row is 41px; clipped cells have scrollHeight > clientHeight.
+            const hasNaturalRowHeight = row.clientHeight >= 40
+                && cell.scrollHeight <= cell.clientHeight + 1;
+            // Desktop: the card fills the remaining framed area under the KPI row.
+            const cardFillsViewport = card.clientHeight >= 280
+                && scroller.clientHeight >= row.clientHeight * 2;
+
+            return {
+                ok: isRowInsideCard && hasNaturalRowHeight && cardFillsViewport,
+                rowHeight: row.clientHeight,
+                scrollerHeight: scroller.clientHeight,
+                cardHeight: card.clientHeight,
+                reason: isRowInsideCard
+                    ? (hasNaturalRowHeight ? (cardFillsViewport ? null : 'card-too-short') : 'row-clipped')
+                    : 'row-outside-card',
+            };
+        }
+    JS);
+
+    expect($desktopLayout['ok'] ?? false)->toBeTrue('desktop layout: '.json_encode($desktopLayout));
+
+    $page->resize(400, 800);
+
+    $narrowLayout = $page->script(<<<'JS'
+        () => {
+            const row = document.querySelector('#fleet-readiness tbody tr');
+            const cell = row?.querySelector('td');
+
+            if (!row || !cell) {
+                return { ok: false, reason: 'missing-nodes' };
+            }
+
+            return {
+                ok: row.clientHeight >= 40 && cell.scrollHeight <= cell.clientHeight + 1,
+                rowHeight: row.clientHeight,
+            };
+        }
+    JS);
+
+    expect($narrowLayout['ok'] ?? false)->toBeTrue('narrow layout: '.json_encode($narrowLayout));
+})->with(['light', 'dark']);
