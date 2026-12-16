@@ -979,6 +979,8 @@
         }
     },
     "projectGroups": {
+        "emptyProjects": "No projects in this group",
+        "emptyProjectsDescription": "Projects appear here once they are added to the group.",
         "title": "Project groups",
         "newGroup": "New project group",
         "editGroup": "Edit project group",

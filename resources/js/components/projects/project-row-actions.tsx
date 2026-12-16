@@ -1,7 +1,6 @@
 import { Ellipsis, KeyRound, Pencil, ShieldOff, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DataTableRowActions } from '@/components/admin/data-table';
-import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { ProjectPinButton } from '@/components/project-pin-button';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,20 +14,17 @@ import type { ProjectRow } from '@/types';
 export type ProjectRowAction = 'edit' | 'rotate' | 'revoke' | 'delete';
 
 /**
- * Keep the pin and management controls in the last column. On phones the
- * management menu leaves room for the pinned project name and for touch targets.
+ * The pin stays visible and the row menu contains Edit and other project commands.
  */
 export function ProjectRowActions({
     project,
     canEdit,
     canDelete,
-    isMobile,
     onAction,
 }: {
     project: ProjectRow;
     canEdit: boolean;
     canDelete: boolean;
-    isMobile: boolean;
     onAction: (action: ProjectRowAction) => void;
 }) {
     const { t } = useTranslation();
@@ -67,58 +63,37 @@ export function ProjectRowActions({
             className="gap-1 [&>button]:min-h-[24px] [&>button]:min-w-[24px]"
         >
             <ProjectPinButton project={project} />
-            {isMobile
-                ? availableActions.length > 0 && (
-                      <DropdownMenu modal={false}>
-                          <DropdownMenuTrigger asChild>
-                              <Button
-                                  type="button"
-                                  id={`project-${project.id}-actions`}
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={label}
-                              >
-                                  <Ellipsis aria-hidden="true" />
-                              </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                              {availableActions.map((action) => (
-                                  <DropdownMenuItem
-                                      key={action.kind}
-                                      variant={
-                                          action.kind === 'delete'
-                                              ? 'destructive'
-                                              : 'default'
-                                      }
-                                      onSelect={() => onAction(action.kind)}
-                                  >
-                                      <action.icon aria-hidden="true" />
-                                      {action.label}
-                                  </DropdownMenuItem>
-                              ))}
-                          </DropdownMenuContent>
-                      </DropdownMenu>
-                  )
-                : availableActions.map((action) => (
-                      <HeaderIconButton
-                          key={action.kind}
-                          type="button"
-                          size="icon-sm"
-                          className={
-                              action.kind === 'delete'
-                                  ? 'text-destructive hover:text-destructive'
-                                  : undefined
-                          }
-                          id={`project-${project.id}-${action.kind}`}
-                          label={action.label}
-                          onClick={() => onAction(action.kind)}
-                      >
-                          <action.icon
-                              aria-hidden="true"
-                              className="size-3.5"
-                          />
-                      </HeaderIconButton>
-                  ))}
+            {availableActions.length > 0 && (
+                <DropdownMenu modal={false}>
+                    <DropdownMenuTrigger asChild>
+                        <Button
+                            type="button"
+                            id={`project-${project.id}-actions`}
+                            variant="ghost"
+                            size="icon"
+                            aria-label={label}
+                        >
+                            <Ellipsis aria-hidden="true" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        {availableActions.map((action) => (
+                            <DropdownMenuItem
+                                key={action.kind}
+                                variant={
+                                    action.kind === 'delete'
+                                        ? 'destructive'
+                                        : 'default'
+                                }
+                                onSelect={() => onAction(action.kind)}
+                            >
+                                <action.icon aria-hidden="true" />
+                                {action.label}
+                            </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            )}
         </DataTableRowActions>
     );
 }

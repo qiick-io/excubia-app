@@ -95,7 +95,7 @@ final class ProjectListService
      *
      * @return Builder<Project>
      */
-    public function query(?User $user): Builder
+    public function query(?User $user, ?ProjectGroup $projectGroup = null): Builder
     {
         $latestHealthRank = HealthReport::query()
             ->selectRaw(self::HEALTH_RANK_SQL)
@@ -112,6 +112,10 @@ final class ProjectListService
 
         return Project::query()
             ->visibleTo($user)
+            ->when($projectGroup !== null, fn (Builder $projects) => $projects->whereHas(
+                'projectGroups',
+                fn (Builder $groups) => $groups->whereKey($projectGroup?->getKey()),
+            ))
             ->select('projects.*')
             ->selectSub($latestHealthRank, 'health_rank')
             ->selectSub($this->latestReportColumn()->select('checks_count'), 'checks_count')

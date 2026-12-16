@@ -979,6 +979,8 @@
         "emptyTrashDescription": "Gelöschte Gruppen erscheinen hier, bis Sie sie wiederherstellen oder endgültig löschen."
     },
     "projectGroups": {
+        "emptyProjects": "Keine Projekte in dieser Gruppe",
+        "emptyProjectsDescription": "Projekte erscheinen hier, sobald sie der Gruppe hinzugefügt wurden.",
         "title": "Projektgruppen",
         "newGroup": "Neue Projektgruppe",
         "editGroup": "Projektgruppe bearbeiten",

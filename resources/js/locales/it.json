@@ -984,6 +984,8 @@
         "emptyTrashDescription": "I gruppi eliminati compaiono qui finché non li ripristini o li elimini definitivamente."
     },
     "projectGroups": {
+        "emptyProjects": "Nessun progetto in questo gruppo",
+        "emptyProjectsDescription": "I progetti appariranno qui quando saranno aggiunti al gruppo.",
         "title": "Gruppi di progetti",
         "newGroup": "Nuovo gruppo di progetti",
         "editGroup": "Modifica gruppo di progetti",

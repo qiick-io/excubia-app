@@ -39,6 +39,7 @@ import type { LaravelPaginated } from '@/lib/pagination';
 import { relativeTime } from '@/lib/report-format';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
+import projectGroupsRoutes from '@/routes/project-groups';
 import projectsRoutes from '@/routes/projects';
 import type { BreadcrumbItem, Paginated, ProjectRow } from '@/types';
 import { useDateFormat } from '@/lib/date-format';
@@ -86,19 +87,21 @@ export default function ProjectsIndex({
     filterOptions,
     canChangeVisibility = false,
     shouldOpenCreateDrawer = false,
+    projectGroup,
 }: {
     projects: LaravelPaginated<ProjectRow> | Paginated<ProjectRow>;
     filters?: Filters;
     filterOptions: Record<'project' | 'group', FilterOption[]>;
     canChangeVisibility?: boolean;
     shouldOpenCreateDrawer?: boolean;
+    projectGroup?: { id: string; name: string } | null;
 }) {
     const projects = normalizePaginated(projectsProp);
     const { t, i18n } = useTranslation();
     const dates = useDateFormat();
     const { can } = useCan();
     const isMobile = useIsMobile();
-    const canCreate = can(PermissionEnum.CanCreateProjects);
+    const canCreate = !projectGroup && can(PermissionEnum.CanCreateProjects);
     const canEdit = can(PermissionEnum.CanEditProjects);
     const canDelete = can(PermissionEnum.CanDeleteProjects);
     const [search, setSearch] = useState(filters.search ?? '');
@@ -115,10 +118,27 @@ export default function ProjectsIndex({
     const [confirming, setConfirming] = useState(false);
 
     const breadcrumbs: BreadcrumbItem[] = useMemo(
-        () => [
-            { title: t('projects.title'), href: projectsRoutes.index.url() },
-        ],
-        [t],
+        () =>
+            projectGroup
+                ? [
+                      {
+                          title: t('projectGroups.title'),
+                          href: projectGroupsRoutes.index.url(),
+                      },
+                      {
+                          title: projectGroup.name,
+                          href: projectGroupsRoutes.projects.index.url(
+                              projectGroup.id,
+                          ),
+                      },
+                  ]
+                : [
+                      {
+                          title: t('projects.title'),
+                          href: projectsRoutes.index.url(),
+                      },
+                  ],
+        [projectGroup, t],
     );
 
     useEffect(() => {
@@ -196,12 +216,16 @@ export default function ProjectsIndex({
             label: t('fleet.project'),
             options: filterOptions.project,
         },
-        {
-            key: 'group',
-            type: 'multiSelect',
-            label: t('fleet.eol.projectGroup'),
-            options: filterOptions.group,
-        },
+        ...(!projectGroup
+            ? ([
+                  {
+                      key: 'group',
+                      type: 'multiSelect',
+                      label: t('fleet.eol.projectGroup'),
+                      options: filterOptions.group,
+                  },
+              ] satisfies FilterDefinition[])
+            : []),
         {
             key: 'severity',
             type: 'multiSelect',
@@ -262,11 +286,10 @@ export default function ProjectsIndex({
                 const project = row.original;
 
                 return (
-                    // A real link too, for the keyboard and "open in new tab".
                     <Link
                         href={projectsRoutes.show.url(project.slug)}
+                        data-row-primary-action
                         className="block rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        onClick={(event) => event.stopPropagation()}
                     >
                         <div className="flex min-w-0 items-center gap-2">
                             <ProjectAvatar
@@ -406,7 +429,7 @@ export default function ProjectsIndex({
             },
         },
         {
-            size: isMobile ? 76 : 152,
+            size: 76,
             id: 'actions',
             header: t('projects.actions'),
             meta: {
@@ -419,7 +442,6 @@ export default function ProjectsIndex({
                     project={row.original}
                     canEdit={canEdit}
                     canDelete={canDelete}
-                    isMobile={isMobile}
                     onAction={(action) => {
                         if (action === 'edit') {
                             openDrawer(row.original);
@@ -444,7 +466,7 @@ export default function ProjectsIndex({
                 ) : undefined
             }
         >
-            <Head title={t('projects.title')} />
+            <Head title={projectGroup?.name ?? t('projects.title')} />
 
             <Drawer
                 direction="right"
@@ -475,8 +497,16 @@ export default function ProjectsIndex({
                     {isFirstUse ? (
                         <PageEmptyState
                             icon={FolderKanban}
-                            title={t('emptyState.projects.title')}
-                            description={t('emptyState.projects.description')}
+                            title={t(
+                                projectGroup
+                                    ? 'projectGroups.emptyProjects'
+                                    : 'emptyState.projects.title',
+                            )}
+                            description={t(
+                                projectGroup
+                                    ? 'projectGroups.emptyProjectsDescription'
+                                    : 'emptyState.projects.description',
+                            )}
                             action={
                                 canCreate ? (
                                     <Button
@@ -503,14 +533,6 @@ export default function ProjectsIndex({
                                 left: ['name'],
                                 right: ['actions'],
                             }}
-                            onRowClick={(project) =>
-                                router.visit(
-                                    projectsRoutes.show.url(project.slug),
-                                )
-                            }
-                            getRowProps={() => ({
-                                className: 'cursor-pointer',
-                            })}
                         />
                     )}
                 </PageLayout>
@@ -521,9 +543,7 @@ export default function ProjectsIndex({
                     readOnly={editing ? !canEdit : !canCreate}
                     canChangeVisibility={canChangeVisibility}
                     returnFocusTargetSelector={
-                        isMobile && editing
-                            ? `#project-${editing.id}-actions`
-                            : undefined
+                        editing ? `#project-${editing.id}-actions` : undefined
                     }
                     onCancel={closeDrawer}
                     onSuccess={closeDrawer}
@@ -548,7 +568,7 @@ export default function ProjectsIndex({
                 )}
                 returnFocusTargetSelector={
                     pending
-                        ? `#project-${pending.project.id}-${pending.kind}, #project-${pending.project.id}-actions`
+                        ? `#project-${pending.project.id}-actions`
                         : undefined
                 }
                 confirming={confirming}
