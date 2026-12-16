@@ -226,9 +226,7 @@ export function ProjectFormDrawer({
                         </Field>
 
                         <ProjectLogoField
-                                slug={
-                                editing?.slug ?? slugify(form.data.name)
-                            }
+                            slug={editing?.slug ?? slugify(form.data.name)}
                             name={form.data.name}
                             savedLogoUrl={
                                 form.data.remove_logo
