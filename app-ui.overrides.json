@@ -22,6 +22,5 @@
     "resources/js/components/step-up-dialog-support.ts": "Keeps product oxfmt/export differences on step-up-dialog support files while the registry pin tracks the merged slugify pin. Drop when product formatting matches the registry.",
     "resources/js/components/step-up-dialog-parts.tsx": "Keeps product oxfmt/export differences on step-up-dialog support files while the registry pin tracks the merged slugify pin. Drop when product formatting matches the registry.",
     "resources/js/components/admin/data-table.tsx": "Keeps ColumnMeta.isRowHeader so calendar and MCP grant tables render a scope=row header cell. Drop when the registry data-table accepts isRowHeader.",
-    "resources/js/components/admin/data-table-content.tsx": "Renders ColumnMeta.isRowHeader as th scope=row for calendar and MCP grant tables. Drop when the registry data-table-content accepts isRowHeader.",
-    "resources/js/components/confirm-destructive-dialog.tsx": "Keeps destructive failures inside the dialog via the shared error prop and blocks dismiss while confirming (app-ui #477). Drop when the registry item merges."
+    "resources/js/components/admin/data-table-content.tsx": "Renders ColumnMeta.isRowHeader as th scope=row for calendar and MCP grant tables. Drop when the registry data-table-content accepts isRowHeader."
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -11,7 +12,6 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useReturnFocus } from '@/hooks/use-return-focus';
@@ -28,11 +28,7 @@ export type ConfirmDestructiveDialogProps = {
     error?: string | null;
     /** Selector for an invoking control that may be replaced while the dialog is open. */
     returnFocusTargetSelector?: string;
-    /**
-     * Confirm handler. When `typedConfirmation` is set, receives the exact
-     * string the user typed so the server can re-check it.
-     */
-    onConfirm: (confirmation?: string) => void;
+    onConfirm: () => void;
     /**
      * When set, the confirm action stays disabled until the user types this
      * exact string (used for irreversible force-delete).
@@ -44,7 +40,6 @@ export type ConfirmDestructiveDialogProps = {
  * Shared Cancel / Delete confirmation for destructive admin actions.
  * Esc dismiss maps to Cancel (not confirm). Overlay click does not dismiss
  * (AlertDialog default). Failures stay announced in the dialog while open.
- * Dismissal is ignored while `confirming` is true.
  */
 export function ConfirmDestructiveDialog({
     open,
@@ -77,25 +72,8 @@ export function ConfirmDestructiveDialog({
     const confirmDisabled = confirming || !typedMatches;
     const hasError = typeof error === 'string' && error.length > 0;
 
-    const submitConfirm = (): void => {
-        if (confirmDisabled) {
-            return;
-        }
-
-        onConfirm(requiresTypedConfirmation ? typedValue : undefined);
-    };
-
     return (
-        <AlertDialog
-            open={open}
-            onOpenChange={(nextOpen) => {
-                if (!nextOpen && confirming) {
-                    return;
-                }
-
-                onOpenChange(nextOpen);
-            }}
-        >
+        <AlertDialog open={open} onOpenChange={onOpenChange}>
             <AlertDialogContent
                 onOpenAutoFocus={returnFocus.onOpenAutoFocus}
                 onCloseAutoFocus={returnFocus.onCloseAutoFocus}
@@ -135,7 +113,7 @@ export function ConfirmDestructiveDialog({
                                     !confirming
                                 ) {
                                     event.preventDefault();
-                                    submitConfirm();
+                                    onConfirm();
                                 }
                             }}
                         />
@@ -159,7 +137,12 @@ export function ConfirmDestructiveDialog({
                         data-test="confirm-destructive"
                         onClick={(event) => {
                             event.preventDefault();
-                            submitConfirm();
+
+                            if (confirmDisabled) {
+                                return;
+                            }
+
+                            onConfirm();
                         }}
                     >
                         {confirmLabel ?? t('common.delete')}

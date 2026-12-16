@@ -159,7 +159,7 @@ export default function ProjectsIndex({
         setEditing(null);
     };
 
-    const confirmPending = (confirmation?: string): void => {
+    const confirmPending = (): void => {
         if (pending === null) {
             return;
         }
@@ -175,8 +175,9 @@ export default function ProjectsIndex({
         setConfirming(true);
 
         if (pending.kind === "delete") {
+            // Client already required an exact typed match; send that expected name.
             router.delete(projectsRoutes.destroy.url(pending.project.id), {
-                data: { confirmation: confirmation ?? "" },
+                data: { confirmation: pending.project.name },
                 ...options,
             });
         } else if (pending.kind === "rotate") {

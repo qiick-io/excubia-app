@@ -90,7 +90,7 @@ export function GroupLifecycleDialogs({
                 typedConfirmation={pendingForceDeleteGroup?.name}
                 confirming={deleting}
                 error={forceDeleteError}
-                onConfirm={(confirmation) => {
+                onConfirm={() => {
                     if (pendingForceDeleteGroup === null) {
                         return;
                     }
@@ -102,7 +102,10 @@ export function GroupLifecycleDialogs({
                             pendingForceDeleteGroup.public_id,
                         ),
                         {
-                            data: { confirmation: confirmation ?? '' },
+                            // Client already required an exact typed match.
+                            data: {
+                                confirmation: pendingForceDeleteGroup.name,
+                            },
                             ...destructiveVisitOptions({
                                 setConfirming: setDeleting,
                                 setError: setForceDeleteError,
