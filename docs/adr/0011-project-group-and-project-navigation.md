@@ -27,4 +27,4 @@ The group route reuses the project list and applies its visibility checks togeth
 ## Links
 
 - [Fleet decision and implementation](https://github.com/qiick-io/app-ui/pull/473)
-- [Product implementation](https://github.com/qiick-io/excubia-app/pulls?q=is%3Apr+head%3Afix%2Flist-page-row-navigation)
+- [Product implementation](https://github.com/qiick-io/excubia-app/pull/758)
