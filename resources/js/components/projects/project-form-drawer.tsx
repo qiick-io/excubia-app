@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/select';
 import { ProjectAvatar } from '@/components/projects/project-avatar';
 import { useReturnFocus } from '@/hooks/use-return-focus';
+import { slugify } from '@/lib/slugify';
 import { STRING_LIMITS } from '@/lib/string-limits';
 import projects from '@/routes/projects';
 import type { ProjectRow, ProjectVisibility } from '@/types';
@@ -225,8 +226,8 @@ export function ProjectFormDrawer({
                         </Field>
 
                         <ProjectLogoField
-                            slug={
-                                editing?.slug ?? approximateSlug(form.data.name)
+                                slug={
+                                editing?.slug ?? slugify(form.data.name)
                             }
                             name={form.data.name}
                             savedLogoUrl={
@@ -321,15 +322,6 @@ export function ProjectFormDrawer({
             </form>
         </DrawerContent>
     );
-}
-
-/** The server's slug (`Str::slug`) closely enough to preview a new project's colour. */
-function approximateSlug(name: string): string {
-    return name
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '');
 }
 
 /**

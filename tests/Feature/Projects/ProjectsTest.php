@@ -86,6 +86,12 @@ it('offers the create deep link only to project creators and preserves existing 
         ->assertInertia(fn (Assert $page) => $page->component('projects/show')->where('project.slug', 'create'));
 });
 
+it('derives the project slug from the name on create', function () {
+    [$project] = createProjectWithToken(projectActor(), 'FileGrant');
+
+    expect($project->slug)->toBe('filegrant');
+});
+
 it('creates a project and shows its push token once', function () {
     $admin = projectActor();
 
