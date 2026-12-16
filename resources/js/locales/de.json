@@ -729,13 +729,13 @@
                 "maintenanceWindows": "Wartungsfenster"
             },
             "resourceDescriptions": {
-                "projects": "Kein Zugriff blendet Projekte aus. Lesen listet sie. Schreiben erstellt und aktualisiert sie.",
-                "reports": "Kein Zugriff blendet Berichte aus. Lesen listet sie. Schreiben erstellt und aktualisiert sie.",
-                "exceptions": "Kein Zugriff blendet Exceptions aus. Lesen listet sie. Schreiben bestätigt sie.",
-                "findings": "Kein Zugriff blendet Findings aus. Lesen listet sie. Schreiben aktualisiert sie.",
-                "runtime": "Kein Zugriff blendet Runtime aus. Lesen listet Checks. Schreiben ändert Runtime-Einstellungen.",
-                "alerts": "Kein Zugriff blendet Alerts aus. Lesen listet sie. Schreiben verwaltet Alert-Regeln.",
-                "maintenance-windows": "Kein Zugriff blendet Wartungsfenster aus. Lesen listet sie. Schreiben plant sie."
+                "projects": "Kein Zugriff verweigert die Projektlisten-Berechtigung dieser Zeile. Lesen listet Projekte, die der Eigentümer sehen kann. Andere Werkzeuge können weiterhin Projektinformationen liefern. Schreiben wird für Projekte auf persönlichen Schlüsseln nicht angeboten.",
+                "reports": "Kein Zugriff verweigert die Berichtsberechtigung dieser Zeile. Lesen liefert Berichtshistorie und Upgrade-Pläne. Neueste Berichte und Vergleiche brauchen außerdem Findings-Lesen. Schreiben kann nur eine Aktualisierung des Excubia-Systemprojekts einreihen, im Rahmen der Live-Berechtigungen des Eigentümers und der aktivierten Werkzeuge.",
+                "exceptions": "Kein Zugriff verweigert die Ausnahmeberechtigung dieser Zeile. Lesen listet Ausnahmegruppen. Schreiben fügt Zuweisung sowie Lösen, Ignorieren oder erneutes Öffnen hinzu, im Rahmen der Live-Berechtigungen des Eigentümers und der aktivierten Werkzeuge.",
+                "findings": "Kein Zugriff verweigert die Findings-Berechtigung dieser Zeile. Lesen sucht Findings und ist zusammen mit Berichte-Lesen auch für neueste Berichte und Vergleiche erforderlich. Schreiben fügt Zuweisung, Verwerfen und Wiederherstellen hinzu, im Rahmen der Live-Berechtigungen des Eigentümers und der aktivierten Werkzeuge.",
+                "runtime": "Kein Zugriff verweigert die Laufzeitberechtigung dieser Zeile. Lesen zeigt Laufzeitübersichten und den Status geplanter Aufgaben. Schreiben wird für Laufzeit auf persönlichen Schlüsseln nicht angeboten.",
+                "alerts": "Kein Zugriff verweigert Stummschalten und Aufheben der Stummschaltung für Alert-Ereignisse auf berechtigten Projekten. Schreiben schaltet ein Alert-Ereignis für ein berechtigtes Projekt stumm oder hebt die Stummschaltung auf; es erstellt oder aktualisiert keine Alerts. Für diese Zeile gibt es kein Lesen. Die Live-Projektberechtigung des Eigentümers und die aktivierten Werkzeuge gelten weiterhin.",
+                "maintenanceWindows": "Kein Zugriff verweigert das Öffnen und Schließen von Wartungsfenstern. Schreiben öffnet und schließt einmalige oder wiederkehrende Fenster, die Alerts unterdrücken, auch außerhalb von Deployments. Für diese Zeile gibt es kein Lesen. Die Live-Projektberechtigung des Eigentümers und die aktivierten Werkzeuge gelten weiterhin."
             }
         },
         "preferences": {

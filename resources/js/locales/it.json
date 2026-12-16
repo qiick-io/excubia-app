@@ -734,13 +734,13 @@
                 "maintenanceWindows": "Finestre di manutenzione"
             },
             "resourceDescriptions": {
-                "projects": "Nessun accesso nasconde i progetti. Lettura li elenca. Scrittura li crea e aggiorna.",
-                "reports": "Nessun accesso nasconde i report. Lettura li elenca. Scrittura li crea e aggiorna.",
-                "exceptions": "Nessun accesso nasconde le eccezioni. Lettura le elenca. Scrittura le conferma.",
-                "findings": "Nessun accesso nasconde i finding. Lettura li elenca. Scrittura li aggiorna.",
-                "runtime": "Nessun accesso nasconde il runtime. Lettura elenca i check. Scrittura modifica le impostazioni.",
-                "alerts": "Nessun accesso nasconde gli alert. Lettura li elenca. Scrittura gestisce le regole.",
-                "maintenance-windows": "Nessun accesso nasconde le finestre di manutenzione. Lettura le elenca. Scrittura le pianifica."
+                "projects": "Nessun accesso nega il permesso di elenco progetti di questa riga. Lettura elenca i progetti che il proprietario può vedere. Altri strumenti possono comunque restituire informazioni sul progetto. Scrittura non è offerta per i progetti sulle chiavi personali.",
+                "reports": "Nessun accesso nega il permesso report di questa riga. Lettura fornisce cronologia dei report e piani di upgrade. I report più recenti e i confronti richiedono anche Lettura Findings. Scrittura può mettere in coda un aggiornamento solo del progetto di sistema Excubia, entro i permessi live del proprietario e gli strumenti abilitati.",
+                "exceptions": "Nessun accesso nega il permesso eccezioni di questa riga. Lettura elenca i gruppi di eccezioni. Scrittura aggiunge assegnazione e la possibilità di risolvere, ignorare o riaprire, entro i permessi live del proprietario e gli strumenti abilitati.",
+                "findings": "Nessun accesso nega il permesso findings di questa riga. Lettura cerca i findings ed è richiesta anche con Lettura Report per i report più recenti e i confronti. Scrittura aggiunge assegnazione, dismissione e ripristino, entro i permessi live del proprietario e gli strumenti abilitati.",
+                "runtime": "Nessun accesso nega il permesso runtime di questa riga. Lettura mostra riepiloghi runtime e lo stato delle attività pianificate. Scrittura non è offerta per il runtime sulle chiavi personali.",
+                "alerts": "Nessun accesso nega silenziare e riattivare gli eventi alert sui progetti eleggibili. Scrittura silenzia e riattiva un evento alert per un progetto eleggibile; non crea né aggiorna alert. Non esiste Lettura per questa riga. Restano validi il permesso live sul progetto del proprietario e gli strumenti abilitati.",
+                "maintenanceWindows": "Nessun accesso nega l’apertura e la chiusura delle finestre di manutenzione. Scrittura apre e chiude finestre una tantum o ricorrenti che silenziano gli alert, anche fuori dai deploy. Non esiste Lettura per questa riga. Restano validi il permesso live sul progetto del proprietario e gli strumenti abilitati."
             }
         },
         "preferences": {

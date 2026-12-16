@@ -776,13 +776,13 @@
                 "maintenanceWindows": "Maintenance windows"
             },
             "resourceDescriptions": {
-                "projects": "No access hides projects. Read lists them. Write creates and updates them.",
-                "reports": "No access hides reports. Read lists them. Write creates and updates them.",
-                "exceptions": "No access hides exceptions. Read lists them. Write acknowledges them.",
-                "findings": "No access hides findings. Read lists them. Write updates them.",
-                "runtime": "No access hides runtime. Read lists checks. Write changes runtime settings.",
-                "alerts": "No access hides alerts. Read lists them. Write manages alert rules.",
-                "maintenance-windows": "No access hides maintenance windows. Read lists them. Write schedules them."
+                "projects": "No access withholds this row’s project-list permission. Read lists projects the owner can see. Other tools can still return project information. Write is not offered for projects on personal keys.",
+                "reports": "No access withholds this row’s report permission. Read gives report history and upgrade plans. Latest reports and comparisons also need Findings Read. Write can queue a refresh of the Excubia system project only, within the owner’s live permissions and enabled tools.",
+                "exceptions": "No access withholds this row’s exception permission. Read lists exception groups. Write adds assignment and the ability to resolve, ignore or reopen them, within the owner’s live permissions and enabled tools.",
+                "findings": "No access withholds this row’s findings permission. Read searches findings and is also required with Reports Read for latest reports and comparisons. Write adds assignment, dismissal and restoration, within the owner’s live permissions and enabled tools.",
+                "runtime": "No access withholds this row’s runtime permission. Read shows runtime summaries and scheduled-task status. Write is not offered for runtime on personal keys.",
+                "alerts": "No access withholds mute and unmute for alert events on eligible projects. Write mutes and unmutes an alert event for an eligible project; it does not create or update alerts. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
+                "maintenanceWindows": "No access withholds opening and closing maintenance windows. Write opens and closes one-off or recurring windows that silence alerts, including uses outside deployments. There is no Read for this row. The owner’s live project permission and enabled tools still apply."
             }
         },
         "preferences": {
