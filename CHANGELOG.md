@@ -11,6 +11,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
+- **Passkeys security section** (Team Leader item). Account → Security uses `@qiick/manage-passkeys`: one-line empty state, list with confirmed delete, always-visible name + Add passkey. Thin Fortify wrapper keeps CSRF and session-termination reload behaviour. WebAuthn options, user verification and step-up unchanged. See ADR 0010.
+
 - **MCP OAuth `1.0.0-rc.3`.** Approving a connection and revoking another user's grant require a user-verified passkey, password plus an authenticator code, or a fresh MFA sign-in at the linked identity provider for SSO-only users. OAuth consent uses a browser-binding cookie on HTTPS and opens only in a top-level tab. Signing out everywhere, signing out other sessions after a credential change or recovery, resetting or disabling two-factor authentication, and administrator session revocation also revoke MCP OAuth access. Failed revocations retry in the queue, which also runs administrator revocation across the installation. Refresh-token reuse appears in the activity log. Connected apps shows pending revocations across browsers and 30 days of revoked grants. Administrators can filter and revoke organisation grants in the same settings page.
 
     **Upgrade.** No OAuth schema changes are required. Restart any open authorization, and use the issuer's HTTPS URL to enable browser binding. SSO requests Signaculum's MFA context by default. When an identity provider returns a different context, regular SSO can still use the local authenticator challenge, and MCP step-up requires an eligible factor.
