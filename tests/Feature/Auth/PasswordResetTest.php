@@ -6,9 +6,12 @@ namespace Tests\Feature\Auth;
 
 use App\Models\User;
 use App\Notifications\ResetPasswordNotification;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
@@ -89,6 +92,67 @@ class PasswordResetTest extends TestCase
         $this->assertTrue(Hash::check('changed-password', $user->refresh()->password));
         $this->assertSame($principal->id, $user->principal()->sole()->id);
         $this->assertSame([], $user->getRoleNames()->all());
+    }
+
+    public function test_password_reset_consumes_the_token_once(): void
+    {
+        $user = User::factory()->create();
+        $token = Password::broker(config('fortify.passwords'))->createToken($user);
+
+        Event::listen(PasswordReset::class, function (PasswordReset $event) use ($token): void {
+            $this->assertFalse(Password::broker(config('fortify.passwords'))->tokenExists($event->user, $token));
+        });
+
+        $this->post(route('password.update'), [
+            'email' => $user->email,
+            'token' => $token,
+            'password' => 'changed-password',
+            'password_confirmation' => 'changed-password',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('login'));
+
+        $this->post(route('password.update'), [
+            'email' => $user->email,
+            'token' => $token,
+            'password' => 'another-password',
+            'password_confirmation' => 'another-password',
+        ])->assertSessionHasErrors(['email' => trans('passwords.token')]);
+
+        $this->assertTrue(Hash::check('changed-password', $user->refresh()->password));
+    }
+
+    public function test_a_failed_password_validation_leaves_the_reset_token_usable(): void
+    {
+        $user = User::factory()->create();
+        $token = Password::broker(config('fortify.passwords'))->createToken($user);
+
+        $this->post(route('password.update'), [
+            'email' => $user->email,
+            'token' => $token,
+            'password' => 'changed-password',
+            'password_confirmation' => 'different-confirmation',
+        ])->assertSessionHasErrors('password');
+
+        $this->post(route('password.update'), [
+            'email' => $user->email,
+            'token' => $token,
+            'password' => 'changed-password',
+            'password_confirmation' => 'changed-password',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('login'));
+    }
+
+    public function test_an_expired_password_reset_token_is_rejected(): void
+    {
+        $user = User::factory()->create();
+        $token = Password::broker(config('fortify.passwords'))->createToken($user);
+
+        $this->travel(61)->minutes();
+
+        $this->post(route('password.update'), [
+            'email' => $user->email,
+            'token' => $token,
+            'password' => 'changed-password',
+            'password_confirmation' => 'changed-password',
+        ])->assertSessionHasErrors(['email' => trans('passwords.token')]);
     }
 
     public function test_password_cannot_be_reset_with_invalid_token(): void

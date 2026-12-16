@@ -14,7 +14,7 @@ OAuth consent and admin connected-app revocation share a step-up dialog. When th
 
 ## Decision
 
-Adopt the shared App UI footer action in both dialogs. Show a warning and put **Set up passkey or 2FA** next to Cancel. Focus Cancel when the dialog opens. When Security requires confirmation and password reset is enabled, offer the existing email reset flow through an explicit sign-out action.
+Adopt the shared App UI footer action in both dialogs. Show a warning and put **Set up passkey or 2FA** next to Cancel. Focus Cancel when the dialog opens. When Security requires confirmation and password reset is enabled, offer the existing email reset flow through an explicit sign-out action. Reset redemption and the password change commit in one transaction. Each issued token can complete one reset, and a failed password change leaves the token usable until it expires.
 
 ## Alternatives considered
 

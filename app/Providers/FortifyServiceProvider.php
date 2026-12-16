@@ -10,7 +10,9 @@ use App\Http\Responses\PasswordResetLinkResponse;
 use App\Models\User;
 use App\Services\BrowserSessionTerminationOfferService;
 use App\Services\SettingsRepositoryService;
+use App\Services\SingleUsePasswordBrokerManagerService;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -36,6 +38,8 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->extend('auth.password', static fn ($manager, Application $application): SingleUsePasswordBrokerManagerService => new SingleUsePasswordBrokerManagerService($application));
+
         // The same answer for every address (#472); Fortify passes a `status` we ignore.
         $this->app->bind(FailedPasswordResetLinkRequestResponse::class, fn (): PasswordResetLinkResponse => new PasswordResetLinkResponse);
         $this->app->bind(SuccessfulPasswordResetLinkRequestResponse::class, fn (): PasswordResetLinkResponse => new PasswordResetLinkResponse);
