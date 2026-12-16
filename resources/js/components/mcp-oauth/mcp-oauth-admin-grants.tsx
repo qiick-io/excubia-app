@@ -1,4 +1,3 @@
-import { Link } from '@inertiajs/react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useEffect, useMemo, useState } from 'react';
 import type { TFunction } from 'i18next';
@@ -363,11 +362,7 @@ export function McpOAuthAdminGrants({
                     name: target?.clientName ?? target?.clientId,
                     user: target?.userName ?? target?.userId,
                 })}
-                recovery={
-                    <Link className="underline" href={editSecurity.url()}>
-                        {t('stepUp.enrolMethod')}
-                    </Link>
-                }
+                recoveryHref={editSecurity.url()}
                 transport={transport}
                 returnFocusTargetSelector="#oauth-grant-counts"
                 onCancel={() => setTarget(undefined)}

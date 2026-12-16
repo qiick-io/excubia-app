@@ -1,4 +1,4 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { canRenderConsentPage } from '../../../../vendor/qiick/laravel-mcp-oauth/resources/js/consent-frame.mjs';
@@ -183,14 +183,7 @@ export default function OAuthAuthorize({
                         description={t('mcpOAuth.consent.confirmApproval', {
                             name: client.name,
                         })}
-                        recovery={
-                            <Link
-                                className="underline"
-                                href={editSecurity.url()}
-                            >
-                                {t('stepUp.enrolMethod')}
-                            </Link>
-                        }
+                        recoveryHref={editSecurity.url()}
                         transport={transport}
                         onCancel={() => setIsConfirming(false)}
                         onConfirmed={({ proof }) => {

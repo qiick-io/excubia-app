@@ -173,6 +173,8 @@
             "submit": "Reimposta password"
         },
         "confirmPassword": {
+            "recoverAccount": "Esci e reimposta la password",
+            "recoveryHelp": "Se non riesci a confermare la tua identità, reimposta la password di Excubia via email. Poi accedi come di consueto e torna alle impostazioni di sicurezza per configurare un metodo di conferma.",
             "title": "Conferma la password",
             "description": "Questa è un'area protetta dell'applicazione. Conferma la password per continuare.",
             "head": "Conferma password",
@@ -3022,6 +3024,7 @@
         "loadFailed": "Impossibile verificare i metodi di conferma disponibili.",
         "blocked": "Non è disponibile un metodo di conferma per questa azione.",
         "enrolMethod": "Aggiungi un metodo di conferma nelle impostazioni di sicurezza per continuare.",
+        "setUpMethod": "Configura passkey o 2FA",
         "expired": "La conferma è scaduta. Conferma di nuovo per continuare.",
         "invalid": "Impossibile verificare le credenziali. Riprova.",
         "sessionEnded": "La sessione è terminata. Accedi di nuovo per continuare.",
