@@ -20,8 +20,5 @@
     "resources/js/components/ui/progress.tsx": "Progress binding matches the Radix version Excubia ships.",
     "resources/js/components/command-palette.tsx": "Doc comment names the optional pattern path under docs/optional.",
     "resources/js/lib/command-palette-search.ts": "Doc comment names the optional pattern path under docs/optional.",
-    "resources/js/components/form-footer-actions.tsx": "Product oxfmt expands FormFooterProcessingSlot onto separate lines; registry ships a single-line union (app-ui pin 7b8c498).",
-    "resources/js/components/ui/button.tsx": "Adopts the shared primary-outline form action variant ahead of this product\u2019s registry pin. Remove this override when the pin contains the variant.",
-    "resources/js/lib/slugify.ts": "Installs @qiick/slugify from qiick-io/app-ui@2fe4f53c494bae1e1ca3d480729db76653a661cc ahead of the next registry pin bump. Drop when the pin includes the Laravel Str::slug parity helper.",
-    "resources/js/lib/portable-ascii-en.ts": "Installs @qiick/slugify portable-ascii map from qiick-io/app-ui@2fe4f53c494bae1e1ca3d480729db76653a661cc ahead of the next registry pin bump. Drop when the pin includes the Laravel Str::slug parity helper."
+    "resources/js/components/form-footer-actions.tsx": "Product oxfmt expands FormFooterProcessingSlot onto separate lines; registry ships a single-line union (app-ui pin 7b8c498)."
 }
