@@ -774,6 +774,15 @@
                 "runtime": "Runtime and scheduled tasks",
                 "alerts": "Alerts",
                 "maintenanceWindows": "Maintenance windows"
+            },
+            "resourceDescriptions": {
+                "projects": "No access withholds this row’s project-list permission. Read lists projects the owner can see. Other tools can still return project information. Write is not offered for projects on personal keys.",
+                "reports": "No access withholds this row’s report permission. Read gives report history and upgrade plans. Latest reports and comparisons also need Findings Read. Write can queue a refresh of the Excubia system project only, within the owner’s live permissions and enabled tools.",
+                "exceptions": "No access withholds this row’s exception permission. Read lists exception groups. Write adds assignment and the ability to resolve, ignore or reopen them, within the owner’s live permissions and enabled tools.",
+                "findings": "No access withholds this row’s findings permission. Read searches findings and is also required with Reports Read for latest reports and comparisons. Write adds assignment, dismissal and restoration, within the owner’s live permissions and enabled tools.",
+                "runtime": "No access withholds this row’s runtime permission. Read shows runtime summaries and scheduled-task status. Write is not offered for runtime on personal keys.",
+                "alerts": "No access withholds mute and unmute for alert events on eligible projects. Write mutes and unmutes an alert event for an eligible project; it does not create or update alerts. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
+                "maintenanceWindows": "No access withholds opening and closing maintenance windows. Write opens and closes one-off or recurring windows that silence alerts, including uses outside deployments. There is no Read for this row. The owner’s live project permission and enabled tools still apply."
             }
         },
         "preferences": {
@@ -2698,7 +2707,7 @@
         },
         "scopes": {
             "legend": "Permissions",
-            "description": "What the key can do with each resource. Write includes read.",
+            "description": "Each row names one resource. No access withholds that row’s permission. Read allows the resource’s view operations where they exist. Write includes those Read operations where they exist, and allows the resource’s change operations. The line under each label matches what the server allows for that resource; some rows are write-only.",
             "none": "No access",
             "unavailable": "Your account cannot grant access to this resource.",
             "unavailableLevel": "The selected access level is unavailable. Choose another level.",
@@ -2708,7 +2717,8 @@
             "setAll": "Set all to",
             "setAllPlaceholder": "Choose a level",
             "maximum": "Maximum available",
-            "maximumAvailable": "Highest you can grant: {{level}}."
+            "maximumAvailable": "Highest you can grant: {{level}}.",
+            "missingDescription": "No product description was provided for this permission. Confirm what the server allows before granting it."
         },
         "secret": {
             "createdTitle": "Copy the key for “{{name}}”",
@@ -2926,7 +2936,7 @@
             "workspace": "Workspace",
             "workspaceLine": "Workspace: {{name}}",
             "access": "Access",
-            "accessDescription": "What the client can do with each resource. You can lower what it asked for, never raise it. Write includes read.",
+            "accessDescription": "What the client can do with each resource. You can lower what it asked for, never raise it. Read allows the resource’s view operations where they exist. Write includes those Read operations where they exist, and allows the resource’s change operations. The line under each label matches what the server allows for that resource; some rows are write-only.",
             "effectiveAccess": "This client can…",
             "unavailable": "You have no access to share with this client.",
             "deny": "Deny",

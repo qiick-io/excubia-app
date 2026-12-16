@@ -9,7 +9,7 @@
     "uiParity": {
         "divergences": {
             "api-keys/create": {
-                "reason": "Excubia issues personal keys with a default Projects read scope and monitoring-specific permissions. Externa selects a CMS owner and role and can restrict collections.",
+                "reason": "Excubia issues personal keys with a default Projects read scope and monitoring-specific permissions. Externa selects a CMS owner and role and can restrict collections. Permission descriptions explain each offered access level (app-ui #475).",
                 "decision": "https://github.com/qiick-io/excubia-app/issues/697",
                 "review_by": "2027-01-31",
                 "changes": {
@@ -162,6 +162,10 @@
                                 "placeholder": null,
                                 "descriptions": [
                                     {
+                                        "text": "No access withholds this row’s project-list permission. Read lists projects the owner can see. Other tools can still return project information. Write is not offered for projects on personal keys.",
+                                        "key": null
+                                    },
+                                    {
                                         "text": "Highest you can grant: Read.",
                                         "key": null
                                     }
@@ -175,7 +179,12 @@
                                 "isReadOnly": false,
                                 "value": "No access",
                                 "placeholder": null,
-                                "descriptions": []
+                                "descriptions": [
+                                    {
+                                        "text": "No access withholds this row’s report permission. Read gives report history and upgrade plans. Latest reports and comparisons also need Findings Read. Write can queue a refresh of the Excubia system project only, within the owner’s live permissions and enabled tools.",
+                                        "key": null
+                                    }
+                                ]
                             },
                             {
                                 "label": "Exceptions",
@@ -185,7 +194,12 @@
                                 "isReadOnly": false,
                                 "value": "No access",
                                 "placeholder": null,
-                                "descriptions": []
+                                "descriptions": [
+                                    {
+                                        "text": "No access withholds this row’s exception permission. Read lists exception groups. Write adds assignment and the ability to resolve, ignore or reopen them, within the owner’s live permissions and enabled tools.",
+                                        "key": null
+                                    }
+                                ]
                             },
                             {
                                 "label": "Findings",
@@ -195,7 +209,12 @@
                                 "isReadOnly": false,
                                 "value": "No access",
                                 "placeholder": null,
-                                "descriptions": []
+                                "descriptions": [
+                                    {
+                                        "text": "No access withholds this row’s findings permission. Read searches findings and is also required with Reports Read for latest reports and comparisons. Write adds assignment, dismissal and restoration, within the owner’s live permissions and enabled tools.",
+                                        "key": null
+                                    }
+                                ]
                             },
                             {
                                 "label": "Runtime and scheduled tasks",
@@ -206,6 +225,10 @@
                                 "value": "No access",
                                 "placeholder": null,
                                 "descriptions": [
+                                    {
+                                        "text": "No access withholds this row’s runtime permission. Read shows runtime summaries and scheduled-task status. Write is not offered for runtime on personal keys.",
+                                        "key": null
+                                    },
                                     {
                                         "text": "Highest you can grant: Read.",
                                         "key": null
@@ -220,7 +243,12 @@
                                 "isReadOnly": false,
                                 "value": "No access",
                                 "placeholder": null,
-                                "descriptions": []
+                                "descriptions": [
+                                    {
+                                        "text": "No access withholds mute and unmute for alert events on eligible projects. Write mutes and unmutes an alert event for an eligible project; it does not create or update alerts. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
+                                        "key": null
+                                    }
+                                ]
                             },
                             {
                                 "label": "Maintenance windows",
@@ -230,7 +258,12 @@
                                 "isReadOnly": false,
                                 "value": "No access",
                                 "placeholder": null,
-                                "descriptions": []
+                                "descriptions": [
+                                    {
+                                        "text": "No access withholds opening and closing maintenance windows. Write opens and closes one-off or recurring windows that silence alerts, including uses outside deployments. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
+                                        "key": null
+                                    }
+                                ]
                             },
                             {
                                 "label": "Expires",
@@ -269,34 +302,6 @@
                             }
                         ]
                     },
-                    "/helperText/1/text": {
-                        "expected": "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
-                        "actual": "Permissions *"
-                    },
-                    "/helperText/2/text": {
-                        "expected": "Permissions *",
-                        "actual": "Highest you can grant: Read."
-                    },
-                    "/helperText/3/text": {
-                        "expected": "Leave empty to allow every collection the role can access. Scopes only narrow access.",
-                        "actual": "Highest you can grant: Read."
-                    },
-                    "/paragraphs/2": {
-                        "expected": "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
-                        "actual": "Highest you can grant: Read."
-                    },
-                    "/paragraphs/3": {
-                        "expected": "Leave empty to allow every collection the role can access. Scopes only narrow access.",
-                        "actual": "Highest you can grant: Read."
-                    },
-                    "/paragraphs/4": {
-                        "expected": "This key has no effective access.",
-                        "actual": "This key can list projects in projects its owner can access."
-                    },
-                    "/paragraphs/5": {
-                        "expected": "It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
-                        "actual": "It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings."
-                    },
                     "/statusMessages/0": {
                         "expected": "This key has no effective access. It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
                         "actual": "This key can list projects in projects its owner can access. It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings."
@@ -304,6 +309,107 @@
                     "/footerActions/1/isDisabled": {
                         "expected": true,
                         "actual": false
+                    },
+                    "/helperText": {
+                        "expected": [
+                            {
+                                "text": "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
+                                "key": null
+                            },
+                            {
+                                "text": "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
+                                "key": null
+                            },
+                            {
+                                "text": "Permissions *",
+                                "key": null
+                            },
+                            {
+                                "text": "Leave empty to allow every collection the role can access. Scopes only narrow access.",
+                                "key": null
+                            },
+                            {
+                                "text": "Format: 11/24/2026 14:30 (America/New_York).",
+                                "key": null
+                            }
+                        ],
+                        "actual": [
+                            {
+                                "text": "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
+                                "key": null
+                            },
+                            {
+                                "text": "Permissions *",
+                                "key": null
+                            },
+                            {
+                                "text": "No access withholds this row’s project-list permission. Read lists projects the owner can see. Other tools can still return project information. Write is not offered for projects on personal keys.",
+                                "key": null
+                            },
+                            {
+                                "text": "Highest you can grant: Read.",
+                                "key": null
+                            },
+                            {
+                                "text": "No access withholds this row’s report permission. Read gives report history and upgrade plans. Latest reports and comparisons also need Findings Read. Write can queue a refresh of the Excubia system project only, within the owner’s live permissions and enabled tools.",
+                                "key": null
+                            },
+                            {
+                                "text": "No access withholds this row’s exception permission. Read lists exception groups. Write adds assignment and the ability to resolve, ignore or reopen them, within the owner’s live permissions and enabled tools.",
+                                "key": null
+                            },
+                            {
+                                "text": "No access withholds this row’s findings permission. Read searches findings and is also required with Reports Read for latest reports and comparisons. Write adds assignment, dismissal and restoration, within the owner’s live permissions and enabled tools.",
+                                "key": null
+                            },
+                            {
+                                "text": "No access withholds this row’s runtime permission. Read shows runtime summaries and scheduled-task status. Write is not offered for runtime on personal keys.",
+                                "key": null
+                            },
+                            {
+                                "text": "Highest you can grant: Read.",
+                                "key": null
+                            },
+                            {
+                                "text": "No access withholds mute and unmute for alert events on eligible projects. Write mutes and unmutes an alert event for an eligible project; it does not create or update alerts. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
+                                "key": null
+                            },
+                            {
+                                "text": "No access withholds opening and closing maintenance windows. Write opens and closes one-off or recurring windows that silence alerts, including uses outside deployments. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
+                                "key": null
+                            },
+                            {
+                                "text": "Format: 11/24/2026 14:30 (America/New_York).",
+                                "key": null
+                            }
+                        ]
+                    },
+                    "/paragraphs": {
+                        "expected": [
+                            "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
+                            "Fields marked with * are required.",
+                            "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
+                            "Leave empty to allow every collection the role can access. Scopes only narrow access.",
+                            "This key has no effective access.",
+                            "It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
+                            "Format: 11/24/2026 14:30 (America/New_York)."
+                        ],
+                        "actual": [
+                            "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
+                            "Fields marked with * are required.",
+                            "No access withholds this row’s project-list permission. Read lists projects the owner can see. Other tools can still return project information. Write is not offered for projects on personal keys.",
+                            "Highest you can grant: Read.",
+                            "No access withholds this row’s report permission. Read gives report history and upgrade plans. Latest reports and comparisons also need Findings Read. Write can queue a refresh of the Excubia system project only, within the owner’s live permissions and enabled tools.",
+                            "No access withholds this row’s exception permission. Read lists exception groups. Write adds assignment and the ability to resolve, ignore or reopen them, within the owner’s live permissions and enabled tools.",
+                            "No access withholds this row’s findings permission. Read searches findings and is also required with Reports Read for latest reports and comparisons. Write adds assignment, dismissal and restoration, within the owner’s live permissions and enabled tools.",
+                            "No access withholds this row’s runtime permission. Read shows runtime summaries and scheduled-task status. Write is not offered for runtime on personal keys.",
+                            "Highest you can grant: Read.",
+                            "No access withholds mute and unmute for alert events on eligible projects. Write mutes and unmutes an alert event for an eligible project; it does not create or update alerts. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
+                            "No access withholds opening and closing maintenance windows. Write opens and closes one-off or recurring windows that silence alerts, including uses outside deployments. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
+                            "This key can list projects in projects its owner can access.",
+                            "It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings.",
+                            "Format: 11/24/2026 14:30 (America/New_York)."
+                        ]
                     }
                 }
             },
@@ -535,7 +641,7 @@
                 }
             },
             "api-keys/validation": {
-                "reason": "The expiry error is shared. The form around it reflects personal ownership, monitoring scopes and their effective access.",
+                "reason": "The expiry error is shared. The form around it reflects personal ownership, monitoring scopes and their effective access. Permission descriptions explain each offered access level (app-ui #475).",
                 "decision": "https://github.com/qiick-io/excubia-app/issues/697",
                 "review_by": "2027-01-31",
                 "changes": {
@@ -688,6 +794,10 @@
                                 "placeholder": null,
                                 "descriptions": [
                                     {
+                                        "text": "No access withholds this row’s project-list permission. Read lists projects the owner can see. Other tools can still return project information. Write is not offered for projects on personal keys.",
+                                        "key": null
+                                    },
+                                    {
                                         "text": "Highest you can grant: Read.",
                                         "key": null
                                     }
@@ -701,7 +811,12 @@
                                 "isReadOnly": false,
                                 "value": "No access",
                                 "placeholder": null,
-                                "descriptions": []
+                                "descriptions": [
+                                    {
+                                        "text": "No access withholds this row’s report permission. Read gives report history and upgrade plans. Latest reports and comparisons also need Findings Read. Write can queue a refresh of the Excubia system project only, within the owner’s live permissions and enabled tools.",
+                                        "key": null
+                                    }
+                                ]
                             },
                             {
                                 "label": "Exceptions",
@@ -711,7 +826,12 @@
                                 "isReadOnly": false,
                                 "value": "No access",
                                 "placeholder": null,
-                                "descriptions": []
+                                "descriptions": [
+                                    {
+                                        "text": "No access withholds this row’s exception permission. Read lists exception groups. Write adds assignment and the ability to resolve, ignore or reopen them, within the owner’s live permissions and enabled tools.",
+                                        "key": null
+                                    }
+                                ]
                             },
                             {
                                 "label": "Findings",
@@ -721,7 +841,12 @@
                                 "isReadOnly": false,
                                 "value": "No access",
                                 "placeholder": null,
-                                "descriptions": []
+                                "descriptions": [
+                                    {
+                                        "text": "No access withholds this row’s findings permission. Read searches findings and is also required with Reports Read for latest reports and comparisons. Write adds assignment, dismissal and restoration, within the owner’s live permissions and enabled tools.",
+                                        "key": null
+                                    }
+                                ]
                             },
                             {
                                 "label": "Runtime and scheduled tasks",
@@ -732,6 +857,10 @@
                                 "value": "No access",
                                 "placeholder": null,
                                 "descriptions": [
+                                    {
+                                        "text": "No access withholds this row’s runtime permission. Read shows runtime summaries and scheduled-task status. Write is not offered for runtime on personal keys.",
+                                        "key": null
+                                    },
                                     {
                                         "text": "Highest you can grant: Read.",
                                         "key": null
@@ -746,7 +875,12 @@
                                 "isReadOnly": false,
                                 "value": "No access",
                                 "placeholder": null,
-                                "descriptions": []
+                                "descriptions": [
+                                    {
+                                        "text": "No access withholds mute and unmute for alert events on eligible projects. Write mutes and unmutes an alert event for an eligible project; it does not create or update alerts. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
+                                        "key": null
+                                    }
+                                ]
                             },
                             {
                                 "label": "Maintenance windows",
@@ -756,7 +890,12 @@
                                 "isReadOnly": false,
                                 "value": "No access",
                                 "placeholder": null,
-                                "descriptions": []
+                                "descriptions": [
+                                    {
+                                        "text": "No access withholds opening and closing maintenance windows. Write opens and closes one-off or recurring windows that silence alerts, including uses outside deployments. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
+                                        "key": null
+                                    }
+                                ]
                             },
                             {
                                 "label": "Expires",
@@ -795,37 +934,110 @@
                             }
                         ]
                     },
-                    "/helperText/1/text": {
-                        "expected": "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
-                        "actual": "Permissions *"
-                    },
-                    "/helperText/2/text": {
-                        "expected": "Permissions *",
-                        "actual": "Highest you can grant: Read."
-                    },
-                    "/helperText/3/text": {
-                        "expected": "Leave empty to allow every collection the role can access. Scopes only narrow access.",
-                        "actual": "Highest you can grant: Read."
-                    },
-                    "/paragraphs/2": {
-                        "expected": "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
-                        "actual": "Highest you can grant: Read."
-                    },
-                    "/paragraphs/3": {
-                        "expected": "Leave empty to allow every collection the role can access. Scopes only narrow access.",
-                        "actual": "Highest you can grant: Read."
-                    },
-                    "/paragraphs/4": {
-                        "expected": "This key has no effective access.",
-                        "actual": "This key can list projects in projects its owner can access."
-                    },
-                    "/paragraphs/5": {
-                        "expected": "It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
-                        "actual": "It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings."
-                    },
                     "/statusMessages/0": {
                         "expected": "This key has no effective access. It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
                         "actual": "This key can list projects in projects its owner can access. It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings."
+                    },
+                    "/helperText": {
+                        "expected": [
+                            {
+                                "text": "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
+                                "key": null
+                            },
+                            {
+                                "text": "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
+                                "key": null
+                            },
+                            {
+                                "text": "Permissions *",
+                                "key": null
+                            },
+                            {
+                                "text": "Leave empty to allow every collection the role can access. Scopes only narrow access.",
+                                "key": null
+                            },
+                            {
+                                "text": "Format: 11/24/2026 14:30 (America/New_York).",
+                                "key": null
+                            }
+                        ],
+                        "actual": [
+                            {
+                                "text": "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
+                                "key": null
+                            },
+                            {
+                                "text": "Permissions *",
+                                "key": null
+                            },
+                            {
+                                "text": "No access withholds this row’s project-list permission. Read lists projects the owner can see. Other tools can still return project information. Write is not offered for projects on personal keys.",
+                                "key": null
+                            },
+                            {
+                                "text": "Highest you can grant: Read.",
+                                "key": null
+                            },
+                            {
+                                "text": "No access withholds this row’s report permission. Read gives report history and upgrade plans. Latest reports and comparisons also need Findings Read. Write can queue a refresh of the Excubia system project only, within the owner’s live permissions and enabled tools.",
+                                "key": null
+                            },
+                            {
+                                "text": "No access withholds this row’s exception permission. Read lists exception groups. Write adds assignment and the ability to resolve, ignore or reopen them, within the owner’s live permissions and enabled tools.",
+                                "key": null
+                            },
+                            {
+                                "text": "No access withholds this row’s findings permission. Read searches findings and is also required with Reports Read for latest reports and comparisons. Write adds assignment, dismissal and restoration, within the owner’s live permissions and enabled tools.",
+                                "key": null
+                            },
+                            {
+                                "text": "No access withholds this row’s runtime permission. Read shows runtime summaries and scheduled-task status. Write is not offered for runtime on personal keys.",
+                                "key": null
+                            },
+                            {
+                                "text": "Highest you can grant: Read.",
+                                "key": null
+                            },
+                            {
+                                "text": "No access withholds mute and unmute for alert events on eligible projects. Write mutes and unmutes an alert event for an eligible project; it does not create or update alerts. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
+                                "key": null
+                            },
+                            {
+                                "text": "No access withholds opening and closing maintenance windows. Write opens and closes one-off or recurring windows that silence alerts, including uses outside deployments. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
+                                "key": null
+                            },
+                            {
+                                "text": "Format: 11/24/2026 14:30 (America/New_York).",
+                                "key": null
+                            }
+                        ]
+                    },
+                    "/paragraphs": {
+                        "expected": [
+                            "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
+                            "Fields marked with * are required.",
+                            "The owner must have a verified email address. The key cannot exceed the owner's permissions.",
+                            "Leave empty to allow every collection the role can access. Scopes only narrow access.",
+                            "This key has no effective access.",
+                            "It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
+                            "Format: 11/24/2026 14:30 (America/New_York)."
+                        ],
+                        "actual": [
+                            "Name the key after the client that uses it, pick what it may do, and set a required expiry within 365 days.",
+                            "Fields marked with * are required.",
+                            "No access withholds this row’s project-list permission. Read lists projects the owner can see. Other tools can still return project information. Write is not offered for projects on personal keys.",
+                            "Highest you can grant: Read.",
+                            "No access withholds this row’s report permission. Read gives report history and upgrade plans. Latest reports and comparisons also need Findings Read. Write can queue a refresh of the Excubia system project only, within the owner’s live permissions and enabled tools.",
+                            "No access withholds this row’s exception permission. Read lists exception groups. Write adds assignment and the ability to resolve, ignore or reopen them, within the owner’s live permissions and enabled tools.",
+                            "No access withholds this row’s findings permission. Read searches findings and is also required with Reports Read for latest reports and comparisons. Write adds assignment, dismissal and restoration, within the owner’s live permissions and enabled tools.",
+                            "No access withholds this row’s runtime permission. Read shows runtime summaries and scheduled-task status. Write is not offered for runtime on personal keys.",
+                            "Highest you can grant: Read.",
+                            "No access withholds mute and unmute for alert events on eligible projects. Write mutes and unmutes an alert event for an eligible project; it does not create or update alerts. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
+                            "No access withholds opening and closing maintenance windows. Write opens and closes one-off or recurring windows that silence alerts, including uses outside deployments. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
+                            "This key can list projects in projects its owner can access.",
+                            "It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings.",
+                            "Format: 11/24/2026 14:30 (America/New_York)."
+                        ]
                     }
                 }
             },

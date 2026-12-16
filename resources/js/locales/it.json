@@ -732,6 +732,15 @@
                 "runtime": "Runtime e attività pianificate",
                 "alerts": "Avvisi",
                 "maintenanceWindows": "Finestre di manutenzione"
+            },
+            "resourceDescriptions": {
+                "projects": "Nessun accesso nega il permesso di elenco progetti di questa riga. Lettura elenca i progetti che il proprietario può vedere. Altri strumenti possono comunque restituire informazioni sul progetto. Scrittura non è offerta per i progetti sulle chiavi personali.",
+                "reports": "Nessun accesso nega il permesso report di questa riga. Lettura fornisce cronologia dei report e piani di upgrade. I report più recenti e i confronti richiedono anche Lettura Findings. Scrittura può mettere in coda un aggiornamento solo del progetto di sistema Excubia, entro i permessi live del proprietario e gli strumenti abilitati.",
+                "exceptions": "Nessun accesso nega il permesso eccezioni di questa riga. Lettura elenca i gruppi di eccezioni. Scrittura aggiunge assegnazione e la possibilità di risolvere, ignorare o riaprire, entro i permessi live del proprietario e gli strumenti abilitati.",
+                "findings": "Nessun accesso nega il permesso findings di questa riga. Lettura cerca i findings ed è richiesta anche con Lettura Report per i report più recenti e i confronti. Scrittura aggiunge assegnazione, dismissione e ripristino, entro i permessi live del proprietario e gli strumenti abilitati.",
+                "runtime": "Nessun accesso nega il permesso runtime di questa riga. Lettura mostra riepiloghi runtime e lo stato delle attività pianificate. Scrittura non è offerta per il runtime sulle chiavi personali.",
+                "alerts": "Nessun accesso nega silenziare e riattivare gli eventi alert sui progetti eleggibili. Scrittura silenzia e riattiva un evento alert per un progetto eleggibile; non crea né aggiorna alert. Non esiste Lettura per questa riga. Restano validi il permesso live sul progetto del proprietario e gli strumenti abilitati.",
+                "maintenanceWindows": "Nessun accesso nega l’apertura e la chiusura delle finestre di manutenzione. Scrittura apre e chiude finestre una tantum o ricorrenti che silenziano gli alert, anche fuori dai deploy. Non esiste Lettura per questa riga. Restano validi il permesso live sul progetto del proprietario e gli strumenti abilitati."
             }
         },
         "preferences": {
@@ -2770,7 +2779,7 @@
         },
         "scopes": {
             "legend": "Permessi",
-            "description": "Cosa può fare la chiave con ogni risorsa. La scrittura include la lettura.",
+            "description": "Ogni riga nomina una risorsa. Nessun accesso nega il permesso di quella riga. Lettura consente le operazioni di visualizzazione della risorsa, se esistono. Scrittura include quelle operazioni di Lettura, se esistono, e consente le operazioni di modifica della risorsa. La riga sotto ogni etichetta corrisponde a ciò che il server consente per quella risorsa; alcune righe sono solo scrittura.",
             "none": "Nessun accesso",
             "unavailable": "Il tuo account non può concedere l’accesso a questa risorsa.",
             "unavailableLevel": "Il livello di accesso selezionato non è disponibile. Scegli un altro livello.",
@@ -2780,7 +2789,8 @@
             "setAll": "Imposta tutti a",
             "setAllPlaceholder": "Scegli un livello",
             "maximum": "Massimo disponibile",
-            "maximumAvailable": "Il massimo che puoi concedere: {{level}}."
+            "maximumAvailable": "Il massimo che puoi concedere: {{level}}.",
+            "missingDescription": "Non è stata fornita una descrizione del prodotto per questo permesso. Verifica cosa consente il server prima di concederlo."
         },
         "secret": {
             "createdTitle": "Copia la chiave per “{{name}}”",
@@ -3004,7 +3014,7 @@
             "workspace": "Area di lavoro",
             "workspaceLine": "Area di lavoro: {{name}}",
             "access": "Accesso",
-            "accessDescription": "Cosa può fare il client con ogni risorsa. Puoi ridurre ciò che ha chiesto, mai aumentarlo. La scrittura include la lettura.",
+            "accessDescription": "Cosa può fare il client con ogni risorsa. Puoi ridurre ciò che ha chiesto, mai aumentarlo. La lettura consente le operazioni di visualizzazione della risorsa, se esistono. La scrittura include quelle operazioni di lettura, se esistono, e consente le operazioni di modifica della risorsa. La riga sotto ogni etichetta corrisponde a ciò che il server consente per quella risorsa; alcune righe sono solo scrittura.",
             "effectiveAccess": "Questo client può…",
             "unavailable": "Non hai accessi da condividere con questo client.",
             "deny": "Nega",
