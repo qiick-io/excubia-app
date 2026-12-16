@@ -776,13 +776,13 @@
                 "maintenanceWindows": "Maintenance windows"
             },
             "resourceDescriptions": {
-                "projects": "No access hides projects. Read lists projects the owner can see. Write is not offered for projects on personal keys.",
-                "reports": "No access hides health reports. Read views report data. Write runs checks that produce reports, within the owner's permissions.",
-                "exceptions": "No access hides exceptions. Read views exception data. Write manages exceptions, within the owner's permissions.",
-                "findings": "No access hides findings. Read views findings. Write dismisses findings, within the owner's permissions.",
-                "runtime": "No access hides runtime data. Read views runtime and scheduled-task status. Write is not offered for runtime on personal keys.",
-                "alerts": "No access withholds alert management. Write creates and updates alerts, within the owner's permissions. Read is included in Write.",
-                "maintenanceWindows": "No access withholds maintenance windows. Write creates windows that mute alerts during deploys, within the owner's permissions. Read is included in Write."
+                "projects": "No access withholds this row’s project-list permission. Read lists projects the owner can see. Other tools can still return project information. Write is not offered for projects on personal keys.",
+                "reports": "No access withholds this row’s report permission. Read gives report history and upgrade plans. Latest reports and comparisons also need Findings Read. Write can queue a refresh of the Excubia system project only, within the owner’s live permissions and enabled tools.",
+                "exceptions": "No access withholds this row’s exception permission. Read lists exception groups. Write adds assignment and the ability to resolve, ignore or reopen them, within the owner’s live permissions and enabled tools.",
+                "findings": "No access withholds this row’s findings permission. Read searches findings and is also required with Reports Read for latest reports and comparisons. Write adds assignment, dismissal and restoration, within the owner’s live permissions and enabled tools.",
+                "runtime": "No access withholds this row’s runtime permission. Read shows runtime summaries and scheduled-task status. Write is not offered for runtime on personal keys.",
+                "alerts": "No access withholds mute and unmute for alert events on eligible projects. Write mutes and unmutes an alert event for an eligible project; it does not create or update alerts. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
+                "maintenanceWindows": "No access withholds opening and closing maintenance windows. Write opens and closes one-off or recurring windows that silence alerts, including uses outside deployments. There is no Read for this row. The owner’s live project permission and enabled tools still apply."
             }
         },
         "preferences": {
@@ -2705,7 +2705,7 @@
         },
         "scopes": {
             "legend": "Permissions",
-            "description": "Each row names one resource. No access withholds it. Read allows viewing. Write includes Read and allows changes. The line under each label says what that means for the resource, matching what the server allows.",
+            "description": "Each row names one resource. No access withholds that row’s permission. Read allows the resource’s view operations where they exist. Write includes those Read operations where they exist, and allows the resource’s change operations. The line under each label matches what the server allows for that resource; some rows are write-only.",
             "none": "No access",
             "unavailable": "Your account cannot grant access to this resource.",
             "unavailableLevel": "The selected access level is unavailable. Choose another level.",
@@ -2715,7 +2715,8 @@
             "setAll": "Set all to",
             "setAllPlaceholder": "Choose a level",
             "maximum": "Maximum available",
-            "maximumAvailable": "Highest you can grant: {{level}}."
+            "maximumAvailable": "Highest you can grant: {{level}}.",
+            "missingDescription": "No product description was provided for this permission. Confirm what the server allows before granting it."
         },
         "secret": {
             "createdTitle": "Copy the key for “{{name}}”",

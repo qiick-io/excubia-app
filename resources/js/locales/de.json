@@ -729,13 +729,13 @@
                 "maintenanceWindows": "Wartungsfenster"
             },
             "resourceDescriptions": {
-                "projects": "Kein Zugriff blendet Projekte aus. Lesen listet Projekte, die der Eigentümer sehen darf. Schreiben wird für persönliche Schlüssel bei Projekten nicht angeboten.",
-                "reports": "Kein Zugriff blendet Gesundheitsberichte aus. Lesen zeigt Berichtsdaten. Schreiben führt Prüfungen aus, die Berichte erzeugen, innerhalb der Berechtigungen des Eigentümers.",
-                "exceptions": "Kein Zugriff blendet Ausnahmen aus. Lesen zeigt Ausnahmedaten. Schreiben verwaltet Ausnahmen innerhalb der Berechtigungen des Eigentümers.",
-                "findings": "Kein Zugriff blendet Befunde aus. Lesen zeigt Befunde. Schreiben verwirft Befunde innerhalb der Berechtigungen des Eigentümers.",
-                "runtime": "Kein Zugriff blendet Laufzeitdaten aus. Lesen zeigt Laufzeit- und Aufgabenstatus. Schreiben wird für persönliche Schlüssel bei der Laufzeit nicht angeboten.",
-                "alerts": "Kein Zugriff verweigert die Alarmverwaltung. Schreiben erstellt und aktualisiert Alarme innerhalb der Berechtigungen des Eigentümers. Lesen ist in Schreiben enthalten.",
-                "maintenanceWindows": "Kein Zugriff verweigert Wartungsfenster. Schreiben erstellt Fenster, die Alarme während Deployments stummschalten, innerhalb der Berechtigungen des Eigentümers. Lesen ist in Schreiben enthalten."
+                "projects": "Kein Zugriff verweigert die Projektlisten-Berechtigung dieser Zeile. Lesen listet Projekte, die der Eigentümer sehen kann. Andere Werkzeuge können weiterhin Projektinformationen liefern. Schreiben wird für Projekte auf persönlichen Schlüsseln nicht angeboten.",
+                "reports": "Kein Zugriff verweigert die Berichtsberechtigung dieser Zeile. Lesen liefert Berichtshistorie und Upgrade-Pläne. Neueste Berichte und Vergleiche brauchen außerdem Findings-Lesen. Schreiben kann nur eine Aktualisierung des Excubia-Systemprojekts einreihen, im Rahmen der Live-Berechtigungen des Eigentümers und der aktivierten Werkzeuge.",
+                "exceptions": "Kein Zugriff verweigert die Ausnahmeberechtigung dieser Zeile. Lesen listet Ausnahmegruppen. Schreiben fügt Zuweisung sowie Lösen, Ignorieren oder erneutes Öffnen hinzu, im Rahmen der Live-Berechtigungen des Eigentümers und der aktivierten Werkzeuge.",
+                "findings": "Kein Zugriff verweigert die Findings-Berechtigung dieser Zeile. Lesen sucht Findings und ist zusammen mit Berichte-Lesen auch für neueste Berichte und Vergleiche erforderlich. Schreiben fügt Zuweisung, Verwerfen und Wiederherstellen hinzu, im Rahmen der Live-Berechtigungen des Eigentümers und der aktivierten Werkzeuge.",
+                "runtime": "Kein Zugriff verweigert die Laufzeitberechtigung dieser Zeile. Lesen zeigt Laufzeitübersichten und den Status geplanter Aufgaben. Schreiben wird für Laufzeit auf persönlichen Schlüsseln nicht angeboten.",
+                "alerts": "Kein Zugriff verweigert Stummschalten und Aufheben der Stummschaltung für Alert-Ereignisse auf berechtigten Projekten. Schreiben schaltet ein Alert-Ereignis für ein berechtigtes Projekt stumm oder hebt die Stummschaltung auf; es erstellt oder aktualisiert keine Alerts. Für diese Zeile gibt es kein Lesen. Die Live-Projektberechtigung des Eigentümers und die aktivierten Werkzeuge gelten weiterhin.",
+                "maintenanceWindows": "Kein Zugriff verweigert das Öffnen und Schließen von Wartungsfenstern. Schreiben öffnet und schließt einmalige oder wiederkehrende Fenster, die Alerts unterdrücken, auch außerhalb von Deployments. Für diese Zeile gibt es kein Lesen. Die Live-Projektberechtigung des Eigentümers und die aktivierten Werkzeuge gelten weiterhin."
             }
         },
         "preferences": {
@@ -2705,7 +2705,7 @@
         },
         "scopes": {
             "legend": "Berechtigungen",
-            "description": "Jede Zeile benennt eine Ressource. Kein Zugriff verweigert sie. Lesen erlaubt Anzeigen. Schreiben schließt Lesen ein und erlaubt Änderungen. Die Zeile unter jeder Bezeichnung sagt, was das für die Ressource bedeutet, genau wie der Server es erlaubt.",
+            "description": "Jede Zeile benennt eine Ressource. Kein Zugriff verweigert die Berechtigung dieser Zeile. Lesen erlaubt die Anzeigevorgänge der Ressource, sofern vorhanden. Schreiben schließt diese Lesevorgänge ein, sofern vorhanden, und erlaubt die Änderungsvorgänge der Ressource. Die Zeile unter jeder Bezeichnung entspricht dem, was der Server für die Ressource erlaubt; manche Zeilen sind nur Schreiben.",
             "none": "Kein Zugriff",
             "unavailable": "Mit Ihrem Konto können Sie keinen Zugriff auf diese Ressource gewähren.",
             "unavailableLevel": "Die gewählte Zugriffsstufe ist nicht verfügbar. Wählen Sie eine andere Stufe.",
@@ -2715,7 +2715,8 @@
             "setAll": "Alle setzen auf",
             "setAllPlaceholder": "Stufe wählen",
             "maximum": "Maximal verfügbar",
-            "maximumAvailable": "Höchste gewährbare Stufe: {{level}}."
+            "maximumAvailable": "Höchste gewährbare Stufe: {{level}}.",
+            "missingDescription": "Für diese Berechtigung liegt keine Produktbeschreibung vor. Prüfen Sie, was der Server erlaubt, bevor Sie sie gewähren."
         },
         "secret": {
             "createdTitle": "Schlüssel für „{{name}}“ kopieren",
