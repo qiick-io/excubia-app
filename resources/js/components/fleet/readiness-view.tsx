@@ -152,10 +152,8 @@ export function ReadinessView({ readiness }: { readiness: Readiness }) {
     );
 
     return (
-        // Fill the framed content area (KPI tiles + Projects card). The card takes the
-        // remaining height so DataTable's TablePanel gets a definite flex height and scrolls
-        // long rows under a sticky header (app-ui docs/list-page.md, docs/dashboard.md).
-        <div className="flex min-h-0 flex-1 flex-col gap-4">
+        // When the KPI tiles stack, let the card grow with the rows and let PageLayout scroll.
+        <div className="flex flex-col gap-4 xl:grow">
             {/* The key numbers row of app-ui docs/charts.md: always four tiles, so no holes. */}
             <section
                 aria-label={t('charts.keyMetrics')}
@@ -226,10 +224,7 @@ export function ReadinessView({ readiness }: { readiness: Readiness }) {
                     }
                 />
             </section>
-            <Card
-                id={READINESS_ID}
-                className="flex min-h-0 flex-1 scroll-mt-4 flex-col gap-4 py-4"
-            >
+            <Card id={READINESS_ID} className="scroll-mt-4 gap-4 py-4 xl:grow">
                 <CardHeader className="shrink-0 pb-0">
                     <CardTitle className="flex items-center gap-1">
                         {t('fleet.readiness.projectsTitle')}
@@ -242,7 +237,7 @@ export function ReadinessView({ readiness }: { readiness: Readiness }) {
                         </InfoHint>
                     </CardTitle>
                 </CardHeader>
-                <CardContent className="flex min-h-0 flex-1 flex-col gap-3">
+                <CardContent className="flex flex-col gap-3 xl:grow">
                     <div className="shrink-0">
                         <FilterBar
                             search={search}
@@ -297,7 +292,9 @@ export function ReadinessView({ readiness }: { readiness: Readiness }) {
                         <FilterBarNoResults onClearAll={clearFilters} />
                     ) : (
                         <DataTable
-                            className="min-h-0 [&_thead]:bg-card!"
+                            // On desktop, size containment lets the panel fill the card. The
+                            // minimum leaves room for the sticky header, a row and scrollbar.
+                            className="flex-none xl:min-h-28 xl:flex-1 xl:[contain:size] [&_thead]:bg-card!"
                             columns={readinessColumns(t, dates.day)}
                             data={filteredProjects}
                             getRowId={(row) => String(row.project.slug)}
