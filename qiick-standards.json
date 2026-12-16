@@ -2253,7 +2253,9 @@
         "route-progress",
         "settings-navigation",
         "setup-closed",
-        "unsaved-changes-guard"
+        "unsaved-changes-guard",
+        "manage-passkeys",
+        "confirm-destructive-dialog"
     ],
     "settingsUi": {
         "apiKeys": [
