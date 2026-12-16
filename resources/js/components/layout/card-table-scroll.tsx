@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useScrollRegion } from '@/hooks/use-scroll-region';
 import { cn } from '@/lib/utils';
@@ -19,12 +19,13 @@ export function CardTableScroll({
     className,
     label,
     children,
+    ...divProps
 }: {
     className?: string;
     /** The enclosing card's heading distinguishes this region from adjacent tables. */
     label?: string;
     children: ReactNode;
-}) {
+} & Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'className'>) {
     const { t } = useTranslation();
     const scrollRegionRef = useScrollRegion<HTMLDivElement>(
         label ?? t('a11y.scrollableTable'),
@@ -38,6 +39,7 @@ export function CardTableScroll({
                 'min-h-0 scroll-pt-10 overflow-auto outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&_[data-slot=table-container]]:overflow-visible [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-card [&_thead_th]:shadow-[inset_0_-1px_0_var(--color-border)] [&_thead_tr]:border-b-0',
                 className,
             )}
+            {...divProps}
         >
             {children}
         </div>

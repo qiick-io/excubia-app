@@ -23,5 +23,6 @@ Runtime Routes and Servers match other card tables. Browser coverage scrolls Rou
 
 ## Links
 
-- Fleet ADR: [app-ui docs/adr/0001-internally-scrolling-tables-sticky-header.md](https://github.com/qiick-io/app-ui/blob/develop/docs/adr/0001-internally-scrolling-tables-sticky-header.md)
+- PR: https://github.com/qiick-io/excubia-app/pull/760
+- Fleet ADR: https://github.com/qiick-io/app-ui/blob/develop/docs/adr/0022-internally-scrolling-tables-sticky-header.md
 - Pattern: app-ui `docs/dashboard.md` — Internally scrolling tables

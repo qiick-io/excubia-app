@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Date;
 /**
  * Internally scrolling runtime cards keep a sticky header while the body scrolls
  * (app-ui docs/dashboard.md). Routes uses DataTable isEmbedded inside CardTableScroll;
- * Slow queries uses Table inside CardTableScroll.
+ * Slow queries and Servers use Table inside CardTableScroll.
  */
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
@@ -21,7 +21,7 @@ beforeEach(function (): void {
 });
 
 /**
- * Enough request and slow-query rows to overflow CardTableScroll max-h-80.
+ * Enough request, slow-query and server rows to overflow CardTableScroll max-h-80.
  */
 function stickyHeaderRuntimeProject(): Project
 {
@@ -71,6 +71,36 @@ function stickyHeaderRuntimeProject(): Project
             'metrics' => null,
             'histogram' => null,
         ]);
+
+        $server = 'web-'.$index;
+        RuntimeAggregate::query()->create([
+            'project_id' => $project->id,
+            'type' => 'server',
+            'bucket' => $bucket,
+            'sample_rate' => 1,
+            'dimension_key' => hash('sha256', $server),
+            'dimensions' => [
+                'server' => $server,
+            ],
+            'release' => null,
+            'count' => 1,
+            'error_count' => 0,
+            'total_ms' => null,
+            'max_ms' => null,
+            'metrics' => [
+                'loadAverage1' => 0.1,
+                'loadAverage5' => 0.2,
+                'loadAverage15' => 0.3,
+                'cpuCores' => 4,
+                'cpuLimit' => null,
+                'memoryUsedMb' => 1000,
+                'memoryTotalMb' => 4096,
+                'diskUsedGb' => 20,
+                'diskTotalGb' => 80,
+                'isContainer' => false,
+            ],
+            'histogram' => null,
+        ]);
     }
 
     return $project;
@@ -115,7 +145,7 @@ function stickyHeaderScrollResults(mixed $page): array
         JS);
 }
 
-it('keeps Routes and Slow queries headers sticky while their bodies scroll', function (string $scheme): void {
+it('keeps Routes, Slow queries and Servers headers sticky while their bodies scroll', function (string $scheme): void {
     $project = stickyHeaderRuntimeProject();
     $path = route('projects.view', ['project' => $project->slug, 'view' => 'runtime'], false);
     $page = $scheme === 'dark'
@@ -125,11 +155,13 @@ it('keeps Routes and Slow queries headers sticky while their bodies scroll', fun
     // Sorted by count desc: the highest index is visible; the lowest is below the scroll fold.
     $page->assertSeeIn('#runtime-routes', 'routes.item-39')
         ->assertSee('Slow queries')
+        ->assertSee('web-39')
         ->assertNoJavaScriptErrors();
 
     $results = collect(stickyHeaderScrollResults($page));
     $routes = $results->firstWhere('label', 'Routes');
     $slowQueries = $results->firstWhere('label', 'Slow queries');
+    $servers = $results->firstWhere('label', 'Servers');
 
     expect($routes)->not->toBeNull()
         ->and($routes['scrolled'])->toBeTrue()
@@ -138,5 +170,9 @@ it('keeps Routes and Slow queries headers sticky while their bodies scroll', fun
         ->and($slowQueries)->not->toBeNull()
         ->and($slowQueries['scrolled'])->toBeTrue()
         ->and($slowQueries['headerPinned'])->toBeTrue()
-        ->and($slowQueries['firstRowMoved'])->toBeTrue();
+        ->and($slowQueries['firstRowMoved'])->toBeTrue()
+        ->and($servers)->not->toBeNull()
+        ->and($servers['scrolled'])->toBeTrue()
+        ->and($servers['headerPinned'])->toBeTrue()
+        ->and($servers['firstRowMoved'])->toBeTrue();
 })->with(['light', 'dark']);
