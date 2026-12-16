@@ -8,9 +8,9 @@ use App\Models\User;
 use App\Services\BrowserSessionVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
+use Qiick\Oidc\Data\AuthenticatedIdentityData;
 use Qiick\Oidc\Exceptions\OidcException;
 use Qiick\Oidc\Services\AuthorizationCodeFlowService;
-use Qiick\Oidc\Services\MultiFactorClaimService;
 use Qiick\Oidc\Services\SsoOnlyModeService;
 
 /** Reauthenticates the same linked provider identity without replacing the browser session. */
@@ -33,8 +33,14 @@ final readonly class McpOAuthProviderStepUpService
     public function begin(Request $request, string $attempt, string $purpose, string $target): string
     {
         $startedAt = Date::now()->unix();
+        $requestedAcr = config('oidc.mfa.request_acr_values');
+        $authorizationParameters = ['prompt' => 'login', 'max_age' => '0'];
+        if (is_string($requestedAcr) && $requestedAcr !== '') {
+            $authorizationParameters['acr_values'] = $requestedAcr;
+        }
+
         try {
-            $redirect = $this->flow->redirect($request, ['prompt' => 'login', 'max_age' => '0'])->getTargetUrl();
+            $redirect = $this->flow->redirect($request, $authorizationParameters)->getTargetUrl();
         } catch (OidcException) {
             abort(422);
         }
@@ -63,17 +69,22 @@ final readonly class McpOAuthProviderStepUpService
             return null;
         }
 
-        $assurance = new MultiFactorClaimService(
-            ['mfa', 'hwk', 'swk', 'otp'],
-            array_values(array_filter(config()->array('oidc.mfa.acr_values'), is_string(...))),
-            config()->boolean('oidc.mfa.trust_provider'),
-        );
-
         $authenticationTime = $identity->authTime();
+        $earliestAuthenticationTime = $startedAt - config()->integer('oidc.id_token.leeway_seconds');
 
-        return $authenticationTime !== null && $authenticationTime >= $startedAt && $assurance->isSatisfied($identity)
+        return $authenticationTime !== null && $authenticationTime >= $earliestAuthenticationTime && $this->hasProviderMfa($identity)
             && $user->identities()->useWritePdo()->where('issuer', $identity->issuer)->where('subject', $identity->subject)->exists()
             ? min($authenticationTime, Date::now()->unix())
             : null;
+    }
+
+    private function hasProviderMfa(AuthenticatedIdentityData $identity): bool
+    {
+        $acceptedMethods = config()->array('oidc.mfa.amr_values');
+        $acr = $identity->acr();
+
+        return config()->boolean('oidc.mfa.trust_provider') && $identity->isRequestedAuthenticationContextMet
+            && (array_any($identity->amr() ?? [], fn (string $method): bool => in_array($method, $acceptedMethods, true))
+                || ($acr !== null && in_array($acr, config()->array('oidc.mfa.acr_values'), true)));
     }
 }

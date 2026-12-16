@@ -40,14 +40,14 @@ return [
      * an off value or a typo keeps private hosts refused).
      */
     /*
-     * An SSO login skips Excubia's TOTP challenge when the signed id_token proves MFA at the IdP
-     * (OidcSecondFactorChallengeService): `amr` contains `mfa`, or Signaculum's MFA `acr`. Since
-     * 1.0.0-beta.9 the package trusts these claims only when told to.
+     * Request Signaculum's MFA context on SSO login and step-up. A trusted IdP must meet the
+     * requested context before its signed `amr` or `acr` can satisfy the app's MFA check.
      */
     'mfa' => [
         'trust_provider' => true,
         'amr_values' => ['mfa'],
         'acr_values' => ['urn:qiick:loa:mfa'],
+        'request_acr_values' => 'urn:qiick:loa:mfa',
     ],
 
     'http' => [

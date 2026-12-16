@@ -35,6 +35,7 @@ use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialRequestOptions;
 
 beforeEach(function (): void {
+    config(['app.url' => 'http://localhost', 'session.secure' => false]);
     $this->withoutVite()->seed(PermissionSeeder::class);
 });
 
@@ -200,8 +201,12 @@ it('logs account and individual grant failures after the queue exhausts retries'
     (new RetryMcpOAuthGrantRevocationJob('test-grant', RevocationReasonEnum::SessionsRevoked))->failed();
 });
 
-it('requires a new MFA sign-in by the linked provider identity for SSO-only OAuth consent', function (string $subject, array $assurance, int $secondsAgo, bool $isAccepted, string $attemptedBypass = ''): void {
-    config(['app.url' => 'http://localhost', 'mcp-oauth.bind_consent_to_browser' => false]);
+it('requires a new MFA sign-in by the linked provider identity for SSO-only OAuth consent', function (string $subject, array $assurance, ?int $secondsAgo, bool $isAccepted, string $attemptedBypass = '', bool $shouldRequestAcr = true): void {
+    $this->freezeSecond();
+    config(['mcp-oauth.bind_consent_to_browser' => false]);
+    if (! $shouldRequestAcr) {
+        config(['oidc.mfa.request_acr_values' => null]);
+    }
     $issuer = 'https://idp.example.com';
     $provider = FakeIdentityProvider::fake($issuer);
     app(SettingsRepositoryService::class)->save([
@@ -230,10 +235,19 @@ it('requires a new MFA sign-in by the linked provider identity for SSO-only OAut
     $cookie = $start->getCookie(config('session.cookie'), false);
     $this->withCredentials()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
     parse_str((string) parse_url($start->json('redirect'), PHP_URL_QUERY), $query);
-    expect($query['prompt'])->toBe('login')->and($query['max_age'])->toBe('0');
-    $callbackUrl = $provider->authorize($start->json('redirect'), [
-        'sub' => $subject, 'auth_time' => now()->unix() - $secondsAgo,
-    ] + $assurance);
+    expect($query['prompt'])->toBe('login')->and($query['max_age'])->toBe('0')
+        ->and($query['acr_values'] ?? null)->toBe($shouldRequestAcr ? 'urn:qiick:loa:mfa' : null);
+    $claims = ['sub' => $subject] + $assurance;
+    if ($secondsAgo === null) {
+        $claimsWithoutAuthTime = $provider->idTokenClaims($claims + ['nonce' => $query['nonce']]);
+        unset($claimsWithoutAuthTime['auth_time']);
+        $provider->modifyTokenResponseUsing(fn (array $response): array => array_replace($response, [
+            'id_token' => $provider->sign($claimsWithoutAuthTime),
+        ]));
+    } else {
+        $claims['auth_time'] = now()->unix() - $secondsAgo;
+    }
+    $callbackUrl = $provider->authorize($start->json('redirect'), $claims);
     if ($attemptedBypass === 'cancelled') {
         $callbackUrl = route('oidc.callback', ['state' => $query['state'], 'error' => 'access_denied']);
     }
@@ -285,18 +299,25 @@ it('requires a new MFA sign-in by the linked provider identity for SSO-only OAut
         $this->postJson('/oauth/authorize', $approval)->assertStatus(423);
     }
 })->with([
-    'accepted AMR' => ['linked-account', ['amr' => ['pwd', 'otp']], 0, true],
+    'accepted AMR' => ['linked-account', ['amr' => ['hwk', 'mfa']], 0, true, '', false],
     'accepted ACR' => ['linked-account', ['acr' => 'urn:qiick:loa:mfa'], 0, true],
+    'wrong ACR despite MFA AMR' => ['linked-account', ['amr' => ['mfa'], 'acr' => 'urn:qiick:loa:pwd'], 0, false],
     'password only' => ['linked-account', ['amr' => ['pwd'], 'acr' => 'urn:qiick:loa:pwd'], 0, false],
-    'old but within OIDC clock leeway' => ['linked-account', ['amr' => ['mfa']], 15, false],
-    'different account' => ['other-account', ['amr' => ['mfa']], 0, false],
-    'cancelled at the provider' => ['linked-account', ['amr' => ['mfa']], 0, false, 'cancelled'],
-    'impersonation by the callback' => ['linked-account', ['amr' => ['mfa']], 0, false, 'impersonation at callback'],
-    'superseded consent at the callback' => ['linked-account', ['amr' => ['mfa']], 0, false, 'superseded consent'],
-    'stale proof' => ['linked-account', ['amr' => ['mfa']], 0, true, 'stale'],
-    'proof from another user' => ['linked-account', ['amr' => ['mfa']], 0, true, 'other user'],
-    'proof while impersonating' => ['linked-account', ['amr' => ['mfa']], 0, true, 'impersonation'],
-    'replayed proof' => ['linked-account', ['amr' => ['mfa']], 0, true, 'replay'],
+    'OTP only' => ['linked-account', ['amr' => ['otp']], 0, false, '', false],
+    'hardware key only' => ['linked-account', ['amr' => ['hwk']], 0, false, '', false],
+    'software key only' => ['linked-account', ['amr' => ['swk']], 0, false, '', false],
+    'password and OTP without explicit MFA' => ['linked-account', ['amr' => ['pwd', 'otp']], 0, false, '', false],
+    'missing authentication time' => ['linked-account', ['acr' => 'urn:qiick:loa:mfa'], null, false],
+    'at OIDC clock leeway' => ['linked-account', ['acr' => 'urn:qiick:loa:mfa'], 60, true],
+    'outside OIDC clock leeway' => ['linked-account', ['acr' => 'urn:qiick:loa:mfa'], 61, false],
+    'different account' => ['other-account', ['acr' => 'urn:qiick:loa:mfa'], 0, false],
+    'cancelled at the provider' => ['linked-account', ['acr' => 'urn:qiick:loa:mfa'], 0, false, 'cancelled'],
+    'impersonation by the callback' => ['linked-account', ['acr' => 'urn:qiick:loa:mfa'], 0, false, 'impersonation at callback'],
+    'superseded consent at the callback' => ['linked-account', ['acr' => 'urn:qiick:loa:mfa'], 0, false, 'superseded consent'],
+    'stale proof' => ['linked-account', ['acr' => 'urn:qiick:loa:mfa'], 0, true, 'stale'],
+    'proof from another user' => ['linked-account', ['acr' => 'urn:qiick:loa:mfa'], 0, true, 'other user'],
+    'proof while impersonating' => ['linked-account', ['acr' => 'urn:qiick:loa:mfa'], 0, true, 'impersonation'],
+    'replayed proof' => ['linked-account', ['acr' => 'urn:qiick:loa:mfa'], 0, true, 'replay'],
 ]);
 
 it('cannot obtain an approval proof with an incorrect local password', function (): void {
