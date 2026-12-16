@@ -161,6 +161,7 @@ export function RuntimeRoutesCard({
                 {visible.length > 0 ? (
                     <CardTableScroll className="max-h-80">
                         <DataTable
+                            isEmbedded
                             columns={columns}
                             data={visible}
                             getRowId={(row) =>
