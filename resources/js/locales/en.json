@@ -2934,7 +2934,7 @@
             "workspace": "Workspace",
             "workspaceLine": "Workspace: {{name}}",
             "access": "Access",
-            "accessDescription": "What the client can do with each resource. You can lower what it asked for, never raise it. Write includes read.",
+            "accessDescription": "What the client can do with each resource. You can lower what it asked for, never raise it. Read allows the resource’s view operations where they exist. Write includes those Read operations where they exist, and allows the resource’s change operations. The line under each label matches what the server allows for that resource; some rows are write-only.",
             "effectiveAccess": "This client can…",
             "unavailable": "You have no access to share with this client.",
             "deny": "Deny",

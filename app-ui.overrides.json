@@ -20,5 +20,8 @@
     "resources/js/hooks/use-drawer-deep-link.ts": "Keeps Inertia page URL and admin-query-params (host-bound query helpers) instead of window.location.search. Drop when the registry item uses the same helpers.",
     "resources/js/hooks/use-focus-after-navigation.ts": "Uses the same focusPageMain helper as Excubia's other focus recovery paths to centralize post-navigation focus behavior.",
     "resources/js/lib/command-palette-search.ts": "Doc comment names the optional pattern path under docs/optional.",
-    "resources/js/lib/notifications-api.ts": "Reads the CSRF token through Excubia's host-bound cookie helper so HTTPS notifications use the active token (#514). Drop when the registry accepts the configured cookie name."
+    "resources/js/lib/notifications-api.ts": "Reads the CSRF token through Excubia's host-bound cookie helper so HTTPS notifications use the active token (#514). Drop when the registry accepts the configured cookie name.",
+    "resources/js/components/admin/date-picker.tsx": "Temporary until app-ui#475 merges and the product is re-pinned: side lock disables flip after first place; short viewports scroll; horizontal clamp.",
+    "resources/js/components/admin/date-range-picker.tsx": "Temporary until app-ui#475 merges and the product is re-pinned: side lock disables flip after first place; short viewports scroll; horizontal clamp.",
+    "resources/js/lib/date-picker.ts": "Temporary until app-ui#475 merges and the product is re-pinned: side lock disables flip after first place; short viewports scroll; horizontal clamp."
 }

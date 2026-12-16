@@ -3012,7 +3012,7 @@
             "workspace": "Area di lavoro",
             "workspaceLine": "Area di lavoro: {{name}}",
             "access": "Accesso",
-            "accessDescription": "Cosa può fare il client con ogni risorsa. Puoi ridurre ciò che ha chiesto, mai aumentarlo. La scrittura include la lettura.",
+            "accessDescription": "Cosa può fare il client con ogni risorsa. Puoi ridurre ciò che ha chiesto, mai aumentarlo. La lettura consente le operazioni di visualizzazione della risorsa, se esistono. La scrittura include quelle operazioni di lettura, se esistono, e consente le operazioni di modifica della risorsa. La riga sotto ogni etichetta corrisponde a ciò che il server consente per quella risorsa; alcune righe sono solo scrittura.",
             "effectiveAccess": "Questo client può…",
             "unavailable": "Non hai accessi da condividere con questo client.",
             "deny": "Nega",

@@ -2934,7 +2934,7 @@
             "workspace": "Arbeitsbereich",
             "workspaceLine": "Arbeitsbereich: {{name}}",
             "access": "Zugriff",
-            "accessDescription": "Was der Client mit jeder Ressource tun darf. Du kannst die Anfrage einschränken, aber nicht erweitern. Schreiben schließt Lesen ein.",
+            "accessDescription": "Was der Client mit jeder Ressource tun darf. Du kannst die Anfrage einschränken, aber nicht erweitern. Lesen erlaubt die Anzeigeoperationen der Ressource, sofern vorhanden. Schreiben schließt diese Leseoperationen ein, sofern vorhanden, und erlaubt die Änderungsoperationen der Ressource. Die Zeile unter jedem Label entspricht dem, was der Server für diese Ressource erlaubt; manche Zeilen sind nur Schreiben.",
             "effectiveAccess": "Dieser Client kann…",
             "unavailable": "Du hast keinen Zugriff, den du mit diesem Client teilen kannst.",
             "deny": "Ablehnen",
