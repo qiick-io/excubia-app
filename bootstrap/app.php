@@ -54,7 +54,6 @@ $application = Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->convertEmptyStringsToNull(except: [fn (Request $request) => $request->is('api/*')]);
 
-
         // The throttle is in Laravel's priority list and would be sorted ahead of the rejection
         // recorder, so its 429s were never counted (#244). Rate-limited pushes still cost one
         // counter upsert per endpoint, status, reason and hour, never a row per request.

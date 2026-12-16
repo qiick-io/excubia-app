@@ -2216,7 +2216,7 @@
                                 "isDisabled": false
                             },
                             {
-                                "label": "Create",
+                                "label": "Create user",
                                 "type": "submit",
                                 "isDisabled": false
                             }
