@@ -1,7 +1,7 @@
 {
     "resources/js/components/api-keys/api-key-effective-access.tsx": "Debounces selection changes on the OAuth consent page so the final selection fetches effective access. Drop this override when the registry supports an opt-in preview debounce.",
     "resources/js/components/mcp-oauth/mcp-oauth-consent.tsx": "Shows the CIMD metadata host and presents sensitive scopes as individual unchecked options for MCP OAuth rc.3.",
-    "resources/js/components/step-up-dialog.tsx": "Product oxfmt expands two type unions onto separate lines. Drop when the registry pin matches oxfmt.",
+    "resources/js/components/step-up-dialog.tsx": "Adopts the blocked recovery footer and initial Cancel focus from qiick-io/app-ui#469 ahead of the registry pin. Drop when the pin includes the shared change and matches product formatting.",
     "resources/js/components/charts/time-series-chart.tsx": "Adds a latest-value legend for snapshot metrics. Summing each day would count the same open finding more than once (#459). Drop the override when the registry supports a latest-value legend.",
     "resources/js/components/sidebar-entity-list.tsx": "Adds an optional `leading` node to SidebarEntity, rendered after the status icon in the row and in the icon-only flyout, so project rows show their avatar or logo (#287). To be proposed upstream as a registry change (qiick-io/app-ui#125); drop this entry when the registry has it.",
     "resources/js/components/breadcrumbs.tsx": "Adds an optional `leading` node to BreadcrumbItemType, rendered before the title, so the project page header shows the project's avatar or logo next to its name (#287). To be proposed upstream as a registry change; drop this entry when the registry has it.",

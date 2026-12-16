@@ -2944,6 +2944,7 @@
         "loadFailed": "Could not check the available confirmation methods.",
         "blocked": "No eligible confirmation method is available for this action.",
         "enrolMethod": "Add a confirmation method in your security settings to continue.",
+        "setUpMethod": "Set up passkey or 2FA",
         "expired": "Your confirmation expired. Confirm again to continue.",
         "invalid": "We couldn’t verify your credentials. Try again.",
         "sessionEnded": "Your session ended. Sign in again to continue.",

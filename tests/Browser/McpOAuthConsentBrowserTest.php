@@ -8,7 +8,7 @@ use Database\Seeders\PermissionSeeder;
 use Pest\Browser\Support\Selector;
 use Qiick\McpOAuth\McpOAuthServer;
 
-it('previews only the final selection after rapid scope changes', function (): void {
+it('previews only the final selection after rapid scope changes', function (string $mode): void {
     $this->seed(PermissionSeeder::class);
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
@@ -30,7 +30,9 @@ it('previews only the final selection after rapid scope changes', function (): v
         'scope' => 'mcp:use reports:write',
     ]);
 
-    $page = visit($authorize)->waitForText('This client can read report history');
+    $browser = visit($authorize);
+    $page = ($mode === 'dark' ? $browser->inDarkMode() : $browser->inLightMode())
+        ->waitForText('This client can read report history');
     $page->script(<<<'JS'
         () => {
             const schedule = window.setTimeout.bind(window);
@@ -76,9 +78,24 @@ it('previews only the final selection after rapid scope changes', function (): v
 
     $page->waitForText('This client can read report history')
         ->assertScript('() => window.consentPreview.scopes', [['reports:write']]);
-    $page->press('Connect')->waitForText('Confirm it’s you')->waitForText('No eligible confirmation method is available for this action.');
+    $page->press('Connect')
+        ->waitForText('Confirm it’s you')
+        ->waitForText('No eligible confirmation method is available for this action.')
+        ->assertScript("() => document.documentElement.classList.contains('dark')", $mode === 'dark')
+        ->assertScript(<<<'JS'
+            () => {
+                const dialog = document.querySelector('[role="alertdialog"]');
+                const cancel = dialog.querySelector('[data-step-up-cancel]');
+                const link = dialog.querySelector('a');
+                return document.activeElement === cancel
+                    && link.parentElement === cancel.parentElement
+                    && link.classList.contains('bg-primary')
+                    && link.textContent.trim() === 'Set up passkey or 2FA'
+                    && link.href === new URL('/settings/security', window.location.origin).href
+                    && dialog.querySelector('[role="status"]').classList.contains('text-warning');
+            }
+            JS, true);
     $page->page()->locator(':focus')->press('Escape');
     $page->assertScript('() => document.activeElement?.textContent?.trim()', 'Connect')
         ->assertScript('() => window.consentPreview.scopes', [['reports:write']]);
-
-});
+})->with(['light', 'dark']);

@@ -16,6 +16,7 @@ Format: [MADR-light](https://github.com/adr/madr/blob/main/docs/madr-light/templ
 | 0006 | API and MCP write authorization by resource scope | 2026-12-05 | Accepted |
 | 0007 | OpenTelemetry ingest only after 1.0               | 2026-12-14 | Accepted |
 | 0008 | Laravel Boost fleet agent tooling standard        | 2026-12-16 | Accepted |
+| 0009 | Step-up blocked recovery footer                   | 2026-12-16 | Accepted |
 
 ## How to add a new ADR
 
