@@ -16,6 +16,7 @@ use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
+use App\Models\ProjectGroup;
 use App\Services\EffectivePermissionResolverService;
 use App\Services\ProjectListService;
 use App\Traits\FlashesPushTokenTrait;
@@ -39,15 +40,19 @@ class ProjectController extends Controller
      * project group drawer reads (#252). Each row carries its health, failed checks and open
      * findings (#293), sortable on the server.
      */
-    public function index(ListQueryRequest $request, EffectivePermissionResolverService $permissions, ProjectListService $projectList): Response|JsonResponse
+    public function index(ListQueryRequest $request, EffectivePermissionResolverService $permissions, ProjectListService $projectList, ?ProjectGroup $projectGroup = null): Response|JsonResponse
     {
         Gate::authorize('viewAny', Project::class);
+
+        if ($projectGroup !== null) {
+            Gate::authorize('viewAny', ProjectGroup::class);
+        }
 
         $sort = $request->sortColumn(ProjectListService::SORTABLE_COLUMNS, 'name');
         $direction = $request->sortDirection('asc');
 
         $filters = ProjectListFilterData::fromQuery($request->query());
-        $query = $projectList->filter($projectList->query($request->user()), $filters);
+        $query = $projectList->filter($projectList->query($request->user(), $projectGroup), $filters);
         $projects = $projectList->sort($request->applySearch($query, ['name', 'slug']), $sort, $direction)
             ->paginate($request->perPage())
             ->withQueryString();
@@ -62,9 +67,10 @@ class ProjectController extends Controller
             'projects' => ProjectResource::collection($projects),
             'filters' => [...$request->filters($sort, $direction), ...(array) $filters],
             'filterOptions' => fn (): array => $projectList->filterOptions($request->user()),
+            'projectGroup' => $projectGroup === null ? null : ['id' => $projectGroup->public_id, 'name' => $projectGroup->name],
             // Only admins restrict a project to admins (ProjectPolicy::changeVisibility).
             'canChangeVisibility' => $canCreate && $permissions->isAdmin($request->user()),
-            'shouldOpenCreateDrawer' => $canCreate && $request->boolean('create'),
+            'shouldOpenCreateDrawer' => $projectGroup === null && $canCreate && $request->boolean('create'),
         ]);
     }
 

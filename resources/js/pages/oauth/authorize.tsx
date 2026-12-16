@@ -59,7 +59,7 @@ export default function OAuthAuthorize({
     );
     const initialScopes =
         requestedProductScopes.length === 0
-            ? mcpOAuthConsentResources([], options.scopes)
+            ? mcpOAuthConsentResources([], options.scopes, '')
                   .filter(
                       (row) =>
                           row.availableActions?.includes('read') &&

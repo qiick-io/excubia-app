@@ -102,6 +102,27 @@ it('shows FilterBarNoResults when the project groups search matches nothing, kee
         ->assertNoJavaScriptErrors();
 });
 
+it('opens the projects in a group from the row and keeps group editing in its menu', function (string $mode): void {
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    $group = ProjectGroup::create(['name' => 'Client services']);
+    $group->projects()->attach(Project::factory()->create(['name' => 'Billing API']));
+    Project::factory()->create(['name' => 'Unrelated project']);
+    $index = route('project-groups.index', absolute: false);
+    $children = route('project-groups.projects.index', $group->public_id, false);
+
+    $pending = visit($index);
+    $page = $mode === 'dark' ? $pending->inDarkMode() : $pending->inLightMode();
+    $page->keys('tbody a[href="'.$children.'"]', 'Enter')
+        ->assertPathIs($children)
+        ->assertSee('Billing API')
+        ->assertDontSeeIn('tbody', 'Unrelated project')
+        ->click('nav[aria-label="Breadcrumb"] a[href="'.$index.'"]')
+        ->keys('tbody button[aria-label="More actions"]', 'Enter')
+        ->keys('[role="menuitem"]:has-text("Edit")', 'Enter')
+        ->assertPresent('[role="dialog"]')
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
+
 it('shows the findings filter bar before the first report (#615)', function () {
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);

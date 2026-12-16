@@ -155,6 +155,7 @@ function hiddenTargetUrl(array $entry, Project $routeProject): string
         'user' => $test->admin->id,
         'group' => $test->group->id,
         'project_group' => $test->projectGroup->id,
+        'projectGroup' => $test->projectGroup->public_id,
         'role' => $test->customRole->id,
         'conversation' => $test->conversation->id,
         'apiKey' => $test->adminApiKey->id,
