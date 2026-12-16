@@ -199,7 +199,7 @@ Requirements: PHP 8.4 with `pdo_sqlite` (or the driver of your database), Compos
 ### With Composer (recommended)
 
 ```bash
-composer create-project qiick/excubia-app excubia
+composer create-project --no-dev qiick/excubia-app excubia
 cd excubia
 nvm use   # Node 24
 php artisan excubia:install
@@ -605,7 +605,7 @@ It may overwrite files you changed: on a heavily customised tree, merge by hand 
 
 ### Path B: replace the tree
 
-If the site is not under git: back up, `composer create-project qiick/excubia-app:1.0.1 /tmp/excubia-new`, copy `.env` (and `storage/` if it is not on a shared path) into it, run `php artisan excubia:upgrade --force` there with the same database, then switch the web root. `composer update` never refreshes the application code.
+If the site is not under git: back up, `composer create-project --no-dev qiick/excubia-app:1.0.1 /tmp/excubia-new`, copy `.env` (and `storage/` if it is not on a shared path) into it, run `php artisan excubia:upgrade --force` there with the same database, then switch the web root. `composer update` never refreshes the application code.
 
 ### Path C: Docker
 

@@ -2,6 +2,7 @@
 .git
 .github
 boost.json
+docs/agents/laravel-boost.md
 .claude
 .cursor
 .agents
