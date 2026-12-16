@@ -212,7 +212,7 @@ export default function AiPricesSettings({
                                 ])
                             }
                         >
-                            <Plus />
+                            <Plus aria-hidden="true" />
                             {t('settings.aiPrices.add')}
                         </Button>
                         <Button
@@ -224,7 +224,7 @@ export default function AiPricesSettings({
                                 setRestoreCount((count) => count + 1);
                             }}
                         >
-                            <RotateCcw />
+                            <RotateCcw aria-hidden="true" />
                             {t('settings.aiPrices.restore')}
                         </Button>
                     </div>
