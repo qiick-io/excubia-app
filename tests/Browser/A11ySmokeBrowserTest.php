@@ -230,11 +230,13 @@ it('restores keyboard focus after closing named shell overlays', function (strin
 it('restores focus after cancelling project confirmation and after closing a new push token', function (string $mode) {
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = Project::factory()->create(['name' => 'Shop']);
-    $button = Selector::getByRoleSelector('button', ['name' => 'New push token', 'exact' => true]);
+    $actions = Selector::getByRoleSelector('button', ['name' => 'Actions for Shop', 'exact' => true]);
+    $newToken = Selector::getByRoleSelector('menuitem', ['name' => 'New push token', 'exact' => true]);
     $confirm = Selector::getByRoleSelector('alertdialog', ['name' => 'New push token for “Shop”?', 'exact' => true]);
     $token = Selector::getByRoleSelector('dialog', ['name' => 'Push token for “Shop”', 'exact' => true]);
     $page = visitA11y(route('projects.index', absolute: false), $mode)
-        ->keys($button, 'Enter')
+        ->keys($actions, 'Enter')
+        ->keys($newToken, 'Enter')
         ->assertVisible($confirm)
         ->assertScript("() => document.activeElement.textContent.trim() === 'Cancel'", true);
     assertA11yOverlay($page);
@@ -242,10 +244,11 @@ it('restores focus after cancelling project confirmation and after closing a new
     $page->keys(':focus', 'Escape')
         ->wait(0.5)
         ->assertNotPresent('[role=alertdialog]')
-        ->assertScript("() => document.activeElement.getAttribute('aria-label') === 'New push token'", true);
+        ->assertScript("() => document.activeElement.getAttribute('aria-label') === 'Actions for Shop'", true);
     expect($project->fresh()->push_token_hash)->toBeNull();
 
-    $page->keys($button, 'Enter')
+    $page->keys($actions, 'Enter')
+        ->keys($newToken, 'Enter')
         ->keys(Selector::getByRoleSelector('button', ['name' => 'Issue new token', 'exact' => true]), 'Enter')
         ->waitForText('Push token for “Shop”')
         ->assertVisible($token);
