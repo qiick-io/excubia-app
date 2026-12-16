@@ -194,7 +194,7 @@ export default function AiPricesSettings({
                     <div className="flex flex-wrap gap-2">
                         <Button
                             type="button"
-                            variant="outline"
+                            variant="primary-outline"
                             onClick={() =>
                                 form.setData('prices', [
                                     ...form.data.prices,
@@ -217,7 +217,7 @@ export default function AiPricesSettings({
                         </Button>
                         <Button
                             type="button"
-                            variant="outline"
+                            variant="primary-outline"
                             onClick={() => {
                                 form.setData('prices', defaults.map(toFormRow));
                                 // Remount the date pickers so no invalid draft survives the reset.
