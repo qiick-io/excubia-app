@@ -1,10 +1,10 @@
-import type { ComponentProps } from "react";
-import type { StepUpDialog } from "@/components/step-up-dialog";
-import { csrfHeaders } from "@/lib/browser-cookies";
-import connectedApps from "@/routes/connected-apps";
+import type { ComponentProps } from 'react';
+import type { StepUpDialog } from '@/components/step-up-dialog';
+import { csrfHeaders } from '@/lib/browser-cookies';
+import connectedApps from '@/routes/connected-apps';
 
-type StepUpTransport = ComponentProps<typeof StepUpDialog>["transport"];
-type StepUpAttempt = Awaited<ReturnType<StepUpTransport["begin"]>>;
+type StepUpTransport = ComponentProps<typeof StepUpDialog>['transport'];
+type StepUpAttempt = Awaited<ReturnType<StepUpTransport['begin']>>;
 
 const PROVIDER_CONFIRMATION_TIMEOUT_MS = 300_000;
 
@@ -13,7 +13,7 @@ async function confirmWithProvider(
     start: () => Promise<StepUpAttempt>,
     signal: AbortSignal,
 ): Promise<StepUpAttempt> {
-    const popup = window.open("about:blank", "_blank", "popup");
+    const popup = window.open('about:blank', '_blank', 'popup');
     if (!popup) throw 422;
     popup.opener = null;
 
@@ -26,10 +26,14 @@ async function confirmWithProvider(
         let cancel: (() => void) | undefined;
         const completion = new Promise<void>((resolve, reject) => {
             channel.onmessage = ({ data, origin }) => {
-                if (origin === window.location.origin && typeof data === "boolean") resolve();
+                if (
+                    origin === window.location.origin &&
+                    typeof data === 'boolean'
+                )
+                    resolve();
             };
             cancel = () => reject(423);
-            signal.addEventListener("abort", cancel, { once: true });
+            signal.addEventListener('abort', cancel, { once: true });
             timeout = setTimeout(cancel, PROVIDER_CONFIRMATION_TIMEOUT_MS);
         });
 
@@ -38,7 +42,7 @@ async function confirmWithProvider(
             await completion;
         } finally {
             clearTimeout(timeout);
-            if (cancel) signal.removeEventListener("abort", cancel);
+            if (cancel) signal.removeEventListener('abort', cancel);
             channel.close();
         }
 
@@ -52,16 +56,16 @@ async function confirmWithProvider(
 /** JSON keeps the package's 409 and 423 responses available to the invoking control. */
 export function mcpOAuthRequest(
     url: string,
-    options: Omit<RequestInit, "headers"> & {
+    options: Omit<RequestInit, 'headers'> & {
         headers?: Record<string, string>;
     } = {},
 ) {
     return fetch(url, {
-        credentials: "same-origin",
+        credentials: 'same-origin',
         ...options,
         headers: {
-            Accept: "application/json",
-            "X-Requested-With": "XMLHttpRequest",
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
             ...csrfHeaders(),
             ...options.headers,
         },
@@ -69,13 +73,13 @@ export function mcpOAuthRequest(
 }
 
 export function mcpOAuthStepUpTransport(
-    purpose: "mcp-oauth.approve" | "mcp-oauth.admin-revoke",
+    purpose: 'mcp-oauth.approve' | 'mcp-oauth.admin-revoke',
     target: string,
 ): StepUpTransport {
     async function request<Result>(data: object, signal: AbortSignal) {
         const response = await mcpOAuthRequest(connectedApps.confirm.url(), {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ purpose, target, ...data }),
             signal,
         });
@@ -91,29 +95,30 @@ export function mcpOAuthStepUpTransport(
         methods: async (canUsePasskey, signal) =>
             (
                 await request<{
-                    methods: Awaited<ReturnType<StepUpTransport["methods"]>>;
+                    methods: Awaited<ReturnType<StepUpTransport['methods']>>;
                 }>({ can_use_passkey: canUsePasskey }, signal)
             ).methods,
         begin: (method, _typedName, signal) =>
-            method === "identity_provider"
+            method === 'identity_provider'
                 ? confirmWithProvider(() => request({ method }, signal), signal)
                 : request({ method }, signal),
-        verify: (attempt, credentials, signal) => request({ attempt, ...credentials }, signal),
+        verify: (attempt, credentials, signal) =>
+            request({ attempt, ...credentials }, signal),
         followProvider: () => undefined,
         problem: (error) => {
             switch (error) {
                 case 401:
                 case 419:
-                    return "session-ended";
+                    return 'session-ended';
                 case 403:
                 case 404:
-                    return "blocked";
+                    return 'blocked';
                 case 423:
-                    return "expired";
+                    return 'expired';
                 case 429:
-                    return "throttled";
+                    return 'throttled';
                 default:
-                    return "invalid";
+                    return 'invalid';
             }
         },
     };

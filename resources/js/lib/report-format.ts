@@ -1,8 +1,10 @@
-import type { ReportFinding, Severity } from "@/types";
+import type { ReportFinding, Severity } from '@/types';
 
 /** Totals the severity counts in a report or a daily fleet snapshot. */
 export function findingsCount(counts: Record<Severity, number>): number {
-    return counts.critical + counts.high + counts.medium + counts.low + counts.info;
+    return (
+        counts.critical + counts.high + counts.medium + counts.low + counts.info
+    );
 }
 
 /**
@@ -11,11 +13,11 @@ export function findingsCount(counts: Record<Severity, number>): number {
 export function relativeTime(iso: string, locale: string): string {
     const seconds = (Date.parse(iso) - Date.now()) / 1000;
     const units: [Intl.RelativeTimeFormatUnit, number][] = [
-        ["day", 86_400],
-        ["hour", 3_600],
-        ["minute", 60],
+        ['day', 86_400],
+        ['hour', 3_600],
+        ['minute', 60],
     ];
-    const format = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 
     for (const [unit, size] of units) {
         if (Math.abs(seconds) >= size) {
@@ -23,12 +25,12 @@ export function relativeTime(iso: string, locale: string): string {
         }
     }
 
-    return format.format(0, "minute");
+    return format.format(0, 'minute');
 }
 
 /** Same key as ReportFindingsService::identity() on the server. */
 export function findingKey(row: ReportFinding): string {
-    return `${row.checkId}|${row.subject}|${row.advisoryId ?? ""}`;
+    return `${row.checkId}|${row.subject}|${row.advisoryId ?? ''}`;
 }
 
 /**
@@ -36,7 +38,9 @@ export function findingKey(row: ReportFinding): string {
  * Laravel 14" instead of six rows. Groups keep the order of their first (worst) finding, so a
  * list sorted worst first stays sorted; each finding keeps its own key and state.
  */
-export function groupFindings<Finding extends ReportFinding>(findings: Finding[]): Finding[][] {
+export function groupFindings<Finding extends ReportFinding>(
+    findings: Finding[],
+): Finding[][] {
     const groupsByCheckAndMessage = new Map<string, Finding[]>();
 
     for (const finding of findings) {

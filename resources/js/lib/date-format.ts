@@ -1,5 +1,5 @@
-import { usePage } from "@inertiajs/react";
-import { useTranslation } from "react-i18next";
+import { usePage } from '@inertiajs/react';
+import { useTranslation } from 'react-i18next';
 
 /** An ISO string, a timestamp in milliseconds or a Date; empty shows a dash. */
 export type DateValue = string | number | Date | null | undefined;
@@ -15,14 +15,19 @@ export function formatInstant(
     timeZone: string | undefined,
     options: Intl.DateTimeFormatOptions,
 ): string {
-    const date = value === null || value === undefined || value === "" ? null : new Date(value);
+    const date =
+        value === null || value === undefined || value === ''
+            ? null
+            : new Date(value);
 
     // An empty or broken value shows a dash instead of 1970 or a RangeError.
     if (date === null || Number.isNaN(date.getTime())) {
-        return "—";
+        return '—';
     }
 
-    return new Intl.DateTimeFormat(locale, { timeZone, ...options }).format(date);
+    return new Intl.DateTimeFormat(locale, { timeZone, ...options }).format(
+        date,
+    );
 }
 
 /**
@@ -33,11 +38,14 @@ function formatCalendarDay(day: string, locale: string): string {
     const midnight = new Date(`${day}T00:00:00Z`);
 
     // 2026-02-31 would roll over to March.
-    if (Number.isNaN(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== day) {
+    if (
+        Number.isNaN(midnight.getTime()) ||
+        midnight.toISOString().slice(0, 10) !== day
+    ) {
         return day;
     }
 
-    return formatInstant(midnight, locale, "UTC", { dateStyle: "medium" });
+    return formatInstant(midnight, locale, 'UTC', { dateStyle: 'medium' });
 }
 
 /** The zone if this browser knows it, else undefined (the browser's own). */
@@ -64,7 +72,8 @@ export function hasInvalidDateDraft(form: HTMLFormElement): boolean {
     form.checkValidity();
 
     return [...form.elements].some(
-        (element) => element instanceof HTMLInputElement && element.validity.customError,
+        (element) =>
+            element instanceof HTMLInputElement && element.validity.customError,
     );
 }
 
@@ -86,20 +95,22 @@ export function useDateFormat() {
         /** Date and time: "26 Nov 2026, 20:29". */
         dateTime: (value: DateValue): string =>
             formatInstant(value, locale, timeZone, {
-                dateStyle: "medium",
-                timeStyle: "short",
+                dateStyle: 'medium',
+                timeStyle: 'short',
             }),
         /** The date only: "26 Nov 2026". */
         date: (value: DateValue): string =>
-            formatInstant(value, locale, timeZone, { dateStyle: "medium" }),
+            formatInstant(value, locale, timeZone, { dateStyle: 'medium' }),
         /** The time only: "20:29". */
         time: (value: DateValue): string =>
-            formatInstant(value, locale, timeZone, { timeStyle: "short" }),
+            formatInstant(value, locale, timeZone, { timeStyle: 'short' }),
         /** A `YYYY-MM-DD` calendar day: "26 Nov 2026"; empty shows a dash. */
         day: (day: string | null | undefined): string =>
-            day ? formatCalendarDay(day, locale) : "—",
+            day ? formatCalendarDay(day, locale) : '—',
         /** Any other shape (chart axes), still in the app's language and the user's timezone. */
-        format: (value: DateValue, options: Intl.DateTimeFormatOptions): string =>
-            formatInstant(value, locale, timeZone, options),
+        format: (
+            value: DateValue,
+            options: Intl.DateTimeFormatOptions,
+        ): string => formatInstant(value, locale, timeZone, options),
     };
 }

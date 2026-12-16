@@ -1,5 +1,5 @@
-import type { ComponentType } from "react";
-import { csrfHeaders } from "@/lib/browser-cookies";
+import type { ComponentType } from 'react';
+import { csrfHeaders } from '@/lib/browser-cookies';
 
 /**
  * The client side of the notification centre (`docs/notifications.md`): the
@@ -9,7 +9,7 @@ import { csrfHeaders } from "@/lib/browser-cookies";
  */
 
 /** Custom event name fired when unread notification counts may have changed. */
-export const NOTIFICATIONS_UPDATED_EVENT = "notifications:updated";
+export const NOTIFICATIONS_UPDATED_EVENT = 'notifications:updated';
 
 /**
  * Tells the bell to re-read the unread count, for example after an action
@@ -36,7 +36,7 @@ export type NotificationItem = {
     id: string;
     /** A `lucide-react` icon; none shows no media column. */
     icon?: ComponentType<{ className?: string }>;
-    tone?: "success" | "destructive" | "warning" | "info";
+    tone?: 'success' | 'destructive' | 'warning' | 'info';
     title: string;
     body?: string;
     /** Where clicking the notification goes; none makes it plain text. */
@@ -64,7 +64,7 @@ export type NotificationsSource = {
     fetchNotificationsPage?: (page: number) => Promise<NotificationsPage>;
     fetchUnreadCount: () => Promise<number>;
     /** Marks the ids, or every notification, as read; resolves to the new unread count. */
-    markRead: (ids: string[] | "all") => Promise<number>;
+    markRead: (ids: string[] | 'all') => Promise<number>;
     /** Marks the ids unread; without it the drawer offers no "Mark as unread". */
     markUnread?: (ids: string[]) => Promise<number>;
 };
@@ -87,20 +87,22 @@ export type NotificationsEndpoints = {
 };
 
 /** Maps one database row to drawer copy; products own the typed matrix. */
-export type NotificationItemMapper = (row: DatabaseNotificationRow) => NotificationItem;
+export type NotificationItemMapper = (
+    row: DatabaseNotificationRow,
+) => NotificationItem;
 
 function endpointUrl(endpoint: EndpointUrl): string {
-    return typeof endpoint === "string" ? endpoint : endpoint.url;
+    return typeof endpoint === 'string' ? endpoint : endpoint.url;
 }
 
 /** Preserve existing endpoint filters and replace only the requested page. */
 function notificationPageUrl(indexUrl: string, page: number): string {
-    const [url, fragment] = indexUrl.split("#", 2);
+    const [url, fragment] = indexUrl.split('#', 2);
     const [path, query] = url.split(/\?(.*)/s, 2);
     const parameters = new URLSearchParams(query);
-    parameters.set("page", String(page));
+    parameters.set('page', String(page));
 
-    return `${path}?${parameters}${fragment === undefined ? "" : `#${fragment}`}`;
+    return `${path}?${parameters}${fragment === undefined ? '' : `#${fragment}`}`;
 }
 
 /**
@@ -108,16 +110,19 @@ function notificationPageUrl(indexUrl: string, page: number): string {
  *
  * @throws {Error} When the response is not 2xx
  */
-async function requestJson<ResponseBody>(url: string, body?: unknown): Promise<ResponseBody> {
+async function requestJson<ResponseBody>(
+    url: string,
+    body?: unknown,
+): Promise<ResponseBody> {
     const response = await fetch(url, {
-        method: body === undefined ? "GET" : "POST",
-        credentials: "same-origin",
+        method: body === undefined ? 'GET' : 'POST',
+        credentials: 'same-origin',
         // A click on a notification marks it read and navigates at once.
         keepalive: body !== undefined,
         headers: {
-            Accept: "application/json",
-            "Content-Type": "application/json",
-            "X-Requested-With": "XMLHttpRequest",
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
             ...csrfHeaders(),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -137,14 +142,16 @@ async function requestJson<ResponseBody>(url: string, body?: unknown): Promise<R
  * Prefer an exhaustive `toNotificationItem` that falls back to localized generic
  * copy for unknown types, never raw server strings. Kept only while products migrate.
  */
-export function defaultNotificationItem(row: DatabaseNotificationRow): NotificationItem {
+export function defaultNotificationItem(
+    row: DatabaseNotificationRow,
+): NotificationItem {
     const { title, body, url } = row.data;
 
     return {
         id: row.id,
-        title: typeof title === "string" ? title : "",
-        body: typeof body === "string" ? body : undefined,
-        link: typeof url === "string" ? url : null,
+        title: typeof title === 'string' ? title : '',
+        body: typeof body === 'string' ? body : undefined,
+        link: typeof url === 'string' ? url : null,
         time: row.created_at,
         isRead: row.read_at !== null,
     };
@@ -155,13 +162,15 @@ export function defaultNotificationItem(row: DatabaseNotificationRow): Notificat
  * localized `notifications.untitled` key, and no body. Keeps a relative `url`
  * when present so Wave 2 mappers can still attach destinations.
  */
-export function unknownNotificationItem(row: DatabaseNotificationRow): NotificationItem {
+export function unknownNotificationItem(
+    row: DatabaseNotificationRow,
+): NotificationItem {
     const { url } = row.data;
 
     return {
         id: row.id,
-        title: "",
-        link: typeof url === "string" ? url : null,
+        title: '',
+        link: typeof url === 'string' ? url : null,
         time: row.created_at,
         isRead: row.read_at !== null,
     };
@@ -185,15 +194,19 @@ export function createNotificationsSource(
     const loadPage = (url: string) => requestJson<NotificationsResponse>(url);
 
     return {
-        fetchNotifications: async () => (await loadPage(indexUrl)).data.map(toItem),
+        fetchNotifications: async () =>
+            (await loadPage(indexUrl)).data.map(toItem),
         fetchNotificationsPage: async (page) => {
             const payload = await loadPage(notificationPageUrl(indexUrl, page));
-            const { current_page: currentPage, last_page: lastPage } = payload.meta ?? payload;
+            const { current_page: currentPage, last_page: lastPage } =
+                payload.meta ?? payload;
 
             return {
                 items: payload.data.map(toItem),
                 nextPage:
-                    currentPage === page && typeof lastPage === "number" && page < lastPage
+                    currentPage === page &&
+                    typeof lastPage === 'number' &&
+                    page < lastPage
                         ? page + 1
                         : null,
             };
@@ -208,7 +221,7 @@ export function createNotificationsSource(
         markRead: async (ids) => {
             const payload = await requestJson<{ unread_count: number }>(
                 endpointUrl(endpoints.read),
-                ids === "all" ? { all: true } : { ids },
+                ids === 'all' ? { all: true } : { ids },
             );
 
             return payload.unread_count;

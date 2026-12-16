@@ -2,7 +2,9 @@
  * Picks black or white text for a solid background hex (WCAG relative luminance).
  * Mirrors App\Support\Css\ContrastingForeground for live color-picker previews.
  */
-export function contrastingForeground(hex: string | null | undefined): string | null {
+export function contrastingForeground(
+    hex: string | null | undefined,
+): string | null {
     const rgb = parseHex(hex);
 
     if (!rgb) {
@@ -13,21 +15,23 @@ export function contrastingForeground(hex: string | null | undefined): string | 
     const contrastWhite = (1.0 + 0.05) / (luminance + 0.05);
     const contrastBlack = (luminance + 0.05) / (0.0 + 0.05);
 
-    return contrastWhite >= contrastBlack ? "#ffffff" : "#000000";
+    return contrastWhite >= contrastBlack ? '#ffffff' : '#000000';
 }
 
-function parseHex(hex: string | null | undefined): [number, number, number] | null {
+function parseHex(
+    hex: string | null | undefined,
+): [number, number, number] | null {
     if (!hex) {
         return null;
     }
 
-    let value = hex.trim().replace(/^#/, "");
+    let value = hex.trim().replace(/^#/, '');
 
     if (value.length === 3 && /^[0-9a-fA-F]{3}$/.test(value)) {
         value = value
-            .split("")
+            .split('')
             .map((ch) => ch + ch)
-            .join("");
+            .join('');
     }
 
     if (value.length !== 6 || !/^[0-9a-fA-F]{6}$/.test(value)) {
@@ -42,9 +46,15 @@ function parseHex(hex: string | null | undefined): [number, number, number] | nu
 }
 
 function relativeLuminance(red: number, green: number, blue: number): number {
-    return 0.2126 * toLinear(red) + 0.7152 * toLinear(green) + 0.0722 * toLinear(blue);
+    return (
+        0.2126 * toLinear(red) +
+        0.7152 * toLinear(green) +
+        0.0722 * toLinear(blue)
+    );
 }
 
 function toLinear(channel: number): number {
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
 }

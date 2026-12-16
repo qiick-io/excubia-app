@@ -1,6 +1,6 @@
-import { router } from "@inertiajs/react";
-import { toast } from "@/lib/toast";
-import projectsRoutes from "@/routes/projects";
+import { router } from '@inertiajs/react';
+import { toast } from '@/lib/toast';
+import projectsRoutes from '@/routes/projects';
 
 /**
  * Pins or unpins a project on the user's sidebar (#273, #294), from the project header, the
@@ -15,7 +15,7 @@ export function toggleProjectPin(
     const visitOptions = {
         preserveScroll: true,
         preserveState: true,
-        only: ["sidebarProjects"],
+        only: ['sidebarProjects'],
         onError: (errors: Record<string, string>) => {
             const [message] = Object.values(errors);
 
