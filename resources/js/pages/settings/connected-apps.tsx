@@ -80,14 +80,14 @@ export default function ConnectedApps({
                                 <TabsTrigger
                                     value="personal"
                                     asChild
-                                    aria-controls={undefined}
+                                    aria-controls="connected-apps-panel-personal"
+                                    onKeyDown={activateLinkedTabOnSpace}
                                 >
                                     <Link
                                         href={personalTabHref}
                                         preserveScroll
                                         preserveState
                                         data-test="connected-apps-tab-personal"
-                                        onKeyDown={activateLinkedTabOnSpace}
                                     >
                                         {t(
                                             'settings.connectedApps.personalTab',
@@ -97,27 +97,35 @@ export default function ConnectedApps({
                                 <TabsTrigger
                                     value="admin"
                                     asChild
-                                    aria-controls={undefined}
+                                    aria-controls="connected-apps-panel-admin"
+                                    onKeyDown={activateLinkedTabOnSpace}
                                 >
                                     <Link
                                         href={adminTabHref}
                                         preserveScroll
                                         preserveState
                                         data-test="connected-apps-tab-admin"
-                                        onKeyDown={activateLinkedTabOnSpace}
                                     >
                                         {t('settings.connectedApps.adminTab')}
                                     </Link>
                                 </TabsTrigger>
                             </TabsList>
-                            <TabsContent value="personal" className="mt-6">
+                            <TabsContent
+                                value="personal"
+                                id="connected-apps-panel-personal"
+                                className="mt-6"
+                            >
                                 <PersonalApps
                                     apps={apps}
                                     pendingRevocations={pendingRevocations}
                                     revokedApps={revokedApps}
                                 />
                             </TabsContent>
-                            <TabsContent value="admin" className="mt-6">
+                            <TabsContent
+                                value="admin"
+                                id="connected-apps-panel-admin"
+                                className="mt-6"
+                            >
                                 <McpOAuthAdminGrants
                                     organisation={adminOrganisation}
                                 />

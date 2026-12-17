@@ -232,7 +232,7 @@ it('saves the authentication and security settings and the app uses them', funct
     $this->actingAs(projectSettingsManager())
         ->put(route('project.security.update'), securitySettingsPayload())
         ->assertRedirect(route('project.security.edit'))
-        ->assertInertiaFlash('toast.type', 'success');
+        ->assertInertiaFlashMissing('toast');
 
     $settings = app(SettingsRepositoryService::class);
 

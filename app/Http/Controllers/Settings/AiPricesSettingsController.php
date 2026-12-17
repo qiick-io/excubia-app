@@ -39,8 +39,6 @@ class AiPricesSettingsController extends Controller
         $settings->save($values);
         $this->logProjectSettingsUpdate($request, 'ai-prices', $values);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('AI prices saved.')]);
-
         return to_route('ai-prices.edit');
     }
 }

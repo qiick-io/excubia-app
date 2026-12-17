@@ -399,7 +399,10 @@ it('edits the AI price table with can-manage-alerts and restores nothing it was 
     $row = ['provider' => 'acme', 'model' => 'secret-model', 'input' => 1, 'output' => 2, 'cache_read' => '', 'cache_write' => 0.5];
     $this->actingAs($admin)->put(route('ai-prices.update'), ['prices' => [$row, [...$row, 'provider' => 'ACME']]])->assertSessionHasErrors('prices.1.model');
     $this->actingAs($admin)->put(route('ai-prices.update'), ['prices' => [[...$row, 'output' => '']]])->assertSessionHasErrors('prices.0.output');
-    $this->actingAs($admin)->put(route('ai-prices.update'), ['prices' => [[...$row, 'provider' => ' Acme ']]])->assertSessionHasNoErrors()->assertRedirect(route('ai-prices.edit'));
+    $this->actingAs($admin)->put(route('ai-prices.update'), ['prices' => [[...$row, 'provider' => ' Acme ']]])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('ai-prices.edit'))
+        ->assertInertiaFlashMissing('toast');
 
     $prices = app(AiPriceService::class);
 

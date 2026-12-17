@@ -31,7 +31,7 @@ export function connectedAppsTabFromUrl(url: string): ConnectedAppsTab {
  * alone would change aria-selected without navigating (WAI-ARIA Tabs).
  */
 export function activateLinkedTabOnSpace(
-    event: KeyboardEvent<HTMLAnchorElement>,
+    event: KeyboardEvent<HTMLElement>,
 ): void {
     if (event.key !== ' ' && event.key !== 'Spacebar') {
         return;
