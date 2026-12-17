@@ -1,11 +1,11 @@
-import { ImageUp } from "lucide-react";
-import { FormValidationFocus } from "@/hooks/use-focus-first-invalid";
-import { useForm } from "@inertiajs/react";
-import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { FormFooterActions } from "@/components/form-footer-actions";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { ImageUp } from 'lucide-react';
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
+import { useForm } from '@inertiajs/react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { FormFooterActions } from '@/components/form-footer-actions';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     DrawerBody,
     DrawerContent,
@@ -13,23 +13,29 @@ import {
     DrawerFooter,
     DrawerHeader,
     DrawerTitle,
-} from "@/components/ui/drawer";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from '@/components/ui/drawer';
+import {
+    Field,
+    FieldDescription,
+    FieldError,
+    FieldGroup,
+    FieldLabel,
+} from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from "@/components/ui/select";
-import { ProjectAvatar } from "@/components/projects/project-avatar";
-import { useReturnFocus } from "@/hooks/use-return-focus";
-import { slugify } from "@/lib/slugify";
-import { STRING_LIMITS } from "@/lib/string-limits";
-import projects from "@/routes/projects";
-import type { ProjectRow, ProjectVisibility } from "@/types";
+} from '@/components/ui/select';
+import { ProjectAvatar } from '@/components/projects/project-avatar';
+import { useReturnFocus } from '@/hooks/use-return-focus';
+import { slugify } from '@/lib/slugify';
+import { STRING_LIMITS } from '@/lib/string-limits';
+import projects from '@/routes/projects';
+import type { ProjectRow, ProjectVisibility } from '@/types';
 
 type ProjectFormData = {
     name: string;
@@ -42,15 +48,15 @@ type ProjectFormData = {
 };
 
 const EMPTY_PROJECT_FORM: ProjectFormData = {
-    name: "",
+    name: '',
     is_enabled: true,
-    visibility: "everyone",
+    visibility: 'everyone',
     logo: null,
     remove_logo: false,
 };
 
 /** File types and size of the logo, as validated by ValidatesProjectLogoTrait. */
-const LOGO_ACCEPT = "image/png,image/jpeg,image/webp,image/svg+xml";
+const LOGO_ACCEPT = 'image/png,image/jpeg,image/webp,image/svg+xml';
 
 export type ProjectFormDrawerProps = {
     editing: ProjectRow | null;
@@ -122,13 +128,17 @@ export function ProjectFormDrawer({
             ...(canChangeVisibility ? { visibility } : {}),
             ...(logo ? { logo } : {}),
             ...(remove_logo ? { remove_logo } : {}),
-            ...(editing ? { _method: "put" } : {}),
+            ...(editing ? { _method: 'put' } : {}),
         }));
 
-        form.post(editing ? projects.update.url(editing.id) : projects.store.url(), options);
+        form.post(
+            editing ? projects.update.url(editing.id) : projects.store.url(),
+            options,
+        );
     };
 
-    const nameError = form.errors.name ?? (form.errors as Record<string, string>).slug;
+    const nameError =
+        form.errors.name ?? (form.errors as Record<string, string>).slug;
 
     return (
         <DrawerContent
@@ -137,9 +147,13 @@ export function ProjectFormDrawer({
         >
             <DrawerHeader>
                 <DrawerTitle>
-                    {editing ? t("projects.editProject") : t("projects.newProject")}
+                    {editing
+                        ? t('projects.editProject')
+                        : t('projects.newProject')}
                 </DrawerTitle>
-                <DrawerDescription>{t("projects.formDescription")}</DrawerDescription>
+                <DrawerDescription>
+                    {t('projects.formDescription')}
+                </DrawerDescription>
             </DrawerHeader>
 
             <form
@@ -156,35 +170,41 @@ export function ProjectFormDrawer({
                 <FormValidationFocus
                     errors={form.errors}
                     isProcessing={form.processing}
-                    summary={t("a11y.fixHighlightedFields")}
+                    summary={t('a11y.fixHighlightedFields')}
                 />
                 <DrawerBody>
                     <p className="mb-4 text-sm text-muted-foreground">
-                        {t("projects.requiredHint")}
+                        {t('projects.requiredHint')}
                     </p>
                     <FieldGroup className="gap-4">
                         <Field data-invalid={nameError ? true : undefined}>
                             <FieldLabel htmlFor="project_name">
-                                {t("projects.nameRequired")}
+                                {t('projects.nameRequired')}
                             </FieldLabel>
                             <Input
                                 id="project_name"
                                 value={form.data.name}
-                                onChange={(event) => form.setData("name", event.target.value)}
+                                onChange={(event) =>
+                                    form.setData('name', event.target.value)
+                                }
                                 required
                                 maxLength={STRING_LIMITS.PROJECT_NAME}
                                 disabled={readOnly || editing?.is_system}
                                 aria-invalid={nameError ? true : undefined}
-                                aria-describedby={nameError ? "project-name-error" : undefined}
+                                aria-describedby={
+                                    nameError ? 'project-name-error' : undefined
+                                }
                             />
                             {editing ? (
                                 <FieldDescription>
-                                    {t("projects.slugHint", {
+                                    {t('projects.slugHint', {
                                         slug: editing.slug,
                                     })}
                                 </FieldDescription>
                             ) : null}
-                            <FieldError id="project-name-error">{nameError}</FieldError>
+                            <FieldError id="project-name-error">
+                                {nameError}
+                            </FieldError>
                         </Field>
 
                         <Field>
@@ -193,20 +213,29 @@ export function ProjectFormDrawer({
                                     id="project_is_enabled"
                                     checked={form.data.is_enabled}
                                     onCheckedChange={(checked) =>
-                                        form.setData("is_enabled", checked === true)
+                                        form.setData(
+                                            'is_enabled',
+                                            checked === true,
+                                        )
                                     }
                                     disabled={readOnly}
                                 />
-                                <Label htmlFor="project_is_enabled">{t("projects.enabled")}</Label>
+                                <Label htmlFor="project_is_enabled">
+                                    {t('projects.enabled')}
+                                </Label>
                             </div>
-                            <FieldDescription>{t("projects.enabledHint")}</FieldDescription>
+                            <FieldDescription>
+                                {t('projects.enabledHint')}
+                            </FieldDescription>
                         </Field>
 
                         <ProjectLogoField
                             slug={editing?.slug ?? slugify(form.data.name)}
                             name={form.data.name}
                             savedLogoUrl={
-                                form.data.remove_logo ? null : (editing?.logo_url ?? null)
+                                form.data.remove_logo
+                                    ? null
+                                    : (editing?.logo_url ?? null)
                             }
                             pickedLogo={form.data.logo}
                             readOnly={readOnly}
@@ -228,40 +257,47 @@ export function ProjectFormDrawer({
                         />
 
                         {canChangeVisibility ? (
-                            <Field data-invalid={Boolean(form.errors.visibility)}>
+                            <Field
+                                data-invalid={Boolean(form.errors.visibility)}
+                            >
                                 <FieldLabel htmlFor="project_visibility">
-                                    {t("projects.visibility.label")}
+                                    {t('projects.visibility.label')}
                                 </FieldLabel>
                                 <Select
                                     name="visibility"
                                     value={form.data.visibility}
                                     disabled={readOnly}
                                     onValueChange={(value) =>
-                                        form.setData("visibility", value as ProjectVisibility)
+                                        form.setData(
+                                            'visibility',
+                                            value as ProjectVisibility,
+                                        )
                                     }
                                 >
                                     <SelectTrigger
                                         id="project_visibility"
-                                        aria-invalid={Boolean(form.errors.visibility)}
+                                        aria-invalid={Boolean(
+                                            form.errors.visibility,
+                                        )}
                                         aria-describedby={
                                             form.errors.visibility
-                                                ? "project-visibility-hint project-visibility-error"
-                                                : "project-visibility-hint"
+                                                ? 'project-visibility-hint project-visibility-error'
+                                                : 'project-visibility-hint'
                                         }
                                     >
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="everyone">
-                                            {t("projects.visibility.everyone")}
+                                            {t('projects.visibility.everyone')}
                                         </SelectItem>
                                         <SelectItem value="admins">
-                                            {t("projects.visibility.admins")}
+                                            {t('projects.visibility.admins')}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
                                 <FieldDescription id="project-visibility-hint">
-                                    {t("projects.visibility.hint")}
+                                    {t('projects.visibility.hint')}
                                 </FieldDescription>
                                 <FieldError id="project-visibility-error">
                                     {form.errors.visibility}
@@ -273,12 +309,20 @@ export function ProjectFormDrawer({
 
                 <DrawerFooter>
                     {readOnly ? (
-                        <Button type="button" variant="outline" onClick={() => onCancel?.()}>
-                            {t("common.cancel")}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => onCancel?.()}
+                        >
+                            {t('common.cancel')}
                         </Button>
                     ) : (
                         <FormFooterActions
-                            primaryLabel={editing ? t("projects.save") : t("projects.create")}
+                            primaryLabel={
+                                editing
+                                    ? t('projects.save')
+                                    : t('projects.create')
+                            }
                             primaryType="submit"
                             isProcessing={form.processing}
                             onCancel={() => onCancel?.()}
@@ -337,7 +381,9 @@ function ProjectLogoField({
 
     return (
         <Field data-invalid={error ? true : undefined}>
-            <FieldLabel id="project-logo-label">{t("projects.logo.label")}</FieldLabel>
+            <FieldLabel id="project-logo-label">
+                {t('projects.logo.label')}
+            </FieldLabel>
             {/* The visible button opens this hidden input's dialog. */}
             <input
                 ref={input}
@@ -353,7 +399,12 @@ function ProjectLogoField({
                 }}
             />
             <div className="flex items-center gap-3">
-                <ProjectAvatar slug={slug} name={name} logoUrl={previewUrl} size="lg" />
+                <ProjectAvatar
+                    slug={slug}
+                    name={name}
+                    logoUrl={previewUrl}
+                    size="lg"
+                />
                 {readOnly ? null : (
                     <div className="flex gap-2">
                         <Button
@@ -363,13 +414,17 @@ function ProjectLogoField({
                             aria-labelledby="project-logo-choose project-logo-label"
                             aria-invalid={error ? true : undefined}
                             aria-describedby={
-                                error ? "project-logo-hint project-logo-error" : "project-logo-hint"
+                                error
+                                    ? 'project-logo-hint project-logo-error'
+                                    : 'project-logo-hint'
                             }
                             onClick={() => input.current?.click()}
                         >
                             <ImageUp aria-hidden="true" />
                             <span id="project-logo-choose">
-                                {previewUrl ? t("projects.logo.change") : t("projects.logo.choose")}
+                                {previewUrl
+                                    ? t('projects.logo.change')
+                                    : t('projects.logo.choose')}
                             </span>
                         </Button>
                         {previewUrl ? (
@@ -378,19 +433,21 @@ function ProjectLogoField({
                                 variant="ghost"
                                 onClick={() => {
                                     if (input.current) {
-                                        input.current.value = "";
+                                        input.current.value = '';
                                     }
 
                                     onRemove();
                                 }}
                             >
-                                {t("projects.logo.remove")}
+                                {t('projects.logo.remove')}
                             </Button>
                         ) : null}
                     </div>
                 )}
             </div>
-            <FieldDescription id="project-logo-hint">{t("projects.logo.hint")}</FieldDescription>
+            <FieldDescription id="project-logo-hint">
+                {t('projects.logo.hint')}
+            </FieldDescription>
             <FieldError id="project-logo-error">{error}</FieldError>
         </Field>
     );

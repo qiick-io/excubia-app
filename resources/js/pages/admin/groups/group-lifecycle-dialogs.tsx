@@ -111,9 +111,7 @@ export function GroupLifecycleDialogs({
                                 setError: setForceDeleteError,
                                 onSuccess: () =>
                                     setPendingForceDeleteGroup(null),
-                                fallbackError: t(
-                                    'groups.confirm.actionFailed',
-                                ),
+                                fallbackError: t('groups.confirm.actionFailed'),
                             }),
                         },
                     );

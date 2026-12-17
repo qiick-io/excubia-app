@@ -12,7 +12,10 @@ import {
 } from '../resources/js/lib/connected-apps-tab.ts';
 
 void test('selects admin only for the exact tab query value', () => {
-    assert.equal(connectedAppsTabFromUrl('/settings/connected-apps'), 'personal');
+    assert.equal(
+        connectedAppsTabFromUrl('/settings/connected-apps'),
+        'personal',
+    );
     assert.equal(
         connectedAppsTabFromUrl('/settings/connected-apps?tab=admin'),
         'admin',
