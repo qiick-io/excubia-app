@@ -25,12 +25,14 @@ use PragmaRX\Google2FA\Google2FA;
 use Qiick\ApiKeys\Enums\CredentialKindEnum;
 use Qiick\McpOAuth\Contracts\AccountGrantStoreContract;
 use Qiick\McpOAuth\Contracts\AuditLoggerContract;
+use Qiick\McpOAuth\Contracts\ConsentStepUpContract;
 use Qiick\McpOAuth\Contracts\GrantStoreContract;
 use Qiick\McpOAuth\Enums\RevocationReasonEnum;
 use Qiick\McpOAuth\Events\McpRefreshTokenReusedEvent;
 use Qiick\McpOAuth\McpOAuthServer;
 use Qiick\Oidc\Models\UserIdentity;
 use Qiick\Oidc\Testing\FakeIdentityProvider;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialRequestOptions;
@@ -171,15 +173,21 @@ it('records refresh reuse with the public grant and affected token count', funct
         ->and($entry->causer_id)->toBeNull();
 });
 
-it('retries the failed grant without revoking a connection authorized after the account change', function (): void {
+it('signs out the browser and retries the failed grant without revoking a later connection', function (): void {
     Queue::fake();
     $owner = User::factory()->create();
     $grant = lifecycleGrant($owner);
     lifecycleTokens($grant);
     $this->mock(AuditLoggerContract::class)->shouldReceive('record')->once()->andThrow(new RuntimeException('Audit storage unavailable'));
 
-    expect(app(RevokeAccountMcpOAuthGrantsAction::class)->execute($owner, RevocationReasonEnum::SignedOutEverywhere))->toBeFalse()
-        ->and($grant->fresh()->revoked_at)->toBeNull();
+    signInForConfirmation($this, $owner);
+    $url = route('browser-sessions.destroy');
+    $context = $this->deleteJson($url)->assertStatus(423)->json('context');
+    $proof = identityProof($this, $context)['proof'];
+    $this->delete($url, headers: ['X-Identity-Confirmation' => $proof])
+        ->assertRedirect(route('login'))->assertInertiaFlash('toast.type', 'warning');
+    $this->assertGuest();
+    expect($grant->fresh()->revoked_at)->toBeNull();
     $this->assertDatabaseHas('oauth_refresh_tokens', ['id' => $grant->public_id, 'revoked' => true]);
     $retry = Queue::pushed(RetryMcpOAuthGrantRevocationJob::class)->sole();
     expect($retry->grantId)->toBe($grant->public_id);
@@ -340,6 +348,14 @@ it('cannot obtain an approval proof with an incorrect local password', function 
         ->assertUnprocessable()->assertJsonMissingPath('proof');
 });
 
+it('refuses to accept an unknown OAuth purpose through the package confirmation contract', function (): void {
+    $user = User::factory()->create();
+    signInForConfirmation($this, $user);
+
+    expect(fn () => app(ConsentStepUpContract::class)->ensureConfirmed(request(), $user, 'unknown', 'fixture'))
+        ->toThrow(fn (HttpException $exception) => expect($exception->getStatusCode())->toBe(423));
+});
+
 it('filters and counts organisation grants and requires fresh step-up for an exact, unprotected grant', function (): void {
     $administrator = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $protected = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
@@ -365,11 +381,13 @@ it('filters and counts organisation grants and requires fresh step-up for an exa
         ->assertJsonPath('grants.0.userId', $owner->public_id)->assertJsonPath('grants.0.revocationReason', 'security')
         ->assertJsonPath('total', 1)->assertJsonPath('counts', ['active' => 1, 'revoked' => 1]);
     $this->getJson(route('mcp-oauth.admin.grants.index', ['organisationId' => $foreign->id]))->assertForbidden();
+    $this->deleteJson(route('mcp-oauth.admin.grants.destroy', [$foreign->id, $foreignGrant->public_id]))->assertForbidden();
     $this->deleteJson($revoke($foreignGrant))->assertNotFound();
     $this->deleteJson($revoke($protectedGrant))->assertForbidden();
     $this->withSession(['auth.password_confirmed_at' => now()->unix()])->deleteJson($revoke($grant))->assertStatus(423);
 
     $proof = lifecycleProof($this, $revoke($grant));
+    $this->deleteJson($revoke($foreignGrant), headers: ['X-Identity-Confirmation' => $proof])->assertNotFound();
     $different = lifecycleGrant($owner);
     $this->deleteJson($revoke($different), headers: ['X-Identity-Confirmation' => $proof])->assertStatus(423);
     $this->withSession(['impersonated_by' => $protected->id])->deleteJson($revoke($grant), headers: ['X-Identity-Confirmation' => $proof])->assertForbidden();

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Http\Middleware\RequireRecentIdentityMiddleware;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
@@ -42,6 +43,10 @@ class BrowserSessionTerminationOfferService
 
     public function dismiss(Request $request): void
     {
+        if ($request->user() !== null && $this->eligibleUserId($request) !== null) {
+            $request->session()->flash(RequireRecentIdentityMiddleware::SECURITY_CONTINUATION, true);
+        }
+
         $request->session()->forget(self::SESSION_KEY);
     }
 

@@ -73,7 +73,12 @@ export function IdentityConfirmation() {
             transport={transport}
             expired={prompt?.expired}
             description={describeAction()}
-            typedName={prompt?.challenge.typed_name}
+            typedName={prompt?.challenge.typed_name ?? undefined}
+            returnFocusTargetSelector={
+                reason === 'passport.authorizations.approve'
+                    ? '[data-test="mcp-oauth-consent"] button[type="submit"]'
+                    : undefined
+            }
             recoveryHref={
                 reason?.startsWith('passkey.')
                     ? recoverPasskey.url()

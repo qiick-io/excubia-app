@@ -25,6 +25,7 @@ use Database\Seeders\PermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Spatie\Activitylog\Models\Activity;
 
 /*
@@ -61,11 +62,14 @@ function erasableUser(): User
 
 it('erases a user in every step and closes the case without the person', function () {
     $user = erasableUser();
+    app(GenerateNewRecoveryCodes::class)($user);
+    $this->assertDatabaseHas('user_recovery_code_generations', ['user_id' => $user->id]);
     $apiKey = ApiKey::query()->sole();
     $originalKeyUuid = $apiKey->public_id;
 
     app(DeleteUserAction::class)->execute($user);
 
+    $this->assertDatabaseMissing('user_recovery_code_generations', ['user_id' => $user->id]);
     $erasureRequest = ErasureRequest::query()->sole();
     $apiKey->refresh();
 

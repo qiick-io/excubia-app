@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Actions\GenerateVerificationOptions;
 use Laravel\Passkeys\Actions\VerifyPasskey;
@@ -40,9 +41,10 @@ final readonly class StepUpFactorsService
             ? $live->identities()->useWritePdo()->where('issuer', $this->providers->configuration()->issuer)->first()
             : null;
         $hasPassword = $live->password !== null && $this->ssoOnly->canUseLocalLogin($live);
+        $recoveryGeneration = DB::table('user_recovery_code_generations')->useWritePdo()->where('user_id', $live->id)->value('generation');
         $version = hash_hmac('sha256', serialize([
             $live->email, $live->password, $hasPassword, $live->two_factor_secret,
-            $live->two_factor_confirmed_at?->getTimestamp(), $live->recovery_codes_generation,
+            $live->two_factor_confirmed_at?->getTimestamp(), $recoveryGeneration,
             $identity?->issuer, $identity?->subject, $passkeyIds,
         ]), Crypt::getKey());
 

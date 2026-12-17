@@ -10,6 +10,8 @@ use Qiick\BrowserParity\BrowserParityService;
 use Tests\BrowserParity\RenderedUiParitySeeder;
 use Tests\TestCase;
 
+require_once __DIR__.'/../Browser/BrowserIdentityConfirmation.php';
+
 uses(TestCase::class, RefreshDatabase::class);
 
 $parityRoot = getenv('QIICK_UI_PARITY_ROOT');
@@ -59,7 +61,7 @@ it('preserves the shared rendered UI contract', function (string $scenario, stri
 
     $this->seed(RenderedUiParitySeeder::class);
     $admin = User::query()->where('email', RenderedUiParitySeeder::ADMIN_EMAIL)->sole();
-    $this->actingAs($admin);
+    signInForConfirmation($this, $admin);
 
     if (str_starts_with($scenario, 'api-keys/')) {
         if (in_array($scenario, ['api-keys/list', 'api-keys/detail'], true)) {
@@ -101,6 +103,7 @@ it('preserves the shared rendered UI contract', function (string $scenario, stri
                     $page->click('[data-test="api-key-create-submit"]');
 
                     if ($scenario === 'api-keys/secret') {
+                        confirmBrowserIdentity($page);
                         $root = '[role="alertdialog"]';
                         $page->page()->locator('[data-test="api-key-secret-value"]')->waitFor();
                     } else {

@@ -10,14 +10,15 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table): void {
+        Schema::create('user_recovery_code_generations', function (Blueprint $table): void {
+            $table->foreignId('user_id')->primary()->constrained()->cascadeOnDelete();
             // A full replacement batch invalidates outstanding confirmation; claiming one code does not.
-            $table->uuid('recovery_codes_generation')->nullable();
+            $table->uuid('generation');
         });
     }
 
     public function down(): void
     {
-        Schema::table('users', fn (Blueprint $table) => $table->dropColumn('recovery_codes_generation'));
+        Schema::dropIfExists('user_recovery_code_generations');
     }
 };

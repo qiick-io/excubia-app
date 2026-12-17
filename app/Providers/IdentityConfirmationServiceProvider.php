@@ -16,6 +16,7 @@ use App\Services\StepUp\StepUpActionService;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -71,7 +72,11 @@ final class IdentityConfirmationServiceProvider extends ServiceProvider
         });
 
         Event::listen(RecoveryCodesGenerated::class, static function (RecoveryCodesGenerated $event): void {
-            $event->user->forceFill(['recovery_codes_generation' => (string) Str::uuid()])->save();
+            DB::table('user_recovery_code_generations')->upsert(
+                ['user_id' => $event->user->getAuthIdentifier(), 'generation' => (string) Str::uuid()],
+                ['user_id'],
+                ['generation'],
+            );
         });
 
         Event::listen(PasskeyRegistered::class, static function (PasskeyRegistered $event): void {

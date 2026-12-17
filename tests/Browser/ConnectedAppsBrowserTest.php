@@ -11,6 +11,8 @@ use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
 use Qiick\ApiKeys\Enums\CredentialKindEnum;
 
+require_once __DIR__.'/BrowserIdentityConfirmation.php';
+
 it('shows a pending revocation until refresh and offers confirmation for admin revocation', function (): void {
     $this->seed(PermissionSeeder::class);
     $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
@@ -27,7 +29,7 @@ it('shows a pending revocation until refresh and offers confirmation for admin r
     ];
     $grant = ApiKey::factory()->create($attributes + ['owner_id' => $admin->id]);
     ApiKey::factory()->create($attributes + ['owner_id' => $member->id]);
-    $this->actingAs($admin);
+    signInForConfirmation($this, $admin);
 
     $page = visit('/settings/connected-apps')->waitForText('Monitoring client');
     $page->page()->getByRole('button', ['name' => 'Revoke access'])->click();
@@ -36,7 +38,7 @@ it('shows a pending revocation until refresh and offers confirmation for admin r
         'user_identifier' => (string) $admin->id, 'reason' => 'user', 'leased_until' => now()->addMinute(), 'created_at' => now(),
     ]);
     $page->page()->getByRole('alertdialog')->getByRole('button', ['name' => 'Revoke access'])->click();
-    $page->waitForText('Revocation pending')->assertSee('Credentials are disabled.');
+    confirmBrowserIdentity($page)->waitForText('Revocation pending')->assertSee('Credentials are disabled.');
     $page->press('Refresh list')->waitForText('Revocation is pending.');
 
     $this->travel(2)->minutes();

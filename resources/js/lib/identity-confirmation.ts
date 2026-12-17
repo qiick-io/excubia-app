@@ -11,7 +11,7 @@ type IdentityChallenge = {
     code: 'identity_confirmation_required';
     context: string;
     purpose?: string;
-    typed_name?: string;
+    typed_name?: string | null;
 };
 
 export type IdentityPrompt = {

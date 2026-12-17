@@ -1,11 +1,12 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Form, Head, Link, router } from '@inertiajs/react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StepUpForm } from '@/components/step-up-dialog';
+import { Button } from '@/components/ui/button';
 import AuthLayout from '@/layouts/auth-layout';
 import { identityTransport } from '@/lib/identity-confirmation';
 import { finish, recoverPasskey } from '@/routes/identity-confirmation';
-import { dashboard } from '@/routes';
+import { dashboard, logout } from '@/routes';
 import { request as requestPasswordReset } from '@/routes/password';
 
 /** Renders the shared confirmation form for direct access to a protected page. */
@@ -33,12 +34,27 @@ export default function ConfirmIdentityPage({
                 {t('stepUp.replacePasskey')}
             </Link>
             {canRecoverAccount ? (
-                <Link
-                    href={requestPasswordReset.url()}
-                    className="text-sm underline"
+                <Form
+                    {...logout.form()}
+                    aria-label={t('auth.confirmPassword.recoverAccount')}
+                    onSuccess={() => router.visit(requestPasswordReset.url())}
+                    className="grid gap-2"
                 >
-                    {t('auth.login.forgotPassword')}
-                </Link>
+                    {({ processing }) => (
+                        <>
+                            <p className="text-sm text-muted-foreground">
+                                {t('auth.confirmPassword.recoveryHelp')}
+                            </p>
+                            <Button
+                                variant="outline"
+                                type="submit"
+                                disabled={processing}
+                            >
+                                {t('auth.confirmPassword.recoverAccount')}
+                            </Button>
+                        </>
+                    )}
+                </Form>
             ) : null}
         </AuthLayout>
     );

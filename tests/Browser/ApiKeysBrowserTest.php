@@ -8,6 +8,7 @@ use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 
 require_once __DIR__.'/BrowserSeedHelpers.php';
+require_once __DIR__.'/BrowserIdentityConfirmation.php';
 
 const PROJECT_PERMISSION_SELECT = '[data-test="api-key-create-dialog"] button[id$="-projects"]';
 const REPORT_PERMISSION_SELECT = '[data-test="api-key-create-dialog"] button[id$="-reports"]';
@@ -50,7 +51,7 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
     config(['excubia.mcp_enabled' => true]);
     // A super-admin alone can create keys (decision 2026-11-26).
     $user = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
-    $this->actingAs($user);
+    signInForConfirmation($this, $user);
     $expiryDay = now()->addDays(30);
     $expiryText = $expiryDay->format('m/d/Y').' 14:30';
     $expiryInstant = $expiryDay->utc()->setTime(14, 30)->toIso8601ZuluString();
@@ -89,7 +90,8 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
         ->fill(API_KEY_EXPIRY_INPUT, $expiryText)
         ->fill('#api-key-create-form-ip_allowlist', '203.0.113.4, 10.0.0.0/8')
         ->fill('#api-key-create-form-rate_limit_per_minute', '120')
-        ->click('[data-test="api-key-create-submit"]')
+        ->click('[data-test="api-key-create-submit"]');
+    confirmBrowserIdentity($page)
         ->waitForText('Copy the key for “Claude Code”')
         ->wait(1)
         ->assertPresent('[data-test="api-key-secret-value"]')
@@ -143,7 +145,8 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
             }
             JS, true)
         ->resize(1280, 720)
-        ->click('[data-test="api-key-rotate"]')
+        ->click('[data-test="api-key-rotate"]');
+    confirmBrowserIdentity($page)
         ->waitForText('Copy the new secret for “Claude Code”')
         ->assertSee('The previous secret keeps working until')
         ->assertNoJavaScriptErrors();
@@ -158,7 +161,8 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
         ->assertMissing('[data-test="api-key-secret-dialog"]')
         ->assertScript(historyStateHidesSecret($rotatedSecret), true)
         ->click('[data-test="api-key-revoke"]')
-        ->click('[data-test="confirm-destructive"]')
+        ->click('[data-test="confirm-destructive"]');
+    confirmBrowserIdentity($page)
         ->waitForText('API key revoked.')
         ->assertNoJavaScriptErrors();
 
@@ -177,7 +181,7 @@ it('creates a key, shows it once, rotates and revokes it', function (string $sch
 
 it('defaults the localized expiry to 90 days and requires it within the maximum', function () {
     $user = assignTestRole(User::factory()->create(['locale' => 'de']), RoleEnum::SuperAdmin->value);
-    $this->actingAs($user);
+    signInForConfirmation($this, $user);
 
     $page = visit(route('api-keys.index', absolute: false))
         ->click('[data-test="api-key-create-open"]')
@@ -198,8 +202,8 @@ it('defaults the localized expiry to 90 days and requires it within the maximum'
     expect(ApiKey::query()->count())->toBe(0);
 
     $page->fill(API_KEY_EXPIRY_INPUT, $defaultExpiry)
-        ->click('[data-test="api-key-create-submit"]')
-        ->assertPresent('[data-test="api-key-secret-dialog"]');
+        ->click('[data-test="api-key-create-submit"]');
+    confirmBrowserIdentity($page)->assertPresent('[data-test="api-key-secret-dialog"]');
 
     $expiresAt = ApiKey::query()->sole()->expires_at;
     expect($expiresAt)->not->toBeNull();
@@ -223,30 +227,30 @@ it('explains why an account without can-use-ai cannot create a key', function (s
 it('keeps revocation available after the owner loses the permission to issue keys', function () {
     $user = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $apiKey = ApiKey::factory()->create(['owner_id' => $user->id, 'name' => 'Existing integration']);
-    $this->actingAs($user);
+    signInForConfirmation($this, $user);
 
-    visit(route('api-keys.index', absolute: false))
+    $page = visit(route('api-keys.index', absolute: false))
         ->assertSee('Creating an MCP API key requires the Can use AI permission.')
         ->assertSee('Existing integration')
         ->assertMissing('[data-test="api-key-create-open"]')
         ->assertMissing('[data-test="api-key-rotate"]')
         ->click('[data-test="api-key-revoke"]')
-        ->click('[data-test="confirm-destructive"]')
-        ->waitForText('API key revoked.');
+        ->click('[data-test="confirm-destructive"]');
+    confirmBrowserIdentity($page)->waitForText('API key revoked.');
 
     expect($apiKey->fresh()->revoked_at)->not->toBeNull();
 });
 
 it('does not reopen the secret dialog when navigating Back after acknowledge', function () {
     $user = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
-    $this->actingAs($user);
+    signInForConfirmation($this, $user);
 
     $page = visit(route('api-keys.index', absolute: false))
         ->click('[data-test="api-key-create-open"]')
         ->fill('#api-key-create-form-name', 'Back Nav')
         ->assertSeeIn(PROJECT_PERMISSION_SELECT, 'Read')
-        ->click('[data-test="api-key-create-submit"]')
-        ->waitForText('Copy the key for “Back Nav”');
+        ->click('[data-test="api-key-create-submit"]');
+    confirmBrowserIdentity($page)->waitForText('Copy the key for “Back Nav”');
 
     $secret = $page->value('[data-test="api-key-secret-value"]');
 

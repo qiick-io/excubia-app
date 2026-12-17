@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 
+require_once __DIR__.'/BrowserIdentityConfirmation.php';
+
 /**
  * The compact event picker of an alert channel (#205): "All events" hides the list, "Selected
  * events" opens it grouped by category, and a group checkbox turns its events off; the saved
@@ -18,16 +20,17 @@ beforeEach(function (): void {
 });
 
 it('saves the events of a channel from the grouped picker', function () {
-    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
-    visit(route('project.integrations.edit', absolute: false))
+    $page = visit(route('project.integrations.edit', absolute: false))
         ->assertDontSee('A finding of the previous report is gone.')
         ->click('#channels-slack--events-selected')
         ->assertSee('A finding of the previous report is gone.')
         ->click('#channels-slack--group-findings')
         ->assertSee('0/5')
-        ->click('[data-test="project-integrations-save"]')
-        ->wait(0.5)
+        ->click('[data-test="project-integrations-save"]');
+    confirmBrowserIdentity($page)
+        ->waitForText('Saved')
         ->assertNoJavaScriptErrors();
 
     $slackEvents = app(SettingsRepositoryService::class)->alertChannelFilter('slack')->eventTypes;

@@ -2,7 +2,7 @@
 
 ## Shared identity confirmation
 
-Deploy Laravel Access RC.3 or later with the application's normal additive migrations before serving requests to the new version. The migration adds the package's confirmation state table and an optional recovery-code generation marker to the users table. Existing accounts, authenticators, and browser sessions keep their data. Confirm that all application nodes use the same application key, writer database, server-side session store, and rate limiter.
+Deploy Laravel Access RC.3 or later with the application's normal additive migrations before serving requests to the new version. The migrations create separate tables for confirmation state and recovery-code generation. Existing accounts, authenticators, and browser sessions keep their data. Confirm that all application nodes use the same application key, writer database, server-side session store, and rate limiter.
 
 Security and Sessions prompt again the first time they are opened after this upgrade. Confirmation expires after five minutes. Sensitive writes use a fresh, single-use confirmation tied to the action and what was submitted. Open drafts stay in the originating browser tab while you confirm. The named Fortify password and passkey confirmation routes still support their original browser responses.
 

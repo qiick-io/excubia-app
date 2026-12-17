@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Middleware\RequireIdentityConfirmationMiddleware;
 use App\Models\User;
 use App\Services\StepUp\StepUpActionService;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Fortify;
@@ -18,6 +19,7 @@ use Qiick\Access\StepUp\StepUpService;
 require_once __DIR__.'/../../Support/IdentityConfirmation.php';
 
 it('requires a method-bearing confirmation for security and sessions at the five-minute boundary', function () {
+    $this->freezeSecond();
     signInForConfirmation($this, User::factory()->create());
     $this->withSession(['auth.password_confirmed_at' => now()->getTimestamp()]);
 
@@ -29,6 +31,27 @@ it('requires a method-bearing confirmation for security and sessions at the five
     $this->get(route('browser-sessions.index'))->assertOk();
     $this->travel(1)->seconds();
     $this->getJson(route('browser-sessions.index'))->assertStatus(423);
+});
+
+it('shows the session termination offer after a verified password change without extending confirmation', function () {
+    $user = User::factory()->create();
+    signInForConfirmation($this, $user);
+    identityProof($this, 'recent');
+    $security = route('security.edit');
+    $draft = ['current_password' => 'password', 'password' => 'changed-passphrase', 'password_confirmation' => 'changed-passphrase'];
+    $url = route('user-password.update');
+
+    $context = $this->putJson($url, $draft)->assertStatus(423)->json('context');
+    $proof = identityProof($this, $context)['proof'];
+    $this->from($security)->put($url, $draft, [RequireIdentityConfirmationMiddleware::PROOF => $proof])
+        ->assertRedirect($security);
+    $this->get($security)->assertOk()->assertInertia(fn ($page) => $page->whereType('sessionTerminationOfferKey', 'integer'));
+    $this->getJson(route('browser-sessions.index'))->assertStatus(423);
+    $this->getJson($security)->assertStatus(423);
+
+    $this->from($security)->delete(route('security.dismiss-browser-session-termination-offer'))->assertRedirect($security);
+    $this->get($security)->assertOk()->assertInertia(fn ($page) => $page->where('sessionTerminationOfferKey', null));
+    $this->getJson($security)->assertStatus(423);
 });
 
 it('binds a password-only proof to one email change and preserves profile-only edits', function () {
@@ -48,6 +71,26 @@ it('binds a password-only proof to one email change and preserves profile-only e
     $this->patch($url, $draft, $headers)->assertRedirect(route('profile.edit'));
     expect($user->fresh()->email)->toBe('new@example.test');
     $this->patchJson($url, [...$draft, 'email' => 'third@example.test'], $headers)->assertStatus(423);
+});
+
+it('binds confirmation to the content of any file included in the submitted draft', function () {
+    $user = User::factory()->create();
+    signInForConfirmation($this, $user);
+    $draft = [
+        'first_name' => 'Updated', 'last_name' => 'Name', 'email' => 'new@example.test',
+        'username' => 'updated', 'locale' => 'en', 'timezone' => 'UTC',
+    ];
+    $url = route('profile.update');
+    $json = ['Accept' => 'application/json'];
+    $original = [...$draft, 'attachment' => UploadedFile::fake()->createWithContent('attachment.txt', 'original')];
+    $context = $this->patch($url, $original, $json)->assertStatus(423)->json('context');
+    $proof = identityProof($this, $context)['proof'];
+    $changed = [...$draft, 'attachment' => UploadedFile::fake()->createWithContent('attachment.txt', 'changed')];
+
+    $this->patch($url, $changed, [...$json, RequireIdentityConfirmationMiddleware::PROOF => $proof])->assertStatus(423);
+    expect($user->fresh()->email)->toBe($user->email);
+    $this->patch($url, $original, [RequireIdentityConfirmationMiddleware::PROOF => $proof])->assertRedirect(route('profile.edit'));
+    expect($user->fresh()->email)->toBe($draft['email']);
 });
 
 it('requires the typed name and removes a password-only account with the matching proof', function () {
