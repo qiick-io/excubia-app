@@ -7,6 +7,7 @@ use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
 });
 

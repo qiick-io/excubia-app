@@ -3027,6 +3027,15 @@
         }
     },
     "stepUp": {
+        "changeEmailDescription": "Conferma per cambiare l’indirizzo email del tuo account.",
+        "changePasswordDescription": "Conferma per cambiare la password locale.",
+        "removePasskeyDescription": "Conferma per rimuovere questa passkey dal tuo account.",
+        "connectAppDescription": "Conferma per concedere all’app gli accessi selezionati.",
+        "revokeSessionsDescription": "Nei browser selezionati sarà necessario accedere di nuovo.",
+        "continueDescription": "Conferma la tua identità per continuare.",
+        "replacePasskey": "Sostituisci una passkey smarrita",
+        "replacePasskeyDescription": "Usa un codice di recupero per registrare una passkey sostitutiva.",
+        "passkeyName": "Nome della passkey",
         "title": "Conferma la tua identità",
         "passkey": "Passkey",
         "totp": "Codice di autenticazione",

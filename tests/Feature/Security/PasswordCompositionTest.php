@@ -10,6 +10,10 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Testing\AssertableInertia as Assert;
 
+beforeEach(function (): void {
+    $this->confirmOrdinarySensitiveRequests();
+});
+
 it('accepts a password of one character type', function (string $password) {
     Http::fake();
     $user = User::factory()->create();

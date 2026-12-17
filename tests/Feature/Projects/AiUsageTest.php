@@ -27,6 +27,7 @@ use Inertia\Testing\AssertableInertia as Assert;
  * price table and budget settings, the AI alert rules and the weekly digest.
  */
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     Http::preventStrayRequests();
     $this->seed(PermissionSeeder::class);
     Date::setTestNow('2026-11-20 12:30:00');

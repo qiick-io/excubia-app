@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Session;
 use Inertia\Testing\AssertableInertia as Assert;
 
+require_once __DIR__.'/../../Support/IdentityConfirmation.php';
+
 beforeEach(function () {
     $this->withoutVite();
 });
@@ -28,10 +30,10 @@ it('lists usable sessions owned by the viewer and identifies the current browser
     $register->execute($user->id, Date::now()->subDays(2), null, null, true);
     $register->execute(User::factory()->create()->id, Date::now(), null, null, false);
 
-    $this->actingAs($user)->withSession([BrowserSession::SESSION_KEY => $current->public_id])
-        ->get(route('browser-sessions.index'))->assertInertia(fn (Assert $page) => $page
+    signInForConfirmation($this, $user, $current);
+    identityProof($this, 'recent');
+    $this->get(route('browser-sessions.index'))->assertInertia(fn (Assert $page) => $page
         ->component('settings/sessions')
-        ->where('isRecentlyConfirmed', false)
         ->has('browserSessions.data', 1)
         ->where('browserSessions.data.0.public_id', $current->public_id)
         ->where('browserSessions.data.0.is_current', true)
@@ -47,12 +49,13 @@ it('requires recent confirmation and confines single and bulk termination to the
     $current = $register->execute($user->id, Date::now(), null, null, false);
     $other = $register->execute($user->id, Date::now(), null, null, true);
     $unrelated = $register->execute(User::factory()->create()->id, Date::now(), null, null, false);
-    $this->actingAs($user)->withSession([BrowserSession::SESSION_KEY => $current->public_id]);
+    signInForConfirmation($this, $user, $current);
 
-    $this->delete(route('browser-sessions.destroy', $other->public_id))->assertForbidden();
+    $this->delete(route('browser-sessions.destroy', $other->public_id))->assertStatus(423);
     $this->get(route('browser-sessions.confirm'))->assertRedirect(route('password.confirm'));
     $this->post(route('password.confirm.store'), ['password' => 'password'])->assertRedirect(route('browser-sessions.confirm'));
     $this->get(route('browser-sessions.confirm'))->assertRedirect(route('browser-sessions.index'));
+    $this->confirmOrdinarySensitiveRequests();
     $this->delete(route('browser-sessions.destroy', $unrelated->public_id))->assertNotFound();
     $this->delete(route('browser-sessions.destroy', $other->public_id))->assertRedirect();
 
@@ -99,8 +102,8 @@ it('rejects a previously valid remember cookie after settings revokes that brows
     $this->call('GET', route('browser-sessions.confirm'), cookies: $currentCookies)
         ->assertRedirect(route('password.confirm'));
     $this->call('POST', route('password.confirm.store'), ['password' => 'password'], $currentCookies)
-        ->assertRedirect(route('browser-sessions.confirm'));
-    $this->call('DELETE', route('browser-sessions.destroy', $rememberedSession->public_id), cookies: $currentCookies)
+        ->assertRedirect();
+    confirmWithBrowserCookies($this, $currentCookies, 'DELETE', route('browser-sessions.destroy', $rememberedSession->public_id))
         ->assertRedirect();
 
     $this->call('GET', route('dashboard'), cookies: $rememberCookies)->assertRedirect(route('login'));

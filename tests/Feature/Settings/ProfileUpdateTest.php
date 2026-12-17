@@ -18,8 +18,16 @@ use Laravel\Ai\Models\Conversation;
 use Laravel\Passkeys\Passkey;
 use Tests\TestCase;
 
+require_once __DIR__.'/../../Support/IdentityConfirmation.php';
+
 class ProfileUpdateTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->confirmOrdinarySensitiveRequests();
+    }
+
     use RefreshDatabase;
 
     public function test_users_table_has_public_id_and_timezone_without_oidc_sub(): void
@@ -258,21 +266,17 @@ class ProfileUpdateTest extends TestCase
         expect($admin->fresh()->trashed())->toBeFalse();
     }
 
-    public function test_correct_password_must_be_provided_to_delete_account(): void
+    public function test_incorrect_password_cannot_confirm_account_deletion(): void
     {
         $user = User::factory()->create();
-
-        $response = $this
-            ->actingAs($user)
-            ->from(route('profile.edit'))
-            ->delete(route('profile.destroy'), [
-                'password' => 'wrong-password',
-            ]);
-
-        $response
-            ->assertSessionHasErrors('password')
-            ->assertRedirect(route('profile.edit'));
-
+        signInForConfirmation($this, $user);
+        $url = route('profile.destroy');
+        $this->confirmOrdinarySensitiveRequests(false);
+        $context = $this->deleteJson($url)->assertStatus(423)->json('context');
+        $attempt = $this->postJson(route('access.step-up.begin'), ['context' => $context, 'method' => 'password'])->assertOk()->json('attempt');
+        $this->postJson(route('access.step-up.verify'), [
+            'attempt' => $attempt, 'password' => 'wrong-password', 'typed_name' => $user->name,
+        ])->assertUnprocessable();
         $this->assertNotNull($user->fresh());
     }
 }

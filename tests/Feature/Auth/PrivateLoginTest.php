@@ -22,10 +22,13 @@ it('requires a signed-in user for credential enrolment', function (string $route
     $this->assertDatabaseCount('api_keys', 0);
 })->with(['two-factor.enable', 'two-factor.confirm', 'passkey.store', 'api-keys.store']);
 
+require_once __DIR__.'/../../Support/IdentityConfirmation.php';
+
 it('requires recent password confirmation to start passkey enrolment', function () {
     $user = User::factory()->create();
 
-    $this->actingAs($user)->get(route('passkey.registration-options'))
+    signInForConfirmation($this, $user);
+    $this->get(route('passkey.registration-options'))
         ->assertRedirect(route('password.confirm'));
     $this->post(route('password.confirm.store'), ['password' => 'password'])->assertSessionHasNoErrors();
     $this->getJson(route('passkey.registration-options'))->assertOk()

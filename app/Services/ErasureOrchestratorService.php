@@ -495,6 +495,7 @@ class ErasureOrchestratorService
             'remember_token' => null,
             'two_factor_secret' => null,
             'two_factor_recovery_codes' => null,
+            'recovery_codes_generation' => null,
             'two_factor_confirmed_at' => null,
             'locale' => config('app.locale', 'en'),
             'timezone' => 'UTC',

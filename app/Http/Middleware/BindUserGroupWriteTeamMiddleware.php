@@ -7,10 +7,9 @@ namespace App\Http\Middleware;
 use App\Enums\RoleEnum;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Services\UserGroupWriteBoundaryService;
 use Closure;
 use Illuminate\Http\Request;
-use Qiick\Access\Contracts\TeamContextContract;
-use Qiick\Access\EffectivePermissionResolver;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -19,10 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class BindUserGroupWriteTeamMiddleware
 {
-    public function __construct(
-        private readonly TeamContextContract $teams,
-        private readonly EffectivePermissionResolver $permissions,
-    ) {}
+    public function __construct(private readonly UserGroupWriteBoundaryService $boundary) {}
 
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response
@@ -32,18 +28,9 @@ class BindUserGroupWriteTeamMiddleware
         $isInstanceWrite = $group instanceof UserGroup ? $group->is_instance
             : in_array(RoleEnum::SuperAdmin->value, $request->array('roles'), true);
 
-        if (! $isInstanceWrite || ! $actor instanceof User || ! $this->permissions->isActorSuperAdmin($actor)) {
-            return $next($request);
-        }
-
-        $previousTeam = $this->teams->currentId();
-        $this->teams->switchTo(null);
-
-        try {
-            return $next($request);
-        } finally {
-            $this->teams->switchTo($previousTeam);
-        }
+        return $actor instanceof User
+            ? $this->boundary->run($actor, $isInstanceWrite, fn () => $next($request))
+            : $next($request);
     }
 
     /**

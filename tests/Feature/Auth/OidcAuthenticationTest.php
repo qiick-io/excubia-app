@@ -74,26 +74,73 @@ function linkIdentity(User $user, string $subject, string $issuer = FAKE_ISSUER)
     return UserIdentity::query()->create(['user_id' => $user->id, 'issuer' => $issuer, 'subject' => $subject]);
 }
 
-it('accepts only fresh SSO confirmation for the signed-in account', function (string $subject, int $secondsAgo, bool $isAccepted) {
+require_once __DIR__.'/../../Support/IdentityConfirmation.php';
+
+it('accepts only fresh and sufficiently strong SSO confirmation from the linked identity', function (string $subject, int $secondsAgo, array $assurance, string $action, bool $isAccepted) {
+    $this->freezeSecond();
     $identityProvider = FakeIdentityProvider::fake();
     enableOidc();
+    config(['access.step_up.oidc_mfa_acr' => [FAKE_ISSUER => ['urn:example:mfa']]]);
     $user = User::factory()->create(['password' => null]);
     linkIdentity($user, 'linked-account');
     linkIdentity(User::factory()->create(), 'other-account');
+    signInForConfirmation($this, $user);
 
-    $confirmationUrl = (string) $this->actingAs($user)->get(route('browser-sessions.confirm-sso'))->assertRedirect()->headers->get('Location');
+    $draft = [
+        'first_name' => 'Updated', 'last_name' => 'Account', 'email' => 'changed@example.test',
+        'username' => 'updated-account', 'locale' => 'en', 'timezone' => 'UTC',
+    ];
+    $context = match ($action) {
+        'email' => $this->patchJson(route('profile.update'), $draft)->assertStatus(423)->json('context'),
+        'delete' => $this->deleteJson(route('profile.destroy'))->assertStatus(423)->json('context'),
+        default => $this->getJson(route('browser-sessions.index'))->assertStatus(423)->json('context'),
+    };
+    $this->postJson(route('access.step-up.begin'), ['context' => $context])
+        ->assertOk()->assertExactJson(['methods' => ['identity_provider']]);
+    $confirmation = $this->postJson(route('access.step-up.begin'), [
+        'context' => $context, 'method' => 'identity_provider', 'typed_name' => $user->name,
+    ])->assertOk();
+    $confirmationUrl = $confirmation->json('redirect');
     parse_str((string) parse_url($confirmationUrl, PHP_URL_QUERY), $parameters);
-    expect($parameters)->toMatchArray(['max_age' => '0', 'prompt' => 'login']);
+    expect($parameters)->toMatchArray(['max_age' => '0', 'prompt' => 'login', 'code_challenge_method' => 'S256']);
 
-    $this->get($identityProvider->authorize($confirmationUrl, ['sub' => $subject, 'auth_time' => Date::now()->subSeconds($secondsAgo)->unix()]))
-        ->assertRedirect(route('browser-sessions.index'));
+    $this->get($identityProvider->authorize($confirmationUrl, [
+        'sub' => $subject, 'auth_time' => Date::now()->subSeconds($secondsAgo)->unix(),
+        ...$assurance,
+    ]))->assertOk();
+    $answer = $this->postJson(route('identity-confirmation.result'), ['attempt' => $confirmation->json('attempt')]);
     $this->assertAuthenticatedAs($user);
-    $this->get(route('browser-sessions.index'))->assertInertia(fn (Assert $page) => $page
-        ->where('isRecentlyConfirmed', $isAccepted)->where('canConfirmWithSso', true)->where('canConfirmLocally', false));
+
+    if (! $isAccepted) {
+        $answer->assertUnprocessable();
+
+        return;
+    }
+
+    $answer->assertOk()->assertJsonPath('method', 'identity_provider');
+    $proof = $answer->json('proof');
+    $this->postJson(route('identity-confirmation.result'), ['attempt' => $confirmation->json('attempt')])->assertAccepted();
+
+    if ($action === 'email') {
+        $this->patch(route('profile.update'), $draft, ['X-Identity-Confirmation' => $proof])->assertRedirect(route('profile.edit'));
+        expect($user->fresh()->email)->toBe($draft['email']);
+    } elseif ($action === 'delete') {
+        $this->delete(route('profile.destroy'), ['typed_name' => $user->name], ['X-Identity-Confirmation' => $proof])->assertRedirect('/');
+        expect(User::withTrashed()->findOrFail($user->id)->trashed())->toBeTrue();
+    } else {
+        $this->get(route('browser-sessions.index'))->assertOk();
+    }
 })->with([
-    'fresh and linked' => ['linked-account', 0, true],
-    'fresh but different account' => ['other-account', 0, false],
-    'linked but stale' => ['linked-account', 120, false],
+    'same-account MFA for Sessions' => ['linked-account', 0, ['amr' => ['mfa']], 'sessions', true],
+    'MFA for SSO-only email change' => ['linked-account', 0, ['amr' => ['mfa']], 'email', true],
+    'hardware key for SSO-only deletion' => ['linked-account', 0, ['amr' => ['hwk']], 'delete', true],
+    'exact issuer ACR for SSO-only email change' => ['linked-account', 0, ['acr' => 'urn:example:mfa'], 'email', true],
+    'password only for SSO-only deletion' => ['linked-account', 0, ['amr' => ['pwd']], 'delete', false],
+    'software key alone for SSO-only email change' => ['linked-account', 0, ['amr' => ['swk']], 'email', false],
+    'OTP alone for SSO-only deletion' => ['linked-account', 0, ['amr' => ['otp']], 'delete', false],
+    'unagreed ACR for SSO-only email change' => ['linked-account', 0, ['acr' => 'urn:example:other'], 'email', false],
+    'different identity' => ['other-account', 0, ['amr' => ['mfa']], 'sessions', false],
+    'stale identity' => ['linked-account', 120, ['amr' => ['mfa']], 'sessions', false],
 ]);
 
 it('answers 404 on the redirect, callback and back-channel logout routes while SSO is off', function (Closure $arrange) {
@@ -579,6 +626,7 @@ describe('SSO-only mode', function () {
 });
 
 it('validates the SSO settings', function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value))
         ->put(route('project.security.update'), [
             'password_policy' => 'strong',
@@ -597,6 +645,7 @@ it('validates the SSO settings', function () {
 });
 
 it('does not flash the OIDC client secret into the session on validation failure', function () {
+    $this->confirmOrdinarySensitiveRequests();
     $clientSecret = 'oidc-secret-must-not-flash-'.Str::random(16);
 
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value))

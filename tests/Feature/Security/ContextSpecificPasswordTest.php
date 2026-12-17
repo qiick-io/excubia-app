@@ -12,6 +12,10 @@ use Illuminate\Validation\Rules\Password;
 
 // The matching itself is tested in qiick/laravel-access; these cover Excubia's wiring.
 
+beforeEach(function (): void {
+    $this->confirmOrdinarySensitiveRequests();
+});
+
 it('rejects Excubia\'s product words when changing a local password', function (string $password) {
     Http::fake();
     $user = User::factory()->create();

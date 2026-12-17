@@ -1,5 +1,6 @@
 import { useHttp } from '@inertiajs/react';
 import { useCallback, useState } from 'react';
+import { identityFetch } from '@/lib/identity-confirmation';
 import { qrCode, recoveryCodes, secretKey } from '@/routes/two-factor';
 
 export type TwoFactorSetupData = {
@@ -51,7 +52,7 @@ export const useTwoFactorAuth = () => {
         } as const;
 
         try {
-            const qrResponse = await fetch(qrCode.url(), options);
+            const qrResponse = await identityFetch(qrCode.url(), options);
             signal.throwIfAborted();
 
             if (qrResponse.status === PASSWORD_CONFIRMATION_REQUIRED) {
@@ -76,7 +77,7 @@ export const useTwoFactorAuth = () => {
                 return 'failed';
             }
 
-            const keyResponse = await fetch(secretKey.url(), options);
+            const keyResponse = await identityFetch(secretKey.url(), options);
             signal.throwIfAborted();
 
             if (keyResponse.status === PASSWORD_CONFIRMATION_REQUIRED) {

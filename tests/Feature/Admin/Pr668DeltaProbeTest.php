@@ -14,6 +14,7 @@ use Database\Seeders\PermissionSeeder;
 require_once dirname(__DIR__, 2).'/Support/Pr668ProbeHelpers.php';
 
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->withoutVite();
     $this->seed(PermissionSeeder::class);
 });

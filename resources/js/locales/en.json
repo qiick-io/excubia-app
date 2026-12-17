@@ -2949,6 +2949,15 @@
         }
     },
     "stepUp": {
+        "changeEmailDescription": "Confirm to change the email address on your account.",
+        "changePasswordDescription": "Confirm to change your local password.",
+        "removePasskeyDescription": "Confirm to remove this passkey from your account.",
+        "connectAppDescription": "Confirm to grant the app the selected access.",
+        "revokeSessionsDescription": "The selected browsers will need to sign in again.",
+        "continueDescription": "Confirm your identity to continue.",
+        "replacePasskey": "Replace a lost passkey",
+        "replacePasskeyDescription": "Use a saved recovery code to register a replacement passkey.",
+        "passkeyName": "Passkey name",
         "title": "Confirm it’s you",
         "passkey": "Passkey",
         "totp": "Authenticator code",

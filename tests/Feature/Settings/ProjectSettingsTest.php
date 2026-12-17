@@ -22,6 +22,7 @@ use Spatie\Permission\PermissionRegistrar;
  * security, Appearance, Sidebar, Performance), all behind `can-manage-project-settings`.
  */
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->withoutVite();
     $this->seed(PermissionSeeder::class);
 });

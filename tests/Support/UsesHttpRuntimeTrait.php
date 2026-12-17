@@ -26,7 +26,15 @@ trait UsesHttpRuntimeTrait
         $consoleMode->setValue($this->app, false);
 
         try {
-            return parent::call($method, $uri, $parameters, $cookies, $files, $server, $content);
+            $response = parent::call($method, $uri, $parameters, $cookies, $files, $server, $content);
+            $confirmation = $this->confirmChallengedRequest($response, $server, $cookies);
+            if ($confirmation !== null) {
+                [$server, $cookies] = $confirmation;
+
+                return parent::call($method, $uri, $parameters, $cookies, $files, $server, $content);
+            }
+
+            return $response;
         } finally {
             $consoleMode->setValue($this->app, $wasRunningInConsole);
         }

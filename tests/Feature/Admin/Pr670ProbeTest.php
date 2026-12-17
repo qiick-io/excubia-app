@@ -17,6 +17,7 @@ use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->withoutVite();
     $this->seed(PermissionSeeder::class);
 });

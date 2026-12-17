@@ -2949,6 +2949,15 @@
         }
     },
     "stepUp": {
+        "changeEmailDescription": "Bestätige die Änderung der E-Mail-Adresse deines Kontos.",
+        "changePasswordDescription": "Bestätige die Änderung deines lokalen Passworts.",
+        "removePasskeyDescription": "Bestätige, dass dieser Passkey aus deinem Konto entfernt werden soll.",
+        "connectAppDescription": "Bestätige, dass die App die ausgewählten Zugriffsrechte erhält.",
+        "revokeSessionsDescription": "In den ausgewählten Browsern ist eine erneute Anmeldung erforderlich.",
+        "continueDescription": "Bestätige deine Identität, um fortzufahren.",
+        "replacePasskey": "Verlorenen Passkey ersetzen",
+        "replacePasskeyDescription": "Verwende einen Wiederherstellungscode, um einen Ersatz-Passkey zu registrieren.",
+        "passkeyName": "Passkey-Name",
         "title": "Identität bestätigen",
         "passkey": "Passkey",
         "totp": "Authenticator-Code",

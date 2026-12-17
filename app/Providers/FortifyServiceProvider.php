@@ -154,7 +154,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::confirmPasswordView(fn (Request $request) => Inertia::render('auth/confirm-password', [
             'canRecoverAccount' => Features::enabled(Features::resetPasswords())
-                && $request->session()->get('url.intended') === route('security.edit'),
+                && in_array($request->session()->get('url.intended'), [route('security.edit'), route('security.edit', absolute: false)], true),
         ]));
     }
 

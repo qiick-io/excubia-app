@@ -14,6 +14,7 @@ use Spatie\Permission\Models\Permission;
  * Read-only permissions page (`/settings/permissions`) with the enum re-sync, behind `roles.manage`.
  */
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
 });
 

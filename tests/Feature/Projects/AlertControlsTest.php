@@ -45,6 +45,7 @@ use Qiick\Outbound\Models\WebhookEndpoint;
  * delivery outcomes; the Alerts tab; the optional runtime rules (#107); the weekly digest.
  */
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
     Http::preventStrayRequests();
     Queue::fake();

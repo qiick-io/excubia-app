@@ -27,6 +27,7 @@ use Qiick\Access\ExclusiveSuperAdminException;
  */
 
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
     assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 });

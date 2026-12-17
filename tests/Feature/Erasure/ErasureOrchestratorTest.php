@@ -33,6 +33,7 @@ use Spatie\Activitylog\Models\Activity;
  */
 
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
     assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 });

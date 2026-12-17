@@ -50,6 +50,7 @@ use Qiick\Oidc\Models\UserIdentity;
  * @property array<string, mixed>|null $alert_email_filters see AlertFilterData; the in-app alerts read them too
  * @property bool $has_alert_in_app in-app alert notifications (#296), on by default
  * @property string|null $two_factor_secret
+ * @property string|null $recovery_codes_generation
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
@@ -58,7 +59,7 @@ use Qiick\Oidc\Models\UserIdentity;
  * @property Carbon|null $deleted_at soft-delete marker; deleting a user keeps the audit trail
  */
 #[Fillable(['first_name', 'last_name', 'username', 'email', 'locale', 'timezone', 'password', 'has_weekly_digest'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'recovery_codes_generation', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */

@@ -1,3 +1,4 @@
+import { IdentityConfirmation } from '@/components/identity-confirmation';
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowUpRight, FolderKanban, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -466,5 +467,6 @@ export default function Dashboard({
 Dashboard.layout = (page: ReactNode) => (
     <AppLayout breadcrumbs={[{ title: 'Dashboard', href: dashboard() }]}>
         {page}
+        <IdentityConfirmation />
     </AppLayout>
 );

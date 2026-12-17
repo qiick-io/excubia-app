@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     app(SettingsRepositoryService::class)->save(['breach_check' => true]);
 });
 
