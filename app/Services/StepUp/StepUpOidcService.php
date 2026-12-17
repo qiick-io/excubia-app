@@ -7,7 +7,6 @@ namespace App\Services\StepUp;
 use Illuminate\Http\Request;
 use Qiick\Access\Data\StepUpIdentityData;
 use Qiick\Oidc\Contracts\ProviderConfigurationRepositoryContract;
-use Qiick\Oidc\Enums\TokenEndpointAuthMethodEnum;
 use Qiick\Oidc\Exceptions\OidcException;
 use Qiick\Oidc\Services\DiscoveryService;
 use Qiick\Oidc\Services\IdentityProviderHttpService;
@@ -69,23 +68,14 @@ final readonly class StepUpOidcService
                 return null;
             }
 
-            $form = [
+            // Excubia's configured client uses client_secret_basic for both OIDC flows.
+            $credentials = urlencode($provider->clientId).':'.urlencode((string) $provider->clientSecret);
+            $response = $this->http->postForm($metadata->tokenEndpoint, [
                 'grant_type' => 'authorization_code',
                 'code' => $code,
                 'code_verifier' => $verifier,
                 'redirect_uri' => $provider->redirectUri,
-            ];
-            $headers = [];
-            if ($provider->isPublicClient()) {
-                $form['client_id'] = $provider->clientId;
-            } elseif ($provider->tokenEndpointAuthMethod === TokenEndpointAuthMethodEnum::ClientSecretPost) {
-                $form['client_id'] = $provider->clientId;
-                $form['client_secret'] = (string) $provider->clientSecret;
-            } else {
-                $headers['Authorization'] = 'Basic '.base64_encode(urlencode($provider->clientId).':'.urlencode((string) $provider->clientSecret));
-            }
-
-            $response = $this->http->postForm($metadata->tokenEndpoint, $form, $headers);
+            ], ['Authorization' => 'Basic '.base64_encode($credentials)]);
             $token = $response['id_token'] ?? null;
             $accessToken = $response['access_token'] ?? null;
             if (! is_string($token) || ! is_string($accessToken)) {

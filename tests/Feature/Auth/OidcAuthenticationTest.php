@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\OidcSsoSettingsService;
 use App\Services\SettingsRepositoryService;
+use App\Services\StepUp\StepUpOidcService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
@@ -141,6 +142,61 @@ it('accepts only fresh and sufficiently strong SSO confirmation from the linked 
     'unagreed ACR for SSO-only email change' => ['linked-account', 0, ['acr' => 'urn:example:other'], 'email', false],
     'different identity' => ['other-account', 0, ['amr' => ['mfa']], 'sessions', false],
     'stale identity' => ['linked-account', 120, ['amr' => ['mfa']], 'sessions', false],
+]);
+
+it('fails closed when the provider discovery document is invalid', function () {
+    $idp = FakeIdentityProvider::fake()->withDiscovery(['issuer' => 'https://different.example.test']);
+    enableOidc();
+    $user = User::factory()->create(['password' => null]);
+    linkIdentity($user, 'linked-account');
+    signInForConfirmation($this, $user);
+
+    $this->postJson(route('access.step-up.begin'), ['context' => 'recent', 'method' => 'identity_provider'])
+        ->assertUnprocessable();
+    $this->getJson(route('browser-sessions.index'))->assertStatus(423);
+    expect($idp->tokenRequestCount)->toBe(0);
+});
+
+it('refuses linked confirmation when the authorization response or token cannot be validated', function (string $fault) {
+    $idp = FakeIdentityProvider::fake();
+    enableOidc();
+    $user = User::factory()->create(['password' => null]);
+    linkIdentity($user, 'linked-account');
+    signInForConfirmation($this, $user);
+
+    $confirmation = $this->postJson(route('access.step-up.begin'), [
+        'context' => 'recent', 'method' => 'identity_provider',
+    ])->assertOk();
+    $callback = $idp->authorize($confirmation->json('redirect'), [
+        'sub' => 'linked-account', 'auth_time' => now()->unix(), 'amr' => ['mfa'],
+    ]);
+    if ($fault === 'issuer') {
+        $callback .= '&iss='.rawurlencode('https://different.example.test');
+    } elseif ($fault === 'missing token') {
+        $idp->modifyTokenResponseUsing(fn (array $body): array => array_diff_key($body, ['id_token' => true]));
+    } else {
+        $idp->modifyTokenResponseUsing(fn (array $body): array => array_replace($body, ['id_token' => 'invalid-token']));
+    }
+
+    $this->get($callback)->assertOk();
+    $this->postJson(route('identity-confirmation.result'), ['attempt' => $confirmation->json('attempt')])->assertUnprocessable();
+    $this->getJson(route('browser-sessions.index'))->assertStatus(423);
+})->with(['issuer', 'missing token', 'invalid token']);
+
+it('does not exchange an identity confirmation code without the original nonce and issuer', function (?string $nonce, string $issuer) {
+    $idp = FakeIdentityProvider::fake();
+    enableOidc();
+    $request = Request::create('/auth/oidc/callback?state=attempt');
+    $session = app('session')->driver();
+    $session->put(StepUpOidcService::ATTEMPTS.'.attempt', $nonce);
+    $request->setLaravelSession($session);
+    app()->instance(Request::class, $request);
+
+    expect(app(StepUpOidcService::class)->claims($issuer, 'unused-code', 'unused-verifier'))->toBeNull()
+        ->and($idp->tokenRequestCount)->toBe(0);
+})->with([
+    'missing browser nonce' => [null, FAKE_ISSUER],
+    'provider changed since confirmation started' => ['original-nonce', 'https://previous.example.test'],
 ]);
 
 it('answers 404 on the redirect, callback and back-channel logout routes while SSO is off', function (Closure $arrange) {

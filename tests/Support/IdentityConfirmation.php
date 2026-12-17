@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Actions\RegisterBrowserSessionAction;
-use App\Http\Middleware\RequireIdentityConfirmationMiddleware;
 use App\Models\BrowserSession;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -27,18 +26,6 @@ function identityProof(TestCase $test, string $context, string $method = 'passwo
         ->assertOk()->json('attempt');
 
     return $test->postJson(route('access.step-up.verify'), ['attempt' => $attempt, ...$credentials])->assertOk()->json();
-}
-
-/** @param array<string, mixed> $draft */
-function confirmIdentityRequest(TestCase $test, string $method, string $url, array $draft = [], ?string $typedName = null): TestResponse
-{
-    $context = $test->json($method, $url, $draft)->assertStatus(423)->json('context');
-    $credentials = ['password' => 'password', ...($typedName === null ? [] : ['typed_name' => $typedName])];
-    $proof = identityProof($test, $context, credentials: $credentials)['proof'];
-
-    return $test->call($method, $url, [...$draft, ...($typedName === null ? [] : ['typed_name' => $typedName])], server: [
-        'HTTP_'.str_replace('-', '_', strtoupper(RequireIdentityConfirmationMiddleware::PROOF)) => $proof,
-    ]);
 }
 
 /**
