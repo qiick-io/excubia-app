@@ -248,12 +248,12 @@ jobs:
       matrix:
         include:
           - name: MySQL
-            image: mysql:8.0
+            image: mirror.gcr.io/library/mysql:8.0
             connection: mysql
             port: 3306
             health: mysqladmin ping -h 127.0.0.1
           - name: PostgreSQL
-            image: postgres:17
+            image: mirror.gcr.io/library/postgres:17
             connection: pgsql
             port: 5432
             health: pg_isready -U excubia

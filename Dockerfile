@@ -1,10 +1,10 @@
-# syntax=docker/dockerfile:1
+# syntax=mirror.gcr.io/docker/dockerfile:1
 #
 # Production image of Excubia App (#116): FrankenPHP (Caddy + PHP 8.4) in classic mode, no
 # Octane. One image runs the web server, the queue worker and the scheduler (docker-compose.yml).
 # State lives in /app/storage (SQLite database, uploads, generated APP_KEY): mount a volume there.
 
-ARG PHP_IMAGE=dunglas/frankenphp:1-php8.4-alpine
+ARG PHP_IMAGE=mirror.gcr.io/dunglas/frankenphp:1-php8.4-alpine
 
 FROM ${PHP_IMAGE} AS base
 # gd squares uploaded project logos (#287).
@@ -13,7 +13,7 @@ WORKDIR /app
 
 # Composer dependencies without dev packages; the lock decides every version.
 FROM base AS vendor
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY --from=mirror.gcr.io/library/composer:2 /usr/bin/composer /usr/bin/composer
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction --no-progress
 COPY . .
@@ -25,8 +25,8 @@ RUN composer dump-autoload --optimize --no-dev --no-interaction
 # Node 26 links against libatomic, which Node 24 did not: without it the copied binary dies with
 # "Error loading shared library libatomic.so.1" and "__atomic_compare_exchange: symbol not found".
 FROM vendor AS assets
-COPY --from=node:26-alpine /usr/local/bin/node /usr/local/bin/node
-COPY --from=node:26-alpine /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=mirror.gcr.io/library/node:26-alpine /usr/local/bin/node /usr/local/bin/node
+COPY --from=mirror.gcr.io/library/node:26-alpine /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN apk add --no-cache libstdc++ libatomic \
     && ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
 RUN npm ci --no-audit --no-fund && npm run build
