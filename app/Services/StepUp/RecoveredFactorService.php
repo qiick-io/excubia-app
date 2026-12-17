@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Auth;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Qiick\Access\Contracts\StepUpProductContract;
 use Qiick\Access\Enums\StepUpMethodEnum;
+use Qiick\Access\StepUp\StepUpService;
 
 /** Allows a recovery-code sign-in to restore one factor against the credential state it recovered. */
 final readonly class RecoveredFactorService
@@ -57,6 +58,11 @@ final readonly class RecoveredFactorService
     {
         abort_unless($this->isEligible($request, $user), 403);
         $codes = $user->getConnection()->transaction(function () use ($request, $user, $method, $enroll): array {
+            // Confirmation takes the Access state lock first. Roll back the reset if enrollment fails.
+            if ($method === StepUpMethodEnum::Totp) {
+                app(StepUpService::class)->resetAuthenticator((string) $user->id, $method);
+            }
+
             $locked = $user->newQuery()->lockForUpdate()->findOrFail($user->id);
             abort_unless($this->isEligible($request, $locked), 403);
             $enroll($locked);
