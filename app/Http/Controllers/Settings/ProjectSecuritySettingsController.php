@@ -53,8 +53,6 @@ class ProjectSecuritySettingsController extends Controller
         $this->settings->save($values);
         $this->logProjectSettingsUpdate($request, 'security', $values);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Settings saved.')]);
-
         return to_route('project.security.edit');
     }
 }

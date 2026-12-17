@@ -80,7 +80,7 @@ export default function ConnectedApps({
                                 <TabsTrigger
                                     value="personal"
                                     asChild
-                                    aria-controls={undefined}
+                                    aria-controls="connected-apps-panel-personal"
                                 >
                                     <Link
                                         href={personalTabHref}
@@ -97,7 +97,7 @@ export default function ConnectedApps({
                                 <TabsTrigger
                                     value="admin"
                                     asChild
-                                    aria-controls={undefined}
+                                    aria-controls="connected-apps-panel-admin"
                                 >
                                     <Link
                                         href={adminTabHref}
@@ -110,14 +110,22 @@ export default function ConnectedApps({
                                     </Link>
                                 </TabsTrigger>
                             </TabsList>
-                            <TabsContent value="personal" className="mt-6">
+                            <TabsContent
+                                value="personal"
+                                id="connected-apps-panel-personal"
+                                className="mt-6"
+                            >
                                 <PersonalApps
                                     apps={apps}
                                     pendingRevocations={pendingRevocations}
                                     revokedApps={revokedApps}
                                 />
                             </TabsContent>
-                            <TabsContent value="admin" className="mt-6">
+                            <TabsContent
+                                value="admin"
+                                id="connected-apps-panel-admin"
+                                className="mt-6"
+                            >
                                 <McpOAuthAdminGrants
                                     organisation={adminOrganisation}
                                 />

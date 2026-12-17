@@ -44,8 +44,50 @@ it('shows a pending revocation until refresh and offers confirmation for admin r
     $page->press('Refresh list')->waitForText('Revoked by you')->assertDontSee('Revocation pending');
 
     $page->page()->getByRole('tab', ['name' => 'Organisation grants'])->click();
-    $page->assertQueryStringHas('tab', 'admin');
     $page->waitForText('1 active, 1 revoked')->waitForText('Casey Reader');
+    $page->assertQueryStringHas('tab', 'admin');
     $page->page()->getByRole('button', ['name' => 'Revoke access'])->click();
     $page->waitForText('Confirm it’s you')->waitForText('No eligible confirmation method is available for this action.');
+});
+
+it('switches Connected apps tabs with Space and restores them from history and reload', function (): void {
+    $this->seed(PermissionSeeder::class);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $member = User::factory()->create(['first_name' => 'Casey', 'last_name' => 'Reader']);
+    $client = Passport::client()->forceFill([
+        'id' => (string) Str::uuid(), 'name' => 'Monitoring client', 'provider' => 'users',
+        'redirect_uris' => ['https://client.example.com/callback'], 'grant_types' => ['authorization_code'], 'revoked' => false,
+    ]);
+    $client->save();
+    $attributes = [
+        'organisation_id' => $admin->organisation_id,
+        'credential_kind' => CredentialKindEnum::OauthGrant->value,
+        'oauth_client_id' => $client->getKey(),
+    ];
+    ApiKey::factory()->create($attributes + ['owner_id' => $admin->id]);
+    ApiKey::factory()->create($attributes + ['owner_id' => $member->id]);
+    $this->actingAs($admin);
+
+    $page = visit('/settings/connected-apps')->waitForText('Monitoring client');
+
+    $page->keys('[data-test="connected-apps-tab-admin"]', ' ')
+        ->waitForText('1 active, 1 revoked')
+        ->waitForText('Casey Reader')
+        ->assertQueryStringHas('tab', 'admin')
+        ->assertAttribute('[data-test="connected-apps-tab-admin"]', 'aria-controls', 'connected-apps-panel-admin')
+        ->assertPresent('#connected-apps-panel-admin');
+
+    $page->script('() => { window.history.back(); return true; }');
+    $page->waitForText('Monitoring client')
+        ->assertQueryStringMissing('tab')
+        ->assertAttribute('[data-test="connected-apps-tab-personal"]', 'aria-controls', 'connected-apps-panel-personal');
+
+    $page->keys('[data-test="connected-apps-tab-admin"]', ' ')
+        ->waitForText('Casey Reader')
+        ->assertQueryStringHas('tab', 'admin');
+
+    $page->refresh()
+        ->waitForText('Casey Reader')
+        ->assertQueryStringHas('tab', 'admin')
+        ->assertPresent('#connected-apps-panel-admin');
 });
