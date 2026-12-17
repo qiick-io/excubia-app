@@ -1,17 +1,23 @@
 import { csrfHeaders } from '@/lib/browser-cookies';
 import { identityFetch } from '@/lib/identity-confirmation';
-import { recoveryOptions } from '@/routes/identity-confirmation';
+import {
+    beginRecoveredPasskey,
+    completeRecoveredPasskey,
+    recoveryOptions,
+} from '@/routes/identity-confirmation';
 import { registrationOptions, store } from '@/routes/passkey';
 
-/** A replacement creates a WebAuthn credential and protects its exact submission with one proof. */
+/** Runs the WebAuthn ceremony for the enrollment route selected by the page. */
 export async function registerPasskey(
     name: string,
-    replacesLostPasskey = false,
-): Promise<void> {
+    mode: 'add' | 'replace' | 'restore' = 'add',
+): Promise<Response> {
     const headers = { Accept: 'application/json', ...csrfHeaders() };
-    const optionsUrl = replacesLostPasskey
-        ? recoveryOptions.url()
-        : registrationOptions.url();
+    const optionsUrl = {
+        add: registrationOptions.url(),
+        replace: recoveryOptions.url(),
+        restore: beginRecoveredPasskey.url(),
+    }[mode];
     const optionsResponse = await identityFetch(optionsUrl, {
         headers,
         cache: 'no-store',
@@ -30,19 +36,24 @@ export async function registerPasskey(
     if (!(credential instanceof PublicKeyCredential)) {
         throw new DOMException('Passkey creation cancelled', 'AbortError');
     }
-    const registration = await identityFetch(store.url(), {
-        method: 'POST',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            name,
-            credential: registrationResponse(credential),
-            replace_lost_passkey: replacesLostPasskey,
-        }),
-    });
+    const registration = await identityFetch(
+        mode === 'restore' ? completeRecoveredPasskey.url() : store.url(),
+        {
+            method: 'POST',
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name,
+                credential: registrationResponse(credential),
+                replace_lost_passkey: mode === 'replace',
+            }),
+        },
+    );
 
     if (!registration.ok) {
         throw new Error('registration');
     }
+
+    return registration;
 }
 
 /** Older WebAuthn browsers accept the same binary fields without the JSON convenience methods. */

@@ -6,7 +6,6 @@ import {
     listenForIdentityConfirmation,
 } from '@/lib/identity-confirmation';
 import type { IdentityPrompt } from '@/lib/identity-confirmation';
-import { edit } from '@/routes/security';
 import { recoverPasskey } from '@/routes/identity-confirmation';
 
 /** Presents server challenges in a single shared dialog without replacing the draft. */
@@ -82,11 +81,8 @@ export function IdentityConfirmation() {
                     ? '[data-test="mcp-oauth-consent"] button[type="submit"]'
                     : undefined
             }
-            recoveryHref={
-                reason?.startsWith('passkey.')
-                    ? recoverPasskey.url()
-                    : edit.url()
-            }
+            recoveryHref={recoverPasskey.url()}
+            recoveryLabel={t('stepUp.recovery.title')}
             onCancel={() => {
                 prompt?.finish();
                 setPrompt(null);

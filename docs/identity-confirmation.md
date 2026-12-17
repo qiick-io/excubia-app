@@ -6,6 +6,6 @@ Excubia offers your passkey first when this browser can use it, then an authenti
 
 When you choose to sign in again at your linked provider, keep the original browser tab open. Sign in with the same account and complete the provider's MFA prompt. Return to the original tab to finish. If your provider cannot supply the required evidence, choose an eligible local method or contact the operator for help.
 
-To replace a lost passkey, open its recovery option and register the replacement device using a saved recovery code. Each code works once, and the confirmation only applies to that replacement. Save your recovery codes somewhere you can access if you lose the device. Signing in with a recovery code does not confirm later sensitive actions.
+To replace a lost passkey, open **Account recovery** and register the replacement device using a saved recovery code. Each code works once and the confirmation only applies to that replacement. If you sign in using a recovery code, Excubia first asks you to verify a new authenticator app or add a passkey. Save the new recovery codes it shows after enrollment. Sensitive actions still ask for a fresh confirmation.
 
 After a password reset, Excubia offers to sign out your other browsers. That offer works separately from confirming a sensitive action in Settings.

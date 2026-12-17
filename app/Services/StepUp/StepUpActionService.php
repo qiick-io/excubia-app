@@ -87,6 +87,7 @@ final class StepUpActionService
 
         $requirement = match ($name) {
             'profile.update', 'profile.destroy', 'user-password.update' => Requirement::StrongOrPasswordOnly,
+            'users.update' => $this->userUpdateRequirement($request, $user),
             'passkey.store' => $request->boolean('replace_lost_passkey') ? Requirement::ReplacePasskey : Requirement::FirstFactor,
             'two-factor.enable', 'two-factor.confirm', 'two-factor.qr-code', 'two-factor.secret-key' => Requirement::FirstFactor,
             'passkey.destroy', 'two-factor.disable', 'two-factor.recovery-codes', 'two-factor.regenerate-recovery-codes', 'mcp-oauth.admin.grants.destroy' => Requirement::Strong,
@@ -123,6 +124,18 @@ final class StepUpActionService
         $email = $request->input('email');
 
         return is_string($email) && User::normaliseEmail($email) !== $user->email;
+    }
+
+    private function userUpdateRequirement(Request $request, User $actor): Requirement
+    {
+        $target = $request->route('user');
+        $email = $request->input('email');
+        $changesCredentials = $request->filled('password')
+            || ($target instanceof User && is_string($email) && User::normaliseEmail($email) !== $target->email);
+
+        return ($target instanceof User && $target->is($actor)) || $changesCredentials
+            ? Requirement::StrongOrPasswordOnly
+            : Requirement::Recent;
     }
 
     public function remember(Request $request, User $user, StepUpActionData $action): string

@@ -2,18 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Enums\RoleEnum;
 use App\Http\Middleware\RequireIdentityConfirmationMiddleware;
 use App\Models\User;
 use App\Services\StepUp\StepUpActionService;
+use Database\Seeders\PermissionSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Fortify;
 use PragmaRX\Google2FA\Google2FA;
-use Qiick\Access\Data\StepUpFactorsData;
-use Qiick\Access\Enums\StepUpMethodEnum;
-use Qiick\Access\Enums\StepUpRequirementEnum;
-use Qiick\Access\StepUp\StepUpMethodPolicy;
 use Qiick\Access\StepUp\StepUpService;
 
 require_once __DIR__.'/../../Support/IdentityConfirmation.php';
@@ -146,16 +145,62 @@ it('claims a saved code only once and returns a replacement proof rather than a 
     $this->deleteJson(route('profile.destroy'), headers: [RequireIdentityConfirmationMiddleware::PROOF => $confirmation['proof']])->assertStatus(423);
 });
 
-it('allows lost-passkey recovery for an SSO-linked account with confirmed TOTP and no usable local password', function () {
-    $factors = new StepUpFactorsData('fixture', false, true, ['lost-passkey'], issuer: 'https://identity.example.test', subject: 'account', hasRecoveryCode: true);
-    expect((new StepUpMethodPolicy)->methods(StepUpRequirementEnum::ReplacePasskey, $factors))
-        ->toContain(StepUpMethodEnum::RecoveryCode);
-})->todo('Pending Laravel Access release with the confirmed-TOTP lost-passkey recovery correction');
-
 it('mounts confirmation on every audited named route', function () {
-    foreach (StepUpActionService::PROTECTED as $name) {
-        expect(Route::getRoutes()->getByName($name)?->middleware())->toContain(RequireIdentityConfirmationMiddleware::class);
+    $routes = Route::getRoutes();
+    $writes = ['users.*', 'groups.*', 'roles.*', 'permissions.*', 'api-keys.*', 'browser-sessions.*', 'connected-apps.*', 'project.security.*', 'projects.token.*', 'mcp-oauth.admin.grants.*'];
+    $sensitive = [
+        'profile.update', 'profile.destroy', 'user-password.update', 'passkey.store', 'passkey.destroy', 'two-factor.*',
+        'passport.authorizations.approve', 'projects.store', 'project.integrations.update', 'project.integrations.mcp-oauth.*',
+        'project.integrations.webhook-*',
+    ];
+    $exceptions = ['two-factor.login', 'two-factor.login.store'];
+    $expected = collect($routes->getRoutes())->filter(fn ($route) => $route->getName() !== null
+        && ! in_array($route->getName(), $exceptions, true)
+        && (Str::is($sensitive, $route->getName())
+            || (Str::is($writes, $route->getName()) && array_intersect(['POST', 'PUT', 'PATCH', 'DELETE'], $route->methods()) !== [])))
+        ->map(fn ($route) => $route->getName())->values()->all();
+
+    expect(StepUpActionService::PROTECTED)->toEqualCanonicalizing($expected);
+    foreach ($expected as $name) {
+        expect($routes->getByName($name)?->middleware())->toContain(RequireIdentityConfirmationMiddleware::class);
     }
+});
+
+it('requires a strong method when a passkey-holding admin edits their own account or another account’s credentials', function (bool $editsSelf, string $field) {
+    $this->seed(PermissionSeeder::class);
+    $actor = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+    $target = $editsSelf ? $actor : assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $actor->passkeys()->create(['name' => 'Admin key', 'credential_id' => 'admin-key', 'credential' => []]);
+    signInForConfirmation($this, $actor);
+
+    $url = route('users.update', $target);
+    $context = $this->putJson($url, [$field => $field === 'email' ? 'changed@example.test' : 'different-long-password'])
+        ->assertStatus(423)->json('context');
+    $this->postJson(route('access.step-up.begin'), ['context' => $context])->assertOk()->assertExactJson(['methods' => ['passkey']]);
+    $this->postJson(route('access.step-up.begin'), ['context' => $context, 'method' => 'password'])->assertForbidden();
+    expect($target->fresh()->email)->toBe($target->email)->and($target->fresh()->password)->toBe($target->password);
+})->with([[true, 'email'], [true, 'password'], [false, 'email'], [false, 'password']]);
+
+it('uses the cookie session behind HTTP Basic while refusing bearer and API credentials', function () {
+    $user = User::factory()->create();
+    signInForConfirmation($this, $user);
+    $headers = ['Authorization' => 'Basic '.base64_encode('proxy:fixture')];
+    $url = route('profile.update');
+    $draft = [
+        'first_name' => 'Updated', 'last_name' => 'Name', 'email' => 'basic@example.test',
+        'username' => 'updated', 'locale' => 'en', 'timezone' => 'UTC',
+    ];
+
+    $this->patchJson($url, $draft, ['Authorization' => 'Bearer fixture'])->assertForbidden();
+    $this->patchJson($url, $draft, [...$headers, 'X-Api-Key' => 'fixture'])->assertForbidden();
+    $context = $this->patchJson($url, $draft, $headers)->assertStatus(423)->json('context');
+    $attempt = $this->postJson(route('access.step-up.begin'), ['context' => $context, 'method' => 'password'], $headers)
+        ->assertOk()->json('attempt');
+    $proof = $this->postJson(route('access.step-up.verify'), ['attempt' => $attempt, 'password' => 'password'], $headers)
+        ->assertOk()->json('proof');
+    $this->patch($url, $draft, [...$headers, RequireIdentityConfirmationMiddleware::PROOF => $proof])
+        ->assertRedirect(route('profile.edit'));
+    expect($user->fresh()->email)->toBe($draft['email']);
 });
 
 it('claims an authenticator code across login and step-up for its entire accepted window', function () {

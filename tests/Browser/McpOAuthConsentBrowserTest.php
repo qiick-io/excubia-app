@@ -93,8 +93,8 @@ it('previews only the final selection after rapid scope changes', function (stri
                 return document.activeElement === cancel
                     && link.parentElement === cancel.parentElement
                     && link.classList.contains('bg-primary')
-                    && link.textContent.trim() === 'Set up passkey or 2FA'
-                    && link.href === new URL('/settings/security', window.location.origin).href
+                    && link.textContent.trim() === 'Account recovery'
+                    && link.href === new URL('/settings/passkeys/recover', window.location.origin).href
                     && dialog.querySelector('[role="status"]').classList.contains('text-warning');
             }
             JS, true);
@@ -103,11 +103,14 @@ it('previews only the final selection after rapid scope changes', function (stri
         ->assertScript('() => window.consentPreview.scopes', [['reports:write']]);
 
     if ($mode === 'dark') {
-        $page->press('Connect')->waitForText('Set up passkey or 2FA');
+        $page->press('Connect')->waitForText('Account recovery');
         $page->page()->locator(':focus')->press('Tab');
-        $page->assertScript('() => document.activeElement?.textContent?.trim()', 'Set up passkey or 2FA');
+        $page->assertScript('() => document.activeElement?.textContent?.trim()', 'Account recovery');
         $page->page()->locator(':focus')->press('Enter');
-        $page->waitForText('Confirm it’s you')
+        $page->waitForText('Contact your Excubia administrator')
+            ->assertPathIs('/settings/passkeys/recover')
+            ->navigate('/settings/security')
+            ->waitForText('Confirm it’s you')
             ->assertPathIs('/user/confirm-password')
             ->press('Sign out and reset password')
             ->waitForText('Forgot password')

@@ -94,6 +94,7 @@ it('accepts only fresh and sufficiently strong SSO confirmation from the linked 
     $context = match ($action) {
         'email' => $this->patchJson(route('profile.update'), $draft)->assertStatus(423)->json('context'),
         'delete' => $this->deleteJson(route('profile.destroy'))->assertStatus(423)->json('context'),
+        'security' => $this->getJson(route('security.edit'))->assertStatus(423)->json('context'),
         default => $this->getJson(route('browser-sessions.index'))->assertStatus(423)->json('context'),
     };
     $this->postJson(route('access.step-up.begin'), ['context' => $context])
@@ -114,6 +115,11 @@ it('accepts only fresh and sufficiently strong SSO confirmation from the linked 
 
     if (! $isAccepted) {
         $answer->assertUnprocessable();
+        $this->getJson(route('security.edit'))->assertStatus(423);
+        $this->getJson(route('browser-sessions.index'))->assertStatus(423);
+        $this->get(route('identity-confirmation.recover-passkey'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('settings/recover-passkey')
+                ->where('canOpenSecurity', false)->where('canRestoreTotp', false)->where('canRestorePasskey', false));
 
         return;
     }
@@ -137,6 +143,8 @@ it('accepts only fresh and sufficiently strong SSO confirmation from the linked 
     'hardware key for SSO-only deletion' => ['linked-account', 0, ['amr' => ['hwk']], 'delete', true],
     'exact issuer ACR for SSO-only email change' => ['linked-account', 0, ['acr' => 'urn:example:mfa'], 'email', true],
     'password only for SSO-only deletion' => ['linked-account', 0, ['amr' => ['pwd']], 'delete', false],
+    'password only for Security' => ['linked-account', 0, ['amr' => ['pwd']], 'security', false],
+    'password only for Sessions' => ['linked-account', 0, ['amr' => ['pwd']], 'sessions', false],
     'software key alone for SSO-only email change' => ['linked-account', 0, ['amr' => ['swk']], 'email', false],
     'OTP alone for SSO-only deletion' => ['linked-account', 0, ['amr' => ['otp']], 'delete', false],
     'unagreed ACR for SSO-only email change' => ['linked-account', 0, ['acr' => 'urn:example:other'], 'email', false],

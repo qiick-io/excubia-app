@@ -11,6 +11,7 @@ use App\Http\Controllers\Settings\AppearanceSidebarSettingsController;
 use App\Http\Controllers\Settings\BrowserSessionController;
 use App\Http\Controllers\Settings\ConnectedAppsController;
 use App\Http\Controllers\Settings\DismissBrowserSessionTerminationOfferController;
+use App\Http\Controllers\Settings\IdentityRecoveryController;
 use App\Http\Controllers\Settings\LocaleController;
 use App\Http\Controllers\Settings\MailSettingsController;
 use App\Http\Controllers\Settings\McpOAuthSettingsController;
@@ -29,7 +30,6 @@ use App\Http\Controllers\Settings\StepUpCallbackController;
 use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 use Qiick\McpOAuth\McpOAuthAdminRoutes;
 
 // Accessible from the password reset confirmation before the user signs in again.
@@ -43,10 +43,16 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('user/identity-confirmation/finish', fn () => redirect()->intended(route('dashboard')))
         ->name('identity-confirmation.finish');
-    Route::get('settings/passkeys/recover', fn () => Inertia::render('settings/recover-passkey'))
+    Route::get('settings/passkeys/recover', [IdentityRecoveryController::class, 'show'])
         ->name('identity-confirmation.recover-passkey');
     Route::get('settings/passkeys/recover/options', PasskeyRecoveryOptionsController::class)
         ->middleware('throttle:passkeys')->name('identity-confirmation.recovery-options');
+    Route::prefix('settings/passkeys/recover')->name('identity-confirmation.')->middleware('throttle:10,1,factor-recovery')->group(function () {
+        Route::post('totp', [IdentityRecoveryController::class, 'beginTotp'])->name('begin-recovered-totp');
+        Route::post('totp/verify', [IdentityRecoveryController::class, 'completeTotp'])->name('complete-recovered-totp');
+        Route::get('passkey', [IdentityRecoveryController::class, 'beginPasskey'])->name('begin-recovered-passkey');
+        Route::post('passkey', [IdentityRecoveryController::class, 'completePasskey'])->name('complete-recovered-passkey');
+    });
     Route::post('user/identity-confirmation/result', [StepUpCallbackController::class, 'result'])
         ->middleware('throttle:120,1,step-up-result')->name('identity-confirmation.result');
     Route::get('user/identity-confirmation/complete', fn () => response(__('Return to your original tab.'), headers: ['Cache-Control' => 'no-store']))

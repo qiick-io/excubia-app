@@ -36,7 +36,7 @@ final readonly class RequireIdentityConfirmationMiddleware
     {
         $user = $request->user('web');
         if (! $user instanceof User || ! $this->product->allowsBrowserSession($request)
-            || $request->headers->has('Authorization') || $request->headers->has('X-Api-Key')) {
+            || $request->bearerToken() !== null || $request->headers->has('X-Api-Key')) {
             $this->product->audit($request, 'protected.caller_denied', null);
             abort(403);
         }

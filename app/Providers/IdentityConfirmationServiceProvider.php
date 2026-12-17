@@ -86,6 +86,9 @@ final class IdentityConfirmationServiceProvider extends ServiceProvider
             }
 
             $request = app(Request::class);
+            if ($request->routeIs('identity-confirmation.complete-recovered-passkey')) {
+                return; // The enrollment rotates the full batch before it commits.
+            }
             $codes = $user->fresh()?->recoveryCodes() ?? [];
             if ($request->attributes->get(RequireIdentityConfirmationMiddleware::CONFIRMED_METHOD) === StepUpMethodEnum::RecoveryCode) {
                 $codes[] = RecoveryCode::generate();
@@ -122,7 +125,8 @@ final class IdentityConfirmationServiceProvider extends ServiceProvider
         Event::listen(
             [PasskeyRegistered::class, PasskeyDeleted::class, TwoFactorAuthenticationConfirmed::class, TwoFactorAuthenticationDisabled::class, RecoveryCodesGenerated::class],
             static function (object $event): void {
-                if (isset($event->user) && $event->user instanceof User) {
+                if (isset($event->user) && $event->user instanceof User
+                    && ! ($event instanceof PasskeyRegistered && app(Request::class)->routeIs('identity-confirmation.complete-recovered-passkey'))) {
                     $event->user->notify(new AccountConfirmationChangedNotification);
                 }
             },
