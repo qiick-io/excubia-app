@@ -9,8 +9,16 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
+require_once __DIR__.'/../../Support/IdentityConfirmation.php';
+
 class SecurityTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->confirmOrdinarySensitiveRequests();
+    }
+
     use RefreshDatabase;
 
     public function test_security_page_is_displayed()
@@ -27,9 +35,9 @@ class SecurityTest extends TestCase
 
         $user = User::factory()->create();
 
-        $this->actingAs($user)
-            ->withSession(['auth.password_confirmed_at' => time()])
-            ->get(route('security.edit'))
+        signInForConfirmation($this, $user);
+        identityProof($this, 'recent');
+        $this->get(route('security.edit'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('settings/security')
                 ->where('canManagePasskeys', true)
@@ -50,8 +58,8 @@ class SecurityTest extends TestCase
             'confirmPassword' => true,
         ]);
 
-        $response = $this->actingAs($user)
-            ->get(route('security.edit'));
+        signInForConfirmation($this, $user);
+        $response = $this->get(route('security.edit'));
 
         $response->assertRedirect(route('password.confirm'));
     }
@@ -64,9 +72,9 @@ class SecurityTest extends TestCase
 
         $user = User::factory()->create();
 
-        $this->actingAs($user)
-            ->withSession(['auth.password_confirmed_at' => time()])
-            ->get(route('security.edit'))
+        signInForConfirmation($this, $user);
+        identityProof($this, 'recent');
+        $this->get(route('security.edit'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('settings/security')

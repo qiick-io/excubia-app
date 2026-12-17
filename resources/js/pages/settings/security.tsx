@@ -256,6 +256,7 @@ export default function Security({
                     <ManagePasskeys
                         canManagePasskeys={props.canManagePasskeys}
                         passkeys={props.passkeys}
+                        twoFactorEnabled={props.twoFactorEnabled}
                     />
                 </div>
             </SettingsLayout>

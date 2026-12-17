@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { canRenderConsentPage } from '../../../../vendor/qiick/laravel-mcp-oauth/resources/js/consent-frame.mjs';
 import { ApiKeyEffectiveAccessPreview } from '@/components/api-keys/api-key-effective-access';
@@ -13,13 +13,10 @@ import type {
     McpOAuthConsentErrors,
     McpOAuthConsentOption,
 } from '@/components/mcp-oauth/mcp-oauth-consent';
-import { StepUpDialog } from '@/components/step-up-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import AuthLayout from '@/layouts/auth-layout';
 import { apiKeyResources } from '@/lib/api-key-resources';
-import { mcpOAuthStepUpTransport } from '@/lib/mcp-oauth-requests';
 import { approve, deny } from '@/routes/passport/authorizations';
-import { edit as editSecurity } from '@/routes/security';
 
 const CONSENT_PREVIEW_DEBOUNCE_MS = 350;
 
@@ -43,7 +40,6 @@ export default function OAuthAuthorize({
     authToken,
     client,
     requestedProductScopes,
-    isApprovalStepUpRequired,
     options,
 }: AuthorizeProps) {
     const { t } = useTranslation();
@@ -51,12 +47,6 @@ export default function OAuthAuthorize({
     useEffect(() => {
         setCanRender(canRenderConsentPage());
     }, []);
-    const [isConfirming, setIsConfirming] = useState(false);
-    const [isConfirmationExpired, setIsConfirmationExpired] = useState(false);
-    const transport = useMemo(
-        () => mcpOAuthStepUpTransport('mcp-oauth.approve', authToken),
-        [authToken],
-    );
     const initialScopes =
         requestedProductScopes.length === 0
             ? mcpOAuthConsentResources([], options.scopes, '')
@@ -104,22 +94,13 @@ export default function OAuthAuthorize({
         auth_token: approval.errors.auth_token,
     };
 
-    function submitApproval(proof?: string) {
+    function submitApproval() {
         approval.transform((choices) => ({
             ...choices,
             auth_token: authToken,
             sensitive_scopes: sensitiveScopes,
         }));
-        approval.post(approve.url(), {
-            headers: proof ? { 'X-OAuth-Step-Up': proof } : {},
-            onHttpException: (response) => {
-                if (response.status === 423) {
-                    setIsConfirmationExpired(true);
-                    setIsConfirming(true);
-                    return false;
-                }
-            },
-        });
+        approval.post(approve.url());
     }
 
     return (
@@ -164,31 +145,10 @@ export default function OAuthAuthorize({
                         }
                         errors={errors}
                         isProcessing={approval.processing || denial.processing}
-                        onApprove={() => {
-                            if (isApprovalStepUpRequired) {
-                                setIsConfirmationExpired(false);
-                                setIsConfirming(true);
-                            } else {
-                                submitApproval();
-                            }
-                        }}
+                        onApprove={submitApproval}
                         onDeny={() => {
                             denial.transform(() => ({ auth_token: authToken }));
                             denial.delete(deny.url());
-                        }}
-                    />
-                    <StepUpDialog
-                        open={isConfirming}
-                        expired={isConfirmationExpired}
-                        description={t('mcpOAuth.consent.confirmApproval', {
-                            name: client.name,
-                        })}
-                        recoveryHref={editSecurity.url()}
-                        transport={transport}
-                        onCancel={() => setIsConfirming(false)}
-                        onConfirmed={({ proof }) => {
-                            setIsConfirming(false);
-                            submitApproval(proof);
                         }}
                     />
                 </>

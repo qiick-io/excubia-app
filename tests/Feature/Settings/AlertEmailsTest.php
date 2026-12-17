@@ -32,6 +32,7 @@ use Inertia\Testing\AssertableInertia as Assert;
  * `can-manage-alerts` permission.
  */
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
     Http::preventStrayRequests();
     Date::setTestNow('2026-11-07 12:00:00');

@@ -27,8 +27,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
-use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Fortify\Fortify;
+use PragmaRX\Google2FA\Google2FA;
 use Qiick\ApiKeys\Enums\CredentialKindEnum;
 use Qiick\McpOAuth\Contracts\AdminSwitchContract;
 use Qiick\McpOAuth\Contracts\ApiKeyAuthenticatorContract;
@@ -43,8 +43,11 @@ use Qiick\McpOAuth\Testing\FakeAdminSwitch;
  * MCP over HTTP with a delegated OAuth credential or an owned API key. The write tools (#320) are in AiWriteToolsTest.
  */
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
 });
+
+require_once __DIR__.'/../../Support/IdentityConfirmation.php';
 
 function mcpUser(RoleEnum $role = RoleEnum::Reader): User
 {
@@ -422,12 +425,12 @@ it('connects a new client without key provisioning and blocks its token while th
     ]);
 
     $owner = mcpUser();
+    $secret = 'JBSWY3DPEHPK3PXP';
     $owner->forceFill([
-        'two_factor_secret' => Fortify::currentEncrypter()->encrypt('test-secret'),
+        'two_factor_secret' => Fortify::currentEncrypter()->encrypt($secret),
         'two_factor_confirmed_at' => now(),
     ])->save();
-    $this->mock(TwoFactorAuthenticationProvider::class)->shouldReceive('verify')->with('test-secret', '123456')->andReturnTrue();
-    $this->actingAs($owner);
+    signInForConfirmation($this, $owner);
     $assetVersion = app(HandleInertiaRequests::class)->version(Request::create($authorizationUrl));
     $page = $this->get($authorizationUrl, ['X-Inertia' => 'true', 'X-Inertia-Version' => $assetVersion ?? ''])->assertOk()
         ->assertJsonPath('component', 'oauth/authorize')
@@ -442,15 +445,18 @@ it('connects a new client without key provisioning and blocks its token while th
         ->assertJsonPath('can', 'This client can list projects in projects its owner can access.');
     $this->getJson(route('passport.authorizations.effective-access', ['organisation' => $owner->organisation_id, 'scopes' => ['reports:read']]))
         ->assertUnprocessable();
-    $confirmation = ['purpose' => 'mcp-oauth.approve', 'target' => $page->json('props.authToken')];
-    $confirm = function () use ($confirmation): array {
-        $start = $this->postJson(route('connected-apps.confirm'), $confirmation + ['method' => 'password_and_totp'])->assertOk();
-        $cookie = $start->getCookie('__Host-'.config('session.cookie'), false) ?? $start->getCookie(config('session.cookie'), false);
-        $this->withCredentials()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
-        $proof = $this->postJson(route('connected-apps.confirm'), $confirmation + ['attempt' => $start->json('attempt'), 'password' => 'password', 'code' => '123456'])
-            ->assertOk()->json('proof');
+    $this->confirmOrdinarySensitiveRequests(false);
+    $confirm = function (array $scopes) use ($page, $secret): array {
+        $draft = ['auth_token' => $page->json('props.authToken'), 'scopes' => $scopes];
+        $context = $this->postJson('/oauth/authorize', $draft)->assertStatus(423)->json('context');
+        $isWrite = array_any($scopes, fn (string $scope): bool => str_ends_with($scope, ':write'));
+        $credentials = ['password' => 'password'];
+        if ($isWrite) {
+            $credentials['code'] = (new Google2FA)->oathTotp($secret, intdiv(now()->unix(), 30));
+        }
+        $proof = identityProof($this, $context, $isWrite ? 'password_and_totp' : 'password', $credentials)['proof'];
 
-        return ['X-OAuth-Step-Up' => $proof];
+        return ['X-Identity-Confirmation' => $proof];
     };
     $this->withSession(['auth.password_confirmed_at' => now()->unix()])->postJson('/oauth/authorize', [
         'auth_token' => $page->json('props.authToken'),
@@ -459,16 +465,17 @@ it('connects a new client without key provisioning and blocks its token while th
     $this->postJson('/oauth/authorize', [
         'auth_token' => $page->json('props.authToken'),
         'scopes' => ['reports:read'],
-    ], $confirm())->assertUnprocessable();
+    ], $confirm(['reports:read']))->assertUnprocessable();
     $this->postJson('/oauth/authorize', [
         'auth_token' => $page->json('props.authToken'),
         'scopes' => ['findings:write'],
-    ], $confirm())->assertUnprocessable();
+    ], $confirm(['findings:write']))->assertUnprocessable();
     $authorization = $this->post('/oauth/authorize', [
         'auth_token' => $page->json('props.authToken'),
         'scopes' => ['projects:read'],
-    ], $confirm())->assertRedirect();
+    ], $confirm(['projects:read']))->assertRedirect();
 
+    $this->confirmOrdinarySensitiveRequests();
     parse_str((string) parse_url($authorization->headers->get('Location'), PHP_URL_QUERY), $redirect);
     expect($redirect)->toHaveKeys(['code', 'state', 'iss']);
     $token = $this->postJson('/oauth/token', [
@@ -499,7 +506,7 @@ it('connects a new client without key provisioning and blocks its token while th
     $this->put($settingsUrl, ['isEnabled' => false])->assertForbidden();
 
     $admin = mcpUser(RoleEnum::SuperAdmin);
-    $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => time()]);
+    signInForConfirmation($this, $admin);
     $this->put($settingsUrl, ['isEnabled' => false])->assertRedirect();
     expect(Activity::query()->where('event', 'mcp_oauth_disabled')->sole()->causer?->is($admin))->toBeTrue();
     $this->artisan('mcp-oauth:check')->expectsOutput('Admin setting: off')->assertSuccessful();

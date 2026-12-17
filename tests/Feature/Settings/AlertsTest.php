@@ -41,6 +41,7 @@ use Qiick\Outbound\Webhooks\StandardWebhookSigner;
  * webhook, Slack and Telegram, and the stale-project alert.
  */
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
     Http::preventStrayRequests();
     Date::setTestNow('2026-11-05 12:00:00');

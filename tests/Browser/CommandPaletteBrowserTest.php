@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 
+require_once __DIR__.'/BrowserIdentityConfirmation.php';
+
 /**
  * The command palette (#274): opened from the header or with ⌘K / Ctrl+K, it finds a project
  * through the server search and opens it, and every Settings page from the menus, in light and
@@ -90,16 +92,16 @@ it('shows only the current header tooltip as keyboard focus moves', function (st
 
 it('lists the Settings sub-pages from the settings menu and opens one', function (string $scheme) {
     $user = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
-    $this->actingAs($user);
+    signInForConfirmation($this, $user);
 
     $path = route('dashboard', absolute: false);
-    ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
+    $page = ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
         ->keys('#main-content', 'ControlOrMeta+k')
         ->type('[cmdk-input]', 'settings sess')
         ->assertSee('Sessions')
         ->assertSee('Settings › Account')
-        ->keys('[cmdk-input]', 'Enter')
-        ->wait(1)
+        ->keys('[cmdk-input]', 'Enter');
+    confirmBrowserIdentity($page)
         ->assertPathIs(route('browser-sessions.index', absolute: false))
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
@@ -136,8 +138,8 @@ it('keeps record results out of Recent and clears it on sign-out, so the next ac
         ->assertPathIs(route('roles.edit', $role->id, false))
         ->keys('#main-content', 'ControlOrMeta+k')
         ->type('[cmdk-input]', 'settings sess')
-        ->keys('[cmdk-input]', 'Enter')
-        ->wait(1)
+        ->keys('[cmdk-input]', 'Enter');
+    confirmBrowserIdentity($page)
         ->assertPathIs(route('browser-sessions.index', absolute: false))
         ->keys('#main-content', 'ControlOrMeta+k')
         ->assertSee('Recent')

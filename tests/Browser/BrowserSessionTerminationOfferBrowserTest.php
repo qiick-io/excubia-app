@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Models\User;
 
+require_once __DIR__.'/BrowserIdentityConfirmation.php';
+
 it('focuses the safe choice and lets the user keep other browser sessions', function (string $appearance) {
     $user = User::factory()->create();
     $page = visit(route('login', absolute: false));
@@ -20,22 +22,22 @@ it('focuses the safe choice and lets the user keep other browser sessions', func
         ->press('Log in')
         ->assertPathIs(route('dashboard', absolute: false))
         ->navigate($security)
-        ->assertPathIs(route('password.confirm', absolute: false))
-        ->type('password', 'password')
-        ->click('[data-test="confirm-password-button"]')
+        ->assertPathIs(route('password.confirm', absolute: false));
+    confirmBrowserIdentity($page, isDialog: false)
         ->assertPathIs($security)
         ->type('current_password', 'password')
-        ->type('password', 'changed-password')
+        ->fill('[name="password"]', 'changed-password')
         ->type('password_confirmation', 'changed-password')
-        ->press('Save password')
-        ->assertSee('Sign out other browsers?');
+        ->press('Save password');
+    confirmBrowserIdentity($page)->assertSee('Sign out other browsers?');
 
     expect($page->script('document.activeElement.textContent'))->toBe('Keep sessions');
 
     $page->press('Keep sessions')
         ->assertMissing('[role="alertdialog"]')
+        ->assertPathIs($security);
+    confirmBrowserIdentity($page->navigate($security), isDialog: false, value: 'changed-password')
         ->assertPathIs($security)
-        ->navigate($security)
         ->assertMissing('[role="alertdialog"]')
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);

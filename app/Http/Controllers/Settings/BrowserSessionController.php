@@ -8,11 +8,9 @@ use App\Actions\RevokeAccountMcpOAuthGrantsAction;
 use App\Actions\RevokeOwnBrowserSessionsAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ListQueryRequest;
-use App\Http\Requests\Settings\RevokeOwnBrowserSessionsRequest;
 use App\Http\Resources\BrowserSessionResource;
 use App\Models\BrowserSession;
 use App\Models\User;
-use App\Services\BrowserSessionVerificationService;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
@@ -25,20 +23,17 @@ use Qiick\McpOAuth\Enums\RevocationReasonEnum;
 /** Shows the viewer's active browser sign-ins and applies their confirmed sign-out choices. */
 class BrowserSessionController extends Controller
 {
-    public function index(ListQueryRequest $request, #[CurrentUser] User $user, BrowserSessionVerificationService $verification): Response
+    public function index(ListQueryRequest $request, #[CurrentUser] User $user): Response
     {
         $sessions = BrowserSession::query()->usable()->where('user_id', $user->id)
             ->orderByDesc('last_activity_at')->orderByDesc('id')->paginate($request->perPage())->withQueryString();
 
         return Inertia::render('settings/sessions', [
             'browserSessions' => BrowserSessionResource::collection($sessions),
-            'isRecentlyConfirmed' => $verification->isRecentlyConfirmed($request),
-            'canConfirmLocally' => $user->password !== null || $user->passkeys()->exists(),
-            'canConfirmWithSso' => $verification->canConfirmWithSso($user),
         ]);
     }
 
-    public function destroy(RevokeOwnBrowserSessionsRequest $request, #[CurrentUser] User $user, RevokeOwnBrowserSessionsAction $revoke, RevokeAccountMcpOAuthGrantsAction $revokeOAuth, ?string $publicId = null): RedirectResponse
+    public function destroy(Request $request, #[CurrentUser] User $user, RevokeOwnBrowserSessionsAction $revoke, RevokeAccountMcpOAuthGrantsAction $revokeOAuth, ?string $publicId = null): RedirectResponse
     {
         $revoked = $revoke->execute($user, $publicId);
         abort_if($publicId !== null && $revoked === 0, 404);

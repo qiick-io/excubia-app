@@ -8,10 +8,12 @@ use Database\Seeders\PermissionSeeder;
 use Pest\Browser\Support\Selector;
 use Qiick\McpOAuth\McpOAuthServer;
 
+require_once __DIR__.'/BrowserIdentityConfirmation.php';
+
 it('previews only the final selection after rapid scope changes', function (string $mode): void {
     $this->seed(PermissionSeeder::class);
     $user = User::factory()->create($mode === 'dark' ? ['password' => null] : []);
-    $this->actingAs(assignTestRole($user, RoleEnum::SuperAdmin->value));
+    signInForConfirmation($this, assignTestRole($user, RoleEnum::SuperAdmin->value));
 
     $callback = 'https://client.example.com/callback';
     $client = $this->postJson('/oauth/register', [
@@ -91,21 +93,24 @@ it('previews only the final selection after rapid scope changes', function (stri
                 return document.activeElement === cancel
                     && link.parentElement === cancel.parentElement
                     && link.classList.contains('bg-primary')
-                    && link.textContent.trim() === 'Set up passkey or 2FA'
-                    && link.href === new URL('/settings/security', window.location.origin).href
+                    && link.textContent.trim() === 'Account recovery'
+                    && link.href === new URL('/settings/passkeys/recover', window.location.origin).href
                     && dialog.querySelector('[role="status"]').classList.contains('text-warning');
             }
             JS, true);
     $page->page()->locator(':focus')->press('Escape');
-    $page->assertScript('() => document.activeElement?.textContent?.trim()', 'Connect')
+    $page->assertVisible('[data-test="mcp-oauth-consent"] button[type="submit"]:focus')
         ->assertScript('() => window.consentPreview.scopes', [['reports:write']]);
 
     if ($mode === 'dark') {
-        $page->press('Connect')->waitForText('Set up passkey or 2FA');
+        $page->press('Connect')->waitForText('Account recovery');
         $page->page()->locator(':focus')->press('Tab');
-        $page->assertScript('() => document.activeElement?.textContent?.trim()', 'Set up passkey or 2FA');
+        $page->assertScript('() => document.activeElement?.textContent?.trim()', 'Account recovery');
         $page->page()->locator(':focus')->press('Enter');
-        $page->waitForText('Confirm your password')
+        $page->waitForText('Contact your Excubia administrator')
+            ->assertPathIs('/settings/passkeys/recover')
+            ->navigate('/settings/security')
+            ->waitForText('Confirm it’s you')
             ->assertPathIs('/user/confirm-password')
             ->press('Sign out and reset password')
             ->waitForText('Forgot password')

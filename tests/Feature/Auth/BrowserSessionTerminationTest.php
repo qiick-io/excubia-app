@@ -22,6 +22,8 @@ use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Fortify\Fortify;
 use Qiick\ApiKeys\Enums\CredentialKindEnum;
 
+require_once __DIR__.'/../../Support/IdentityConfirmation.php';
+
 beforeEach(function () {
     config(['session.driver' => 'database']);
 
@@ -42,19 +44,19 @@ it('offers termination after a verified password change and revokes only the oth
     $guard = Auth::guard('web');
     $rememberName = $guard->getRecallerName();
     $credentials = ['email' => $user->email, 'password' => 'password'];
-    $current = $this->post(route('login.store'), $credentials)->assertRedirect(route('dashboard'));
     $other = $this->post(route('login.store'), [...$credentials, 'remember' => true])->assertRedirect(route('dashboard'));
+    $current = $this->post(route('login.store'), $credentials)->assertRedirect(route('dashboard'));
     $currentCookies = [$sessionName => $current->getCookie($sessionName, decrypt: false)->getValue()];
     $otherCookies = [$sessionName => $other->getCookie($sessionName, decrypt: false)->getValue()];
     $rememberCookies = [$rememberName => $other->getCookie($rememberName, decrypt: false)->getValue()];
     $terminate = route('security.revoke-other-browser-sessions');
 
     $this->call('POST', $terminate, cookies: $currentCookies)->assertForbidden();
-    $this->call('PUT', route('user-password.update'), [
+    confirmWithBrowserCookies($this, $currentCookies, 'PUT', route('user-password.update'), [
         'current_password' => 'password',
         'password' => 'changed-password',
         'password_confirmation' => 'changed-password',
-    ], $currentCookies)->assertSessionHasNoErrors();
+    ])->assertRedirect()->assertSessionHasNoErrors();
 
     $this->call('GET', route('dashboard'), cookies: $otherCookies)->assertOk();
     $this->call('POST', $terminate, cookies: $otherCookies)->assertForbidden();
@@ -117,11 +119,12 @@ it('offers and applies termination after confirming a two-factor authenticator',
     $otherCookies = [$sessionName => $other->getCookie($sessionName, decrypt: false)->getValue()];
     $this->call('POST', route('password.confirm.store'), ['password' => 'password'], $currentCookies)->assertRedirect();
 
-    $this->call('POST', route('two-factor.enable'), cookies: $currentCookies)->assertSessionHasNoErrors();
+    confirmWithBrowserCookies($this, $currentCookies, 'POST', route('two-factor.enable'))->assertRedirect()->assertSessionHasNoErrors();
     $secret = Fortify::currentEncrypter()->decrypt($user->refresh()->two_factor_secret);
     $this->mock(TwoFactorAuthenticationProvider::class)->shouldReceive('verify')->once()->with($secret, '123456')->andReturn(true);
-    $this->call('POST', route('two-factor.confirm'), ['code' => '123456'], $currentCookies)->assertSessionHasNoErrors();
+    confirmWithBrowserCookies($this, $currentCookies, 'POST', route('two-factor.confirm'), ['code' => '123456'])->assertRedirect()->assertSessionHasNoErrors();
     expect($user->refresh()->two_factor_confirmed_at)->not->toBeNull();
+    $this->call('POST', route('password.confirm.store'), ['password' => 'password'], $currentCookies)->assertRedirect();
     $this->call('GET', route('security.edit'), cookies: $currentCookies)->assertInertia(
         fn (AssertableInertia $page) => $page->whereType('sessionTerminationOfferKey', 'integer'),
     );

@@ -2949,6 +2949,24 @@
         }
     },
     "stepUp": {
+        "changeEmailDescription": "Bestätige die Änderung der E-Mail-Adresse deines Kontos.",
+        "changePasswordDescription": "Bestätige die Änderung deines lokalen Passworts.",
+        "removePasskeyDescription": "Bestätige, dass dieser Passkey aus deinem Konto entfernt werden soll.",
+        "connectAppDescription": "Bestätige, dass die App die ausgewählten Zugriffsrechte erhält.",
+        "revokeSessionsDescription": "In den ausgewählten Browsern ist eine erneute Anmeldung erforderlich.",
+        "continueDescription": "Bestätige deine Identität, um fortzufahren.",
+        "replacePasskey": "Verlorenen Passkey ersetzen",
+        "replacePasskeyDescription": "Verwende einen Wiederherstellungscode, um einen Ersatz-Passkey zu registrieren.",
+        "recovery": {
+            "title": "Kontowiederherstellung",
+            "restore": "Richten Sie eine Authenticator-App ein oder fügen Sie einen Passkey hinzu, um wieder vertrauliche Änderungen vornehmen zu können.",
+            "useTotp": "Authenticator-App einrichten",
+            "totpCode": "Sechsstelliger Authentifizierungscode",
+            "localSetup": "Öffnen Sie Sicherheit, um einen Passkey oder eine Authenticator-App einzurichten.",
+            "operatorHelp": "Bitten Sie Ihre Excubia-Administration, eine Bestätigungsmethode wiederherzustellen oder die Mehrfaktor-Authentifizierung beim Anmeldeanbieter zu konfigurieren.",
+            "restored": "Ihre Bestätigungsmethode wurde wiederhergestellt. Speichern Sie diese neuen Wiederherstellungscodes. Frühere Codes sind nicht mehr gültig."
+        },
+        "passkeyName": "Passkey-Name",
         "title": "Identität bestätigen",
         "passkey": "Passkey",
         "totp": "Authenticator-Code",

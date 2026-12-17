@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Models\User;
 use Laravel\Fortify\Features;
 
+require_once __DIR__.'/BrowserIdentityConfirmation.php';
+
 it('shows the passkeys empty state and register controls in light and dark', function (string $scheme): void {
     $this->skipUnlessFortifyHas(Features::passkeys());
 
@@ -14,13 +16,12 @@ it('shows the passkeys empty state and register controls in light and dark', fun
 
     $user = User::factory()->create();
 
-    $this->actingAs($user)
-        ->withSession(['auth.password_confirmed_at' => time()]);
+    signInForConfirmation($this, $user);
 
     $pending = visit(route('security.edit', absolute: false));
     $page = $scheme === 'dark' ? $pending->inDarkMode() : $pending->inLightMode();
 
-    $page->assertSee('Passkeys')
+    confirmBrowserIdentity($page, isDialog: false)->assertSee('Passkeys')
         ->assertSee('No passkeys yet')
         ->assertSee('Add passkey')
         ->assertSee('Passkey name')
@@ -75,13 +76,13 @@ it('cancels passkey deletion without removing the credential in light and dark',
         ],
     ]);
 
-    $this->actingAs($user)
-        ->withSession(['auth.password_confirmed_at' => time()]);
+    signInForConfirmation($this, $user);
 
     $pending = visit(route('security.edit', absolute: false));
     $page = $scheme === 'dark' ? $pending->inDarkMode() : $pending->inLightMode();
 
-    $page->assertSee('Browser Test Key')
+    chooseBrowserPassword($page);
+    confirmBrowserIdentity($page, isDialog: false)->assertSee('Browser Test Key')
         ->assertPresent('[data-test="delete-passkey-button"]')
         ->click('[data-test="delete-passkey-button"]')
         ->assertPresent('[role="alertdialog"]')

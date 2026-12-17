@@ -7,6 +7,7 @@ use App\Contracts\FileScannerContract;
 use App\Enums\FileScanResultEnum;
 use App\Enums\ProjectVisibilityEnum;
 use App\Enums\RoleEnum;
+use App\Http\Middleware\RequireIdentityConfirmationMiddleware;
 use App\Models\Project;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
@@ -15,14 +16,37 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
+require_once __DIR__.'/../../Support/IdentityConfirmation.php';
+
 /**
  * The optional project logo (#287): uploaded with the project form, stored on the public disk
  * as a square, replaced and removed there, served only to people who may see the project, and
  * shown wherever the project's avatar is (list, sidebar, search).
  */
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
     Storage::fake(SaveProjectLogoAction::DEFAULT_DISK);
+});
+
+it('confirms the project and logo draft before creating its first push token', function () {
+    $this->confirmOrdinarySensitiveRequests(false);
+    signInForConfirmation($this, logoActor());
+    $url = route('projects.store');
+    $draft = ['name' => 'Shop', 'logo' => svgLogo()];
+    $json = ['Accept' => 'application/json'];
+
+    $context = $this->post($url, $draft, $json)->assertStatus(423)->json('context');
+    $this->assertDatabaseMissing('projects', ['slug' => 'shop']);
+    $proof = identityProof($this, $context)['proof'];
+    $headers = [RequireIdentityConfirmationMiddleware::PROOF => $proof];
+    $changed = [...$draft, 'logo' => svgLogo('<rect width="8" height="8"/>')];
+    $this->post($url, $changed, [...$json, ...$headers])->assertStatus(423);
+    $this->assertDatabaseMissing('projects', ['slug' => 'shop']);
+
+    $this->post($url, $draft, $headers)->assertRedirect(route('projects.index'))
+        ->assertInertiaFlash('pushToken.project', 'Shop');
+    expect(Project::query()->where('slug', 'shop')->sole()->push_token_hash)->not->toBeNull();
 });
 
 function logoActor(RoleEnum $role = RoleEnum::Admin): User

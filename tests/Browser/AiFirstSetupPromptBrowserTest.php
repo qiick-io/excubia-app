@@ -7,6 +7,7 @@ use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 
 require_once __DIR__.'/BrowserSeedHelpers.php';
+require_once __DIR__.'/BrowserIdentityConfirmation.php';
 
 /**
  * Screenshots the first-project push-token dialog with Ask your AI for the AI-first
@@ -17,13 +18,14 @@ beforeEach(function (): void {
 });
 
 it('shows the push token dialog with Ask your AI after creating a project', function (string $mode, int $width, int $height, string $filename): void {
-    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 
-    visitA11y('/projects/create', $mode)
+    $page = visitA11y('/projects/create', $mode)
         ->resize($width, $height)
         ->assertSeeIn('[role="dialog"]', 'New project')
         ->fill('#project_name', 'Shop Front')
-        ->press('Create project')
+        ->press('Create project');
+    confirmBrowserIdentity($page)
         ->waitForText('Ask your AI')
         ->assertSeeIn('[role="dialog"]', 'Ask your AI')
         ->assertSeeIn('[role="dialog"]', 'EXCUBIA_APP_TOKEN')

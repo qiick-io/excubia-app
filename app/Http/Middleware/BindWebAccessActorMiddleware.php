@@ -36,6 +36,13 @@ class BindWebAccessActorMiddleware
         $membership = $member->organisation_id;
         $context->push(new ActorContextData(ActorKindEnum::WebSession, $member));
 
+        // HTTP Basic at the reverse proxy is separate from application authentication.
+        $authorization = $request->header('Authorization');
+        $usesProxyBasic = is_string($authorization) && preg_match('~\ABasic[ \t]+[A-Za-z0-9+/]+={0,2}\z~iD', $authorization) === 1;
+        if ($usesProxyBasic) {
+            $request->headers->remove('Authorization');
+        }
+
         try {
             if ($previousTeam !== $membership) {
                 $this->teams->switchTo($membership);
@@ -43,6 +50,9 @@ class BindWebAccessActorMiddleware
 
             return $next($request);
         } finally {
+            if ($usesProxyBasic) {
+                $request->headers->set('Authorization', $authorization);
+            }
             if ($this->teams->currentId() !== $previousTeam) {
                 $this->teams->switchTo($previousTeam);
             }

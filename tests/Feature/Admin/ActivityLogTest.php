@@ -19,6 +19,7 @@ use Inertia\Testing\AssertableInertia as Assert;
  * and the `/activity-logs` page sits behind `activity.view`.
  */
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
 });
 

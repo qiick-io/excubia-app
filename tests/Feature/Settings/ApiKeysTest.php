@@ -31,7 +31,10 @@ use Qiick\ApiKeys\TokenCodecService;
  * A key never holds a scope its creator lacks; at use time it is narrowed to the owner's
  * current permissions (key scopes ∩ owner's permissions).
  */
+require_once __DIR__.'/../../Support/IdentityConfirmation.php';
+
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
     $this->withoutVite();
     Route::middleware(AuthenticateApiKeyMiddleware::class.':reports:read')
@@ -559,7 +562,7 @@ it('gives no grace to a secret its row already makes invalid', function (string 
 
     callWithApiKey($oldPlain)->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
 
-    $this->actingAs($user)->post(route('api-keys.rotate', $apiKey))->assertRedirect(route('api-keys.index'));
+    $this->actingAs($user, 'web')->withoutHeader('Authorization')->post(route('api-keys.rotate', $apiKey))->assertRedirect(route('api-keys.index'));
     $newPlain = pendingIssuedApiKeySecret();
 
     expect($apiKey->fresh())
@@ -578,7 +581,8 @@ it('keeps the exact expiry instant across offset and DST edges', function () {
     Date::setTestNow('2026-03-01 12:00:00');
     $user = apiKeyOwner();
 
-    $this->actingAs($user)->post(route('api-keys.store'), [
+    signInForConfirmation($this, $user);
+    $this->post(route('api-keys.store'), [
         'name' => 'Rome morning',
         'scopes' => ['reports:read'],
         // Europe/Rome is UTC+1 in winter; 09:30 local → 08:30 UTC.
@@ -590,7 +594,8 @@ it('keeps the exact expiry instant across offset and DST edges', function () {
     ApiKey::query()->delete();
     Date::setTestNow('2026-06-01 12:00:00');
 
-    $this->actingAs($user)->post(route('api-keys.store'), [
+    signInForConfirmation($this, $user);
+    $this->post(route('api-keys.store'), [
         'name' => 'Rome after DST',
         'scopes' => ['reports:read'],
         // Europe/Rome is UTC+2 in summer; 09:30+02:00 → 07:30 UTC.

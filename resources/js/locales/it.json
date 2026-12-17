@@ -3027,6 +3027,24 @@
         }
     },
     "stepUp": {
+        "changeEmailDescription": "Conferma per cambiare l’indirizzo email del tuo account.",
+        "changePasswordDescription": "Conferma per cambiare la password locale.",
+        "removePasskeyDescription": "Conferma per rimuovere questa passkey dal tuo account.",
+        "connectAppDescription": "Conferma per concedere all’app gli accessi selezionati.",
+        "revokeSessionsDescription": "Nei browser selezionati sarà necessario accedere di nuovo.",
+        "continueDescription": "Conferma la tua identità per continuare.",
+        "replacePasskey": "Sostituisci una passkey smarrita",
+        "replacePasskeyDescription": "Usa un codice di recupero per registrare una passkey sostitutiva.",
+        "recovery": {
+            "title": "Recupero dell’account",
+            "restore": "Configura un’app di autenticazione o aggiungi una passkey per poter effettuare di nuovo modifiche sensibili.",
+            "useTotp": "Configura un’app di autenticazione",
+            "totpCode": "Codice di autenticazione a sei cifre",
+            "localSetup": "Apri Sicurezza per configurare una passkey o un’app di autenticazione.",
+            "operatorHelp": "Contatta l’amministratore di Excubia per ripristinare un metodo di conferma o configurare l’autenticazione a più fattori presso il provider di accesso.",
+            "restored": "Il metodo di conferma è stato ripristinato. Salva questi nuovi codici di recupero. I codici precedenti non sono più validi."
+        },
+        "passkeyName": "Nome della passkey",
         "title": "Conferma la tua identità",
         "passkey": "Passkey",
         "totp": "Codice di autenticazione",

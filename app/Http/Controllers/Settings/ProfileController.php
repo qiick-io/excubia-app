@@ -9,16 +9,19 @@ use App\Data\AlertFilterData;
 use App\Enums\AlertEventEnum;
 use App\Enums\SeverityEnum;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\RequireIdentityConfirmationMiddleware;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Models\Project;
 use App\Models\ProjectGroup;
 use App\Models\User;
+use App\Notifications\AccountConfirmationChangedNotification;
 use App\Services\ErasureOrchestratorService;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -53,8 +56,13 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request, #[CurrentUser] User $user, ErasureOrchestratorService $erasure): RedirectResponse
     {
-        $user->fill($request->validated());
+        $attributes = $request->validated();
+        if ($request->attributes->get(RequireIdentityConfirmationMiddleware::APPROVED_ACTION) !== 'profile.update') {
+            unset($attributes['email']);
+        }
+        $user->fill($attributes);
 
+        $previousEmail = $user->isDirty('email') && $user->hasVerifiedEmail() ? $user->getRawOriginal('email') : null;
         if ($user->isDirty('email')) {
             $user->email_verified_at = null;
         }
@@ -63,9 +71,12 @@ class ProfileController extends Controller
         $locale = $user->locale;
 
         // Never after the account's erasure began (a request authorised just before it).
-        $user->getConnection()->transaction(function () use ($user, $erasure): void {
+        $user->getConnection()->transaction(function () use ($user, $erasure, $previousEmail): void {
             $erasure->lockLiveUser($user);
             $user->save();
+            if (is_string($previousEmail)) {
+                Notification::route('mail', $previousEmail)->notify(new AccountConfirmationChangedNotification(emailChanged: true));
+            }
         });
 
         $redirect = to_route('profile.edit');

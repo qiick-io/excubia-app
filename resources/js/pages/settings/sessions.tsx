@@ -1,5 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 import { LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +8,6 @@ import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
 import { EmptyStatus } from '@/components/empty-status';
 import Heading from '@/components/heading';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
@@ -33,20 +32,10 @@ type Props = {
     browserSessions:
         | LaravelPaginated<BrowserSessionRow>
         | Paginated<BrowserSessionRow>;
-    isRecentlyConfirmed: boolean;
-    canConfirmLocally: boolean;
-    canConfirmWithSso: boolean;
-    errors: { sso?: string };
 };
 
 /** Settings view of active browser sign-ins and recently verified termination controls. */
-export default function BrowserSessions({
-    browserSessions,
-    isRecentlyConfirmed,
-    canConfirmLocally,
-    canConfirmWithSso,
-    errors,
-}: Props) {
+export default function BrowserSessions({ browserSessions }: Props) {
     const { t } = useTranslation();
     const { dateTime } = useDateFormat();
     const pagination = normalizePaginated(browserSessions);
@@ -97,34 +86,28 @@ export default function BrowserSessions({
                 </time>
             ),
         },
-        ...(isRecentlyConfirmed
-            ? [
-                  {
-                      id: 'actions',
-                      header: t('settings.browserSessions.actions'),
-                      meta: {
-                          headerClassName: 'w-[1%] text-right',
-                          cellClassName: 'text-right',
-                      },
-                      cell: ({ row }) => (
-                          <DataTableRowActions
-                              label={t('settings.browserSessions.actions')}
-                          >
-                              <HeaderIconButton
-                                  type="button"
-                                  size="icon-sm"
-                                  label={t('settings.browserSessions.signOut')}
-                                  onClick={() =>
-                                      setTerminationTarget(row.original)
-                                  }
-                              >
-                                  <LogOut className="size-3.5" />
-                              </HeaderIconButton>
-                          </DataTableRowActions>
-                      ),
-                  } satisfies ColumnDef<BrowserSessionRow>,
-              ]
-            : []),
+        {
+            id: 'actions',
+            header: t('settings.browserSessions.actions'),
+            meta: {
+                headerClassName: 'w-[1%] text-right',
+                cellClassName: 'text-right',
+            },
+            cell: ({ row }) => (
+                <DataTableRowActions
+                    label={t('settings.browserSessions.actions')}
+                >
+                    <HeaderIconButton
+                        type="button"
+                        size="icon-sm"
+                        label={t('settings.browserSessions.signOut')}
+                        onClick={() => setTerminationTarget(row.original)}
+                    >
+                        <LogOut className="size-3.5" />
+                    </HeaderIconButton>
+                </DataTableRowActions>
+            ),
+        },
     ];
 
     return (
@@ -142,38 +125,6 @@ export default function BrowserSessions({
                         title={title}
                         description={t('settings.browserSessions.description')}
                     />
-                    {errors.sso && (
-                        <Alert variant="destructive">
-                            <AlertDescription>{errors.sso}</AlertDescription>
-                        </Alert>
-                    )}
-                    {!isRecentlyConfirmed && (
-                        <div className="space-y-2">
-                            <p className="text-sm text-muted-foreground">
-                                {t('settings.browserSessions.confirmHint')}
-                            </p>
-                            <div className="flex flex-wrap gap-2">
-                                {canConfirmLocally && (
-                                    <Button variant="outline" asChild>
-                                        <Link href={sessions.confirm()}>
-                                            {t(
-                                                'settings.browserSessions.confirm',
-                                            )}
-                                        </Link>
-                                    </Button>
-                                )}
-                                {canConfirmWithSso && (
-                                    <Button variant="outline" asChild>
-                                        <a href={sessions.confirmSso.url()}>
-                                            {t(
-                                                'settings.browserSessions.confirmSso',
-                                            )}
-                                        </a>
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
-                    )}
                     {pagination.total > 0 ? (
                         <DataTable
                             columns={columns}
@@ -182,7 +133,7 @@ export default function BrowserSessions({
                             pagination={pagination}
                             columnPinning={{
                                 left: ['device'],
-                                right: isRecentlyConfirmed ? ['actions'] : [],
+                                right: ['actions'],
                             }}
                         />
                     ) : (
@@ -190,7 +141,7 @@ export default function BrowserSessions({
                             {t('settings.browserSessions.empty')}
                         </EmptyStatus>
                     )}
-                    {isRecentlyConfirmed && pagination.total > 0 && (
+                    {pagination.total > 0 && (
                         <Button
                             type="button"
                             variant="destructive-outline"

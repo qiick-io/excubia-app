@@ -95,6 +95,10 @@ Run `php artisan excubia:push` once to send the first report. A project that has
 
 **Alert controls.** The **Alerts** tab of a project lists every alert: sent, failed delivery, suppressed (with the reason) or skipped (no channel takes it). From a row, mute the rule (the event on this project) or the issue (one finding, task, cache store…) for 1 hour, 24 hours, 7 days or forever. Maintenance windows, one-off or weekly in a timezone, suppress the project's alerts while in force, and so does the core `laravel-maintenance-mode` finding of the latest report (schedule alerts excepted: the Schedule tab already pauses the tasks that do not run in maintenance mode). `project.token_changed` is only silenced by an explicit mute, and never throttled.
 
+## Account security
+
+See [identity confirmation](./docs/identity-confirmation.md) for Security, Sessions, and passkey recovery. Operators upgrading an existing deployment can check [the upgrade notes](./UPGRADING.md).
+
 ## Privacy
 
 - Projects send their reports only to this app, authenticated by their own token.

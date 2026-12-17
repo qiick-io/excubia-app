@@ -16,6 +16,7 @@ use Inertia\Testing\AssertableInertia as Assert;
  * and issues push tokens. The plain token is flashed once and stored only as a hash.
  */
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
 });
 

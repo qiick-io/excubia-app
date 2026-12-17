@@ -1,21 +1,16 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { DataTable } from '@/components/admin/data-table';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
-import { StepUpDialog } from '@/components/step-up-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { FilterValues } from '@/lib/filter-bar';
 import { formatNumber } from '@/lib/format';
-import {
-    mcpOAuthRequest,
-    mcpOAuthStepUpTransport,
-} from '@/lib/mcp-oauth-requests';
+import { mcpOAuthRequest } from '@/lib/mcp-oauth-requests';
 import adminGrants from '@/routes/mcp-oauth/admin/grants';
-import { edit as editSecurity } from '@/routes/security';
 
 type Grant = {
     id: string;
@@ -138,9 +133,7 @@ export function McpOAuthAdminGrants({
     const [listError, setListError] = useState(false);
     const [updateError, setUpdateError] = useState(false);
     const [pending, setPending] = useState<string[]>([]);
-    const [target, setTarget] = useState<Grant>();
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [isExpired, setIsExpired] = useState(false);
     const user = typeof values.user === 'string' ? values.user : '';
     const validClient = publicId.test(client.trim()) ? client.trim() : '';
     const validUser = publicId.test(user.trim()) ? user.trim() : '';
@@ -172,15 +165,6 @@ export function McpOAuthAdminGrants({
         return () => controller.abort();
     }, [organisation, page, reload, status, validClient, validUser]);
 
-    const transport = useMemo(
-        () =>
-            mcpOAuthStepUpTransport(
-                'mcp-oauth.admin-revoke',
-                `${organisation}/${target?.id ?? ''}`,
-            ),
-        [organisation, target?.id],
-    );
-
     function refresh() {
         setReload((count) => count + 1);
     }
@@ -191,8 +175,7 @@ export function McpOAuthAdminGrants({
         setPage(1);
     }
 
-    async function revoke(grant: Grant, proof?: string) {
-        setTarget(undefined);
+    async function revoke(grant: Grant) {
         setIsSubmitting(true);
         setUpdateError(false);
         try {
@@ -203,13 +186,9 @@ export function McpOAuthAdminGrants({
                 }),
                 {
                     method: 'DELETE',
-                    headers: proof ? { 'X-OAuth-Step-Up': proof } : {},
                 },
             );
-            if (response.status === 423) {
-                setIsExpired(true);
-                setTarget(grant);
-            } else if (response.status === 409) {
+            if (response.status === 409) {
                 setPending((ids) => [...ids, grant.id]);
                 refresh();
             } else if (response.ok) {
@@ -217,16 +196,19 @@ export function McpOAuthAdminGrants({
             } else {
                 setUpdateError(true);
             }
-        } catch {
-            setUpdateError(true);
+        } catch (error) {
+            if (
+                !(error instanceof DOMException && error.name === 'AbortError')
+            ) {
+                setUpdateError(true);
+            }
         } finally {
             setIsSubmitting(false);
         }
     }
 
     const columns = grantColumns(t, pending, isSubmitting, (grant) => {
-        setIsExpired(false);
-        setTarget(grant);
+        void revoke(grant);
     });
 
     const lastPage =
@@ -355,21 +337,6 @@ export function McpOAuthAdminGrants({
                     </Button>
                 </nav>
             )}
-            <StepUpDialog
-                open={target !== undefined}
-                expired={isExpired}
-                description={t('settings.connectedApps.confirmAdminRevoke', {
-                    name: target?.clientName ?? target?.clientId,
-                    user: target?.userName ?? target?.userId,
-                })}
-                recoveryHref={editSecurity.url()}
-                transport={transport}
-                returnFocusTargetSelector="#oauth-grant-counts"
-                onCancel={() => setTarget(undefined)}
-                onConfirmed={({ proof }) => {
-                    if (target) void revoke(target, proof);
-                }}
-            />
         </div>
     );
 }

@@ -14,7 +14,10 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Queue;
 use Qiick\Audit\Models\Activity;
 
+require_once __DIR__.'/../../Support/IdentityConfirmation.php';
+
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
 });
 
@@ -31,7 +34,7 @@ it('lets an administrator sign out a manageable account and records the scope', 
     $this->post(route('users.revoke-all-browser-sessions'))->assertForbidden();
     $this->post(route('users.revoke-browser-sessions', $target))->assertRedirect();
 
-    expect(BrowserSession::query()->usable()->pluck('public_id')->all())->toBe([$unrelatedSession->public_id]);
+    expect(BrowserSession::query()->usable()->where('user_id', '!=', $administrator->id)->pluck('public_id')->all())->toBe([$unrelatedSession->public_id]);
     $this->assertDatabaseMissing('browser_sessions', ['public_id' => $targetSession->public_id, 'revoked_at' => null]);
     $auditEntry = Activity::query()->where('log_name', 'auth')->where('event', ActivityEventEnum::BrowserSessionsRevoked->value)->sole();
     expect((int) $auditEntry->causer_id)->toBe($administrator->id)
@@ -46,10 +49,11 @@ it('lets a super-admin end every browser session including their own', function 
     $administrator = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $target = User::factory()->create();
     $register = app(RegisterBrowserSessionAction::class);
-    $register->execute($administrator->id, Date::now(), null, null, false);
+    $administratorSession = $register->execute($administrator->id, Date::now(), null, null, false);
     $register->execute($target->id, Date::now(), null, null, true);
 
-    $this->actingAs($administrator)->post(route('users.revoke-all-browser-sessions'))->assertRedirect();
+    signInForConfirmation($this, $administrator, $administratorSession);
+    $this->post(route('users.revoke-all-browser-sessions'))->assertRedirect();
 
     expect(BrowserSession::query()->usable()->count())->toBe(0);
     Queue::pushed(RevokeAllUsersMcpOAuthGrantsJob::class)->sole()->handle();

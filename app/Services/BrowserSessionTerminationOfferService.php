@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Http\Middleware\RequireRecentIdentityMiddleware;
 use App\Models\User;
+use App\Services\StepUp\StepUpFactorsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 
@@ -23,6 +25,10 @@ class BrowserSessionTerminationOfferService
 
     public function eligibleUserId(Request $request): ?int
     {
+        if ($request->session()->has('impersonated_by') || $request->session()->has(StepUpFactorsService::RECOVERED_SIGN_IN)) {
+            return null;
+        }
+
         $userId = $request->session()->get(self::SESSION_KEY.'.user_id');
         $currentUser = $request->user();
 
@@ -42,6 +48,10 @@ class BrowserSessionTerminationOfferService
 
     public function dismiss(Request $request): void
     {
+        if ($request->user() !== null && $this->eligibleUserId($request) !== null) {
+            $request->session()->flash(RequireRecentIdentityMiddleware::SECURITY_CONTINUATION, true);
+        }
+
         $request->session()->forget(self::SESSION_KEY);
     }
 

@@ -30,6 +30,12 @@ return [
         'enabled' => true,
     ],
 
+    'step_up' => [
+        'enabled' => true,
+        'guard' => 'web',
+        'oidc_mfa_acr' => json_decode((string) env('ACCESS_STEP_UP_OIDC_MFA_ACR', '{}'), true, flags: JSON_THROW_ON_ERROR),
+    ],
+
     'two_factor' => [
         // Routes needed to enrol a factor (or leave) without a redirect loop.
         'exempt_route_names' => [
@@ -39,6 +45,8 @@ return [
             'profile.edit',
             'profile.update',
             'password.confirm*',
+            'access.step-up.*',
+            'identity-confirmation.*',
             'two-factor.*',
             'passkey.*',
         ],

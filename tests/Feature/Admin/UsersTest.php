@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->withoutVite();
     $this->seed(PermissionSeeder::class);
 });

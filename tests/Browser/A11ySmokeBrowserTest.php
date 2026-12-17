@@ -10,8 +10,10 @@ use Database\Seeders\PermissionSeeder;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Fortify;
 use Pest\Browser\Support\Selector;
+use Qiick\Access\StepUp\StepUpService;
 
 require_once __DIR__.'/BrowserSeedHelpers.php';
+require_once __DIR__.'/BrowserIdentityConfirmation.php';
 
 /**
  * Axe smoke for the main pages (#112), as in externa-core: fails on critical or serious
@@ -155,8 +157,8 @@ it('names the overflowing Licenses content and lets the keyboard scroll it', fun
 
 it('shows a throttled personal data export with retry guidance and a way back', function (string $mode) {
     $this->freezeTime();
-    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value))
-        ->withSession(['auth.password_confirmed_at' => now()->timestamp]);
+    signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::Reader->value));
+    identityProof($this, 'recent');
     $exportUrl = route('profile.export');
 
     foreach (range(1, 5) as $attempt) {
@@ -228,7 +230,7 @@ it('restores keyboard focus after closing named shell overlays', function (strin
 })->with(['light', 'dark']);
 
 it('restores focus after cancelling project confirmation and after closing a new push token', function (string $mode) {
-    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = Project::factory()->create(['name' => 'Shop']);
     $actions = Selector::getByRoleSelector('button', ['name' => 'Actions for Shop', 'exact' => true]);
     $newToken = Selector::getByRoleSelector('menuitem', ['name' => 'New push token', 'exact' => true]);
@@ -249,7 +251,8 @@ it('restores focus after cancelling project confirmation and after closing a new
 
     $page->keys($actions, 'Enter')
         ->keys($newToken, 'Enter')
-        ->keys(Selector::getByRoleSelector('button', ['name' => 'Issue new token', 'exact' => true]), 'Enter')
+        ->keys(Selector::getByRoleSelector('button', ['name' => 'Issue new token', 'exact' => true]), 'Enter');
+    confirmBrowserIdentity($page)
         ->waitForText('Push token for “Shop”')
         ->assertVisible($token);
     assertA11yOverlay($page);
@@ -261,12 +264,12 @@ it('restores focus after cancelling project confirmation and after closing a new
 })->with(['light', 'dark']);
 
 it('restores focus to two-factor setup after closing its dialog', function (string $mode) {
-    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
-    $page = visitA11y(route('security.edit', absolute: false), $mode)
-        ->type('password', 'password')
-        ->click('[data-test=confirm-password-button]')
+    signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    $page = visitA11y(route('security.edit', absolute: false), $mode);
+    confirmBrowserIdentity($page, isDialog: false)
         ->assertPathIs(route('security.edit', absolute: false))
-        ->keys(Selector::getByRoleSelector('button', ['name' => 'Enable 2FA', 'exact' => true]), 'Enter')
+        ->keys(Selector::getByRoleSelector('button', ['name' => 'Enable 2FA', 'exact' => true]), 'Enter');
+    confirmBrowserTwoFactorSetup($page)
         ->assertVisible(Selector::getByRoleSelector('dialog', ['name' => 'Enable two-factor authentication', 'exact' => true]))
         ->assertVisible(Selector::getByRoleSelector('textbox', ['name' => 'Authenticator setup key', 'exact' => true]))
         ->assertVisible(Selector::getByRoleSelector('button', ['name' => 'Copy the secret', 'exact' => true]));
@@ -284,38 +287,41 @@ it('restores focus to two-factor setup after closing its dialog', function (stri
 
 it('starts two-factor enrollment again when another tab cleared it', function (): void {
     $user = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
-    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+    signInForConfirmation($this, $user);
     $setupTrigger = '#two-factor-setup-trigger';
     $setupKey = Selector::getByRoleSelector('textbox', ['name' => 'Authenticator setup key', 'exact' => true]);
 
-    $page = visitA11y(route('security.edit', absolute: false), 'light')
-        ->keys($setupTrigger, 'Enter')
-        ->assertVisible($setupKey);
+    $page = visitA11y(route('security.edit', absolute: false), 'light');
+    confirmBrowserIdentity($page, isDialog: false)->keys($setupTrigger, 'Enter');
+    confirmBrowserTwoFactorSetup($page)->assertVisible($setupKey);
     $originalSecret = $user->refresh()->two_factor_secret;
 
     $page->keys(':focus', 'Escape')
         ->assertNotPresent('[role=dialog]')
         ->assertVisible($setupTrigger.':focus')
-        ->keys($setupTrigger, 'Enter')
-        ->assertValue($setupKey, Fortify::currentEncrypter()->decrypt($originalSecret))
+        ->keys($setupTrigger, 'Enter');
+    confirmBrowserTwoFactorSetup($page)->assertValue($setupKey, Fortify::currentEncrypter()->decrypt($originalSecret))
         ->keys(':focus', 'Escape')
         ->assertNotPresent('[role=dialog]');
 
     // This is the action Fortify runs when another Security visit clears setup.
     app(DisableTwoFactorAuthentication::class)($user->refresh());
+    // The browser test compresses three enrollment attempts into one minute.
+    $this->travel(61)->seconds();
 
-    $page->keys($setupTrigger, 'Enter')->assertVisible($setupKey);
+    $page->keys($setupTrigger, 'Enter');
+    confirmBrowserTwoFactorSetup($page)->assertVisible($setupKey);
     $newSecret = $user->refresh()->two_factor_secret;
     expect($newSecret)->not->toBeNull()->not->toBe($originalSecret);
     $page->assertValue($setupKey, Fortify::currentEncrypter()->decrypt($newSecret));
 });
 
 it('prepares only one complete two-factor setup and discards late data after cancel', function (): void {
-    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value))
-        ->withSession(['auth.password_confirmed_at' => time()]);
+    signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $setupTrigger = '#two-factor-setup-trigger';
     $setupKey = Selector::getByRoleSelector('textbox', ['name' => 'Authenticator setup key', 'exact' => true]);
-    $page = visitA11y(route('security.edit', absolute: false), 'light')->assertVisible($setupTrigger);
+    $page = visitA11y(route('security.edit', absolute: false), 'light');
+    confirmBrowserIdentity($page, isDialog: false)->assertVisible($setupTrigger);
 
     $page->script(<<<'JS'
         () => {
@@ -332,13 +338,18 @@ it('prepares only one complete two-factor setup and discards late data after can
                     return fetchFromServer(input, options);
                 }
 
-                window.setupKeyRequests += 1;
-                if (window.setupKeyRequests === 1) {
+                if (window.setupKeyRequests === 0) {
+                    window.setupKeyRequests += 1;
                     // A key replaced after the QR request must never be shown with that QR.
                     return Promise.resolve(Response.json({ secretKey: 'replacement-setup-key' }));
                 }
 
                 const response = fetchFromServer(input, options);
+                if (!new Headers(options.headers).has('X-Identity-Confirmation')) {
+                    return response;
+                }
+
+                window.setupKeyRequests += 1;
                 if (window.setupKeyRequests === 2) {
                     const lateResponse = response.then(async (receivedResponse) => {
                         // Buffer the body too, so no network work remains after release.
@@ -361,12 +372,14 @@ it('prepares only one complete two-factor setup and discards late data after can
         }
         JS);
 
-    $page->keys($setupTrigger, 'Enter')
-        ->assertSee('Could not load two-factor setup. Choose Enable 2FA to try again.')
+    $page->keys($setupTrigger, 'Enter');
+    confirmBrowserIdentity($page);
+    confirmBrowserIdentity($page);
+    $page->assertSee('Could not load two-factor setup. Choose Enable 2FA to try again.')
         ->assertNotPresent('[role=dialog]')
         ->assertScript('() => window.setupKeyRequests === 1')
-        ->keys($setupTrigger, 'Enter')
-        ->assertScript('() => typeof window.releaseSetupKey === "function"')
+        ->keys($setupTrigger, 'Enter');
+    confirmBrowserTwoFactorSetup($page)->assertScript('() => typeof window.releaseSetupKey === "function"')
         ->assertVisible($setupTrigger.'[aria-busy="true"]')
         ->assertScript("() => Number(getComputedStyle(document.querySelector('{$setupTrigger}')).opacity) < 1")
         ->assertNotPresent('[role=dialog]')
@@ -375,8 +388,9 @@ it('prepares only one complete two-factor setup and discards late data after can
         ->assertVisible($setupTrigger.':focus[aria-busy="false"]')
         ->assertScript('() => window.setupKeyRequests === 2 && window.enableRequests === 2 && window.heldSetupSignal.aborted');
 
-    $page->keys($setupTrigger, 'Enter')
-        ->assertVisible($setupKey)
+    $this->travel(61)->seconds();
+    $page->keys($setupTrigger, 'Enter');
+    confirmBrowserTwoFactorSetup($page)->assertVisible($setupKey)
         ->keys(':focus', 'Escape')
         ->assertNotPresent('[role=dialog]');
     expect($page->script('() => window.releaseSetupKey()'))->toBe(200);
@@ -384,21 +398,20 @@ it('prepares only one complete two-factor setup and discards late data after can
         ->assertScript('() => window.setupKeyRequests === 3');
 });
 
-it('returns from expired two-factor setup to password confirmation and Security', function (): void {
-    $passwordTimeoutSeconds = 60;
-    config(['auth.password_timeout' => $passwordTimeoutSeconds]);
+it('asks for confirmation again when the two-factor setup proof expires before the QR read', function (): void {
     $this->freezeTime();
-    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value))
-        ->withSession(['auth.password_confirmed_at' => now()->timestamp]);
+    signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $securityPath = route('security.edit', absolute: false);
     $setupTrigger = '#two-factor-setup-trigger';
-    $page = visitA11y($securityPath, 'light')->assertVisible($setupTrigger);
+    $page = visitA11y($securityPath, 'light');
+    confirmBrowserIdentity($page, isDialog: false)->assertVisible($setupTrigger);
 
     $page->script(<<<'JS'
         () => {
             const fetchFromServer = window.fetch.bind(window);
             window.fetch = (input, options) => {
-                if (new URL(input.url ?? input, location.href).pathname === '/user/two-factor-qr-code') {
+                if (new URL(input.url ?? input, location.href).pathname === '/user/two-factor-qr-code'
+                    && new Headers(options.headers).has('X-Identity-Confirmation')) {
                     window.fetch = fetchFromServer;
                     return new Promise((resolve) => {
                         window.requestSetupQr = async () => {
@@ -414,16 +427,16 @@ it('returns from expired two-factor setup to password confirmation and Security'
         }
         JS);
 
-    $page->keys($setupTrigger, 'Enter')
-        ->assertScript('() => typeof window.requestSetupQr === "function"');
-    $this->travel($passwordTimeoutSeconds + 1)->seconds();
+    $page->keys($setupTrigger, 'Enter');
+    confirmBrowserIdentity($page);
+    confirmBrowserIdentity($page);
+    $page->assertScript('() => typeof window.requestSetupQr === "function"');
+    $this->travel(StepUpService::FRESHNESS + 1)->seconds();
     expect($page->script('() => window.requestSetupQr()'))->toBe(423);
-    $page->assertPathIs(route('password.confirm', absolute: false))
-        ->assertNotPresent('[role=dialog]')
-        ->type('password', 'password')
-        ->click('[data-test=confirm-password-button]')
+    $page->assertSee('Your confirmation expired. Confirm again to continue.');
+    confirmBrowserIdentity($page);
+    confirmBrowserIdentity($page)
         ->assertPathIs($securityPath)
-        ->keys($setupTrigger, 'Enter')
         ->assertVisible(Selector::getByRoleSelector('textbox', ['name' => 'Authenticator setup key', 'exact' => true]));
 });
 

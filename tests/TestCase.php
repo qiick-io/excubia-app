@@ -6,6 +6,7 @@ namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Laravel\Fortify\Features;
+use Tests\Support\ConfirmsOrdinarySensitiveRequestsTrait;
 use Tests\Support\UsesHttpRuntimeTrait;
 
 /**
@@ -13,7 +14,7 @@ use Tests\Support\UsesHttpRuntimeTrait;
  */
 abstract class TestCase extends BaseTestCase
 {
-    use UsesHttpRuntimeTrait;
+    use ConfirmsOrdinarySensitiveRequestsTrait, UsesHttpRuntimeTrait;
 
     protected function skipUnlessFortifyHas(string $feature, ?string $message = null): void
     {

@@ -38,6 +38,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  * resource restrictions, day quotas, and the attribution columns of use, rotation and revocation.
  */
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
     Route::middleware(AuthenticateApiKeyMiddleware::class.':projects:read')
         ->get('/__test/adopted-api-key', fn () => response()->json(['ok' => true]));

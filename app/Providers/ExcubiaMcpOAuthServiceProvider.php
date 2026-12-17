@@ -12,7 +12,7 @@ use App\Services\Mcp\McpOAuthConsentService;
 use App\Services\Mcp\McpOAuthCredentialService;
 use App\Services\Mcp\McpOAuthGrantService;
 use App\Services\Mcp\McpOAuthSettingsService;
-use App\Services\Mcp\McpOAuthStepUpService;
+use App\Services\StepUp\McpConsentConfirmationService;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -39,7 +39,7 @@ final class ExcubiaMcpOAuthServiceProvider extends ServiceProvider
         $this->app->alias(McpOAuthGrantService::class, GrantStoreContract::class);
         $this->app->alias(McpOAuthGrantService::class, AdminGrantOversightContract::class);
         $this->app->bind(ConsentProviderContract::class, McpOAuthConsentService::class);
-        $this->app->bind(ConsentStepUpContract::class, McpOAuthStepUpService::class);
+        $this->app->bind(ConsentStepUpContract::class, McpConsentConfirmationService::class);
         $this->app->bind(ApiKeyAuthenticatorContract::class, McpOAuthCredentialService::class);
         $this->app->bind(GrantAuthorizerContract::class, McpOAuthCredentialService::class);
         $this->app->bind(McpCredentialBinderContract::class, McpOAuthCredentialService::class);

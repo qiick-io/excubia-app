@@ -481,6 +481,7 @@ class ErasureOrchestratorService
 
         // Erased since step 0: forMember() refuses an erased principal, so read it directly.
         Principal::query()->where('type', 'user')->where('user_id', $user->id)->update(['name' => 'Deleted principal '.$userPublicId]);
+        DB::table('user_recovery_code_generations')->where('user_id', $user->id)->delete();
 
         // Quiet: erasing the row must not create a new activity entry with the old values.
         $user->forceFill([

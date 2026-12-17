@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Models\User;
 
+require_once __DIR__.'/BrowserIdentityConfirmation.php';
+
 it('identifies this browser and requires confirmation before showing termination actions', function (string $appearance) {
     $user = User::factory()->create();
     $page = visit(route('login', absolute: false));
@@ -19,16 +21,14 @@ it('identifies this browser and requires confirmation before showing termination
         ->type('password', 'password')
         ->press('Log in')
         ->navigate($settings)
-        ->assertSee('This browser')
-        ->assertDontSee('Sign out all browsers')
-        ->click('Confirm your sign-in')
-        ->assertPathIs(route('password.confirm', absolute: false))
-        ->type('password', 'password')
-        ->click('[data-test="confirm-password-button"]')
+        ->assertPathIs(route('password.confirm', absolute: false));
+    confirmBrowserIdentity($page, isDialog: false)
         ->assertPathIs($settings)
+        ->assertSee('This browser')
         ->press('Sign out all browsers')
         ->assertSee('This will sign you out of your current browser.')
-        ->click('[data-test="confirm-destructive"]')
+        ->click('[data-test="confirm-destructive"]');
+    confirmBrowserIdentity($page)
         ->assertPathIs(route('login', absolute: false))
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);

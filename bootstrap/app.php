@@ -50,6 +50,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
         // Permanent-delete confirmation must keep surrounding whitespace for a literal match.
         $middleware->trimStrings(except: [
             'confirmation',
+            'typed_name',
             fn (Request $request) => $request->is('api/*'),
         ]);
         $middleware->convertEmptyStringsToNull(except: [fn (Request $request) => $request->is('api/*')]);
@@ -92,6 +93,8 @@ $application = Application::configure(basePath: dirname(__DIR__))
             'assertion',
             'attempt',
             'code',
+            'credential',
+            'recovery_code',
             'setup_token',
             // Settings secrets (OIDC, Slack, Telegram) and the alert webhook URL.
             'oidc_client_secret',

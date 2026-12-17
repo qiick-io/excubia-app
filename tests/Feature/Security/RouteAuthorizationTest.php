@@ -46,7 +46,7 @@ const HIDDEN_PROJECT_SLUG = 'classified-vault';
  * Account routes every signed-in user may call on their own account; a reader changing its own
  * profile or marking its own notifications read is not a finding.
  */
-const SELF_SERVICE_ROUTES = ['profile.update', 'profile.destroy', 'locale.update', 'user-password.update', 'profile.alerts.update', 'profile.alerts.test', 'notifications.read', 'notifications.unread', 'api-keys.store'];
+const SELF_SERVICE_ROUTES = ['profile.update', 'profile.destroy', 'locale.update', 'user-password.update', 'profile.alerts.update', 'profile.alerts.test', 'notifications.read', 'notifications.unread', 'api-keys.store', 'browser-sessions.destroy', 'identity-confirmation.result'];
 
 beforeEach(function () {
     $this->withoutVite();

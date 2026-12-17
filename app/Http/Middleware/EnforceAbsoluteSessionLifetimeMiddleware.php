@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
+use Qiick\Access\StepUp\StepUpService;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -45,6 +46,9 @@ class EnforceAbsoluteSessionLifetimeMiddleware
         $browserSession = $this->resolveBrowserSession($publicId, $userId);
 
         if ($userId !== null && $browserSession === null) {
+            if (is_int($userId) || is_string($userId)) {
+                app(StepUpService::class)->invalidateSession((string) $userId, $session->getId());
+            }
             $this->forgetRememberCookie($request, $guard);
             $guard->logoutCurrentDevice();
             Cookie::queue(Cookie::forget($guard->getRecallerName()));

@@ -41,7 +41,10 @@ use Qiick\Access\Resources\WriteResourceGrantAction;
 use Qiick\Access\Testing\PerimeterConformanceService;
 use Qiick\ApiKeys\Testing\CredentialCeilingConformanceService;
 
+require_once __DIR__.'/../../Support/IdentityConfirmation.php';
+
 beforeEach(function (): void {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
     config(['excubia.mcp_enabled' => true]);
 });
@@ -167,6 +170,8 @@ it('keeps hidden projects unobservable across the production surfaces', function
         },
         'api.reports.store' => fn (): array => ['status' => $this->postJson(route('api.reports.store'), [], ['Authorization' => 'Bearer '.$pushToken])->status()],
         'profile.export' => function (): array {
+            signInForConfirmation($this, auth()->user());
+            identityProof($this, 'recent');
             $export = $this->get(route('profile.export'))->assertOk();
             $payload = $export->json();
 
