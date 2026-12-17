@@ -7,7 +7,7 @@
  */
 
 /** Module-scoped so FlashToasts remounts keep the spent set. */
-export const consumedFlashDeliveryIds = new Set<string>();
+const consumedFlashDeliveryIds = new Set<string>();
 
 /**
  * Whether a flash toast delivery should announce.
