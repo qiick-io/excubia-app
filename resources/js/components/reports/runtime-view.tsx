@@ -1420,7 +1420,7 @@ function ServersCard({
                 {servers.length === 0 ? (
                     <NoData configKey="runtime.server" />
                 ) : (
-                    <div className="overflow-auto">
+                    <CardTableScroll className="max-h-80">
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -1521,7 +1521,7 @@ function ServersCard({
                                 })}
                             </TableBody>
                         </Table>
-                    </div>
+                    </CardTableScroll>
                 )}
             </CardContent>
         </Card>

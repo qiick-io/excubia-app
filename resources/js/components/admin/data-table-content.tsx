@@ -35,7 +35,7 @@ declare module '@tanstack/react-table' {
         headerClassName?: string;
         /** Classes for each of the column's `<td>`. */
         cellClassName?: string;
-        /** Render each cell in this column as a row header (`<th scope="row">`). */
+        /** Render each cell in this column as a row header (`<th scope="row">`). Product tables rely on this. */
         isRowHeader?: boolean;
         /** Clicks inside the cell do not activate the row (checkboxes, row actions). */
         isRowClickIgnored?: boolean;
