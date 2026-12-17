@@ -215,7 +215,7 @@ it('allows lost-passkey recovery for an SSO-linked account with confirmed TOTP a
     $this->postJson(route('passkey.store'), $replacement, ['X-Identity-Confirmation' => $proof])->assertOk();
     expect($user->passkeys()->where('name', 'Replacement')->exists())->toBeTrue()
         ->and($user->fresh()->recoveryCodes())->not->toContain($code);
-})->todo('Pending Laravel Access release with the confirmed-TOTP lost-passkey recovery correction');
+});
 
 it('preserves the passkey and password confirmation endpoints while using the shared verifier', function () {
     $user = User::factory()->create();
