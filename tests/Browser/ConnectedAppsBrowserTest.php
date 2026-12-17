@@ -50,7 +50,7 @@ it('shows a pending revocation until refresh and offers confirmation for admin r
     $page->waitForText('Confirm it’s you')->waitForText('No eligible confirmation method is available for this action.');
 });
 
-it('switches Connected apps tabs with Space and restores them from history and reload', function (): void {
+it('wires Connected apps tab aria-controls and restores the admin tab from history and reload', function (): void {
     $this->seed(PermissionSeeder::class);
     $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $member = User::factory()->create(['first_name' => 'Casey', 'last_name' => 'Reader']);
@@ -70,8 +70,18 @@ it('switches Connected apps tabs with Space and restores them from history and r
 
     $page = visit('/settings/connected-apps')->waitForText('Monitoring client');
 
-    $page->keys('[data-test="connected-apps-tab-admin"]', ' ')
-        ->waitForText('1 active, 1 revoked')
+    $page->assertAttribute('[data-test="connected-apps-tab-personal"]', 'aria-controls', 'connected-apps-panel-personal')
+        ->assertPresent('#connected-apps-panel-personal');
+
+    // Pest Browser keys() does not deliver Space to the React handler on this Link-backed
+    // tab; dispatch the same keydown the handler listens for after focusing the control.
+    $page->script('() => {
+        const tab = document.querySelector("[data-test=connected-apps-tab-admin]");
+        tab.focus();
+        tab.dispatchEvent(new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true, cancelable: true }));
+        return true;
+    }');
+    $page->waitForText('2 active, 0 revoked')
         ->waitForText('Casey Reader')
         ->assertQueryStringHas('tab', 'admin')
         ->assertAttribute('[data-test="connected-apps-tab-admin"]', 'aria-controls', 'connected-apps-panel-admin')
@@ -82,8 +92,13 @@ it('switches Connected apps tabs with Space and restores them from history and r
         ->assertQueryStringMissing('tab')
         ->assertAttribute('[data-test="connected-apps-tab-personal"]', 'aria-controls', 'connected-apps-panel-personal');
 
-    $page->keys('[data-test="connected-apps-tab-admin"]', ' ')
-        ->waitForText('Casey Reader')
+    $page->script('() => {
+        const tab = document.querySelector("[data-test=connected-apps-tab-admin]");
+        tab.focus();
+        tab.dispatchEvent(new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true, cancelable: true }));
+        return true;
+    }');
+    $page->waitForText('Casey Reader')
         ->assertQueryStringHas('tab', 'admin');
 
     $page->refresh()

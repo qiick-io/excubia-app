@@ -81,13 +81,13 @@ export default function ConnectedApps({
                                     value="personal"
                                     asChild
                                     aria-controls="connected-apps-panel-personal"
+                                    onKeyDown={activateLinkedTabOnSpace}
                                 >
                                     <Link
                                         href={personalTabHref}
                                         preserveScroll
                                         preserveState
                                         data-test="connected-apps-tab-personal"
-                                        onKeyDown={activateLinkedTabOnSpace}
                                     >
                                         {t(
                                             'settings.connectedApps.personalTab',
@@ -98,13 +98,13 @@ export default function ConnectedApps({
                                     value="admin"
                                     asChild
                                     aria-controls="connected-apps-panel-admin"
+                                    onKeyDown={activateLinkedTabOnSpace}
                                 >
                                     <Link
                                         href={adminTabHref}
                                         preserveScroll
                                         preserveState
                                         data-test="connected-apps-tab-admin"
-                                        onKeyDown={activateLinkedTabOnSpace}
                                     >
                                         {t('settings.connectedApps.adminTab')}
                                     </Link>
