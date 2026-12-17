@@ -13,6 +13,7 @@ import { recoverPasskey } from '@/routes/identity-confirmation';
 export function IdentityConfirmation() {
     const { t } = useTranslation();
     const [prompt, setPrompt] = useState<IdentityPrompt | null>(null);
+    const [promptSequence, setPromptSequence] = useState(0);
     const context = prompt?.challenge.context;
     const transport = useMemo(
         () => identityTransport(context ?? 'recent'),
@@ -25,6 +26,7 @@ export function IdentityConfirmation() {
             listenForIdentityConfirmation((next) => {
                 active.current?.finish();
                 active.current = next;
+                setPromptSequence((sequence) => sequence + 1);
                 setPrompt(next);
             }),
         [],
@@ -69,6 +71,7 @@ export function IdentityConfirmation() {
 
     return (
         <StepUpDialog
+            key={promptSequence}
             open={prompt !== null}
             transport={transport}
             expired={prompt?.expired}

@@ -15,10 +15,10 @@ function confirmBrowserIdentity(mixed $page, bool $isDialog = true, string $valu
     $page->assertVisible($password);
     $id = $page->page()->locator($password)->getAttribute('id');
     expect($id)->not->toBeNull();
-    $currentPrompt = $page->page()->locator('[id="'.addcslashes($id, '"\\').'"]');
-    $currentPrompt->fill($value);
-    $currentPrompt->press('Enter');
-    $currentPrompt->waitFor(['state' => 'detached']);
+    $currentPrompt = '[id="'.addcslashes($id, '"\\').'"]';
+    $page->fill($currentPrompt, $value)
+        ->click('form:has('.$currentPrompt.') button[type="submit"]');
+    $page->page()->locator($currentPrompt)->waitFor(['state' => 'detached']);
 
     return $page;
 }

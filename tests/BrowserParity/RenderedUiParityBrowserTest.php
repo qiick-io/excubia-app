@@ -104,8 +104,8 @@ it('preserves the shared rendered UI contract', function (string $scenario, stri
 
                     if ($scenario === 'api-keys/secret') {
                         confirmBrowserIdentity($page);
-                        $root = '[role="alertdialog"]';
-                        $page->page()->locator('[data-test="api-key-secret-value"]')->waitFor();
+                        $root = '[data-test="api-key-secret-dialog"]';
+                        $page->page()->locator($root.' [data-test="api-key-secret-value"]')->waitFor();
                     } else {
                         $page->page()->locator('input[aria-invalid="true"]')->waitFor();
                     }
