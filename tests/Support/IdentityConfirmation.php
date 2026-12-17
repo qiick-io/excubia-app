@@ -7,6 +7,8 @@ use App\Models\BrowserSession;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Testing\TestResponse;
+use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
+use Laravel\Fortify\Fortify;
 use Tests\TestCase;
 
 /** Creates the same session and revocation registry entries as a real browser sign-in. */
@@ -17,6 +19,33 @@ function signInForConfirmation(TestCase $test, User $user, ?BrowserSession $sess
         Auth::guard('web')->getName() => $user->id,
         BrowserSession::SESSION_KEY => $session->public_id,
     ])->withCredentials()->withCookie(config()->string('session.cookie'), app('session.store')->getId());
+}
+
+function useRecoveryBrowserCookie(TestCase $test, TestResponse $response): void
+{
+    $cookie = $response->getCookie(config()->string('session.cookie'), false);
+    if ($cookie !== null) {
+        $test->withCredentials()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
+    }
+}
+
+/** @return list<string> */
+function signInWithSavedCode(TestCase $test, User $user): array
+{
+    $user->forceFill([
+        'two_factor_secret' => Fortify::currentEncrypter()->encrypt('JBSWY3DPEHPK3PXP'),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+    app(GenerateNewRecoveryCodes::class)($user);
+    $codes = array_values($user->recoveryCodes());
+    $login = $test->post(route('login.store'), ['email' => $user->email, 'password' => 'password', 'remember' => true]);
+    useRecoveryBrowserCookie($test, $login->assertRedirect(route('two-factor.login')));
+    $recovery = $test->post(route('two-factor.login.store'), ['recovery_code' => $codes[0]]);
+    useRecoveryBrowserCookie($test, $recovery->assertRedirect(route('identity-confirmation.recover-passkey', absolute: false)));
+    $recovery->assertCookieMissing(auth()->guard('web')->getRecallerName());
+    $test->assertAuthenticatedAs($user);
+
+    return $codes;
 }
 
 /** @param array<string, mixed> $credentials */

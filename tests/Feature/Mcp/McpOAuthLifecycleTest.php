@@ -125,8 +125,17 @@ it('revokes grants and both token types on account security changes while preser
     lifecycleTokens($crossOrganisation);
     lifecycleTotp($owner);
 
-    signInForConfirmation($this, $owner);
-    if ($operation === 'disable factor' || $operation === 'reset factor') {
+    if ($operation === 'recover factor') {
+        $this->freezeSecond();
+        signInWithSavedCode($this, $owner);
+        $secret = $this->postJson(route('identity-confirmation.begin-recovered-totp'))->assertOk()->json('secret_key');
+        $complete = route('identity-confirmation.complete-recovered-totp');
+        $this->postJson($complete, ['code' => 'invalid'])->assertUnprocessable();
+        expect($grant->fresh()->revoked_at)->toBeNull();
+        $code = (new Google2FA)->oathTotp($secret, intdiv(now()->unix(), 30));
+        $this->postJson($complete, ['code' => $code])->assertOk();
+    } elseif ($operation === 'disable factor' || $operation === 'reset factor') {
+        signInForConfirmation($this, $owner);
         $route = route($operation === 'disable factor' ? 'two-factor.disable' : 'two-factor.enable');
         $method = $operation === 'disable factor' ? 'DELETE' : 'POST';
         $draft = $operation === 'disable factor' ? [] : ['force' => true];
@@ -140,6 +149,7 @@ it('revokes grants and both token types on account security changes while preser
             signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::Admin->value));
             $this->post(route('users.revoke-browser-sessions', $owner))->assertRedirect();
         } else {
+            signInForConfirmation($this, $owner);
             $this->delete(route('browser-sessions.destroy'))->assertRedirect(route('login'));
         }
     }
@@ -150,7 +160,7 @@ it('revokes grants and both token types on account security changes while preser
         $this->assertDatabaseHas('oauth_refresh_tokens', ['id' => $affected->public_id, 'revoked' => true]);
     }
     expect($other->fresh()->revoked_at)->toBeNull()->and($personal->fresh()->revoked_at)->toBeNull();
-    if ($operation === 'disable factor' || $operation === 'reset factor') {
+    if (str_starts_with($reason, 'two_factor_')) {
         $entry = Activity::query()->where('event', 'two_factor_changed')->sole();
         expect($entry->causer?->is($owner))->toBeTrue()
             ->and($entry->subject?->is($owner))->toBeTrue()
@@ -160,6 +170,7 @@ it('revokes grants and both token types on account security changes while preser
     'global sign-out' => ['sign out', 'signed_out_everywhere'],
     'factor disable' => ['disable factor', 'two_factor_disabled'],
     'factor reset' => ['reset factor', 'two_factor_reset'],
+    'factor recovery' => ['recover factor', 'two_factor_reset'],
     'administrator revocation' => ['admin revoke', 'sessions_revoked'],
 ]);
 

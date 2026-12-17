@@ -43,7 +43,7 @@ final readonly class RecoveredFactorService
             && $user->is_active
             && (string) $request->session()->get($guard->getName()) === (string) $user->id
             && $this->product->allowsBrowserSession($request)
-            && ! $request->headers->has('Authorization')
+            && $request->bearerToken() === null
             && ! $request->headers->has('X-Api-Key')
             && hash_equals($version, $this->product->factors($request, $user)->credentialVersion);
     }

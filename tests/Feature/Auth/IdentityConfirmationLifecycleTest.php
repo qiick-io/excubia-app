@@ -12,7 +12,6 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\GenericUser;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
 use Laravel\Fortify\Fortify;
@@ -26,7 +25,6 @@ use PragmaRX\Google2FA\Google2FA;
 use Qiick\Access\StepUp\StepUpStateService;
 use Qiick\Access\StepUp\StepUpStoreService;
 use Qiick\Oidc\Models\UserIdentity;
-use Tests\TestCase;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
 
@@ -60,33 +58,6 @@ function recordConfirmedPasskey(User $user, string $name, PublicKeyCredential $c
     event(new PasskeyRegistered($user, $passkey));
 
     return $passkey;
-}
-
-function useRecoveryBrowserCookie(TestCase $test, TestResponse $response): void
-{
-    $cookie = $response->getCookie(config()->string('session.cookie'), false);
-    if ($cookie !== null) {
-        $test->withCredentials()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
-    }
-}
-
-/** @return list<string> */
-function signInWithSavedCode(TestCase $test, User $user): array
-{
-    $user->forceFill([
-        'two_factor_secret' => Fortify::currentEncrypter()->encrypt('JBSWY3DPEHPK3PXP'),
-        'two_factor_confirmed_at' => now(),
-    ])->save();
-    app(GenerateNewRecoveryCodes::class)($user);
-    $codes = array_values($user->recoveryCodes());
-    $login = $test->post(route('login.store'), ['email' => $user->email, 'password' => 'password', 'remember' => true]);
-    useRecoveryBrowserCookie($test, $login->assertRedirect(route('two-factor.login')));
-    $recovery = $test->post(route('two-factor.login.store'), ['recovery_code' => $codes[0]]);
-    useRecoveryBrowserCookie($test, $recovery->assertRedirect(route('identity-confirmation.recover-passkey', absolute: false)));
-    $recovery->assertCookieMissing(auth()->guard('web')->getRecallerName());
-    $test->assertAuthenticatedAs($user);
-
-    return $codes;
 }
 
 it('restores a lost authenticator app from a recovery-code sign-in and keeps other actions protected', function () {
@@ -160,6 +131,24 @@ it('rejects recovered enrollment if account factors changed after sign-in', func
 
     $this->postJson(route('identity-confirmation.begin-recovered-totp'))->assertForbidden();
     $this->getJson(route('identity-confirmation.begin-recovered-passkey'))->assertForbidden();
+});
+
+it('allows proxy authorization with a recovered browser session and denies bearer and API credentials', function () {
+    signInWithSavedCode($this, User::factory()->create());
+    $page = route('identity-confirmation.recover-passkey');
+    $passkey = route('identity-confirmation.complete-recovered-passkey');
+    $basic = ['Authorization' => 'Basic '.base64_encode('proxy:fixture')];
+
+    foreach ([['Authorization' => 'Bearer fixture'], [...$basic, 'X-Api-Key' => 'fixture']] as $headers) {
+        $this->getJson($page, $headers)->assertForbidden();
+        $this->postJson($passkey, [], $headers)->assertForbidden();
+    }
+
+    foreach ([$basic, ['Authorization' => 'Digest username="proxy"']] as $headers) {
+        $this->get($page, $headers)->assertOk()
+            ->assertInertia(fn ($page) => $page->where('canRestoreTotp', true)->where('canRestorePasskey', true));
+        $this->postJson($passkey, [], $headers)->assertUnprocessable();
+    }
 });
 
 it('issues a recovery batch on the first passkey, then restores one code after verified replacement enrollment', function () {

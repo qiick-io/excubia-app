@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
+use Laravel\Fortify\Events\TwoFactorAuthenticationEnabled;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
@@ -66,6 +67,8 @@ final readonly class IdentityRecoveryController
             }
 
             $locked->forceFill(['two_factor_secret' => $secret, 'two_factor_confirmed_at' => now()])->save();
+            // Preserve the TOTP change for the after-commit listener across the recovery-code save.
+            TwoFactorAuthenticationEnabled::dispatch(clone $locked);
         });
 
         return $this->restored($codes);
@@ -99,7 +102,7 @@ final readonly class IdentityRecoveryController
     {
         $user = $request->user('web');
         abort_unless($user instanceof User && $this->product->allowsBrowserSession($request)
-            && ! $request->headers->has('Authorization') && ! $request->headers->has('X-Api-Key'), 403);
+            && $request->bearerToken() === null && ! $request->headers->has('X-Api-Key'), 403);
 
         return $user;
     }
