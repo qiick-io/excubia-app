@@ -993,8 +993,6 @@
         "emptyTrashDescription": "I gruppi eliminati compaiono qui finché non li ripristini o li elimini definitivamente."
     },
     "projectGroups": {
-        "emptyProjects": "Nessun progetto in questo gruppo",
-        "emptyProjectsDescription": "I progetti appariranno qui quando saranno aggiunti al gruppo.",
         "title": "Gruppi di progetti",
         "newGroup": "Nuovo gruppo di progetti",
         "editGroup": "Modifica gruppo di progetti",
@@ -2779,7 +2777,7 @@
         },
         "scopes": {
             "legend": "Permessi",
-            "description": "Ogni riga nomina una risorsa. Nessun accesso nega il permesso di quella riga. Lettura consente le operazioni di visualizzazione della risorsa, se esistono. Scrittura include quelle operazioni di Lettura, se esistono, e consente le operazioni di modifica della risorsa. La riga sotto ogni etichetta corrisponde a ciò che il server consente per quella risorsa; alcune righe sono solo scrittura.",
+            "description": "Cosa può fare la chiave con ogni risorsa. La scrittura include la lettura.",
             "none": "Nessun accesso",
             "unavailable": "Il tuo account non può concedere l’accesso a questa risorsa.",
             "unavailableLevel": "Il livello di accesso selezionato non è disponibile. Scegli un altro livello.",
@@ -2789,8 +2787,7 @@
             "setAll": "Imposta tutti a",
             "setAllPlaceholder": "Scegli un livello",
             "maximum": "Massimo disponibile",
-            "maximumAvailable": "Il massimo che puoi concedere: {{level}}.",
-            "missingDescription": "Non è stata fornita una descrizione del prodotto per questo permesso. Verifica cosa consente il server prima di concederlo."
+            "maximumAvailable": "Il massimo che puoi concedere: {{level}}."
         },
         "secret": {
             "createdTitle": "Copia la chiave per “{{name}}”",
@@ -3014,7 +3011,7 @@
             "workspace": "Area di lavoro",
             "workspaceLine": "Area di lavoro: {{name}}",
             "access": "Accesso",
-            "accessDescription": "Cosa può fare il client con ogni risorsa. Puoi ridurre ciò che ha chiesto, mai aumentarlo. La lettura consente le operazioni di visualizzazione della risorsa, se esistono. La scrittura include quelle operazioni di lettura, se esistono, e consente le operazioni di modifica della risorsa. La riga sotto ogni etichetta corrisponde a ciò che il server consente per quella risorsa; alcune righe sono solo scrittura.",
+            "accessDescription": "Cosa può fare il client con ogni risorsa. Puoi ridurre ciò che ha chiesto, mai aumentarlo. La scrittura include la lettura.",
             "effectiveAccess": "Questo client può…",
             "unavailable": "Non hai accessi da condividere con questo client.",
             "deny": "Nega",

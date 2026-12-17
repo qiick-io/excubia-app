@@ -86,6 +86,12 @@ it('offers the create deep link only to project creators and preserves existing 
         ->assertInertia(fn (Assert $page) => $page->component('projects/show')->where('project.slug', 'create'));
 });
 
+it('derives the project slug from the name on create', function () {
+    [$project] = createProjectWithToken(projectActor(), 'FileGrant');
+
+    expect($project->slug)->toBe('filegrant');
+});
+
 it('creates a project and shows its push token once', function () {
     $admin = projectActor();
 
@@ -138,6 +144,16 @@ it('validates the project name', function () {
     $this->actingAs($admin)->post(route('projects.store'), ['name' => '!!!'])->assertSessionHasErrors('slug');
 
     expect(Project::query()->count())->toBe(1);
+});
+
+it('rejects an explicitly malformed project slug', function () {
+    $admin = projectActor();
+
+    $this->actingAs($admin)
+        ->post(route('projects.store'), ['name' => 'Slash Path', 'slug' => 'a/b'])
+        ->assertSessionHasErrors('slug');
+
+    expect(Project::query()->count())->toBe(0);
 });
 
 it('updates a project and keeps its slug', function () {
