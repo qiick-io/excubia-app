@@ -599,7 +599,7 @@ jobs:
   # commit). The suite is in the `conformance` group, excluded from `tests`' default Pest run;
   # C5/C11/C15 need the real servers, so all 37 checks run here.
   conformance:
-    uses: qiick-io/app-ui/.github/workflows/conformance.yml@0d97ae1429a856411c76e6de1ec258cae0eabab6
+    uses: qiick-io/app-ui/.github/workflows/conformance.yml@5f6a3fc9e61119ca4d6ba02f25c17ff9f99896d4 # app-ui develop after #480
 
   # The @qiick UI registry copies and the qiick standards pack (agent files,
   # architecture test, kebab-case file names) must match app-ui.
