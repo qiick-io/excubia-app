@@ -1,6 +1,6 @@
 # Confirm your identity
 
-Excubia asks you to confirm your identity when you open **Settings → Security** or **Sessions**, and for sensitive actions such as changing your email address, removing a passkey, revoking an API key, or deleting your account. A recent confirmation can be reused where the action allows it for up to five minutes. Changes that require their own confirmation prompt again when you submit them.
+Excubia asks you to confirm your identity when you open **Settings → Security** or **Sessions**, and for sensitive actions such as changing your email address, removing a passkey, revoking an API key, or deleting your account. Creating a project also asks for confirmation because Excubia issues its first push token at the same time. A recent confirmation can be reused where the action allows it for up to five minutes. Changes that require their own confirmation prompt again when you submit them.
 
 Excubia offers your passkey first when this browser can use it, then an authenticator code and a password when the action accepts them. Choose **Use another method** to see the eligible alternatives. For passkey removal, an email change, or account deletion, an account with an enrolled passkey or confirmed authenticator needs a verified passkey, a password and authenticator code together, or a fresh linked-provider sign-in with verified MFA. A local password-only account can use its password to change its email address or delete its account. Account deletion also asks you to type your account name.
 
