@@ -9,7 +9,8 @@
         "resources/js/components/reports/exceptions-view.tsx": 1,
         "resources/js/components/reports/runtime-view.tsx": 1,
         "resources/js/pages/settings/authentication-security.tsx": 1,
-        "resources/js/pages/settings/integrations.tsx": 1
+        "resources/js/pages/settings/integrations.tsx": 1,
+        "resources/js/lib/portable-ascii-en.ts": 1
     },
     "eslint/max-lines-per-function": {
         "resources/js/components/admin/user-form-drawer.tsx": 1,
