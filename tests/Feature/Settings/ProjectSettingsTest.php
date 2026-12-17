@@ -156,7 +156,7 @@ it('saves the general settings and the app uses them', function () {
     $this->actingAs(projectSettingsManager())
         ->put(route('project.update'), generalSettingsPayload())
         ->assertRedirect(route('project.edit'))
-        ->assertInertiaFlash('toast.type', 'success');
+        ->assertInertiaFlashMissing('toast');
 
     $settings = app(SettingsRepositoryService::class);
 
@@ -337,7 +337,7 @@ it('saves the default language and uses it after the user and cookie choice', fu
     $this->actingAs(projectSettingsManager())
         ->put(route('project.localization.update'), ['default_language' => 'de'])
         ->assertRedirect(route('project.localization.edit'))
-        ->assertInertiaFlash('toast.type', 'success');
+        ->assertInertiaFlashMissing('toast');
 
     auth()->logout();
 
@@ -360,7 +360,7 @@ it('saves the default appearance and uses it when there is no appearance cookie'
     $this->actingAs(projectSettingsManager())
         ->put(route('appearance.update'), ['default_appearance' => 'dark'])
         ->assertRedirect(route('appearance.edit'))
-        ->assertInertiaFlash('toast.type', 'success');
+        ->assertInertiaFlashMissing('toast');
 
     expect(app(SettingsRepositoryService::class)->defaultAppearance())->toBe('dark');
 
@@ -403,7 +403,7 @@ it('saves the sidebar order and visibility, keeping locked modules on', function
             ['id' => 'dashboard', 'enabled' => false, 'locked' => true],
         ])])
         ->assertRedirect(route('appearance.sidebar.edit'))
-        ->assertInertiaFlash('toast.type', 'success');
+        ->assertInertiaFlashMissing('toast');
 
     $expected = [
         ['id' => 'groups', 'enabled' => true, 'locked' => false],

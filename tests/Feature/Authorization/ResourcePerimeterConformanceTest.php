@@ -484,7 +484,8 @@ it('keeps the deletion of a project in the activity log for a super-admin', func
     $root = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $project = Project::factory()->create(['name' => 'Perimeter doomed project']);
     $this->actingAs($root)->withSession(['auth.password_confirmed_at' => time()])
-        ->delete(route('projects.destroy', $project))->assertRedirect();
+        ->delete(route('projects.destroy', $project), ['confirmation' => $project->name])
+        ->assertRedirect();
     expect(Project::query()->whereKey($project->id)->exists())->toBeFalse()
         ->and(Activity::query()->where('event', 'deleted')
             ->where('subject_type', $project->getMorphClass())->where('subject_id', (string) $project->id)->exists())->toBeTrue();

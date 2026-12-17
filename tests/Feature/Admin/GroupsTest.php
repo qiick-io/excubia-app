@@ -249,16 +249,52 @@ it('lists soft-deleted groups in the trash and restores them', function () {
     expect(UserGroup::query()->whereKey($group->id)->exists())->toBeTrue();
 });
 
-it('permanently deletes a trashed group', function () {
+it('permanently deletes a trashed group when the typed name matches', function () {
     $admin = groupMember(RoleEnum::Admin);
     $group = groupWithRoles('temp', [RoleEnum::Reader->value]);
     $publicId = $group->public_id;
+    $name = $group->name;
 
     $this->actingAs($admin)->delete(route('groups.destroy', $group))->assertRedirect();
-    $this->actingAs($admin)->delete(route('groups.force-destroy', $publicId))
+    $this->actingAs($admin)
+        ->delete(route('groups.force-destroy', $publicId), ['confirmation' => $name])
         ->assertRedirect(route('groups.index', ['trashed' => 1]));
 
     expect(UserGroup::withTrashed()->where('public_id', $publicId)->exists())->toBeFalse();
+});
+
+it('rejects force-delete when the typed name is missing, wrong, whitespace-padded or stale', function () {
+    $admin = groupMember(RoleEnum::Admin);
+    $group = groupWithRoles('keep-me', [RoleEnum::Reader->value]);
+    $publicId = $group->public_id;
+
+    $this->actingAs($admin)->delete(route('groups.destroy', $group))->assertRedirect();
+
+    $this->actingAs($admin)->delete(route('groups.force-destroy', $publicId))
+        ->assertSessionHasErrors('confirmation');
+    expect(UserGroup::onlyTrashed()->where('public_id', $publicId)->exists())->toBeTrue();
+
+    $this->actingAs($admin)
+        ->delete(route('groups.force-destroy', $publicId), ['confirmation' => 'wrong-name'])
+        ->assertSessionHasErrors('confirmation');
+    expect(UserGroup::onlyTrashed()->where('public_id', $publicId)->exists())->toBeTrue();
+
+    $this->actingAs($admin)
+        ->delete(route('groups.force-destroy', $publicId), ['confirmation' => ' keep-me '])
+        ->assertSessionHasErrors('confirmation');
+    expect(UserGroup::onlyTrashed()->where('public_id', $publicId)->exists())->toBeTrue();
+
+    $this->actingAs($admin)
+        ->delete(route('groups.force-destroy', $publicId), ['confirmation' => ['keep-me']])
+        ->assertSessionHasErrors('confirmation');
+    expect(UserGroup::onlyTrashed()->where('public_id', $publicId)->exists())->toBeTrue();
+
+    UserGroup::onlyTrashed()->where('public_id', $publicId)->update(['name' => 'renamed']);
+
+    $this->actingAs($admin)
+        ->delete(route('groups.force-destroy', $publicId), ['confirmation' => 'keep-me'])
+        ->assertSessionHasErrors('confirmation');
+    expect(UserGroup::onlyTrashed()->where('public_id', $publicId)->exists())->toBeTrue();
 });
 
 it('shows the empty trash state and 404s for a missing trashed group', function () {
@@ -273,20 +309,21 @@ it('shows the empty trash state and 404s for a missing trashed group', function 
 
     $this->actingAs($admin)->post(route('groups.restore', (string) Str::uuid()))
         ->assertNotFound();
-    $this->actingAs($admin)->delete(route('groups.force-destroy', (string) Str::uuid()))
+    $this->actingAs($admin)
+        ->delete(route('groups.force-destroy', (string) Str::uuid()), ['confirmation' => 'missing'])
         ->assertNotFound();
 });
 
-it('404s trash actions that use a numeric database id instead of public_id', function (string $method, string $routeName) {
+it('404s trash actions that use a numeric database id instead of public_id', function (string $method, string $routeName, array $payload = []) {
     $admin = groupMember(RoleEnum::Admin);
     $group = groupWithRoles('numeric-trash', [RoleEnum::Reader->value]);
 
     $this->actingAs($admin)->delete(route('groups.destroy', $group))->assertRedirect();
 
-    $this->actingAs($admin)->call($method, route($routeName, (string) $group->id))->assertNotFound();
+    $this->actingAs($admin)->call($method, route($routeName, (string) $group->id), $payload)->assertNotFound();
 
     expect(UserGroup::onlyTrashed()->whereKey($group->id)->exists())->toBeTrue();
 })->with([
-    'restore' => ['POST', 'groups.restore'],
-    'force delete' => ['DELETE', 'groups.force-destroy'],
+    'restore' => ['POST', 'groups.restore', []],
+    'force delete' => ['DELETE', 'groups.force-destroy', ['confirmation' => 'numeric-trash']],
 ]);

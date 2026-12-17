@@ -3,6 +3,7 @@ import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { useForm } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FormFooterActions } from '@/components/form-footer-actions';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -172,10 +173,13 @@ export function ProjectFormDrawer({
                     summary={t('a11y.fixHighlightedFields')}
                 />
                 <DrawerBody>
+                    <p className="mb-4 text-sm text-muted-foreground">
+                        {t('projects.requiredHint')}
+                    </p>
                     <FieldGroup className="gap-4">
                         <Field data-invalid={nameError ? true : undefined}>
                             <FieldLabel htmlFor="project_name">
-                                {t('common.name')}
+                                {t('projects.nameRequired')}
                             </FieldLabel>
                             <Input
                                 id="project_name"
@@ -303,18 +307,27 @@ export function ProjectFormDrawer({
                     </FieldGroup>
                 </DrawerBody>
 
-                <DrawerFooter className="flex flex-row justify-end gap-2">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => onCancel?.()}
-                    >
-                        {t('common.cancel')}
-                    </Button>
-                    {!readOnly && (
-                        <Button type="submit" disabled={form.processing}>
-                            {editing ? t('common.save') : t('projects.create')}
+                <DrawerFooter>
+                    {readOnly ? (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => onCancel?.()}
+                        >
+                            {t('common.cancel')}
                         </Button>
+                    ) : (
+                        <FormFooterActions
+                            primaryLabel={
+                                editing
+                                    ? t('projects.save')
+                                    : t('projects.create')
+                            }
+                            primaryType="submit"
+                            isProcessing={form.processing}
+                            onCancel={() => onCancel?.()}
+                            data-test="project-form-footer"
+                        />
                     )}
                 </DrawerFooter>
             </form>

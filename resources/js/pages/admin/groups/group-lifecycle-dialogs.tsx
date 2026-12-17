@@ -1,8 +1,13 @@
 import { router } from '@inertiajs/react';
-import type { Dispatch, ReactElement, SetStateAction } from 'react';
+import {
+    type Dispatch,
+    type ReactElement,
+    type SetStateAction,
+    useState,
+} from 'react';
 import type { useTranslation } from 'react-i18next';
 import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
-import { toast } from '@/lib/toast';
+import { destructiveVisitOptions } from '@/lib/destructive-visit-options';
 import groupsRoutes from '@/routes/groups';
 import type { AdminGroupRow } from '@/types';
 
@@ -29,13 +34,19 @@ export function GroupLifecycleDialogs({
     deleting: boolean;
     setDeleting: Dispatch<SetStateAction<boolean>>;
 }): ReactElement {
+    const [softDeleteError, setSoftDeleteError] = useState<string | null>(null);
+    const [forceDeleteError, setForceDeleteError] = useState<string | null>(
+        null,
+    );
+
     return (
         <>
             <ConfirmDestructiveDialog
                 open={pendingDeleteGroup !== null}
                 onOpenChange={(open) => {
-                    if (!open) {
+                    if (!open && !deleting) {
                         setPendingDeleteGroup(null);
+                        setSoftDeleteError(null);
                     }
                 }}
                 title={t('groups.confirm.deleteTitle', {
@@ -43,23 +54,22 @@ export function GroupLifecycleDialogs({
                 })}
                 description={t('groups.confirm.deleteDescription')}
                 confirming={deleting}
+                error={softDeleteError}
                 onConfirm={() => {
                     if (pendingDeleteGroup === null) {
                         return;
                     }
 
+                    setSoftDeleteError(null);
                     setDeleting(true);
                     router.delete(
                         groupsRoutes.destroy.url(pendingDeleteGroup.public_id),
-                        {
-                            preserveScroll: true,
-                            onFinish: () => setDeleting(false),
+                        destructiveVisitOptions({
+                            setConfirming: setDeleting,
+                            setError: setSoftDeleteError,
                             onSuccess: () => setPendingDeleteGroup(null),
-                            onError: (errors) => {
-                                setPendingDeleteGroup(null);
-                                toast.error(Object.values(errors)[0]);
-                            },
-                        },
+                            fallbackError: t('groups.confirm.actionFailed'),
+                        }),
                     );
                 }}
             />
@@ -67,8 +77,9 @@ export function GroupLifecycleDialogs({
             <ConfirmDestructiveDialog
                 open={pendingForceDeleteGroup !== null}
                 onOpenChange={(open) => {
-                    if (!open) {
+                    if (!open && !deleting) {
                         setPendingForceDeleteGroup(null);
+                        setForceDeleteError(null);
                     }
                 }}
                 title={t('groups.confirm.forceDeleteTitle', {
@@ -78,24 +89,30 @@ export function GroupLifecycleDialogs({
                 confirmLabel={t('groups.actions.forceDelete')}
                 typedConfirmation={pendingForceDeleteGroup?.name}
                 confirming={deleting}
+                error={forceDeleteError}
                 onConfirm={() => {
                     if (pendingForceDeleteGroup === null) {
                         return;
                     }
 
+                    setForceDeleteError(null);
                     setDeleting(true);
                     router.delete(
                         groupsRoutes.forceDestroy.url(
                             pendingForceDeleteGroup.public_id,
                         ),
                         {
-                            preserveScroll: true,
-                            onFinish: () => setDeleting(false),
-                            onSuccess: () => setPendingForceDeleteGroup(null),
-                            onError: (errors) => {
-                                setPendingForceDeleteGroup(null);
-                                toast.error(Object.values(errors)[0]);
+                            // Client already required an exact typed match.
+                            data: {
+                                confirmation: pendingForceDeleteGroup.name,
                             },
+                            ...destructiveVisitOptions({
+                                setConfirming: setDeleting,
+                                setError: setForceDeleteError,
+                                onSuccess: () =>
+                                    setPendingForceDeleteGroup(null),
+                                fallbackError: t('groups.confirm.actionFailed'),
+                            }),
                         },
                     );
                 }}

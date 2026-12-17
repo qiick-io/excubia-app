@@ -82,6 +82,29 @@ it('keeps the pin and management targets tappable with all project actions avail
         ->assertScript('() => document.activeElement?.getAttribute("aria-label")', 'Actions for Billing API');
 })->with(['light', 'dark']);
 
+it('keeps the project delete dialog open with an error when the typed name goes stale', function (string $mode): void {
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    $project = Project::factory()->create(['name' => 'Billing API']);
+
+    $page = visitA11y(route('projects.index', absolute: false), $mode)
+        ->click('button[aria-label="Actions for Billing API"]')
+        ->click('[role="menuitem"]:has-text("Delete")')
+        ->assertSeeIn('[role="alertdialog"]', 'Delete project “Billing API”?')
+        ->fill('[data-test="confirm-destructive-typed"]', 'Billing API');
+
+    $project->update(['name' => 'Billing API Renamed']);
+
+    $page->click('[data-test="confirm-destructive"]')
+        ->assertVisible('[data-test="confirm-destructive-error"]')
+        ->assertSeeIn('[role="alertdialog"]', 'The typed name does not match.')
+        ->press('Cancel')
+        ->assertMissing('[role="alertdialog"]')
+        ->click('button[aria-label="Actions for Billing API Renamed"]')
+        ->click('[role="menuitem"]:has-text("Delete")')
+        ->assertSeeIn('[role="alertdialog"]', 'Delete project “Billing API Renamed”?')
+        ->assertValue('[data-test="confirm-destructive-typed"]', '');
+})->with(['light', 'dark']);
+
 it('opens and closes the new project drawer from the create deep link', function (string $mode): void {
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 

@@ -14,6 +14,7 @@ use App\Models\ProjectGroup;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\EffectivePermissionResolverService;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -86,7 +87,7 @@ class UserGroupController extends Controller
         $boundary = getPermissionsTeamId();
         $this->save($request, (new UserGroup)->forceFill(['organisation_id' => $boundary, 'is_instance' => $boundary === null]), $saveGroup);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Group created.')]);
+        InertiaFlashToast::flash('success', __('Group created.'));
 
         return to_route('groups.index');
     }
@@ -95,7 +96,7 @@ class UserGroupController extends Controller
     {
         $this->save($request, $group, $saveGroup);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Group updated.')]);
+        InertiaFlashToast::flash('success', __('Group updated.'));
 
         return to_route('groups.index');
     }
@@ -106,7 +107,7 @@ class UserGroupController extends Controller
 
         $deleteGroup->execute($request->user(), $group);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Group deleted.')]);
+        InertiaFlashToast::flash('success', __('Group deleted.'));
 
         return to_route('groups.index');
     }

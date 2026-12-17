@@ -293,7 +293,8 @@
             },
             "description": "Review the apps you authorised to access Excubia.",
             "emptyTitle": "No connected apps",
-            "emptyDescription": "Apps you authorise will appear here."
+            "emptyDescription": "Apps you authorise will appear here.",
+            "tabsLabel": "Connected apps views"
         },
         "profile": {
             "personalTheme": "Personal theme",
@@ -942,7 +943,9 @@
             "rolesLocked": "You cannot change your own roles.",
             "timezone": "Timezone",
             "groups": "Groups",
-            "groupsHint": "Optional. Members also inherit each group's roles. Prefer the Groups page when many users share the same set."
+            "groupsHint": "Optional. Members also inherit each group's roles. Prefer the Groups page when many users share the same set.",
+            "create": "Create user",
+            "save": "Save user"
         }
     },
     "groups": {
@@ -950,7 +953,8 @@
             "deleteTitle": "Delete group “{{name}}”?",
             "deleteDescription": "Members lose the roles of this group. You can restore it from the trash.",
             "forceDeleteTitle": "Permanently delete group “{{name}}”?",
-            "forceDeleteDescription": "This removes the group forever. It cannot be restored."
+            "forceDeleteDescription": "This removes the group forever. It cannot be restored.",
+            "actionFailed": "The group could not be deleted. Try again or cancel."
         },
         "actions": {
             "restore": "Restore",
@@ -1022,7 +1026,7 @@
         "sidebarShortcuts": "Project shortcuts",
         "rowActions": "Actions for {{name}}",
         "editProject": "Edit project",
-        "create": "Create",
+        "create": "Create project",
         "formDescription": "A project pushes its reports to this app with excubia push, authenticated by its push token.",
         "searchPlaceholder": "Search projects…",
         "status": "Status",
@@ -1055,7 +1059,8 @@
             "rotateConfirm": "Issue new token",
             "revokeTitle": "Revoke the push token of “{{name}}”?",
             "revokeDescription": "Pushes from this project are rejected until you issue a new token.",
-            "revokeConfirm": "Revoke"
+            "revokeConfirm": "Revoke",
+            "actionFailed": "The project could not be deleted. Try again or cancel."
         },
         "system": "System",
         "visibility": {
@@ -1079,7 +1084,10 @@
             "change": "Change file",
             "remove": "Remove logo",
             "hint": "PNG, JPEG, WebP or SVG, up to 256 KB. Without a logo, the project shows its initials."
-        }
+        },
+        "save": "Save project",
+        "requiredHint": "Fields marked with * are required.",
+        "nameRequired": "Name *"
     },
     "dashboard": {
         "noAccess": "You do not have access to projects. Ask an administrator for the projects.view permission.",

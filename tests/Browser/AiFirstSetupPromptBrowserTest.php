@@ -23,7 +23,7 @@ it('shows the push token dialog with Ask your AI after creating a project', func
         ->resize($width, $height)
         ->assertSeeIn('[role="dialog"]', 'New project')
         ->fill('#project_name', 'Shop Front')
-        ->press('Create')
+        ->press('Create project')
         ->waitForText('Ask your AI')
         ->assertSeeIn('[role="dialog"]', 'Ask your AI')
         ->assertSeeIn('[role="dialog"]', 'EXCUBIA_APP_TOKEN')

@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { AppWindow } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,9 +12,15 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import {
+    activateLinkedTabOnSpace,
+    connectedAppsTabFromUrl,
+} from '@/lib/connected-apps-tab';
 import { mcpOAuthRequest } from '@/lib/mcp-oauth-requests';
 import { cn } from '@/lib/utils';
 import connectedApps from '@/routes/connected-apps';
+import { edit as editProfile } from '@/routes/profile';
+import type { BreadcrumbItem } from '@/types';
 
 type ConnectedApp = {
     id: string;
@@ -38,10 +44,18 @@ export default function ConnectedApps({
     adminOrganisation,
 }: ConnectedAppsProps) {
     const { t } = useTranslation();
+    const { url } = usePage();
     const title = t('settingsNavigation.items.connected-apps');
+    const activeTab = connectedAppsTabFromUrl(url);
+    const personalTabHref = connectedApps.index.url();
+    const adminTabHref = `${connectedApps.index.url()}?tab=admin`;
+    const breadcrumbs: BreadcrumbItem[] = [
+        { title: t('settingsNavigation.title'), href: editProfile() },
+        { title, href: connectedApps.index.url() },
+    ];
 
     return (
-        <AppLayout breadcrumbs={[{ title, href: connectedApps.index() }]}>
+        <AppLayout breadcrumbs={breadcrumbs}>
             <SettingsLayout wide={adminOrganisation !== null}>
                 <Head title={title} />
                 <h1 className="sr-only">{title}</h1>
@@ -52,23 +66,58 @@ export default function ConnectedApps({
                         description={t('settings.connectedApps.description')}
                     />
                     {adminOrganisation ? (
-                        <Tabs defaultValue="personal">
-                            <TabsList aria-label={title}>
-                                <TabsTrigger value="personal">
-                                    {t('settings.connectedApps.personalTab')}
+                        <Tabs
+                            value={activeTab}
+                            activationMode="manual"
+                            className="overflow-x-auto"
+                        >
+                            <TabsList
+                                aria-label={t(
+                                    'settings.connectedApps.tabsLabel',
+                                )}
+                                data-test="connected-apps-tabs"
+                            >
+                                <TabsTrigger
+                                    value="personal"
+                                    asChild
+                                    aria-controls={undefined}
+                                >
+                                    <Link
+                                        href={personalTabHref}
+                                        preserveScroll
+                                        preserveState
+                                        data-test="connected-apps-tab-personal"
+                                        onKeyDown={activateLinkedTabOnSpace}
+                                    >
+                                        {t(
+                                            'settings.connectedApps.personalTab',
+                                        )}
+                                    </Link>
                                 </TabsTrigger>
-                                <TabsTrigger value="admin">
-                                    {t('settings.connectedApps.adminTab')}
+                                <TabsTrigger
+                                    value="admin"
+                                    asChild
+                                    aria-controls={undefined}
+                                >
+                                    <Link
+                                        href={adminTabHref}
+                                        preserveScroll
+                                        preserveState
+                                        data-test="connected-apps-tab-admin"
+                                        onKeyDown={activateLinkedTabOnSpace}
+                                    >
+                                        {t('settings.connectedApps.adminTab')}
+                                    </Link>
                                 </TabsTrigger>
                             </TabsList>
-                            <TabsContent value="personal">
+                            <TabsContent value="personal" className="mt-6">
                                 <PersonalApps
                                     apps={apps}
                                     pendingRevocations={pendingRevocations}
                                     revokedApps={revokedApps}
                                 />
                             </TabsContent>
-                            <TabsContent value="admin">
+                            <TabsContent value="admin" className="mt-6">
                                 <McpOAuthAdminGrants
                                     organisation={adminOrganisation}
                                 />

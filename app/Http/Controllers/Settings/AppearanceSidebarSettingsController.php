@@ -34,8 +34,6 @@ class AppearanceSidebarSettingsController extends Controller
         $this->settings->save($values);
         $this->logProjectSettingsUpdate($request, 'sidebar', $values);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Settings saved.')]);
-
         return to_route('appearance.sidebar.edit');
     }
 }

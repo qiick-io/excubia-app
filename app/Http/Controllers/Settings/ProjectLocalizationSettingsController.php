@@ -35,8 +35,6 @@ class ProjectLocalizationSettingsController extends Controller
         $this->settings->save($values);
         $this->logProjectSettingsUpdate($request, 'localization', $values);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Settings saved.')]);
-
         return to_route('project.localization.edit');
     }
 }

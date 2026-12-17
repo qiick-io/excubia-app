@@ -6,12 +6,13 @@ namespace App\Http\Controllers;
 
 use App\Actions\ForceDeleteUserGroupAction;
 use App\Actions\RestoreUserGroupAction;
+use App\Http\Requests\ForceDestroyUserGroupRequest;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Inertia\Inertia;
 
 /**
  * Restore and permanent-delete soft-deleted user groups from the Groups trash view.
@@ -24,18 +25,22 @@ class UserGroupTrashController extends Controller
         Gate::authorize('restore', $userGroup);
         $restoreGroup->execute($request->user(), $userGroup);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Group restored.')]);
+        InertiaFlashToast::flash('success', __('Group restored.'));
 
         return to_route('groups.index', ['trashed' => 1]);
     }
 
-    public function forceDestroy(Request $request, string $group, ForceDeleteUserGroupAction $forceDeleteGroup): RedirectResponse
-    {
+    public function forceDestroy(
+        ForceDestroyUserGroupRequest $request,
+        string $group,
+        ForceDeleteUserGroupAction $forceDeleteGroup,
+    ): RedirectResponse {
         $userGroup = $this->trashedGroup($request, $group);
         Gate::authorize('forceDelete', $userGroup);
+        $request->assertConfirmationMatches($userGroup->name);
         $forceDeleteGroup->execute($request->user(), $userGroup);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Group permanently deleted.')]);
+        InertiaFlashToast::flash('success', __('Group permanently deleted.'));
 
         return to_route('groups.index', ['trashed' => 1]);
     }

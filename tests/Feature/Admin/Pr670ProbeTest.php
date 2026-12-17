@@ -100,7 +100,9 @@ it('G1: needs can-edit-groups to restore and can-delete-groups to force-delete',
     DB::table('user_groups')->where('id', $group->id)->update(['deleted_at' => now()]);
 
     $this->actingAs($viewer)->post(route('groups.restore', $group->public_id))->assertForbidden();
-    $this->actingAs($editor)->delete(route('groups.force-destroy', $group->public_id))->assertForbidden();
+    $this->actingAs($editor)
+        ->delete(route('groups.force-destroy', $group->public_id), ['confirmation' => $group->name])
+        ->assertForbidden();
 
     expect(UserGroup::onlyTrashed()->whereKey($group->id)->exists())->toBeTrue();
 });
@@ -113,10 +115,14 @@ it('G2: keeps another organisation\'s trashed group out of reach', function () {
     DB::table('user_groups')->where('id', $group->id)->update(['organisation_id' => $foreign->id, 'deleted_at' => now()]);
 
     $restore = $this->actingAs($admin)->post(route('groups.restore', $group->public_id));
-    $force = $this->actingAs($admin)->delete(route('groups.force-destroy', $group->public_id));
+    $force = $this->actingAs($admin)
+        ->delete(route('groups.force-destroy', $group->public_id), ['confirmation' => $group->name]);
+    $forceWithoutConfirmation = $this->actingAs($admin)
+        ->delete(route('groups.force-destroy', $group->public_id));
 
     $restore->assertNotFound();
     $force->assertNotFound();
+    $forceWithoutConfirmation->assertNotFound();
     expect(UserGroup::onlyTrashed()->whereKey($group->id)->exists())->toBeTrue();
 });
 
@@ -128,7 +134,9 @@ it('G3: lets a super-admin restore and force-delete a trashed instance group', f
     DB::table('user_groups')->where('id', $removable->id)->update(['deleted_at' => now()]);
 
     $this->actingAs($super)->post(route('groups.restore', $restorable->public_id))->assertRedirect();
-    $this->actingAs($super)->delete(route('groups.force-destroy', $removable->public_id))->assertRedirect();
+    $this->actingAs($super)
+        ->delete(route('groups.force-destroy', $removable->public_id), ['confirmation' => $removable->name])
+        ->assertRedirect();
 
     expect(UserGroup::query()->whereKey($restorable->id)->exists())->toBeTrue()
         ->and(UserGroup::withTrashed()->whereKey($removable->id)->exists())->toBeFalse();
@@ -146,7 +154,9 @@ it('G4: force-delete leaves no memberships, role links or resource grants, and i
     expect(DB::table('resource_grants')->where('user_group_id', $group->id)->count())->toBeGreaterThan(0);
 
     $this->actingAs($admin)->delete(route('groups.destroy', $group))->assertRedirect();
-    $this->actingAs($admin)->delete(route('groups.force-destroy', $group->public_id))->assertRedirect();
+    $this->actingAs($admin)
+        ->delete(route('groups.force-destroy', $group->public_id), ['confirmation' => $group->name])
+        ->assertRedirect();
 
     expect(DB::table('user_group_user')->where('user_group_id', $group->id)->count())->toBe(0)
         ->and(DB::table('user_group_role')->where('user_group_id', $group->id)->count())->toBe(0)
@@ -158,7 +168,9 @@ it('G5: never force-deletes a live group through the force route', function () {
     $admin = p670Admin();
     $group = p670Group('live');
 
-    $this->actingAs($admin)->delete(route('groups.force-destroy', $group->public_id))->assertNotFound();
+    $this->actingAs($admin)
+        ->delete(route('groups.force-destroy', $group->public_id), ['confirmation' => $group->name])
+        ->assertNotFound();
     expect(UserGroup::query()->whereKey($group->id)->exists())->toBeTrue();
 });
 

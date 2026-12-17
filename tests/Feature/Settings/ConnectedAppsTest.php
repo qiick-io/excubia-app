@@ -22,6 +22,14 @@ it('renders the connected apps settings page for a signed-in user', function () 
             ->where('connectedApps', []));
 });
 
+it('keeps the admin tab query on the connected apps page', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('connected-apps.index', ['tab' => 'admin']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('settings/connected-apps'));
+});
+
 it('sends guests to login from connected apps', function () {
     $this->get(route('connected-apps.index'))->assertRedirect(route('login'));
 });
