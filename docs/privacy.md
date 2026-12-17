@@ -113,6 +113,10 @@ its own that overrides it:
   rows, alerts that name them, assignments). It serves **access** (Art. 15) only. The operator
   decides what to disclose for each request, with the purposes, recipients and retention above.
 
+Every cell of a row is a scalar or `null`. A structured value, such as a setting's `value` and
+`metadata`, is JSON text to decode again, and a secret setting is `"value": null` with
+`"is_secret": true`.
+
 Left out, and why:
 
 - **Secrets and internal digests:** password hash, two-factor secret and recovery codes, remember

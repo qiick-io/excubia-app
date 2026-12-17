@@ -91,6 +91,34 @@ it('exports every package and Excubia\'s own stores in the F37 shape', function 
         ->and(json_encode($document['packages']['api-keys']))->toContain('Exporta laptop');
 });
 
+it('exports only scalar or null cells, with a setting\'s value and metadata as JSON text', function () {
+    $user = exportSubject();
+    $setting = ['scope' => 'user', 'scope_id' => $user->public_id, 'group' => 'export-test', 'value_version' => 1, 'revision' => 1, 'updated_by' => $user->public_id, 'created_at' => now(), 'updated_at' => now()];
+    DB::table('settings')->insert([
+        [...$setting, 'key' => 'export-test.layout', 'value' => '{"columns":["name","status"]}', 'encryption' => null, 'metadata' => '{"source":"profile"}'],
+        [...$setting, 'key' => 'export-test.token', 'value' => '"CIPHERTEXT"', 'encryption' => 'v1', 'metadata' => null],
+    ]);
+
+    $document = app(PersonalDataExportService::class)->export($user, 'cli');
+
+    foreach ($document['packages'] as $package => $stores) {
+        foreach ($stores as $storeName => $store) {
+            foreach ($store['rows'] as $row) {
+                foreach ($row as $cell => $value) {
+                    expect($value === null || is_scalar($value))->toBeTrue("{$package}.{$storeName}.{$cell} is not a scalar or null");
+                }
+            }
+        }
+    }
+
+    [$layout, $token] = $document['packages']['settings']['settings']['rows'];
+    expect(json_decode($layout['value'], true))->toBe(['columns' => ['name', 'status']])
+        ->and(json_decode($layout['metadata'], true))->toBe(['source' => 'profile'])
+        ->and($layout['is_secret'])->toBeFalse()
+        ->and($token)->toMatchArray(['key' => 'export-test.token', 'value' => null, 'is_secret' => true, 'metadata' => null])
+        ->and(json_encode($document))->not->toContain('CIPHERTEXT');
+});
+
 it('leaves out other people\'s data, secrets and internal digests', function () {
     $user = exportSubject();
     $other = otherPerson();
