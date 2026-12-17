@@ -1,5 +1,18 @@
 # Upgrading Excubia
 
+## Personal-data export cells are scalars
+
+The qiick packages move to the release candidates of 2026-12-17: `laravel-oidc` and `laravel-settings` `1.0.0-rc.3`, `laravel-mcp-oauth` `1.0.0-rc.4`, and `laravel-api-keys`, `laravel-audit`, `laravel-http-basics` and `laravel-outbound` `1.0.0-rc.2`. `laravel-access` stays on `1.0.0-rc.4`. There are no migrations, configuration changes or new environment keys. Deploy the code and dependencies together as usual.
+
+The file from **Settings → Profile → Export my data** and `excubia:export-personal-data` changes for settings rows. Every cell of a row is now a scalar or `null`:
+
+- In `packages.settings.settings`, `value` and `metadata` are JSON text, where they were nested objects and lists. Decode them with a JSON parser to read their members.
+- A secret setting is `"value": null` with `"is_secret": true`, where it was `"value": {"value": null, "secret": true}`. Every row of the person's own settings carries `is_secret`.
+
+Update any script that reads these cells from an export file. Store names, `basis` values and Excubia's own tables are unchanged. Excubia keeps idempotency records in the cache and uses the default audit anonymiser, so the same rule in `laravel-http-basics` and `laravel-audit` changes nothing in the file.
+
+`laravel-oidc` and `laravel-outbound` require Guzzle 7.19.1 or 8.8.1 and later. Excubia already locks a fixed release.
+
 ## Shared identity confirmation
 
 Deploy Laravel Access RC.4 or later with the application's normal additive migrations before serving requests to the new version. The migrations create separate tables for confirmation state and recovery-code generation. Existing accounts, authenticators, and browser sessions keep their data. Confirm that all application nodes use the same application key, writer database, server-side session store, and rate limiter.

@@ -11,6 +11,10 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
+- **qiick package release candidates of 2026-12-17** (#770). `laravel-oidc` and `laravel-settings` use `1.0.0-rc.3`, `laravel-mcp-oauth` uses `1.0.0-rc.4`, and `laravel-api-keys`, `laravel-audit`, `laravel-http-basics` and `laravel-outbound` use `1.0.0-rc.2`. In the personal-data export every cell is a scalar or `null`: a setting's `value` and `metadata` are JSON text, and a secret setting is `"value": null` with `"is_secret": true` instead of a nested object.
+
+    **Upgrade.** No migration or configuration change. Update any script that reads settings rows from an export file. See [UPGRADING](UPGRADING.md#personal-data-export-cells-are-scalars).
+
 - **Passkeys security section** (Team Leader item). Account → Security uses `@qiick/manage-passkeys`: one-line empty state, list with confirmed delete, always-visible name + Add passkey. Thin Fortify wrapper keeps CSRF and session-termination reload behaviour. WebAuthn options, user verification and step-up unchanged. See ADR 0010.
 
 - **MCP OAuth `1.0.0-rc.3`.** Approving a connection and revoking another user's grant require a user-verified passkey, password plus an authenticator code, or a fresh MFA sign-in at the linked identity provider for SSO-only users. OAuth consent uses a browser-binding cookie on HTTPS and opens only in a top-level tab. Signing out everywhere, signing out other sessions after a credential change or recovery, resetting or disabling two-factor authentication, and administrator session revocation also revoke MCP OAuth access. Failed revocations retry in the queue, which also runs administrator revocation across the installation. Refresh-token reuse appears in the activity log. Connected apps shows pending revocations across browsers and 30 days of revoked grants. Administrators can filter and revoke organisation grants in the same settings page.
