@@ -121,8 +121,8 @@ Left out, and why:
 
 - **Secrets and internal digests:** password hash, two-factor secret and recovery codes, remember
   and session tokens, password reset and API key token hashes, passkey credentials. A secret the
-  person set appears only as a presence row (`{"field": "password", "value": null, "secret":
-  true}`).
+  person set appears only as a presence row (`{"field": "password", "value": null,
+  "is_secret": true}`).
 - **Other people's data:** a record the person only acted on for somebody else (a finding they
   were assigned or dismissed, an alert mute they set, another owner's API key they created) is a
   reference: which record, what they did, when; never the project's or another person's data.

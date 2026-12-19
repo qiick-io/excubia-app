@@ -35,7 +35,7 @@ use Qiick\Settings\Export\SettingsExporter;
  * Fail closed: an exporter that throws aborts the whole export, so a partial document is never
  * handed out as complete. Nothing is written and the cache is never read; records the person only
  * acted on for someone else are references, secrets the person set are presence rows
- * (`value: null, secret: true`), and internal digests (token hashes, 2FA secrets, session ids,
+ * (`value: null, is_secret: true`), and internal digests (token hashes, 2FA secrets, session ids,
  * passkey credentials) are left out.
  *
  * @phpstan-type ExportRow array<string, scalar|null>
@@ -246,7 +246,7 @@ class PersonalDataExportService
         // Presence only: the raw column is checked, never decrypted.
         foreach (['password', 'two_factor_secret', 'two_factor_recovery_codes'] as $secretColumn) {
             if ($user->getRawOriginal($secretColumn) !== null) {
-                $rows[] = ['basis' => self::PROVIDED, 'field' => $secretColumn, 'value' => null, 'secret' => true];
+                $rows[] = ['basis' => self::PROVIDED, 'field' => $secretColumn, 'value' => null, 'is_secret' => true];
             }
         }
 
