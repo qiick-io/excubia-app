@@ -9,6 +9,8 @@ The file from **Settings → Profile → Export my data** and `excubia:export-pe
 - In `packages.settings.settings`, `value` and `metadata` are JSON text, where they were nested objects and lists. Decode them with a JSON parser to read their members.
 - A secret setting is `"value": null` with `"is_secret": true`, where it was `"value": {"value": null, "secret": true}`. Every row of the person's own settings carries `is_secret`.
 
+- In `packages.excubia.users`, the presence rows for the password, two-factor secret and recovery codes carry `"is_secret": true`, where they carried `"secret": true`.
+
 Update any script that reads these cells from an export file. Store names, `basis` values and Excubia's own tables are unchanged. Excubia keeps idempotency records in the cache and uses the default audit anonymiser, so the same rule in `laravel-http-basics` and `laravel-audit` changes nothing in the file.
 
 `laravel-oidc` and `laravel-outbound` require Guzzle 7.19.1 or 8.8.1 and later. Excubia already locks a fixed release.

@@ -82,9 +82,9 @@ it('exports every package and Excubia\'s own stores in the F37 shape', function 
     expect($excubia['users']['rows'][0])->toMatchArray(['basis' => 'provided', 'email' => 'export-me@example.test', 'first_name' => 'Exporta'])
         ->and($excubia['users']['rows'][1])->toMatchArray(['basis' => 'observed', 'last_login_ip' => '198.51.100.7'])
         ->and(array_slice($excubia['users']['rows'], 2))->toBe([
-            ['basis' => 'provided', 'field' => 'password', 'value' => null, 'secret' => true],
-            ['basis' => 'provided', 'field' => 'two_factor_secret', 'value' => null, 'secret' => true],
-            ['basis' => 'provided', 'field' => 'two_factor_recovery_codes', 'value' => null, 'secret' => true],
+            ['basis' => 'provided', 'field' => 'password', 'value' => null, 'is_secret' => true],
+            ['basis' => 'provided', 'field' => 'two_factor_secret', 'value' => null, 'is_secret' => true],
+            ['basis' => 'provided', 'field' => 'two_factor_recovery_codes', 'value' => null, 'is_secret' => true],
         ])
         ->and($excubia['sessions']['rows'])->toHaveCount(1)
         ->and($excubia['password_reset_tokens']['rows'])->toHaveCount(1)

@@ -11,6 +11,10 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
+- **Personal-data export names the secret flag `is_secret`** (#774). The presence rows for the password, two-factor secret and recovery codes carry `"is_secret": true`, where they carried `"secret": true`. Settings rows already use this name.
+
+    **Upgrade.** No migration or configuration change. Update any script that reads `secret` from an export file. See [UPGRADING](UPGRADING.md#personal-data-export-cells-are-scalars).
+
 - **qiick package release candidates of 2026-12-17** (#770). `laravel-oidc` and `laravel-settings` use `1.0.0-rc.3`, `laravel-mcp-oauth` uses `1.0.0-rc.4`, and `laravel-api-keys`, `laravel-audit`, `laravel-http-basics` and `laravel-outbound` use `1.0.0-rc.2`. In the personal-data export every cell is a scalar or `null`: a setting's `value` and `metadata` are JSON text, and a secret setting is `"value": null` with `"is_secret": true` instead of a nested object.
 
     **Upgrade.** No migration or configuration change. Update any script that reads settings rows from an export file. See [UPGRADING](UPGRADING.md#personal-data-export-cells-are-scalars).
