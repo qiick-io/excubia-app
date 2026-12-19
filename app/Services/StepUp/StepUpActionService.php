@@ -179,13 +179,17 @@ final class StepUpActionService
      * Binds a role or group assignment to the role definitions the write resolves: a role
      * replaced under the same name, or one whose permissions changed, is another assignment.
      *
+     * The rows are read with the locks the role and group save paths take first. While the proof
+     * is consumed they are held until the assignment commits, so the write resolves the bound
+     * definitions.
+     *
      * @return array{list<array{int, string, int|string|null, list<int>}>, array<int, list<int>>}
      */
-    private function assignedRoles(Request $request): array
+    public function assignedRoles(Request $request): array
     {
         $names = array_values(array_filter((array) $request->input('roles', []), is_string(...)));
         $groups = UserGroup::query()->withTrashed()->whereIntegerInRaw('id', array_filter((array) $request->input('group_ids', []), is_numeric(...)))
-            ->orderBy('id')->get()
+            ->orderBy('id')->lockForUpdate()->get()
             ->mapWithKeys(fn (UserGroup $group): array => [(int) $group->id => $this->roleIdsOf($group)])->all();
         $ids = [...array_filter((array) $request->input('role_ids', []), is_numeric(...)), ...array_merge(...array_values($groups))];
         if ($names === [] && $ids === []) {
@@ -196,7 +200,7 @@ final class StepUpActionService
         $roles = Role::query()->where(fn ($definitions) => $definitions
             ->where(fn ($named) => $named->where('guard_name', 'web')->whereIn('name', $names))
             ->orWhereIntegerInRaw('id', $ids))
-            ->orderBy('id')->get()
+            ->orderBy('id')->lockForUpdate()->get()
             ->map(fn (Role $role): array => [(int) $role->id, $role->name, $role->getRawOriginal('organisation_id'), $this->permissionIds($role)])
             ->all();
 
@@ -207,14 +211,15 @@ final class StepUpActionService
     private function roleIdsOf(UserGroup $group): array
     {
         return array_values(DB::table('model_has_roles')->where('model_type', $group->getMorphClass())->where('model_id', $group->id)
-            ->orderBy('role_id')->pluck('role_id')->map(static fn (mixed $id): int => (int) $id)->all());
+            ->orderBy('role_id')->lockForUpdate()->pluck('role_id')->map(static fn (mixed $id): int => (int) $id)->all());
     }
 
     /** @return list<int> */
     private function permissionIds(Role $role): array
     {
+        // A locking read returns the committed state, also inside a transaction with an older snapshot.
         return array_values(DB::table('role_has_permissions')->where('role_id', $role->id)
-            ->orderBy('permission_id')->pluck('permission_id')->map(static fn (mixed $id): int => (int) $id)->all());
+            ->orderBy('permission_id')->lockForUpdate()->pluck('permission_id')->map(static fn (mixed $id): int => (int) $id)->all());
     }
 
     private function userUpdateRequirement(Request $request, User $actor): Requirement

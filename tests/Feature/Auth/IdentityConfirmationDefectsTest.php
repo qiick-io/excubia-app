@@ -2,13 +2,19 @@
 
 declare(strict_types=1);
 
+use App\Actions\SaveRoleAction;
+use App\Actions\SyncUserRolesAction;
 use App\Enums\RoleEnum;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Middleware\RequireIdentityConfirmationMiddleware;
 use App\Models\BrowserSession;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\StepUp\StepUpActionService;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Inertia\Inertia;
 use Laravel\Fortify\Fortify;
@@ -16,6 +22,7 @@ use PragmaRX\Google2FA\Google2FA;
 use Qiick\Access\StepUp\StepUpSessionService;
 use Qiick\Access\StepUp\StepUpStateService;
 use Qiick\Access\StepUp\StepUpStoreService;
+use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
 require_once __DIR__.'/../../Support/IdentityConfirmation.php';
@@ -129,7 +136,9 @@ it('refuses a proof held by a browser that was signed out while its request wait
         BrowserSession::query()->update(['revoked_at' => now()]);
     });
     $this->patchJson(route('profile.update'), $draft, [PROOF_HEADER => $proof])->assertStatus(423);
-    expect($user->fresh()->email)->toBe($user->email);
+    expect($user->fresh()->email)->toBe($user->email)
+        // The refusal is recorded although nothing else of the request is kept.
+        ->and(Activity::query()->where('event', 'identity_confirmation')->where('properties->outcome', 'protected.proof_denied')->count())->toBe(1);
 });
 
 it('ends the confirmations of a browser that signs itself out inside a confirmed action', function () {
@@ -168,3 +177,41 @@ it('no longer accepts a role assignment proof after the role is replaced or gran
     $this->putJson($url, $draft, [PROOF_HEADER => $proof])->assertStatus(423);
     expect($target->fresh()->hasRole(RoleEnum::Admin->value))->toBeFalse();
 })->with(['permissions changed' => [false], 'replaced under the same name' => [true]]);
+
+it('refuses a confirmed role assignment when the role changes before the write resolves it', function () {
+    $this->seed(PermissionSeeder::class);
+    signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    $target = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $url = route('users.update', $target);
+    $draft = [
+        'first_name' => 'Grace', 'last_name' => 'Hopper', 'email' => $target->email, 'timezone' => 'UTC',
+        'is_active' => true, 'roles' => [RoleEnum::Admin->value],
+    ];
+    $context = $this->putJson($url, $draft)->assertStatus(423)->json('context');
+    $proof = identityProof($this, $context)['proof'];
+
+    // A role write path that skips the binding's lock: it lands after the proof matched and before the names resolve.
+    $this->app->resolving(SyncUserRolesAction::class, function (): void {
+        $role = Role::findByName(RoleEnum::Admin->value, 'web');
+        $role->revokePermissionTo($role->permissions()->firstOrFail());
+    });
+    $this->putJson($url, $draft, [PROOF_HEADER => $proof])->assertStatus(423);
+    expect($target->fresh()->hasRole(RoleEnum::Admin->value))->toBeFalse();
+});
+
+it('reads a role binding with the row locks the role save path takes', function () {
+    $this->seed(PermissionSeeder::class);
+    $role = Role::findByName(RoleEnum::Admin->value, 'web');
+    $locking = [];
+    DB::listen(function (QueryExecuted $query) use (&$locking): void {
+        if (preg_match('/from [`"]?(roles|role_has_permissions)[`"]? .*for update/i', $query->sql, $match) === 1) {
+            $locking[] = $match[1];
+        }
+    });
+
+    app(StepUpActionService::class)->assignedRoles(Request::create('/', 'PUT', ['roles' => [$role->name]]));
+    expect($locking)->toBe(['roles', 'role_has_permissions']);
+    $locking = [];
+    app(SaveRoleAction::class)->execute($role, $role->name, []);
+    expect($locking)->toContain('roles');
+})->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'SQLite has one writer and no row locks.');

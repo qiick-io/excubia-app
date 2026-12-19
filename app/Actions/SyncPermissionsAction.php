@@ -7,6 +7,7 @@ namespace App\Actions;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Models\Role;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -23,6 +24,11 @@ class SyncPermissionsAction
 
     public function execute(): void
     {
+        DB::transaction($this->sync(...));
+    }
+
+    private function sync(): void
+    {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         foreach (PermissionEnum::cases() as $permission) {
@@ -30,6 +36,8 @@ class SyncPermissionsAction
         }
 
         foreach (RoleEnum::cases() as $roleEnum) {
+            // A role assignment being confirmed holds these rows: wait for it, or make it wait for this reset.
+            Role::query()->where('guard_name', 'web')->where('name', $roleEnum->value)->lockForUpdate()->get();
             $role = Role::query()->firstOrCreate([
                 'name' => $roleEnum->value,
                 'guard_name' => 'web',

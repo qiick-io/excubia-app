@@ -61,6 +61,7 @@ final readonly class RequireIdentityConfirmationMiddleware
                     $request->attributes->set(self::CONFIRMED_METHOD, $confirmation->method);
                     $request->attributes->set(self::APPROVED_ACTION, $request->route()?->getName());
 
+                    $roles = $this->actions->assignedRoles($request);
                     $response = $next($request);
                     $isPendingRevocation = $response->getStatusCode() === 409
                         && $request->routeIs('connected-apps.destroy', 'mcp-oauth.admin.grants.destroy');
@@ -68,12 +69,25 @@ final readonly class RequireIdentityConfirmationMiddleware
                         throw new HttpResponseException($response);
                     }
 
+                    // The binding is locked on MySQL and PostgreSQL and SQLite has one writer: this refuses
+                    // the assignment if a role write path changed a bound definition without that lock.
+                    if ($this->actions->assignedRoles($request) !== $roles) {
+                        throw new HttpException(Response::HTTP_LOCKED);
+                    }
+
                     return $this->afterFactorChange($request, $user, $response);
                 };
                 $sessionId = $request->session()->getId();
 
-                return DB::transaction(function () use ($request, $proof, $apply, $user, $sessionId): Response {
-                    $response = $this->protection->consume($request, $proof, $apply);
+                // A refused proof changes nothing, so its audit entry commits and the refusal is raised afterwards.
+                $outcome = DB::transaction(function () use ($request, $proof, $apply, $user, $sessionId): Response|HttpException {
+                    try {
+                        $response = $this->protection->consume($request, $proof, $apply);
+                    } catch (HttpException $refusal) {
+                        return $refusal->getStatusCode() === Response::HTTP_LOCKED && ! $request->attributes->has(self::APPROVED_ACTION)
+                            ? $refusal
+                            : throw $refusal;
+                    }
 
                     // The package saves the account's confirmations from the copy it read before the
                     // action ran, which undoes what a sign-out during the action removed: end them again.
@@ -83,6 +97,8 @@ final readonly class RequireIdentityConfirmationMiddleware
 
                     return $response;
                 });
+
+                return $outcome instanceof HttpException ? throw $outcome : $outcome;
             } catch (Throwable $exception) {
                 if ($exception instanceof HttpResponseException) {
                     return $exception->getResponse();
