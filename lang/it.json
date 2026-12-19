@@ -104,5 +104,6 @@
     "mute alert rules": "silenziare le regole di avviso",
     "unmute alert rules": "riattivare le regole di avviso",
     "open maintenance windows": "aprire finestre di manutenzione",
-    "close maintenance windows": "chiudere finestre di manutenzione"
+    "close maintenance windows": "chiudere finestre di manutenzione",
+    "This passkey is the only way to sign in. Add another passkey or set a password first.": "Questa passkey è l’unico modo per accedere. Aggiungi prima un’altra passkey o imposta una password."
 }

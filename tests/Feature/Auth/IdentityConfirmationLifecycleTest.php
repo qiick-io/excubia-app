@@ -25,6 +25,7 @@ use PragmaRX\Google2FA\Google2FA;
 use Qiick\Access\StepUp\StepUpStateService;
 use Qiick\Access\StepUp\StepUpStoreService;
 use Qiick\Oidc\Models\UserIdentity;
+use Tests\TestCase;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
 
@@ -341,4 +342,68 @@ it('signs out the current browser when its own session is revoked through settin
     $proof = identityProof($this, $context)['proof'];
     $this->delete($url, headers: ['X-Identity-Confirmation' => $proof])->assertRedirect(route('login'));
     $this->assertGuest();
+});
+
+/** @return array<string, string> */
+function passkeyProofHeaders(TestCase $test, string $url): array
+{
+    $context = $test->deleteJson($url)->assertStatus(423)->json('context');
+    $start = $test->postJson(route('access.step-up.begin'), ['context' => $context, 'method' => 'passkey'])->assertOk();
+
+    return ['X-Identity-Confirmation' => $test->postJson(route('access.step-up.verify'), [
+        'attempt' => $start->json('attempt'),
+        'assertion' => confirmationCredential('a2V5', $start->json('public_key.challenge')),
+    ])->assertOk()->json('proof')];
+}
+
+it('removes a passkey with the proof that same passkey confirmed', function () {
+    $user = User::factory()->create();
+    $passkey = $user->passkeys()->create(['name' => 'Security key', 'credential_id' => 'a2V5', 'credential' => []]);
+    // The package rewrites the credential and its last use on every verified assertion.
+    $this->mock(VerifyPasskey::class)->shouldReceive('__invoke')->once()->andReturnUsing(function () use ($passkey) {
+        $passkey->forceFill(['credential' => ['counter' => 1], 'last_used_at' => now()])->save();
+
+        return $passkey;
+    });
+    signInForConfirmation($this, $user);
+    $url = route('passkey.destroy', $passkey);
+    $security = route('security.edit');
+
+    $this->from($security)->delete($url, headers: passkeyProofHeaders($this, $url))->assertRedirect($security)->assertSessionHasNoErrors();
+    expect($user->passkeys()->exists())->toBeFalse();
+    $this->get($security)->assertOk();
+});
+
+it('keeps the last passkey of an account that has no other way to sign in', function () {
+    $user = User::factory()->create(['password' => null]);
+    $passkey = $user->passkeys()->create(['name' => 'Security key', 'credential_id' => 'a2V5', 'credential' => []]);
+    $this->mock(VerifyPasskey::class)->shouldReceive('__invoke')->once()->andReturn($passkey);
+    signInForConfirmation($this, $user);
+    $url = route('passkey.destroy', $passkey);
+
+    $this->from(route('security.edit'))->delete($url, headers: passkeyProofHeaders($this, $url))->assertSessionHasErrors('passkey');
+    expect($user->passkeys()->exists())->toBeTrue();
+});
+
+it('lets the Security page reload its passkeys once after one is added', function () {
+    $user = User::factory()->create();
+    $this->mock(StorePasskey::class)->shouldReceive('__invoke')->once()->andReturnUsing(recordConfirmedPasskey(...));
+    signInForConfirmation($this, $user);
+    identityProof($this, 'recent');
+    $security = route('security.edit');
+    $reload = [
+        'X-Inertia' => 'true', 'X-Inertia-Version' => Inertia\Inertia::getVersion(),
+        'X-Inertia-Partial-Component' => 'settings/security', 'X-Inertia-Partial-Data' => 'passkeys,sessionTerminationOfferKey',
+    ];
+
+    $challenge = $this->getJson(route('passkey.registration-options'))->assertOk()->json('options.challenge');
+    $draft = ['name' => 'First key', 'credential' => confirmationCredential('Zmlyc3Q', $challenge)];
+    $context = $this->postJson(route('passkey.store'), $draft)->assertStatus(423)->json('context');
+    $this->postJson(route('passkey.store'), $draft, ['X-Identity-Confirmation' => identityProof($this, $context)['proof']])->assertOk();
+
+    // The new passkey ended the confirmation: only the reload the page sends next is let through.
+    $this->get($security)->assertRedirect(route('password.confirm'));
+    $this->get($security, [...$reload, 'X-Inertia-Partial-Data' => 'passkeys,passwordRules'])->assertStatus(423);
+    $this->get($security, $reload)->assertOk()->assertJsonCount(1, 'props.passkeys');
+    $this->get($security, $reload)->assertStatus(423);
 });

@@ -49,7 +49,7 @@ class BrowserSessionTerminationOfferService
     public function dismiss(Request $request): void
     {
         if ($request->user() !== null && $this->eligibleUserId($request) !== null) {
-            $request->session()->flash(RequireRecentIdentityMiddleware::SECURITY_CONTINUATION, true);
+            RequireRecentIdentityMiddleware::continueSecurityVisit($request);
         }
 
         $request->session()->forget(self::SESSION_KEY);

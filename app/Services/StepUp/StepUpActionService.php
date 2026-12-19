@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Services\StepUp;
 
+use App\Models\Role;
 use App\Models\User;
+use App\Models\UserGroup;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Laravel\Passkeys\Passkey;
 use Qiick\Access\Data\StepUpActionData;
 use Qiick\Access\Enums\StepUpRequirementEnum as Requirement;
 use Qiick\Access\StepUp\StepUpService;
@@ -41,6 +45,8 @@ final class StepUpActionService
     public const string REUSABLE = 'recent';
 
     private const string CONTEXTS = 'identity_confirmation.contexts';
+
+    private const string ENROLLMENT = 'identity_confirmation.totp_enrollment';
 
     public function __construct(private readonly StepUpAuthorizationService $authorization) {}
 
@@ -97,9 +103,7 @@ final class StepUpActionService
 
         $parameters = [];
         foreach ($request->route()->parameters() as $key => $value) {
-            $parameters[$key] = $value instanceof Model
-                ? $value->getRawOriginal()
-                : $value;
+            $parameters[$key] = $value instanceof Model ? $this->boundState($value) : $value;
         }
 
         return new StepUpActionData(
@@ -107,6 +111,7 @@ final class StepUpActionService
             fingerprint: hash_hmac('sha256', serialize([
                 $user->id, $user->organisation_id, $request->method(), $parameters,
                 $this->normalise($request->except(['_token', '_method', 'typed_name'])),
+                $this->assignedRoles($request),
             ]), Crypt::getKey()),
             requirement: $requirement,
             requiresSingleUse: true,
@@ -115,15 +120,101 @@ final class StepUpActionService
         );
     }
 
+    /** A proof is needed only for the part of a route that is sensitive. */
     public function requiresProof(Request $request, User $user): bool
     {
-        if (! $request->routeIs('profile.update')) {
-            return true;
-        }
-
         $email = $request->input('email');
 
-        return is_string($email) && User::normaliseEmail($email) !== $user->email;
+        return match ($request->route()?->getName()) {
+            'profile.update' => is_string($email) && User::normaliseEmail($email) !== $user->email,
+            // Without an enrollment there is no secret to read: Fortify answers empty.
+            'two-factor.qr-code', 'two-factor.secret-key' => $user->two_factor_secret !== null && ! $this->isEnrolling($request, $user),
+            'two-factor.confirm' => ! $this->isEnrolling($request, $user),
+            default => true,
+        };
+    }
+
+    /**
+     * One confirmation covers setting up an authenticator app: the proof that started the
+     * enrollment also reads its QR code and setup key and submits its first code. That holds
+     * in this browser only, for the freshness window, while the same secret is unconfirmed.
+     */
+    public function beginEnrollment(Request $request, User $user): void
+    {
+        $secret = $user->newQuery()->useWritePdo()->whereKey($user->id)->value('two_factor_secret');
+
+        if (is_string($secret)) {
+            $request->session()->put(self::ENROLLMENT, [
+                'secret' => hash_hmac('sha256', $secret, Crypt::getKey()),
+                'expires' => now()->getTimestamp() + StepUpService::FRESHNESS,
+            ]);
+        }
+    }
+
+    private function isEnrolling(Request $request, User $user): bool
+    {
+        $enrollment = $request->session()->get(self::ENROLLMENT);
+
+        return is_string($user->two_factor_secret) && $user->two_factor_confirmed_at === null && is_array($enrollment)
+            && ($enrollment['expires'] ?? 0) > now()->getTimestamp()
+            && hash_equals((string) ($enrollment['secret'] ?? ''), hash_hmac('sha256', $user->two_factor_secret, Crypt::getKey()));
+    }
+
+    /**
+     * The stored state a proof stays bound to. A passkey rewrites its own credential and last
+     * use when it confirms, so it is bound by identity. A role is bound with what it grants.
+     *
+     * @return array<array-key, mixed>
+     */
+    private function boundState(Model $model): array
+    {
+        if ($model instanceof Passkey) {
+            return [$model->getKey(), $model->getRawOriginal('user_id'), $model->getRawOriginal('credential_id')];
+        }
+
+        return $model instanceof Role ? [$model->getRawOriginal(), $this->permissionIds($model)] : $model->getRawOriginal();
+    }
+
+    /**
+     * Binds a role or group assignment to the role definitions the write resolves: a role
+     * replaced under the same name, or one whose permissions changed, is another assignment.
+     *
+     * @return array{list<array{int, string, int|string|null, list<int>}>, array<int, list<int>>}
+     */
+    private function assignedRoles(Request $request): array
+    {
+        $names = array_values(array_filter((array) $request->input('roles', []), is_string(...)));
+        $groups = UserGroup::query()->withTrashed()->whereIntegerInRaw('id', array_filter((array) $request->input('group_ids', []), is_numeric(...)))
+            ->orderBy('id')->get()
+            ->mapWithKeys(fn (UserGroup $group): array => [(int) $group->id => $this->roleIdsOf($group)])->all();
+        $ids = [...array_filter((array) $request->input('role_ids', []), is_numeric(...)), ...array_merge(...array_values($groups))];
+        if ($names === [] && $ids === []) {
+            return [[], $groups];
+        }
+
+        // Every definition a submitted name can resolve to is bound, whichever team the write selects.
+        $roles = Role::query()->where(fn ($definitions) => $definitions
+            ->where(fn ($named) => $named->where('guard_name', 'web')->whereIn('name', $names))
+            ->orWhereIntegerInRaw('id', $ids))
+            ->orderBy('id')->get()
+            ->map(fn (Role $role): array => [(int) $role->id, $role->name, $role->getRawOriginal('organisation_id'), $this->permissionIds($role)])
+            ->all();
+
+        return [array_values($roles), $groups];
+    }
+
+    /** @return list<int> */
+    private function roleIdsOf(UserGroup $group): array
+    {
+        return array_values(DB::table('model_has_roles')->where('model_type', $group->getMorphClass())->where('model_id', $group->id)
+            ->orderBy('role_id')->pluck('role_id')->map(static fn (mixed $id): int => (int) $id)->all());
+    }
+
+    /** @return list<int> */
+    private function permissionIds(Role $role): array
+    {
+        return array_values(DB::table('role_has_permissions')->where('role_id', $role->id)
+            ->orderBy('permission_id')->pluck('permission_id')->map(static fn (mixed $id): int => (int) $id)->all());
     }
 
     private function userUpdateRequirement(Request $request, User $actor): Requirement

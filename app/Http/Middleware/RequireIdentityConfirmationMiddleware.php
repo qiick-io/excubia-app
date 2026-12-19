@@ -9,9 +9,12 @@ use App\Services\StepUp\StepUpActionService;
 use Closure;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Qiick\Access\Contracts\StepUpProductContract;
 use Qiick\Access\Data\StepUpConfirmationData;
 use Qiick\Access\StepUp\StepUpProtectionService;
+use Qiick\Access\StepUp\StepUpService;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
@@ -29,6 +32,7 @@ final readonly class RequireIdentityConfirmationMiddleware
         private StepUpProductContract $product,
         private StepUpActionService $actions,
         private StepUpProtectionService $protection,
+        private StepUpService $stepUp,
     ) {}
 
     /** @param Closure(Request): Response $next */
@@ -42,7 +46,7 @@ final readonly class RequireIdentityConfirmationMiddleware
         }
 
         if (! $this->actions->requiresProof($request, $user)) {
-            return $next($request);
+            return $this->afterFactorChange($request, $user, $next($request));
         }
 
         $typedName = $request->header('X-Identity-Confirmation-Name');
@@ -53,7 +57,7 @@ final readonly class RequireIdentityConfirmationMiddleware
         $proof = $request->header(self::PROOF);
         if (is_string($proof) && preg_match('/\A[0-9a-f]{64}\z/D', $proof) === 1) {
             try {
-                $apply = function (StepUpConfirmationData $confirmation) use ($request, $next): Response {
+                $apply = function (StepUpConfirmationData $confirmation) use ($request, $next, $user): Response {
                     $request->attributes->set(self::CONFIRMED_METHOD, $confirmation->method);
                     $request->attributes->set(self::APPROVED_ACTION, $request->route()?->getName());
 
@@ -64,17 +68,21 @@ final readonly class RequireIdentityConfirmationMiddleware
                         throw new HttpResponseException($response);
                     }
 
-                    // A factor change invalidates existing confirmations. Finish its Security visit once.
-                    if ($request->routeIs('user-password.update', 'two-factor.enable', 'two-factor.confirm', 'two-factor.disable', 'two-factor.regenerate-recovery-codes', 'passkey.destroy')
-                        && $response->isRedirection()
-                        && parse_url((string) $response->headers->get('Location'), PHP_URL_PATH) === route('security.edit', absolute: false)) {
-                        $request->session()->flash(RequireRecentIdentityMiddleware::SECURITY_CONTINUATION, true);
+                    return $this->afterFactorChange($request, $user, $response);
+                };
+                $sessionId = $request->session()->getId();
+
+                return DB::transaction(function () use ($request, $proof, $apply, $user, $sessionId): Response {
+                    $response = $this->protection->consume($request, $proof, $apply);
+
+                    // The package saves the account's confirmations from the copy it read before the
+                    // action ran, which undoes what a sign-out during the action removed: end them again.
+                    if (! Auth::guard('web')->check()) {
+                        $this->stepUp->invalidateSession((string) $user->id, $sessionId);
                     }
 
                     return $response;
-                };
-
-                return $this->protection->consume($request, $proof, $apply);
+                });
             } catch (Throwable $exception) {
                 if ($exception instanceof HttpResponseException) {
                     return $exception->getResponse();
@@ -95,5 +103,23 @@ final readonly class RequireIdentityConfirmationMiddleware
             'purpose' => $action->purpose,
             'typed_name' => $action->typedName,
         ], 423)->header('Cache-Control', 'no-store');
+    }
+
+    /** A factor change invalidates existing confirmations: let the request the browser sends next reach Security. */
+    private function afterFactorChange(Request $request, User $user, Response $response): Response
+    {
+        if ($request->routeIs('two-factor.enable') && ($response->isRedirection() || $response->isSuccessful())) {
+            $this->actions->beginEnrollment($request, $user);
+        }
+
+        if ($request->routeIs('passkey.store') && $response->isSuccessful()) {
+            RequireRecentIdentityMiddleware::continueSecurityVisit($request, isPasskeyReload: true);
+        } elseif ($request->routeIs('user-password.update', 'two-factor.enable', 'two-factor.confirm', 'two-factor.disable', 'two-factor.regenerate-recovery-codes', 'passkey.destroy')
+            && $response->isRedirection()
+            && parse_url((string) $response->headers->get('Location'), PHP_URL_PATH) === route('security.edit', absolute: false)) {
+            RequireRecentIdentityMiddleware::continueSecurityVisit($request);
+        }
+
+        return $response;
     }
 }

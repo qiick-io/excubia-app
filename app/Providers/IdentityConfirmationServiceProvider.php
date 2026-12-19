@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Actions\DeletePasskeyAction;
 use App\Http\Controllers\Settings\SavedRecoveryCodesController;
 use App\Http\Controllers\Settings\TwoFactorSignInController;
 use App\Http\Middleware\ConfirmLegacyIdentityMiddleware;
@@ -30,6 +31,7 @@ use Laravel\Fortify\Fortify;
 use Laravel\Fortify\Http\Controllers\RecoveryCodeController;
 use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 use Laravel\Fortify\RecoveryCode;
+use Laravel\Passkeys\Actions\DeletePasskey;
 use Laravel\Passkeys\Events\PasskeyDeleted;
 use Laravel\Passkeys\Events\PasskeyRegistered;
 use Laravel\Passkeys\Events\PasskeyVerified;
@@ -46,6 +48,7 @@ final class IdentityConfirmationServiceProvider extends ServiceProvider
         $this->app->scoped(StepUpProductContract::class, ExcubiaStepUpService::class);
         $this->app->bind(TwoFactorAuthenticatedSessionController::class, TwoFactorSignInController::class);
         $this->app->bind(RecoveryCodeController::class, SavedRecoveryCodesController::class);
+        $this->app->bind(DeletePasskey::class, DeletePasskeyAction::class);
     }
 
     public function boot(): void
