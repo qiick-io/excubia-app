@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Actions\ConfirmTwoFactorAuthenticationAction;
 use App\Http\Controllers\Settings\SavedRecoveryCodesController;
 use App\Http\Controllers\Settings\TwoFactorSignInController;
 use App\Http\Middleware\ConfirmLegacyIdentityMiddleware;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Events\RecoveryCodesGenerated;
 use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
@@ -46,6 +48,7 @@ final class IdentityConfirmationServiceProvider extends ServiceProvider
         $this->app->scoped(StepUpProductContract::class, ExcubiaStepUpService::class);
         $this->app->bind(TwoFactorAuthenticatedSessionController::class, TwoFactorSignInController::class);
         $this->app->bind(RecoveryCodeController::class, SavedRecoveryCodesController::class);
+        $this->app->bind(ConfirmTwoFactorAuthentication::class, ConfirmTwoFactorAuthenticationAction::class);
     }
 
     public function boot(): void
