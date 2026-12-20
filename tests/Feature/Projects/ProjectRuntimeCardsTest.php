@@ -70,7 +70,9 @@ it('sends every card, empty, to a project whose core sends only the default type
         ->where('runtime.commands', [])
         ->where('runtime.requestMemory', [])
         ->where('runtime.jobMemory', [])
-        ->where('runtime.cache', ['hits' => 0, 'misses' => 0, 'hitRate' => null, 'rows' => []])
+        ->where('runtime.cache.hitRate', null)
+        ->where('runtime.cache.rows', [])
+        ->where('runtime.cache.hint', fn ($hint) => str_contains((string) $hint, 'runtime.cache.enabled'))
         ->where('runtime.mail', [])
         ->where('runtime.notifications', [])
         ->where('runtime.logLevels', ['levels' => [], 'rows' => [], 'timeline' => []])
@@ -163,6 +165,7 @@ it('shows the cache hit rate per store and key prefix', function () {
         ->where('runtime.cache.hits', 75)
         ->where('runtime.cache.misses', 25)
         ->where('runtime.cache.hitRate', 75)
+        ->where('runtime.cache.hint', null)
         ->where('runtime.cache.rows.0.keyPrefix', 'users')
         ->where('runtime.cache.rows.0.hitRate', 83.3)
         ->where('runtime.cache.rows.0.writes', 8)
@@ -529,4 +532,12 @@ it('lists Pennant flags checked every day of the window with always the same val
             ['feature' => 'always-on', 'isHashed' => false, 'value' => 'active', 'checks' => 15],
             ['feature' => 'weekday-only', 'isHashed' => false, 'value' => 'active', 'checks' => 12],
         ]));
+});
+
+it('shows the URI template of an unnamed route, with its method, as core records it', function () {
+    cardRow($this->project, 'request', ['route' => '/mcp/{server}', 'method' => 'POST', 'statusClass' => '2xx'], ['total_ms' => 100, 'max_ms' => 20]);
+
+    runtimePage($this->viewer, $this->project)->assertInertia(fn (Assert $page) => $page
+        ->where('runtime.requests.routes.0.route', '/mcp/{server}')
+        ->where('runtime.requests.routes.0.method', 'POST'));
 });
