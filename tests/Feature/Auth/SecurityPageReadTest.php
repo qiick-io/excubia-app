@@ -35,7 +35,7 @@ it('clears only an abandoned, unconfirmed authenticator secret when Security is 
 
     app(EnableTwoFactorAuthentication::class)($user);
     Event::fake([TwoFactorAuthenticationDisabled::class]);
-    $this->withSession(['identity_confirmation.security_continuation' => true]);
+    identityProof($this, 'recent');
     $this->get($security)->assertOk();
     expect($user->fresh()->two_factor_secret)->not->toBeNull();
 

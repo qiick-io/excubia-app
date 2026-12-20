@@ -105,5 +105,6 @@
     "unmute alert rules": "Alarmregeln wieder aktivieren",
     "open maintenance windows": "Wartungsfenster öffnen",
     "close maintenance windows": "Wartungsfenster schließen",
-    "This passkey is the only way to sign in. Add another passkey or set a password first.": "Dieser Passkey ist die einzige Anmeldemöglichkeit. Füge zuerst einen weiteren Passkey hinzu oder lege ein Passwort fest."
+    "This passkey is the only way to sign in. Add another passkey or set a password first.": "Dieser Passkey ist die einzige Anmeldemöglichkeit. Füge zuerst einen weiteren Passkey hinzu oder lege ein Passwort fest.",
+    "The authenticator app is the only way to sign in. Add a passkey first.": "Die Authenticator-App ist die einzige Anmeldemöglichkeit. Füge zuerst einen Passkey hinzu."
 }

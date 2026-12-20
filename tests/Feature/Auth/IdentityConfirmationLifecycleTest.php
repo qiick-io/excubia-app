@@ -369,9 +369,10 @@ it('removes a passkey with the proof that same passkey confirmed', function () {
     $url = route('passkey.destroy', $passkey);
     $security = route('security.edit');
 
-    $this->from($security)->delete($url, headers: passkeyProofHeaders($this, $url))->assertRedirect($security)->assertSessionHasNoErrors();
+    $proof = passkeyProofHeaders($this, $url);
+    $this->from($security)->delete($url, headers: $proof)->assertRedirect($security)->assertSessionHasNoErrors();
     expect($user->passkeys()->exists())->toBeFalse();
-    $this->get($security)->assertOk();
+    $this->get($security, $proof)->assertOk();
 });
 
 it('keeps the last passkey of an account that has no other way to sign in', function () {

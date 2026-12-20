@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services\StepUp;
 
 use App\Actions\ConsumeSavedRecoveryCodeAction;
-use App\Models\BrowserSession;
 use App\Models\User;
 use App\Notifications\IdentityConfirmationEndedNotification;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -41,9 +40,8 @@ final readonly class ExcubiaStepUpService implements StepUpProductContract
     {
         // The package asks under the account lock. A browser signed out while its request waited
         // for that lock is read as revoked here, so a proof it already holds is refused.
-        $browserSession = $request->session()->get(BrowserSession::SESSION_KEY);
-        if (! $user instanceof User || ! is_string($browserSession) || ! BrowserSession::query()->useWritePdo()->usable()
-            ->where('user_id', $user->id)->where('public_id', $browserSession)->exists()) {
+        // The read locks the session row until the action commits, so a revocation cannot land in between.
+        if (! $user instanceof User || ! $this->actions->hasUsableBrowser($request, $user)) {
             return null;
         }
 

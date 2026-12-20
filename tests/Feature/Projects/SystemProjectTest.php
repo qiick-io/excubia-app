@@ -23,6 +23,7 @@ use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
  * until an admin restricts it, reported locally with no push and no network call.
  */
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
 
     // Every data source is "down": the checks are skipped and nothing leaves the test.

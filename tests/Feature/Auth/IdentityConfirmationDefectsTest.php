@@ -7,6 +7,7 @@ use App\Actions\SyncUserRolesAction;
 use App\Enums\RoleEnum;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Middleware\RequireIdentityConfirmationMiddleware;
+use App\Http\Middleware\RequireRecentIdentityMiddleware;
 use App\Models\BrowserSession;
 use App\Models\Role;
 use App\Models\User;
@@ -14,6 +15,7 @@ use App\Services\StepUp\StepUpActionService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Inertia\Inertia;
@@ -74,19 +76,31 @@ it('lets a factor change finish its one return to Security and challenges any ot
     $draft = ['current_password' => 'password', 'password' => 'changed-passphrase', 'password_confirmation' => 'changed-passphrase'];
     $reload = ['X-Inertia' => 'true', 'X-Inertia-Version' => Inertia::getVersion(), 'X-Inertia-Partial-Component' => 'settings/security', 'X-Inertia-Partial-Data' => 'passkeys'];
 
-    confirmedRequest($this, 'PUT', route('user-password.update'), $draft, $security)->assertRedirect($security);
-    // Another request in between does not use the allowance up, and a partial read is not the awaited page.
+    $changed = confirmedRequest($this, 'PUT', route('user-password.update'), $draft, $security)->assertRedirect($security);
+    // The browser follows the redirect with the headers of the request it answers.
+    $followed = [PROOF_HEADER => $changed->baseRequest->headers->get(PROOF_HEADER)];
+    // Another request in between does not use the allowance up. A partial read is not the awaited
+    // page, and neither is a visit from another tab, which has no proof to show.
     $this->get(route('profile.edit'))->assertOk();
-    $this->get($security, $reload)->assertStatus(423);
-    $this->get($security)->assertOk();
+    $this->get($security, [...$reload, ...$followed])->assertStatus(423);
     $this->get($security)->assertRedirect(route('password.confirm'));
+    $this->get($security, $followed)->assertOk();
+    $this->get($security, $followed)->assertRedirect(route('password.confirm'));
 
     $draft = ['current_password' => 'changed-passphrase', 'password' => 'another-passphrase', 'password_confirmation' => 'another-passphrase'];
     $context = $this->putJson(route('user-password.update'), $draft)->assertStatus(423)->json('context');
     $proof = identityProof($this, $context, credentials: ['password' => 'changed-passphrase'])['proof'];
     $this->from($security)->put(route('user-password.update'), $draft, [PROOF_HEADER => $proof])->assertRedirect($security);
+    // Of two overlapping visits that both read the allowance from the session, one claims it.
+    Cache::add(RequireRecentIdentityMiddleware::SECURITY_CONTINUATION.':'.session(RequireRecentIdentityMiddleware::SECURITY_CONTINUATION.'.slot'), true, 10);
+    $this->get($security, [PROOF_HEADER => $proof])->assertRedirect(route('password.confirm'));
+
+    $draft = ['current_password' => 'another-passphrase', 'password' => 'a-third-passphrase', 'password_confirmation' => 'a-third-passphrase'];
+    $context = $this->putJson(route('user-password.update'), $draft)->assertStatus(423)->json('context');
+    $proof = identityProof($this, $context, credentials: ['password' => 'another-passphrase'])['proof'];
+    $this->from($security)->put(route('user-password.update'), $draft, [PROOF_HEADER => $proof])->assertRedirect($security);
     $this->travel(11)->seconds();
-    $this->get($security)->assertRedirect(route('password.confirm'));
+    $this->get($security, [PROOF_HEADER => $proof])->assertRedirect(route('password.confirm'));
 });
 
 it('sets up an authenticator app with one confirmation and asks none when there is no enrollment', function () {
@@ -97,8 +111,8 @@ it('sets up an authenticator app with one confirmation and asks none when there 
     $this->getJson(route('two-factor.qr-code'))->assertOk()->assertExactJson([]);
     $this->getJson(route('two-factor.secret-key'))->assertNotFound();
 
-    confirmedRequest($this, 'POST', route('two-factor.enable'), from: $security)->assertRedirect($security);
-    $this->get($security)->assertOk();
+    $enabled = confirmedRequest($this, 'POST', route('two-factor.enable'), from: $security)->assertRedirect($security);
+    $this->get($security, [PROOF_HEADER => $enabled->baseRequest->headers->get(PROOF_HEADER)])->assertOk();
     $this->getJson(route('two-factor.qr-code'))->assertOk()->assertJsonStructure(['svg', 'url']);
     $secret = $this->getJson(route('two-factor.secret-key'))->assertOk()->json('secretKey');
     $code = (new Google2FA)->getCurrentOtp($secret);

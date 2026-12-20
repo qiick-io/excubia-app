@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services\StepUp;
 
+use App\Models\BrowserSession;
+use App\Models\Project;
+use App\Models\ProjectGroup;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -16,6 +20,7 @@ use Laravel\Passkeys\Passkey;
 use Qiick\Access\Data\StepUpActionData;
 use Qiick\Access\Enums\StepUpRequirementEnum as Requirement;
 use Qiick\Access\StepUp\StepUpService;
+use Symfony\Component\HttpFoundation\Response;
 
 /** Resolves assurance from named routes and binds each proof to the original action and draft. */
 final class StepUpActionService
@@ -38,7 +43,8 @@ final class StepUpActionService
         'roles.store', 'roles.update', 'roles.destroy', 'permissions.sync',
         'passport.authorizations.approve', 'mcp-oauth.admin.grants.destroy', 'connected-apps.destroy',
         'project.integrations.mcp-oauth.update', 'project.integrations.mcp-oauth.cimd.update',
-        'project.security.update', 'projects.store', 'projects.token.rotate', 'projects.token.revoke',
+        'project.security.update', 'projects.store', 'projects.update', 'projects.token.rotate', 'projects.token.revoke',
+        'project-groups.update',
         'project.integrations.update', 'project.integrations.webhook-secret', 'project.integrations.webhook-enable',
     ];
 
@@ -112,6 +118,7 @@ final class StepUpActionService
                 $user->id, $user->organisation_id, $request->method(), $parameters,
                 $this->normalise($request->except(['_token', '_method', 'typed_name'])),
                 $this->assignedRoles($request),
+                $this->trashedGroupState($request, $user),
             ]), Crypt::getKey()),
             requirement: $requirement,
             requiresSingleUse: true,
@@ -127,6 +134,9 @@ final class StepUpActionService
 
         return match ($request->route()?->getName()) {
             'profile.update' => is_string($email) && User::normaliseEmail($email) !== $user->email,
+            // Renaming or disabling a project is ordinary work: changing who sees it is not.
+            'projects.update' => $this->changesProjectVisibility($request),
+            'project-groups.update' => $this->addsProjectsToGroup($request),
             // Without an enrollment there is no secret to read: Fortify answers empty.
             'two-factor.qr-code', 'two-factor.secret-key' => $user->two_factor_secret !== null && ! $this->isEnrolling($request, $user),
             'two-factor.confirm' => ! $this->isEnrolling($request, $user),
@@ -139,16 +149,61 @@ final class StepUpActionService
      * enrollment also reads its QR code and setup key and submits its first code. That holds
      * in this browser only, for the freshness window, while the same secret is unconfirmed.
      */
-    public function beginEnrollment(Request $request, User $user): void
+    public function beginEnrollment(Request $request, User $user, int $verifiedAt): void
     {
         $secret = $user->newQuery()->useWritePdo()->whereKey($user->id)->value('two_factor_secret');
 
         if (is_string($secret)) {
             $request->session()->put(self::ENROLLMENT, [
                 'secret' => hash_hmac('sha256', $secret, Crypt::getKey()),
-                'expires' => now()->getTimestamp() + StepUpService::FRESHNESS,
+                // Five minutes from the identity verification, not from the moment its proof was used.
+                'expires' => $verifiedAt + StepUpService::FRESHNESS,
             ]);
         }
+    }
+
+    /**
+     * Runs an enrollment step that needs no proof of its own under the account's row lock, on
+     * the live row: a factor replaced meanwhile, or a revoked browser, is asked to confirm again.
+     *
+     * @param  Closure(): Response  $step
+     */
+    public function continueEnrollment(Request $request, User $user, Closure $step): ?Response
+    {
+        return DB::transaction(function () use ($request, $user, $step): ?Response {
+            // Fortify verifies and saves the instance the request holds: reload it under the lock.
+            User::query()->whereKey($user->id)->lockForUpdate()->first();
+            $user->refresh();
+
+            return $this->hasUsableBrowser($request, $user) && ! $this->requiresProof($request, $user) ? $step() : null;
+        });
+    }
+
+    /** A locking read: a revocation waits for the confirmed action, or the action sees the revocation. */
+    public function hasUsableBrowser(Request $request, User $user): bool
+    {
+        $browserSession = $request->session()->get(BrowserSession::SESSION_KEY);
+
+        return is_string($browserSession) && BrowserSession::query()->useWritePdo()->usable()
+            ->where('user_id', $user->id)->where('public_id', $browserSession)->lockForUpdate()->exists();
+    }
+
+    private function changesProjectVisibility(Request $request): bool
+    {
+        $project = $request->route('project');
+
+        // Without the permission the request fails validation: there is nothing to confirm.
+        return $project instanceof Project && $request->filled('visibility')
+            && $request->input('visibility') !== $project->visibility->value
+            && $request->user('web')?->can('changeVisibility', $project) === true;
+    }
+
+    private function addsProjectsToGroup(Request $request): bool
+    {
+        $group = $request->route('project_group');
+        $current = $group instanceof ProjectGroup ? $this->projectIdsOf((int) $group->id) : [];
+
+        return array_diff(array_map(intval(...), array_filter((array) $request->input('projects', []), is_numeric(...))), $current) !== [];
     }
 
     private function isEnrolling(Request $request, User $user): bool
@@ -172,7 +227,13 @@ final class StepUpActionService
             return [$model->getKey(), $model->getRawOriginal('user_id'), $model->getRawOriginal('credential_id')];
         }
 
-        return $model instanceof Role ? [$model->getRawOriginal(), $this->permissionIds($model)] : $model->getRawOriginal();
+        // A project's report counters move while a person confirms: bind what the write decides on.
+        return match (true) {
+            $model instanceof Role => [$model->getRawOriginal(), $this->permissionIds($model)],
+            $model instanceof Project => [$model->getKey(), $model->getRawOriginal('organisation_id'), $model->getRawOriginal('visibility')],
+            $model instanceof ProjectGroup => [$model->getKey(), $model->getRawOriginal('organisation_id'), $this->projectIdsOf((int) $model->id)],
+            default => $model->getRawOriginal(),
+        };
     }
 
     /**
@@ -183,15 +244,15 @@ final class StepUpActionService
      * is consumed they are held until the assignment commits, so the write resolves the bound
      * definitions.
      *
-     * @return array{list<array{int, string, int|string|null, list<int>}>, array<int, list<int>>}
+     * @return array{list<array{int, string, int|string|null, list<int>}>, array<int, array{list<int>, array<int, list<int>>}>}
      */
     public function assignedRoles(Request $request): array
     {
         $names = array_values(array_filter((array) $request->input('roles', []), is_string(...)));
         $groups = UserGroup::query()->withTrashed()->whereIntegerInRaw('id', array_filter((array) $request->input('group_ids', []), is_numeric(...)))
             ->orderBy('id')->lockForUpdate()->get()
-            ->mapWithKeys(fn (UserGroup $group): array => [(int) $group->id => $this->roleIdsOf($group)])->all();
-        $ids = [...array_filter((array) $request->input('role_ids', []), is_numeric(...)), ...array_merge(...array_values($groups))];
+            ->mapWithKeys(fn (UserGroup $group): array => [(int) $group->id => [$this->roleIdsOf($group), $this->projectGrantsOf($group)]])->all();
+        $ids = [...array_filter((array) $request->input('role_ids', []), is_numeric(...)), ...array_merge(...array_column($groups, 0))];
         if ($names === [] && $ids === []) {
             return [[], $groups];
         }
@@ -207,10 +268,52 @@ final class StepUpActionService
         return [array_values($roles), $groups];
     }
 
+    /**
+     * Restoring or permanently deleting a group acts on its roles, members and project grants as
+     * they are stored: the proof is bound to them, read under the group's lock.
+     *
+     * @return array<array-key, mixed>|null
+     */
+    private function trashedGroupState(Request $request, User $user): ?array
+    {
+        $group = $request->routeIs('groups.restore', 'groups.force-destroy')
+            ? UserGroup::resolveTrashedForActor((string) $request->route('group'), $user)
+            : null;
+        if ($group === null) {
+            return null;
+        }
+
+        UserGroup::query()->withTrashed()->whereKey($group->id)->lockForUpdate()->first();
+        $roles = Role::query()->whereIntegerInRaw('id', $this->roleIdsOf($group))->orderBy('id')->lockForUpdate()->get()
+            ->map(fn (Role $role): array => [(int) $role->id, $role->name, $this->permissionIds($role)])->all();
+        $members = DB::table('user_group_user')->where('user_group_id', $group->id)->orderBy('user_id')->lockForUpdate()->pluck('user_id')
+            ->map(static fn (mixed $id): int => (int) $id)->all();
+
+        return [$group->getRawOriginal(), $roles, $members, $this->projectGrantsOf($group)];
+    }
+
+    /**
+     * The projects a group's members reach through its project groups.
+     *
+     * @return array<int, list<int>>
+     */
+    private function projectGrantsOf(UserGroup $group): array
+    {
+        return $group->projectGroups()->orderBy('project_groups.id')->pluck('project_groups.id')
+            ->mapWithKeys(fn (mixed $id): array => [(int) $id => $this->projectIdsOf((int) $id)])->all();
+    }
+
+    /** @return list<int> */
+    private function projectIdsOf(int $projectGroupId): array
+    {
+        return array_values(DB::table('project_group_project')->where('project_group_id', $projectGroupId)
+            ->orderBy('project_id')->lockForUpdate()->pluck('project_id')->map(static fn (mixed $id): int => (int) $id)->all());
+    }
+
     /** @return list<int> */
     private function roleIdsOf(UserGroup $group): array
     {
-        return array_values(DB::table('model_has_roles')->where('model_type', $group->getMorphClass())->where('model_id', $group->id)
+        return array_values(DB::table('user_group_role')->where('user_group_id', $group->id)
             ->orderBy('role_id')->lockForUpdate()->pluck('role_id')->map(static fn (mixed $id): int => (int) $id)->all());
     }
 

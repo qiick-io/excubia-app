@@ -46,7 +46,14 @@ final readonly class RequireIdentityConfirmationMiddleware
         }
 
         if (! $this->actions->requiresProof($request, $user)) {
-            return $this->afterFactorChange($request, $user, $next($request));
+            if (! $request->routeIs('two-factor.*')) {
+                return $next($request);
+            }
+
+            $response = $this->actions->continueEnrollment($request, $user, fn (): Response => $this->afterFactorChange($request, $next($request), null));
+            if ($response !== null) {
+                return $response;
+            }
         }
 
         $typedName = $request->header('X-Identity-Confirmation-Name');
@@ -57,7 +64,7 @@ final readonly class RequireIdentityConfirmationMiddleware
         $proof = $request->header(self::PROOF);
         if (is_string($proof) && preg_match('/\A[0-9a-f]{64}\z/D', $proof) === 1) {
             try {
-                $apply = function (StepUpConfirmationData $confirmation) use ($request, $next, $user): Response {
+                $apply = function (StepUpConfirmationData $confirmation) use ($request, $next, $user, $proof): Response {
                     $request->attributes->set(self::CONFIRMED_METHOD, $confirmation->method);
                     $request->attributes->set(self::APPROVED_ACTION, $request->route()?->getName());
 
@@ -75,7 +82,11 @@ final readonly class RequireIdentityConfirmationMiddleware
                         throw new HttpException(Response::HTTP_LOCKED);
                     }
 
-                    return $this->afterFactorChange($request, $user, $response);
+                    if ($request->routeIs('two-factor.enable')) {
+                        $this->actions->beginEnrollment($request, $user, $confirmation->verifiedAt);
+                    }
+
+                    return $this->afterFactorChange($request, $response, $proof);
                 };
                 $sessionId = $request->session()->getId();
 
@@ -122,18 +133,14 @@ final readonly class RequireIdentityConfirmationMiddleware
     }
 
     /** A factor change invalidates existing confirmations: let the request the browser sends next reach Security. */
-    private function afterFactorChange(Request $request, User $user, Response $response): Response
+    private function afterFactorChange(Request $request, Response $response, #[\SensitiveParameter] ?string $proof): Response
     {
-        if ($request->routeIs('two-factor.enable') && ($response->isRedirection() || $response->isSuccessful())) {
-            $this->actions->beginEnrollment($request, $user);
-        }
-
         if ($request->routeIs('passkey.store') && $response->isSuccessful()) {
             RequireRecentIdentityMiddleware::continueSecurityVisit($request, isPasskeyReload: true);
         } elseif ($request->routeIs('user-password.update', 'two-factor.enable', 'two-factor.confirm', 'two-factor.disable', 'two-factor.regenerate-recovery-codes', 'passkey.destroy')
             && $response->isRedirection()
             && parse_url((string) $response->headers->get('Location'), PHP_URL_PATH) === route('security.edit', absolute: false)) {
-            RequireRecentIdentityMiddleware::continueSecurityVisit($request);
+            RequireRecentIdentityMiddleware::continueSecurityVisit($request, proof: $proof);
         }
 
         return $response;

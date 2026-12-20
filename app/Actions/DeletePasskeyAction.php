@@ -13,8 +13,9 @@ use Laravel\Passkeys\Actions\DeletePasskey;
 use Laravel\Passkeys\Passkey;
 
 /**
- * Removes a passkey unless it is the only way the account can sign in. The package's own
- * action deletes without looking, which would lock out an account without a password or SSO.
+ * Removes a passkey unless the account could not sign in afterwards. The package's own action
+ * deletes without looking, which would lock out an account without a password or SSO, or a
+ * break-glass administrator in SSO-only mode whose password needs a second factor.
  */
 final class DeletePasskeyAction extends DeletePasskey
 {
@@ -22,16 +23,11 @@ final class DeletePasskeyAction extends DeletePasskey
 
     public function __invoke(Authenticatable $user, Passkey $passkey): void
     {
-        if ($user instanceof User) {
-            $factors = $this->factors->read(request(), $user);
+        if ($user instanceof User && ! $this->factors->canSignInWithout($user, $passkey)) {
+            $message = __('This passkey is the only way to sign in. Add another passkey or set a password first.');
+            Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
 
-            if (! $factors->hasPassword && $factors->issuer === null
-                && ! $user->passkeys()->whereKeyNot($passkey->getKey())->lockForUpdate()->exists()) {
-                $message = __('This passkey is the only way to sign in. Add another passkey or set a password first.');
-                Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
-
-                throw ValidationException::withMessages(['passkey' => $message]);
-            }
+            throw ValidationException::withMessages(['passkey' => $message]);
         }
 
         parent::__invoke($user, $passkey);

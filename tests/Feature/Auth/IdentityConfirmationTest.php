@@ -44,7 +44,7 @@ it('shows the session termination offer after a verified password change without
     $proof = identityProof($this, $context)['proof'];
     $this->from($security)->put($url, $draft, [RequireIdentityConfirmationMiddleware::PROOF => $proof])
         ->assertRedirect($security);
-    $this->get($security)->assertOk()->assertInertia(fn ($page) => $page->whereType('sessionTerminationOfferKey', 'integer'));
+    $this->get($security, [RequireIdentityConfirmationMiddleware::PROOF => $proof])->assertOk()->assertInertia(fn ($page) => $page->whereType('sessionTerminationOfferKey', 'integer'));
     $this->getJson(route('browser-sessions.index'))->assertStatus(423);
     $this->getJson($security)->assertStatus(423);
 
@@ -147,7 +147,7 @@ it('claims a saved code only once and returns a replacement proof rather than a 
 
 it('mounts confirmation on every audited named route', function () {
     $routes = Route::getRoutes();
-    $writes = ['users.*', 'groups.*', 'roles.*', 'permissions.*', 'api-keys.*', 'browser-sessions.*', 'connected-apps.*', 'project.security.*', 'projects.token.*', 'mcp-oauth.admin.grants.*'];
+    $writes = ['projects.update', 'project-groups.update', 'users.*', 'groups.*', 'roles.*', 'permissions.*', 'api-keys.*', 'browser-sessions.*', 'connected-apps.*', 'project.security.*', 'projects.token.*', 'mcp-oauth.admin.grants.*'];
     $sensitive = [
         'profile.update', 'profile.destroy', 'user-password.update', 'passkey.store', 'passkey.destroy', 'two-factor.*',
         'passport.authorizations.approve', 'projects.store', 'project.integrations.update', 'project.integrations.mcp-oauth.*',

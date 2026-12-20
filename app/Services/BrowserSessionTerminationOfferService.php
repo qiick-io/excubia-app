@@ -8,6 +8,7 @@ use App\Http\Middleware\RequireRecentIdentityMiddleware;
 use App\Models\User;
 use App\Services\StepUp\StepUpFactorsService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 
 /** A recent factor change authorizes one browser to request termination, including after guest password recovery. */
@@ -38,6 +39,27 @@ class BrowserSessionTerminationOfferService
         }
 
         return $userId;
+    }
+
+    /**
+     * Takes the offer for one request: of two overlapping requests only one revokes. The caller
+     * returns it with release() when the revocation fails.
+     */
+    public function claim(Request $request): ?int
+    {
+        $userId = $this->eligibleUserId($request);
+
+        return $userId !== null && Cache::add($this->claimKey($request, $userId), true, 300) ? $userId : null;
+    }
+
+    public function release(Request $request, int $userId): void
+    {
+        Cache::forget($this->claimKey($request, $userId));
+    }
+
+    private function claimKey(Request $request, int $userId): string
+    {
+        return self::SESSION_KEY.':'.hash('sha256', $userId.'|'.$request->session()->getId().'|'.$this->activeOfferKey($request));
     }
 
     /** A fresh key remounts a previously dismissed prompt after another change. */
