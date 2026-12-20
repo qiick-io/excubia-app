@@ -39,7 +39,7 @@ class ProjectRuntimeService
     /** Upper bounds (inclusive, ms) of histogram buckets 0 to 10; bucket 11 is the overflow. */
     private const HISTOGRAM_BOUNDS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 
-    private const CACHE_NOT_COLLECTED_HINT = "No cache events were received. The cache type is off by default in excubia-core: set runtime.cache.enabled to true in the project's excubia.json to collect the hits and misses of every cache store, the database store included.";
+    private const CACHE_NOT_COLLECTED_HINT = "No cache events in this range. Either the app did not use its cache, or the cache type is off: it is off by default in excubia-core, so set runtime.cache.enabled to true in the project's excubia.json to collect the hits and misses of every cache store, the database store included.";
 
     /** Log levels of core's `logLevel`, most severe first. */
     private const LOG_LEVELS = ['emergency', 'alert', 'critical', 'error', 'warning', 'notice', 'info', 'debug', 'unknown'];
