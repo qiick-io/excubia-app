@@ -11,7 +11,6 @@ use App\Models\User;
 use App\Services\BrowserSessionTerminationOfferService;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -90,7 +89,7 @@ class SecurityController extends Controller
             // Only the enrollment this request saw, and only while it is unconfirmed: a confirmation
             // that takes the row first keeps its secret. Enabling replaced the recovery codes: a
             // passkey still needs them, an account without one does not.
-            DB::transaction(function () use ($user): void {
+            $user->getConnection()->transaction(function () use ($user): void {
                 // A passkey registration takes this row lock before it decides to keep the codes, and
                 // the codes are cleared in the same write that finds no passkey.
                 User::query()->whereKey($user->id)->lockForUpdate()->value('id');
