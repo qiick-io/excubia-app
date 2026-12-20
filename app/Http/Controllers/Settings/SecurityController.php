@@ -68,24 +68,26 @@ class SecurityController extends Controller
     {
         $session = $request->session();
         $now = now()->getTimestamp();
+        $isPending = $user->two_factor_secret !== null && $user->two_factor_confirmed_at === null;
 
-        if ($user->two_factor_secret === null || $user->two_factor_confirmed_at !== null) {
-            if ($user->two_factor_confirmed_at === null) {
-                $session->put('two_factor_empty_at', $now);
-                $session->forget('two_factor_confirming_at');
-            }
+        if (! $user->hasEnabledTwoFactorAuthentication()) {
+            $session->put('two_factor_empty_at', $now);
+        }
+
+        if (! $isPending) {
+            $session->forget('two_factor_confirming_at');
 
             return;
         }
 
-        if ($session->has('two_factor_empty_at') && $session->get('two_factor_confirming_at') === null) {
+        // The first read with a pending secret starts the clock, as in Fortify: a later one ends it.
+        if ($session->get('two_factor_confirming_at') === null) {
             $session->put('two_factor_confirming_at', $now);
         }
 
         if (! $session->hasOldInput('code') && $session->get('two_factor_confirming_at', 0) !== $now) {
             // Enabling replaced the recovery codes: a passkey still needs them, an account without one does not.
             $user->forceFill(['two_factor_secret' => null] + ($user->passkeys()->exists() ? [] : ['two_factor_recovery_codes' => null]))->save();
-            $session->put('two_factor_empty_at', $now);
             $session->forget('two_factor_confirming_at');
         }
     }
