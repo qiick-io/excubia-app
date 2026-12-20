@@ -31,8 +31,8 @@ it('clears only an abandoned, unconfirmed authenticator secret when Security is 
     signInForConfirmation($this, $user);
     identityProof($this, 'recent');
     $security = route('security.edit');
-    $this->get($security)->assertOk();
 
+    // The first read with a pending secret keeps it, also in a browser that never opened Security.
     app(EnableTwoFactorAuthentication::class)($user);
     Event::fake([TwoFactorAuthenticationDisabled::class]);
     identityProof($this, 'recent');
