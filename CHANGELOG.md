@@ -79,6 +79,10 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Fixed
 
+- **Opening Security keeps saved recovery codes** (#776). On an account with a passkey, saved recovery codes and no authenticator app, opening **Settings → Security** a second time cleared the codes, generated a new batch the person never saw, sent the account-change notification and revoked connected apps. The page now clears only an authenticator setup that was started and never confirmed.
+
+    **Upgrade.** No migration or configuration change. A person affected before this fix has recovery codes they have not seen: they can view or regenerate them under **Settings → Security**, and reconnect any app that was revoked.
+
 - Forms: adopt `@qiick/use-focus-first-invalid` on long drawers and settings forms so server validation errors scroll into view and receive focus (WCAG 3.3.1; app-ui #459).
 - **MCP OAuth consent survives a deferred reload** (Team Leader item 254). Bumps `qiick/laravel-mcp-oauth`: the consent page carries no deferred or live reload metadata, which would make Inertia request the authorization endpoint again and so void the form; Connect and Deny decide a consent page once even when posted in parallel; a browser sent to a refused authorization request sees an error page instead of JSON. Excubia shares no deferred props today, so Connect already worked here; this keeps it working if one is added.
 - **Dates follow the user's regional locale; example placeholders read “e.g. …”** (Team Leader item 248). The `@qiick` registry pin moves to app-ui#447. It re-pulls `format`, `date-picker`, `filter-bar`, `data-table` and `api-key-scope-picker`, and merges the `apiKeys.*` and `datePicker.*` keys. An English UI in a British browser now types and shows 24/11/2026. The IP allowlist, AI budget, OIDC issuer, webhook URL, Telegram chat ID, alert thresholds, project URL and sign-in email placeholders are translated “e.g. …” keys (“es. …”, “z. B. …”). Rendered parity moves to app-ui#447, and the divergences record the new placeholders.

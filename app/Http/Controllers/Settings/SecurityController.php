@@ -49,13 +49,45 @@ class SecurityController extends Controller
         ];
 
         if (Features::canManageTwoFactorAuthentication()) {
-            $request->ensureStateIsValid();
+            $this->clearAbandonedEnrollment($request, $user);
 
             $props['twoFactorEnabled'] = $user->hasEnabledTwoFactorAuthentication();
             $props['requiresConfirmation'] = Features::optionEnabled(Features::twoFactorAuthentication(), 'confirm');
         }
 
         return Inertia::render('settings/security', $props);
+    }
+
+    /**
+     * Fortify's own cleanup (`ensureStateIsValid()`) disables two-factor authentication whenever
+     * any of its columns is set. On an account with a passkey and no authenticator app that
+     * replaced the saved recovery codes and revoked connected apps each time the page was read.
+     * This keeps Fortify's timing and clears only an unconfirmed secret.
+     */
+    private function clearAbandonedEnrollment(TwoFactorAuthenticationRequest $request, User $user): void
+    {
+        $session = $request->session();
+        $now = now()->getTimestamp();
+
+        if ($user->two_factor_secret === null || $user->two_factor_confirmed_at !== null) {
+            if ($user->two_factor_confirmed_at === null) {
+                $session->put('two_factor_empty_at', $now);
+                $session->forget('two_factor_confirming_at');
+            }
+
+            return;
+        }
+
+        if ($session->has('two_factor_empty_at') && $session->get('two_factor_confirming_at') === null) {
+            $session->put('two_factor_confirming_at', $now);
+        }
+
+        if (! $session->hasOldInput('code') && $session->get('two_factor_confirming_at', 0) !== $now) {
+            // Enabling replaced the recovery codes: a passkey still needs them, an account without one does not.
+            $user->forceFill(['two_factor_secret' => null] + ($user->passkeys()->exists() ? [] : ['two_factor_recovery_codes' => null]))->save();
+            $session->put('two_factor_empty_at', $now);
+            $session->forget('two_factor_confirming_at');
+        }
     }
 
     /**
