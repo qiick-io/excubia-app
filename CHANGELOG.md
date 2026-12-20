@@ -11,6 +11,10 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
+- **Unnamed routes and empty cache statistics explained** (#778). A route without a name shows under the URI template that excubia-core records (qiick-io/excubia-core#326), for example `POST /mcp/{server}`, never a URL, id or query string. The runtime summary (MCP, assistant) carries `cache.hint` when the range holds no cache events: the app may not use its cache, or the `cache` type is off (the default in excubia-core; switch it on in the project's `excubia.json`). README lists the cost of `cache`, `commands` and `queueWait`.
+
+    **Upgrade.** No migration or configuration change; stored `unnamed` series age out. See [UPGRADING](UPGRADING.md#unnamed-routes-show-their-uri-template).
+
 - **Personal-data export names the secret flag `is_secret`** (#774). The presence rows for the password, two-factor secret and recovery codes carry `"is_secret": true`, where they carried `"secret": true`. Settings rows already use this name.
 
     **Upgrade.** No migration or configuration change. Update any script that reads `secret` from an export file. See [UPGRADING](UPGRADING.md#personal-data-export-cells-are-scalars).
