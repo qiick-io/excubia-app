@@ -98,7 +98,8 @@ final class IdentityConfirmationServiceProvider extends ServiceProvider
             if ($request->routeIs('identity-confirmation.complete-recovered-passkey')) {
                 return; // The enrollment rotates the full batch before it commits.
             }
-            $codes = $user->fresh()?->recoveryCodes() ?? [];
+            // The row lock orders this decision with a Security read that clears an abandoned enrollment's codes.
+            $codes = User::query()->whereKey($user->id)->lockForUpdate()->first()?->recoveryCodes() ?? [];
             if ($request->attributes->get(RequireIdentityConfirmationMiddleware::CONFIRMED_METHOD) === StepUpMethodEnum::RecoveryCode) {
                 $codes[] = RecoveryCode::generate();
                 $user->forceFill([

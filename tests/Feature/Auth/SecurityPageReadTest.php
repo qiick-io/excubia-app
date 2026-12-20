@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
@@ -79,4 +80,30 @@ it('refuses to confirm an enrollment a Security read has cleared', function () {
 
     expect(fn () => app(ConfirmTwoFactorAuthentication::class)($user, $code))->toThrow(ValidationException::class)
         ->and($user->fresh()->two_factor_confirmed_at)->toBeNull();
+});
+
+it('keeps the recovery codes when a first passkey is registered while a Security read clears the enrollment', function () {
+    $user = User::factory()->create();
+    signInForConfirmation($this, $user);
+    app(EnableTwoFactorAuthentication::class)($user);
+    $codes = $user->fresh()->two_factor_recovery_codes;
+    identityProof($this, 'recent');
+    $this->get(route('security.edit'))->assertOk();
+    identityProof($this, 'recent');
+    $this->travel(2)->seconds();
+
+    // The registration commits after the read looked for passkeys (once a separate query) and before
+    // its write: it kept the existing codes, so the write must not clear them.
+    $isRegistered = false;
+    DB::listen(function (QueryExecuted $query) use ($user, &$isRegistered): void {
+        if (! $isRegistered && preg_match('/^select (exists\(select \* from .passkeys.|.id. from .users. where .users.\..id. = \?)/', $query->sql) === 1) {
+            $isRegistered = true;
+            $user->passkeys()->create(['name' => 'First', 'credential_id' => 'first-passkey', 'credential' => []]);
+        }
+    });
+    $this->get(route('security.edit'))->assertOk();
+
+    expect($isRegistered)->toBeTrue()
+        ->and($user->fresh()->two_factor_secret)->toBeNull()
+        ->and($user->fresh()->two_factor_recovery_codes)->toBe($codes);
 });
