@@ -147,18 +147,29 @@ final class StepUpActionService
      * One confirmation covers setting up an authenticator app: the proof that started the
      * enrollment also reads its QR code and setup key and submits its first code. That holds
      * in this browser only, for the freshness window, while the same secret is unconfirmed.
+     *
+     * @param  array{secret: string, expires: int}  $enrollment
      */
-    public function beginEnrollment(Request $request, User $user, int $verifiedAt): void
+    public function beginEnrollment(Request $request, array $enrollment): void
+    {
+        $request->session()->put(self::ENROLLMENT, $enrollment);
+    }
+
+    /**
+     * The enrollment a confirmed enable created, read inside its transaction: another browser
+     * may replace the secret before the allowance is published, and must not inherit it.
+     *
+     * @return array{secret: string, expires: int}|null
+     */
+    public function pendingEnrollment(User $user, int $verifiedAt): ?array
     {
         $secret = $user->newQuery()->useWritePdo()->whereKey($user->id)->value('two_factor_secret');
 
-        if (is_string($secret)) {
-            $request->session()->put(self::ENROLLMENT, [
-                'secret' => hash_hmac('sha256', $secret, Crypt::getKey()),
-                // Five minutes from the identity verification, not from the moment its proof was used.
-                'expires' => $verifiedAt + StepUpService::FRESHNESS,
-            ]);
-        }
+        return is_string($secret) ? [
+            'secret' => hash_hmac('sha256', $secret, Crypt::getKey()),
+            // Five minutes from the identity verification, not from the moment its proof was used.
+            'expires' => $verifiedAt + StepUpService::FRESHNESS,
+        ] : null;
     }
 
     /**
@@ -257,7 +268,9 @@ final class StepUpActionService
             ->orderBy('id')->lockForUpdate()->get()
             ->mapWithKeys(fn (UserGroup $group): array => [(int) $group->id => [$this->roleIdsOf($group), $this->projectGrantsOf($group)]])->all();
         // A group write grants the projects of the project groups it names, as they are when it runs.
-        $scope = [];
+        // A request without the field keeps the scope the group already has (UserGroupRequest).
+        $group = $request->route('group');
+        $scope = ! $request->has('project_groups') && $group instanceof UserGroup ? $this->projectGrantsOf($group) : [];
         foreach (array_filter((array) $request->input('project_groups', []), is_numeric(...)) as $projectGroupId) {
             $scope[(int) $projectGroupId] = $this->projectIdsOf((int) $projectGroupId);
         }

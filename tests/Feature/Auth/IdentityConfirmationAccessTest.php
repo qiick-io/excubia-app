@@ -288,5 +288,43 @@ it('locks every built-in role at once and by ID before the permission sync write
 
     $writes = array_keys(array_filter($queries, fn (string $sql): bool => preg_match('/^(insert into|delete from|update) .role/', $sql) === 1));
     $lock = array_key_first(array_filter($queries, fn (string $sql): bool => preg_match('/from .roles. where .* in \(\?, \?, \?\) order by .id. asc/', $sql) === 1));
-    expect($lock)->not->toBeNull()->and($lock)->toBeLessThan(min($writes));
+    $mutex = array_key_first(array_filter($queries, fn (string $sql): bool => preg_match('/from .access_locks./', $sql) === 1));
+    // The access mutex first, as a confirmed browser write takes it, then the roles, then the writes.
+    expect($lock)->not->toBeNull()->and($mutex)->not->toBeNull()->and($mutex)->toBeLessThan($lock)->and($lock)->toBeLessThan(min($writes));
+});
+
+it('binds the enrollment allowance to the secret its own enable stored, not to a later replacement', function () {
+    $user = User::factory()->create();
+    signInForConfirmation($this, $user);
+    $context = $this->postJson(route('two-factor.enable'))->assertStatus(423)->json('context');
+    $proof = [ACCESS_PROOF => identityProof($this, $context)['proof']];
+
+    // Another browser's enable replaces the pending secret right after this one commits.
+    $replacement = Fortify::currentEncrypter()->encrypt('JBSWY3DPEHPK3PXP');
+    Event::listen(TransactionCommitted::class, function () use ($user, $replacement): void {
+        if (DB::transactionLevel() === 1) {
+            DB::table('users')->where('id', $user->id)->update(['two_factor_secret' => $replacement]);
+        }
+    });
+    $this->postJson(route('two-factor.enable'), [], $proof)->assertOk();
+
+    // The next request loads the account as it is stored now.
+    $user->refresh();
+    $this->getJson(route('two-factor.secret-key'))->assertStatus(423);
+});
+
+it('no longer accepts a group update proof that keeps the group scope after that scope reaches more projects', function () {
+    accessAdmin($this);
+    $member = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $group = UserGroup::query()->create(['name' => 'Client team']);
+    $projects = ProjectGroup::query()->create(['name' => 'Client A']);
+    app(SyncUserGroupProjectGrantsAction::class)->execute($group, [$projects->id], isProvisioning: true);
+    $url = route('groups.update', $group);
+    // Without `project_groups` the write keeps the grants the group has.
+    $draft = ['name' => 'Client team', 'roles' => [], 'users' => [$member->id]];
+    $proof = accessProof($this, 'PUT', $url, $draft);
+
+    $projects->projects()->attach(Project::factory()->create()->id);
+    $this->putJson($url, $draft, $proof)->assertStatus(423);
+    expect($group->users()->count())->toBe(0);
 });

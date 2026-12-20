@@ -72,8 +72,8 @@ final readonly class RequireIdentityConfirmationMiddleware
         $proof = $request->header(self::PROOF);
         if (is_string($proof) && preg_match('/\A[0-9a-f]{64}\z/D', $proof) === 1) {
             try {
-                $verifiedAt = null;
-                $apply = function (StepUpConfirmationData $confirmation) use ($request, $next, &$verifiedAt): Response {
+                $enrollment = null;
+                $apply = function (StepUpConfirmationData $confirmation) use ($request, $next, $user, &$enrollment): Response {
                     $request->attributes->set(self::CONFIRMED_METHOD, $confirmation->method);
                     $request->attributes->set(self::APPROVED_ACTION, $request->route()?->getName());
 
@@ -91,7 +91,9 @@ final readonly class RequireIdentityConfirmationMiddleware
                         throw new HttpException(Response::HTTP_LOCKED);
                     }
 
-                    $verifiedAt = $confirmation->verifiedAt;
+                    if ($request->routeIs('two-factor.enable')) {
+                        $enrollment = $this->actions->pendingEnrollment($user, $confirmation->verifiedAt);
+                    }
 
                     return $response;
                 };
@@ -127,8 +129,8 @@ final readonly class RequireIdentityConfirmationMiddleware
                 }
 
                 // Allowances are published once the change is committed, never for one that rolls back.
-                if ($request->routeIs('two-factor.enable') && is_int($verifiedAt)) {
-                    $this->actions->beginEnrollment($request, $user, $verifiedAt);
+                if ($enrollment !== null) {
+                    $this->actions->beginEnrollment($request, $enrollment);
                 }
 
                 return $this->afterFactorChange($request, $outcome, $proof);
