@@ -79,6 +79,10 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Fixed
 
+- **Opening Security keeps saved recovery codes** (#776). On an account with a passkey, saved recovery codes and no authenticator app, opening **Settings → Security** a second time cleared the codes, generated a new batch the person never saw, sent the account-change notification and revoked connected apps. The page now clears only an authenticator setup that was started and never confirmed.
+
+    **Upgrade.** No migration or configuration change. A person affected before this fix has recovery codes they have not seen: they can view or regenerate them under **Settings → Security**, and reconnect any app that was revoked.
+
 - **Identity confirmation** (#772). Setting up an authenticator app asks for one confirmation, where enabling it, its QR code and its setup key each asked. A password, authenticator, recovery code or passkey change returns to **Settings → Security** without a second prompt, and that allowance covers only the one page load or passkey reload that follows. After the confirmation page, a redirect back no longer returns to the confirmation page, and **Export my data** downloads the file from the profile page. The passkey being removed can confirm its own removal. The last passkey of an account without a password or linked SSO sign-in cannot be removed. A browser signed out from **Sessions** while its request waited can no longer use a confirmation it already held, and a browser that signs itself out ends its own confirmations. A confirmation for a role or group assignment no longer applies after one of those roles is replaced or its permissions change. The roles are locked from that check until the assignment is saved, and a refused confirmation is always recorded in the activity log.
 
 - Forms: adopt `@qiick/use-focus-first-invalid` on long drawers and settings forms so server validation errors scroll into view and receive focus (WCAG 3.3.1; app-ui #459).
