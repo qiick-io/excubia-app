@@ -496,6 +496,7 @@ export type RuntimeSummary = {
         hits: number;
         misses: number;
         hitRate: number | null;
+        hint: string | null;
         rows: RuntimeCountRow[];
     };
     mail: RuntimeCountRow[];

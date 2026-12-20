@@ -1,5 +1,13 @@
 # Upgrading Excubia
 
+## Unnamed routes show their URI template
+
+A monitored app on a `qiick/excubia-core` that records the URI template of a route without a name (qiick-io/excubia-core#326) sends `/mcp/{server}` with its HTTP method where it sent `unnamed`. Named routes keep their name, and a request without a matched route stays `unnamed`. Never the URL, an id or a query string. Excubia stores and shows the value as it arrives: there is no migration, no configuration and nothing to do on this side. Series already stored as `unnamed` stay as they are and age out with the retention period; a route then appears twice in a range that spans the core upgrade.
+
+The runtime summary of a project (MCP `get-runtime-summary`, the assistant) now carries `cache.hint` next to `hits`, `misses` and `hitRate`. It explains empty cache statistics: the range holds no cache events, either because the app did not use its cache or because the `cache` runtime type is off (the default in excubia-core; set `runtime.cache.enabled` in the project's `excubia.json`). `hint` is `null` once cache events arrive.
+
+- **Rollback:** deploy the previous version. Nothing stored changes.
+
 ## Personal-data export cells are scalars
 
 The qiick packages move to the release candidates of 2026-12-17: `laravel-oidc` and `laravel-settings` `1.0.0-rc.3`, `laravel-mcp-oauth` `1.0.0-rc.4`, and `laravel-api-keys`, `laravel-audit`, `laravel-http-basics` and `laravel-outbound` `1.0.0-rc.2`. `laravel-access` stays on `1.0.0-rc.4`. There are no migrations, configuration changes or new environment keys. Deploy the code and dependencies together as usual.
