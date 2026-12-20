@@ -2,7 +2,7 @@
 
 ## Unnamed routes show their URI template
 
-A monitored app on a `qiick/excubia-core` that records the URI template of a route without a name (qiick-io/excubia-core#326) sends `/mcp/{server}` with its HTTP method where it sent `unnamed`. Named routes keep their name, and a request without a matched route stays `unnamed`. Never the URL, an id or a query string. Excubia stores and shows the value as it arrives: there is no migration, no configuration and nothing to do on this side. Series already stored as `unnamed` stay as they are and age out with the retention period; a route then appears twice in a range that spans the core upgrade.
+A monitored app on `qiick/excubia-core` 1.0.0-rc.3 or later, which records the URI template of a route without a name (qiick-io/excubia-core#326) sends `/mcp/{server}` with its HTTP method where it sent `unnamed`. Named routes keep their name, and a request without a matched route stays `unnamed`. Never the URL, an id or a query string. Excubia stores and shows the value as it arrives: there is no migration, no configuration and nothing to do on this side. Series already stored as `unnamed` stay as they are and age out with the retention period; a route then appears twice in a range that spans the core upgrade.
 
 The runtime summary of a project (MCP `get-runtime-summary`, the assistant) now carries `cache.hint` next to `hits`, `misses` and `hitRate`. It explains empty cache statistics: the range holds no cache events, either because the app did not use its cache or because the `cache` runtime type is off (the default in excubia-core; set `runtime.cache.enabled` in the project's `excubia.json`). `hint` is `null` once cache events arrive.
 

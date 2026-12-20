@@ -10,6 +10,7 @@ use App\Models\Project;
 use App\Models\RuntimeAggregate;
 use App\Models\RuntimeHourlyRollup;
 use App\Models\ScheduledTaskRun;
+use App\Services\ProjectRuntimeService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,7 @@ use Illuminate\Support\Str;
  * value core may add to an enumerated field (#169).
  *
  * `tests/Fixtures/core/runtime-schema.json` is a copy of excubia-core `develop` at
- * b6d8be8106bb1848332538d2434b06286ded2f49 (2026-11-08, core #226: the `pennant` type). Refresh it when core adds a type or a value.
+ * v1.0.0-rc.3 (2026-12-20, core #327: the URI template of an unnamed route). Refresh it when core adds a type or a value.
  * The app has no JSON Schema validator, so coreSchemaErrors() (tests/Pest.php) checks the keywords
  * the runtime schema uses (required, additionalProperties, const, enum, type, pattern, min/max, lengths).
  */
@@ -491,4 +492,19 @@ it('runs a batch again when a concurrent batch created one of its series first, 
 
     expect($project->runtimeAggregates()->sole()->count)->toBe(4)
         ->and(RuntimeHourlyRollup::query()->sole()->count)->toBe(4);
+});
+
+it('shows a route pushed as a URI template in the runtime summary, next to a named route (core #326)', function () {
+    [$project, $headers] = contractProject();
+    $request = coreRuntimeAggregates()['request'];
+
+    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([
+        $request,
+        [...$request, 'route' => '/mcp/{server}', 'method' => 'POST'],
+    ]), $headers)->assertCreated();
+
+    $routes = collect(app(ProjectRuntimeService::class)->summary($project)['requests']['routes'])->keyBy('route');
+
+    expect($routes->keys()->all())->toEqualCanonicalizing(['projects.show', '/mcp/{server}'])
+        ->and($routes['/mcp/{server}']['method'])->toBe('POST');
 });
