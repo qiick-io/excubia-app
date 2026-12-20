@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Actions\SyncPermissionsAction;
 use App\Actions\SyncUserGroupProjectGrantsAction;
 use App\Enums\ProjectVisibilityEnum;
 use App\Enums\RoleEnum;
 use App\Http\Middleware\RequireIdentityConfirmationMiddleware;
+use App\Http\Middleware\RequireRecentIdentityMiddleware;
 use App\Models\Project;
 use App\Models\ProjectGroup;
 use App\Models\Role;
@@ -17,9 +19,11 @@ use App\Services\StepUp\StepUpActionService;
 use App\Services\StepUp\StepUpFactorsService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
@@ -255,3 +259,34 @@ it('reads the browser session with a row lock that a revocation waits for', func
     $request->setLaravelSession(session()->driver());
     expect(app(StepUpActionService::class)->hasUsableBrowser($request, $user))->toBeTrue()->and($locking)->toBeTrue();
 })->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'SQLite has one writer and no row locks.');
+
+it('publishes the enrollment and Security allowances only once the confirmed change is committed', function () {
+    signInForConfirmation($this, User::factory()->create());
+    $security = route('security.edit');
+    $context = $this->postJson(route('two-factor.enable'))->assertStatus(423)->json('context');
+    $proof = [ACCESS_PROOF => identityProof($this, $context)['proof']];
+    $allowances = ['identity_confirmation.totp_enrollment', RequireRecentIdentityMiddleware::SECURITY_CONTINUATION];
+
+    // The test runs inside one transaction: level 1 is where the request's own transaction has ended.
+    $publishedBeforeCommit = null;
+    Event::listen(TransactionCommitted::class, function () use ($allowances, &$publishedBeforeCommit): void {
+        if (DB::transactionLevel() === 1) {
+            $publishedBeforeCommit = session()->hasAny($allowances);
+        }
+    });
+    $this->from($security)->post(route('two-factor.enable'), [], $proof)->assertRedirect($security);
+
+    expect($publishedBeforeCommit)->toBeFalse()->and(session()->has($allowances))->toBeTrue();
+});
+
+it('locks every built-in role at once and by ID before the permission sync writes', function () {
+    $queries = [];
+    DB::listen(function (QueryExecuted $query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+    app(SyncPermissionsAction::class)->execute();
+
+    $writes = array_keys(array_filter($queries, fn (string $sql): bool => preg_match('/^(insert into|delete from|update) .role/', $sql) === 1));
+    $lock = array_key_first(array_filter($queries, fn (string $sql): bool => preg_match('/from .roles. where .* in \(\?, \?, \?\) order by .id. asc/', $sql) === 1));
+    expect($lock)->not->toBeNull()->and($lock)->toBeLessThan(min($writes));
+});

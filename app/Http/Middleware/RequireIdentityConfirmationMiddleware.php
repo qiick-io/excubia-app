@@ -58,9 +58,9 @@ final readonly class RequireIdentityConfirmationMiddleware
                 return $next($request);
             }
 
-            $response = $this->actions->withoutProof($request, $user, fn (): Response => $this->afterFactorChange($request, $next($request), null));
+            $response = $this->actions->withoutProof($request, $user, fn (): Response => $next($request));
             if ($response !== null) {
-                return $response;
+                return $this->afterFactorChange($request, $response, null);
             }
         }
 
@@ -72,7 +72,8 @@ final readonly class RequireIdentityConfirmationMiddleware
         $proof = $request->header(self::PROOF);
         if (is_string($proof) && preg_match('/\A[0-9a-f]{64}\z/D', $proof) === 1) {
             try {
-                $apply = function (StepUpConfirmationData $confirmation) use ($request, $next, $user, $proof): Response {
+                $verifiedAt = null;
+                $apply = function (StepUpConfirmationData $confirmation) use ($request, $next, &$verifiedAt): Response {
                     $request->attributes->set(self::CONFIRMED_METHOD, $confirmation->method);
                     $request->attributes->set(self::APPROVED_ACTION, $request->route()?->getName());
 
@@ -90,11 +91,9 @@ final readonly class RequireIdentityConfirmationMiddleware
                         throw new HttpException(Response::HTTP_LOCKED);
                     }
 
-                    if ($request->routeIs('two-factor.enable')) {
-                        $this->actions->beginEnrollment($request, $user, $confirmation->verifiedAt);
-                    }
+                    $verifiedAt = $confirmation->verifiedAt;
 
-                    return $this->afterFactorChange($request, $response, $proof);
+                    return $response;
                 };
                 $sessionId = $request->session()->getId();
 
@@ -123,7 +122,16 @@ final readonly class RequireIdentityConfirmationMiddleware
                     return $response;
                 });
 
-                return $outcome instanceof HttpException ? throw $outcome : $outcome;
+                if ($outcome instanceof HttpException) {
+                    throw $outcome;
+                }
+
+                // Allowances are published once the change is committed, never for one that rolls back.
+                if ($request->routeIs('two-factor.enable') && is_int($verifiedAt)) {
+                    $this->actions->beginEnrollment($request, $user, $verifiedAt);
+                }
+
+                return $this->afterFactorChange($request, $outcome, $proof);
             } catch (Throwable $exception) {
                 if ($exception instanceof HttpResponseException) {
                     return $exception->getResponse();

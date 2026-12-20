@@ -35,9 +35,12 @@ class SyncPermissionsAction
             Permission::findOrCreate($permission->value);
         }
 
+        // A role assignment being confirmed holds these rows: wait for it, or make it wait for this
+        // reset. All of them at once and by ID, the order an assignment locks them in.
+        Role::query()->where('guard_name', 'web')->whereIn('name', array_column(RoleEnum::cases(), 'value'))
+            ->orderBy('id')->lockForUpdate()->get();
+
         foreach (RoleEnum::cases() as $roleEnum) {
-            // A role assignment being confirmed holds these rows: wait for it, or make it wait for this reset.
-            Role::query()->where('guard_name', 'web')->where('name', $roleEnum->value)->lockForUpdate()->get();
             $role = Role::query()->firstOrCreate([
                 'name' => $roleEnum->value,
                 'guard_name' => 'web',
