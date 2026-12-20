@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Actions\GenerateVerificationOptions;
 use Laravel\Passkeys\Actions\VerifyPasskey;
+use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Support\WebAuthn;
 use PragmaRX\Google2FA\Google2FA;
 use Qiick\Access\Data\StepUpFactorsData;
@@ -60,6 +61,30 @@ final readonly class StepUpFactorsService
             isRecoveredSession: $request->hasSession() && (bool) $request->session()->get(self::RECOVERED_SIGN_IN),
             totpGeneration: $live->two_factor_secret === null ? null : hash_hmac('sha256', $live->two_factor_secret, Crypt::getKey()),
         );
+    }
+
+    /**
+     * Whether removing a passkey or the authenticator app leaves the account a way to sign in.
+     * In SSO-only mode a local sign-in is break-glass: a passkey, or the password with a
+     * confirmed authenticator app. The password alone is refused there.
+     */
+    public function canSignInWithout(User $user, ?Passkey $passkey = null, bool $isAuthenticatorRemoved = false): bool
+    {
+        $live = $user->newQuery()->useWritePdo()->findOrFail($user->id);
+        if ($this->providers->isEnabled()
+            && $live->identities()->useWritePdo()->where('issuer', $this->providers->configuration()->issuer)->exists()) {
+            return true;
+        }
+
+        $hasPasskey = $live->passkeys()->useWritePdo()->when($passkey !== null, fn ($passkeys) => $passkeys->whereKeyNot($passkey?->getKey()))
+            ->lockForUpdate()->exists();
+        if (! $this->ssoOnly->isActive()) {
+            return $hasPasskey || $live->password !== null;
+        }
+
+        // An account that cannot sign in locally today loses nothing.
+        return ! $this->ssoOnly->canUseLocalLogin($live)
+            || $hasPasskey || ($live->password !== null && $live->hasEnabledTwoFactorAuthentication() && ! $isAuthenticatorRemoved);
     }
 
     /** Verify against the same Fortify window, returning the exclusive end of the last matching step. */

@@ -17,7 +17,7 @@ class RevokeOtherBrowserSessionsController extends Controller
 {
     public function __invoke(BrowserSessionTerminationOfferRequest $request, BrowserSessionTerminationOfferService $terminationOffer, RevokeOtherBrowserSessionsAction $revoke): RedirectResponse
     {
-        $userId = $terminationOffer->eligibleUserId($request);
+        $userId = $terminationOffer->claim($request);
         abort_if($userId === null, 403);
         $publicId = $request->session()->get(BrowserSession::SESSION_KEY);
         $isComplete = $revoke->execute($userId, is_string($publicId) ? $publicId : null);

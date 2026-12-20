@@ -38,7 +38,14 @@ final readonly class ExcubiaStepUpService implements StepUpProductContract
 
     public function action(Request $request, Authenticatable $user, ?string $reference): ?StepUpActionData
     {
-        return $user instanceof User ? $this->actions->resolve($request, $user, $reference) : null;
+        // The package asks under the account lock. A browser signed out while its request waited
+        // for that lock is read as revoked here, so a proof it already holds is refused.
+        // The read locks the session row until the action commits, so a revocation cannot land in between.
+        if (! $user instanceof User || ! $this->actions->hasUsableBrowser($request, $user)) {
+            return null;
+        }
+
+        return $this->actions->resolve($request, $user, $reference);
     }
 
     public function factors(Request $request, Authenticatable $user): StepUpFactorsData

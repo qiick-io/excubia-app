@@ -122,7 +122,8 @@ it('offers and applies termination after confirming a two-factor authenticator',
     confirmWithBrowserCookies($this, $currentCookies, 'POST', route('two-factor.enable'))->assertRedirect()->assertSessionHasNoErrors();
     $secret = Fortify::currentEncrypter()->decrypt($user->refresh()->two_factor_secret);
     $this->mock(TwoFactorAuthenticationProvider::class)->shouldReceive('verify')->once()->with($secret, '123456')->andReturn(true);
-    confirmWithBrowserCookies($this, $currentCookies, 'POST', route('two-factor.confirm'), ['code' => '123456'])->assertRedirect()->assertSessionHasNoErrors();
+    // The confirmation that enabled the enrollment also covers its first code (#772).
+    $this->call('POST', route('two-factor.confirm'), ['code' => '123456'], $currentCookies)->assertRedirect()->assertSessionHasNoErrors();
     expect($user->refresh()->two_factor_confirmed_at)->not->toBeNull();
     $this->call('POST', route('password.confirm.store'), ['password' => 'password'], $currentCookies)->assertRedirect();
     $this->call('GET', route('security.edit'), cookies: $currentCookies)->assertInertia(

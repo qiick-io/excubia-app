@@ -16,6 +16,7 @@ use Database\Seeders\PermissionSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
 });
 

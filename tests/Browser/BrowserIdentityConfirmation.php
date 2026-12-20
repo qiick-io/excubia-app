@@ -25,10 +25,8 @@ function confirmBrowserIdentity(mixed $page, bool $isDialog = true, string $valu
 
 function confirmBrowserTwoFactorSetup(mixed $page): mixed
 {
-    confirmBrowserIdentity($page); // Enable the pending enrollment.
-    confirmBrowserIdentity($page); // Read its QR code.
-
-    return confirmBrowserIdentity($page); // Read its manual setup key.
+    // One confirmation enables the pending enrollment and reads its QR code and setup key.
+    return confirmBrowserIdentity($page);
 }
 
 function chooseBrowserPassword(mixed $page): mixed

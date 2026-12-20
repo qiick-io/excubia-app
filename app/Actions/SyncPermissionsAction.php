@@ -7,6 +7,8 @@ namespace App\Actions;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Models\Role;
+use Illuminate\Support\Facades\DB;
+use Qiick\Access\SuperAdminMutex;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -23,11 +25,24 @@ class SyncPermissionsAction
 
     public function execute(): void
     {
+        DB::transaction($this->sync(...));
+    }
+
+    private function sync(): void
+    {
+        // The admin grant below takes the access mutex, and a confirmed browser write takes it
+        // before the role rows: take it first here too, so both wait in the same order.
+        SuperAdminMutex::acquire(DB::connection(), shouldAdvance: false);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         foreach (PermissionEnum::cases() as $permission) {
             Permission::findOrCreate($permission->value);
         }
+
+        // A role assignment being confirmed holds these rows: wait for it, or make it wait for this
+        // reset. All of them at once and by ID, the order an assignment locks them in.
+        Role::query()->where('guard_name', 'web')->whereIn('name', array_column(RoleEnum::cases(), 'value'))
+            ->orderBy('id')->lockForUpdate()->get();
 
         foreach (RoleEnum::cases() as $roleEnum) {
             $role = Role::query()->firstOrCreate([

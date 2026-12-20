@@ -41,8 +41,16 @@ Route::delete('settings/security/browser-session-termination-offer', DismissBrow
 Route::middleware(['auth'])->group(function () {
     Route::redirect('settings', '/settings/profile');
 
-    Route::get('user/identity-confirmation/finish', fn () => redirect()->intended(route('dashboard')))
-        ->name('identity-confirmation.finish');
+    Route::get('user/identity-confirmation/finish', function () {
+        $target = redirect()->intended(route('dashboard'))->getTargetUrl();
+        // A file download needs a native navigation, which the profile page starts.
+        $isExport = parse_url($target, PHP_URL_PATH) === route('profile.export', absolute: false);
+        $response = $isExport ? to_route('profile.edit')->with('status', ProfileController::EXPORT_READY) : redirect($target);
+        // Inertia visits are not tracked, so a later back() without a Referer would return to the confirmation page.
+        session()->setPreviousUrl($response->getTargetUrl());
+
+        return $response;
+    })->name('identity-confirmation.finish');
     Route::get('settings/passkeys/recover', [IdentityRecoveryController::class, 'show'])
         ->name('identity-confirmation.recover-passkey');
     Route::get('settings/passkeys/recover/options', PasskeyRecoveryOptionsController::class)

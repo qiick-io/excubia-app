@@ -18,6 +18,7 @@ use Inertia\Testing\AssertableInertia as Assert;
  * projects with open problems, worst first; only projects the user may view.
  */
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
     Date::setTestNow('2026-11-11 09:00:00');
 });

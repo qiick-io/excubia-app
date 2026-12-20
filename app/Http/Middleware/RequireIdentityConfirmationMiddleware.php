@@ -9,9 +9,13 @@ use App\Services\StepUp\StepUpActionService;
 use Closure;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Qiick\Access\Contracts\StepUpProductContract;
 use Qiick\Access\Data\StepUpConfirmationData;
 use Qiick\Access\StepUp\StepUpProtectionService;
+use Qiick\Access\StepUp\StepUpService;
+use Qiick\Access\SuperAdminMutex;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
@@ -21,6 +25,13 @@ final readonly class RequireIdentityConfirmationMiddleware
 {
     public const string PROOF = 'X-Identity-Confirmation';
 
+    /**
+     * Routes whose action takes the access mutex of qiick/laravel-access.
+     *
+     * @var list<string>
+     */
+    private const array ACCESS_WRITES = ['users.*', 'groups.*', 'roles.*', 'permissions.sync', 'project-groups.*', 'profile.destroy'];
+
     public const string CONFIRMED_METHOD = 'identity_confirmation.verified_method';
 
     public const string APPROVED_ACTION = 'identity_confirmation.approved_action';
@@ -29,6 +40,7 @@ final readonly class RequireIdentityConfirmationMiddleware
         private StepUpProductContract $product,
         private StepUpActionService $actions,
         private StepUpProtectionService $protection,
+        private StepUpService $stepUp,
     ) {}
 
     /** @param Closure(Request): Response $next */
@@ -42,7 +54,14 @@ final readonly class RequireIdentityConfirmationMiddleware
         }
 
         if (! $this->actions->requiresProof($request, $user)) {
-            return $next($request);
+            if (! $request->routeIs('two-factor.*', 'projects.update')) {
+                return $next($request);
+            }
+
+            $response = $this->actions->withoutProof($request, $user, fn (): Response => $next($request));
+            if ($response !== null) {
+                return $this->afterFactorChange($request, $response, null);
+            }
         }
 
         $typedName = $request->header('X-Identity-Confirmation-Name');
@@ -53,10 +72,12 @@ final readonly class RequireIdentityConfirmationMiddleware
         $proof = $request->header(self::PROOF);
         if (is_string($proof) && preg_match('/\A[0-9a-f]{64}\z/D', $proof) === 1) {
             try {
-                $apply = function (StepUpConfirmationData $confirmation) use ($request, $next): Response {
+                $enrollment = null;
+                $apply = function (StepUpConfirmationData $confirmation) use ($request, $next, $user, &$enrollment): Response {
                     $request->attributes->set(self::CONFIRMED_METHOD, $confirmation->method);
                     $request->attributes->set(self::APPROVED_ACTION, $request->route()?->getName());
 
+                    $roles = $this->actions->assignedRoles($request);
                     $response = $next($request);
                     $isPendingRevocation = $response->getStatusCode() === 409
                         && $request->routeIs('connected-apps.destroy', 'mcp-oauth.admin.grants.destroy');
@@ -64,17 +85,55 @@ final readonly class RequireIdentityConfirmationMiddleware
                         throw new HttpResponseException($response);
                     }
 
-                    // A factor change invalidates existing confirmations. Finish its Security visit once.
-                    if ($request->routeIs('user-password.update', 'two-factor.enable', 'two-factor.confirm', 'two-factor.disable', 'two-factor.regenerate-recovery-codes', 'passkey.destroy')
-                        && $response->isRedirection()
-                        && parse_url((string) $response->headers->get('Location'), PHP_URL_PATH) === route('security.edit', absolute: false)) {
-                        $request->session()->flash(RequireRecentIdentityMiddleware::SECURITY_CONTINUATION, true);
+                    // The binding is locked on MySQL and PostgreSQL and SQLite has one writer: this refuses
+                    // the assignment if a role write path changed a bound definition without that lock.
+                    if ($this->actions->assignedRoles($request) !== $roles) {
+                        throw new HttpException(Response::HTTP_LOCKED);
+                    }
+
+                    if ($request->routeIs('two-factor.enable')) {
+                        $enrollment = $this->actions->pendingEnrollment($user, $confirmation->verifiedAt);
                     }
 
                     return $response;
                 };
+                $sessionId = $request->session()->getId();
 
-                return $this->protection->consume($request, $proof, $apply);
+                // A refused proof changes nothing, so its audit entry commits and the refusal is raised afterwards.
+                $outcome = DB::transaction(function () use ($request, $proof, $apply, $user, $sessionId): Response|HttpException {
+                    // An access write takes this mutex first and its rows after. Taking it before the
+                    // proof locks the roles, groups and memberships it is bound to keeps that order.
+                    if ($request->routeIs(self::ACCESS_WRITES)) {
+                        SuperAdminMutex::acquire(DB::connection(), shouldAdvance: false);
+                    }
+
+                    try {
+                        $response = $this->protection->consume($request, $proof, $apply);
+                    } catch (HttpException $refusal) {
+                        return $refusal->getStatusCode() === Response::HTTP_LOCKED && ! $request->attributes->has(self::APPROVED_ACTION)
+                            ? $refusal
+                            : throw $refusal;
+                    }
+
+                    // The package saves the account's confirmations from the copy it read before the
+                    // action ran, which undoes what a sign-out during the action removed: end them again.
+                    if (! Auth::guard('web')->check()) {
+                        $this->stepUp->invalidateSession((string) $user->id, $sessionId);
+                    }
+
+                    return $response;
+                });
+
+                if ($outcome instanceof HttpException) {
+                    throw $outcome;
+                }
+
+                // Allowances are published once the change is committed, never for one that rolls back.
+                if ($enrollment !== null) {
+                    $this->actions->beginEnrollment($request, $enrollment);
+                }
+
+                return $this->afterFactorChange($request, $outcome, $proof);
             } catch (Throwable $exception) {
                 if ($exception instanceof HttpResponseException) {
                     return $exception->getResponse();
@@ -95,5 +154,19 @@ final readonly class RequireIdentityConfirmationMiddleware
             'purpose' => $action->purpose,
             'typed_name' => $action->typedName,
         ], 423)->header('Cache-Control', 'no-store');
+    }
+
+    /** A factor change invalidates existing confirmations: let the request the browser sends next reach Security. */
+    private function afterFactorChange(Request $request, Response $response, #[\SensitiveParameter] ?string $proof): Response
+    {
+        if ($request->routeIs('passkey.store') && $response->isSuccessful()) {
+            RequireRecentIdentityMiddleware::continueSecurityVisit($request, isPasskeyReload: true);
+        } elseif ($request->routeIs('user-password.update', 'two-factor.enable', 'two-factor.confirm', 'two-factor.disable', 'two-factor.regenerate-recovery-codes', 'passkey.destroy')
+            && $response->isRedirection()
+            && parse_url((string) $response->headers->get('Location'), PHP_URL_PATH) === route('security.edit', absolute: false)) {
+            RequireRecentIdentityMiddleware::continueSecurityVisit($request, proof: $proof);
+        }
+
+        return $response;
     }
 }

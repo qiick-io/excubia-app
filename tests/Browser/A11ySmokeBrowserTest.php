@@ -345,10 +345,6 @@ it('prepares only one complete two-factor setup and discards late data after can
                 }
 
                 const response = fetchFromServer(input, options);
-                if (!new Headers(options.headers).has('X-Identity-Confirmation')) {
-                    return response;
-                }
-
                 window.setupKeyRequests += 1;
                 if (window.setupKeyRequests === 2) {
                     const lateResponse = response.then(async (receivedResponse) => {
@@ -373,9 +369,7 @@ it('prepares only one complete two-factor setup and discards late data after can
         JS);
 
     $page->keys($setupTrigger, 'Enter');
-    confirmBrowserIdentity($page);
-    confirmBrowserIdentity($page);
-    $page->assertSee('Could not load two-factor setup. Choose Enable 2FA to try again.')
+    confirmBrowserTwoFactorSetup($page)->assertSee('Could not load two-factor setup. Choose Enable 2FA to try again.')
         ->assertNotPresent('[role=dialog]')
         ->assertScript('() => window.setupKeyRequests === 1')
         ->keys($setupTrigger, 'Enter');
@@ -398,7 +392,7 @@ it('prepares only one complete two-factor setup and discards late data after can
         ->assertScript('() => window.setupKeyRequests === 3');
 });
 
-it('asks for confirmation again when the two-factor setup proof expires before the QR read', function (): void {
+it('asks for confirmation again when the two-factor setup allowance expires before the QR read', function (): void {
     $this->freezeTime();
     signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $securityPath = route('security.edit', absolute: false);
@@ -410,8 +404,7 @@ it('asks for confirmation again when the two-factor setup proof expires before t
         () => {
             const fetchFromServer = window.fetch.bind(window);
             window.fetch = (input, options) => {
-                if (new URL(input.url ?? input, location.href).pathname === '/user/two-factor-qr-code'
-                    && new Headers(options.headers).has('X-Identity-Confirmation')) {
+                if (new URL(input.url ?? input, location.href).pathname === '/user/two-factor-qr-code') {
                     window.fetch = fetchFromServer;
                     return new Promise((resolve) => {
                         window.requestSetupQr = async () => {
@@ -428,12 +421,10 @@ it('asks for confirmation again when the two-factor setup proof expires before t
         JS);
 
     $page->keys($setupTrigger, 'Enter');
-    confirmBrowserIdentity($page);
-    confirmBrowserIdentity($page);
-    $page->assertScript('() => typeof window.requestSetupQr === "function"');
+    confirmBrowserTwoFactorSetup($page)->assertScript('() => typeof window.requestSetupQr === "function"');
+    // The confirmation that enabled the enrollment covers its reads for five minutes only.
     $this->travel(StepUpService::FRESHNESS + 1)->seconds();
     expect($page->script('() => window.requestSetupQr()'))->toBe(423);
-    $page->assertSee('Your confirmation expired. Confirm again to continue.');
     confirmBrowserIdentity($page);
     confirmBrowserIdentity($page)
         ->assertPathIs($securityPath)
