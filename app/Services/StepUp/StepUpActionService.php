@@ -44,7 +44,7 @@ final class StepUpActionService
         'passport.authorizations.approve', 'mcp-oauth.admin.grants.destroy', 'connected-apps.destroy',
         'project.integrations.mcp-oauth.update', 'project.integrations.mcp-oauth.cimd.update',
         'project.security.update', 'projects.store', 'projects.update', 'projects.token.rotate', 'projects.token.revoke',
-        'project-groups.update',
+        'project-groups.update', 'project-groups.destroy',
         'project.integrations.update', 'project.integrations.webhook-secret', 'project.integrations.webhook-enable',
     ];
 
@@ -136,7 +136,6 @@ final class StepUpActionService
             'profile.update' => is_string($email) && User::normaliseEmail($email) !== $user->email,
             // Renaming or disabling a project is ordinary work: changing who sees it is not.
             'projects.update' => $this->changesProjectVisibility($request),
-            'project-groups.update' => $this->addsProjectsToGroup($request),
             // Without an enrollment there is no secret to read: Fortify answers empty.
             'two-factor.qr-code', 'two-factor.secret-key' => $user->two_factor_secret !== null && ! $this->isEnrolling($request, $user),
             'two-factor.confirm' => ! $this->isEnrolling($request, $user),
@@ -163,19 +162,31 @@ final class StepUpActionService
     }
 
     /**
-     * Runs an enrollment step that needs no proof of its own under the account's row lock, on
-     * the live row: a factor replaced meanwhile, or a revoked browser, is asked to confirm again.
+     * Runs a request that needed no proof when it arrived under the row lock of what that
+     * decision was read from, and decides again on the live row: an enrollment replaced
+     * meanwhile, a revoked browser or a project whose visibility changed is asked to confirm.
      *
      * @param  Closure(): Response  $step
      */
-    public function continueEnrollment(Request $request, User $user, Closure $step): ?Response
+    public function withoutProof(Request $request, User $user, Closure $step): ?Response
     {
         return DB::transaction(function () use ($request, $user, $step): ?Response {
-            // Fortify verifies and saves the instance the request holds: reload it under the lock.
-            User::query()->whereKey($user->id)->lockForUpdate()->first();
-            $user->refresh();
+            $project = $request->route('project');
 
-            return $this->hasUsableBrowser($request, $user) && ! $this->requiresProof($request, $user) ? $step() : null;
+            if ($request->routeIs('two-factor.*')) {
+                // The browser's row before the account's, as a confirmed factor change takes them.
+                if (! $this->hasUsableBrowser($request, $user)) {
+                    return null;
+                }
+                // Fortify verifies and saves the instance the request holds: reload it under the lock.
+                User::query()->whereKey($user->id)->lockForUpdate()->value('id');
+                $user->refresh();
+            } elseif ($project instanceof Project) {
+                Project::query()->whereKey($project->id)->lockForUpdate()->value('id');
+                $project->refresh();
+            }
+
+            return $this->requiresProof($request, $user) ? null : $step();
         });
     }
 
@@ -196,14 +207,6 @@ final class StepUpActionService
         return $project instanceof Project && $request->filled('visibility')
             && $request->input('visibility') !== $project->visibility->value
             && $request->user('web')?->can('changeVisibility', $project) === true;
-    }
-
-    private function addsProjectsToGroup(Request $request): bool
-    {
-        $group = $request->route('project_group');
-        $current = $group instanceof ProjectGroup ? $this->projectIdsOf((int) $group->id) : [];
-
-        return array_diff(array_map(intval(...), array_filter((array) $request->input('projects', []), is_numeric(...))), $current) !== [];
     }
 
     private function isEnrolling(Request $request, User $user): bool
@@ -231,7 +234,8 @@ final class StepUpActionService
         return match (true) {
             $model instanceof Role => [$model->getRawOriginal(), $this->permissionIds($model)],
             $model instanceof Project => [$model->getKey(), $model->getRawOriginal('organisation_id'), $model->getRawOriginal('visibility')],
-            $model instanceof ProjectGroup => [$model->getKey(), $model->getRawOriginal('organisation_id'), $this->projectIdsOf((int) $model->id)],
+            // The write sets the group to the confirmed project list whatever it held before.
+            $model instanceof ProjectGroup => [$model->getKey(), $model->getRawOriginal('organisation_id')],
             default => $model->getRawOriginal(),
         };
     }
@@ -244,7 +248,7 @@ final class StepUpActionService
      * is consumed they are held until the assignment commits, so the write resolves the bound
      * definitions.
      *
-     * @return array{list<array{int, string, int|string|null, list<int>}>, array<int, array{list<int>, array<int, list<int>>}>}
+     * @return array{list<array{int, string, int|string|null, list<int>}>, array<int, array{list<int>, array<int, list<int>>}>, array<int, list<int>>}
      */
     public function assignedRoles(Request $request): array
     {
@@ -252,9 +256,15 @@ final class StepUpActionService
         $groups = UserGroup::query()->withTrashed()->whereIntegerInRaw('id', array_filter((array) $request->input('group_ids', []), is_numeric(...)))
             ->orderBy('id')->lockForUpdate()->get()
             ->mapWithKeys(fn (UserGroup $group): array => [(int) $group->id => [$this->roleIdsOf($group), $this->projectGrantsOf($group)]])->all();
+        // A group write grants the projects of the project groups it names, as they are when it runs.
+        $scope = [];
+        foreach (array_filter((array) $request->input('project_groups', []), is_numeric(...)) as $projectGroupId) {
+            $scope[(int) $projectGroupId] = $this->projectIdsOf((int) $projectGroupId);
+        }
+        ksort($scope);
         $ids = [...array_filter((array) $request->input('role_ids', []), is_numeric(...)), ...array_merge(...array_column($groups, 0))];
         if ($names === [] && $ids === []) {
-            return [[], $groups];
+            return [[], $groups, $scope];
         }
 
         // Every definition a submitted name can resolve to is bound, whichever team the write selects.
@@ -265,7 +275,7 @@ final class StepUpActionService
             ->map(fn (Role $role): array => [(int) $role->id, $role->name, $role->getRawOriginal('organisation_id'), $this->permissionIds($role)])
             ->all();
 
-        return [array_values($roles), $groups];
+        return [array_values($roles), $groups, $scope];
     }
 
     /**

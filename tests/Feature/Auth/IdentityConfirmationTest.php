@@ -147,7 +147,7 @@ it('claims a saved code only once and returns a replacement proof rather than a 
 
 it('mounts confirmation on every audited named route', function () {
     $routes = Route::getRoutes();
-    $writes = ['projects.update', 'project-groups.update', 'users.*', 'groups.*', 'roles.*', 'permissions.*', 'api-keys.*', 'browser-sessions.*', 'connected-apps.*', 'project.security.*', 'projects.token.*', 'mcp-oauth.admin.grants.*'];
+    $writes = ['projects.update', 'project-groups.update', 'project-groups.destroy', 'users.*', 'groups.*', 'roles.*', 'permissions.*', 'api-keys.*', 'browser-sessions.*', 'connected-apps.*', 'project.security.*', 'projects.token.*', 'mcp-oauth.admin.grants.*'];
     $sensitive = [
         'profile.update', 'profile.destroy', 'user-password.update', 'passkey.store', 'passkey.destroy', 'two-factor.*',
         'passport.authorizations.approve', 'projects.store', 'project.integrations.update', 'project.integrations.mcp-oauth.*',

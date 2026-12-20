@@ -10,6 +10,7 @@ use App\Services\StepUp\StepUpFactorsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Str;
 
 /** A recent factor change authorizes one browser to request termination, including after guest password recovery. */
 class BrowserSessionTerminationOfferService
@@ -19,6 +20,8 @@ class BrowserSessionTerminationOfferService
     public function offer(Request $request, User $user): void
     {
         $request->session()->put(self::SESSION_KEY, [
+            // The claim follows the offer through the session ID change of a sign-in.
+            'id' => Str::random(40),
             'user_id' => $user->id,
             'expires_at' => Date::now()->addMinutes(5)->getTimestampMs(),
         ]);
@@ -42,24 +45,15 @@ class BrowserSessionTerminationOfferService
     }
 
     /**
-     * Takes the offer for one request: of two overlapping requests only one revokes. The caller
-     * returns it with release() when the revocation fails.
+     * Takes the offer for one request: of two requests that hold it, in the same session or
+     * across a sign-in, only one revokes. A claimed offer stays spent if the revocation fails.
      */
     public function claim(Request $request): ?int
     {
         $userId = $this->eligibleUserId($request);
+        $offer = $request->session()->get(self::SESSION_KEY.'.id');
 
-        return $userId !== null && Cache::add($this->claimKey($request, $userId), true, 300) ? $userId : null;
-    }
-
-    public function release(Request $request, int $userId): void
-    {
-        Cache::forget($this->claimKey($request, $userId));
-    }
-
-    private function claimKey(Request $request, int $userId): string
-    {
-        return self::SESSION_KEY.':'.hash('sha256', $userId.'|'.$request->session()->getId().'|'.$this->activeOfferKey($request));
+        return $userId !== null && is_string($offer) && Cache::add(self::SESSION_KEY.':'.hash('sha256', $offer), true, 300) ? $userId : null;
     }
 
     /** A fresh key remounts a previously dismissed prompt after another change. */

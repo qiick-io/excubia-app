@@ -17,6 +17,7 @@ use App\Services\StepUp\StepUpActionService;
 use App\Services\StepUp\StepUpFactorsService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +26,7 @@ use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Actions\DeletePasskey;
 use PragmaRX\Google2FA\Google2FA;
+use Qiick\Access\SuperAdminMutex;
 use Tests\TestCase;
 
 require_once __DIR__.'/../../Support/IdentityConfirmation.php';
@@ -66,14 +68,12 @@ it('asks for a proof before a project is shown to other people, bound to that pr
     expect($project->fresh()->visibility)->toBe(ProjectVisibilityEnum::Everyone);
 });
 
-it('asks for a proof before a project joins a project group, bound to that group', function () {
+it('asks for a proof before a project group gains, loses or drops its projects, bound to that group', function () {
     accessAdmin($this);
     $project = Project::factory()->create();
     $group = ProjectGroup::query()->create(['name' => 'Client A']);
     $other = ProjectGroup::query()->create(['name' => 'Client B']);
     $draft = ['name' => 'Client A', 'projects' => [$project->id]];
-
-    $this->put(route('project-groups.update', $group), ['name' => 'Client A renamed', 'projects' => []])->assertRedirect()->assertSessionHasNoErrors();
     $proof = accessProof($this, 'PUT', route('project-groups.update', $group), $draft);
     expect($group->projects()->count())->toBe(0);
 
@@ -81,7 +81,62 @@ it('asks for a proof before a project joins a project group, bound to that group
     expect($other->projects()->count())->toBe(0);
     $this->put(route('project-groups.update', $group), $draft, $proof)->assertRedirect()->assertSessionHasNoErrors();
     expect($group->projects()->pluck('projects.id')->all())->toBe([$project->id]);
+
+    // Taking a project out, or deleting the group with its grants, changes access as well.
+    $this->putJson(route('project-groups.update', $group), ['name' => 'Client A', 'projects' => []])->assertStatus(423);
+    $delete = accessProof($this, 'DELETE', route('project-groups.destroy', $group), []);
+    $this->deleteJson(route('project-groups.destroy', $other), [], $delete)->assertStatus(423);
+    expect(ProjectGroup::query()->count())->toBe(2);
+    $this->delete(route('project-groups.destroy', $group), [], $delete)->assertRedirect();
+    expect(ProjectGroup::query()->whereKey($group->id)->exists())->toBeFalse();
 });
+
+it('decides on the stored visibility when a project edit arrives without a proof', function () {
+    accessAdmin($this);
+    $project = Project::factory()->create(['visibility' => ProjectVisibilityEnum::Everyone]);
+
+    // Another administrator restricts the project after this request loaded it.
+    $this->app->resolving(RequireIdentityConfirmationMiddleware::class, function () use ($project): void {
+        DB::table('projects')->where('id', $project->id)->update(['visibility' => ProjectVisibilityEnum::Admins->value]);
+    });
+    $this->putJson(route('projects.update', $project), ['name' => $project->name, 'is_enabled' => true, 'visibility' => ProjectVisibilityEnum::Everyone->value])
+        ->assertStatus(423);
+    expect($project->fresh()->visibility)->toBe(ProjectVisibilityEnum::Admins);
+});
+
+it('no longer accepts a group write proof after a project group it grants reaches more projects', function () {
+    accessAdmin($this);
+    $group = UserGroup::query()->create(['name' => 'Client team']);
+    $projects = ProjectGroup::query()->create(['name' => 'Client A']);
+    $url = route('groups.update', $group);
+    $draft = ['name' => 'Client team', 'roles' => [], 'users' => [], 'project_groups' => [$projects->id]];
+    $proof = accessProof($this, 'PUT', $url, $draft);
+
+    $projects->projects()->attach(Project::factory()->create()->id);
+    $this->putJson($url, $draft, $proof)->assertStatus(423);
+    expect($group->projectGroups()->count())->toBe(0);
+});
+
+it('takes the access mutex before the locks of a proof, as the access writes do', function () {
+    accessAdmin($this);
+    $target = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+
+    // A refused proof never reaches the write, which would take the mutex itself.
+    $this->putJson(route('users.update', $target), ['roles' => [RoleEnum::Reader->value]], [ACCESS_PROOF => str_repeat('a', 64)])->assertStatus(423);
+
+    // The test's own transaction still holds what the request locked: a second connection has to wait.
+    config(['database.connections.second' => config('database.connections.'.DB::getDefaultConnection())]);
+    $second = DB::connection('second');
+    $second->statement(DB::getDriverName() === 'pgsql' ? "set lock_timeout = '1s'" : 'set session innodb_lock_wait_timeout = 1');
+    $second->beginTransaction();
+
+    try {
+        expect(fn () => SuperAdminMutex::acquire($second))->toThrow(QueryException::class);
+    } finally {
+        $second->rollBack();
+        DB::purge('second');
+    }
+})->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'SQLite has one writer and no row locks.');
 
 it('keeps the last local factor of a break-glass administrator in SSO-only mode', function () {
     app(SettingsRepositoryService::class)->save([
@@ -175,12 +230,16 @@ it('lets only one of two overlapping requests use the offer to sign out other br
     $offers = app(BrowserSessionTerminationOfferService::class);
     $url = route('security.revoke-other-browser-sessions');
     $this->get(route('profile.edit'))->assertOk();
-    $offer = ['user_id' => $user->id, 'expires_at' => now()->addMinutes(5)->getTimestampMs()];
+    $request = request();
+    $request->setLaravelSession(session()->driver());
+    $offers->offer($request, $user);
+    $offer = session('browser_session_termination_offer');
 
     $this->withSession(['browser_session_termination_offer' => $offer])->post($url)->assertRedirect();
-    // The second request still holds the session copy that carried the offer.
-    $this->withSession(['browser_session_termination_offer' => $offer])->post($url)->assertForbidden();
-    expect($offers->claim(request()))->toBeNull();
+    // A second request still holds the offer: a copy loaded before a sign-in gave the session a new ID.
+    session()->migrate();
+    $this->withCookie(config()->string('session.cookie'), session()->getId())
+        ->withSession(['browser_session_termination_offer' => $offer])->post($url)->assertForbidden();
 });
 
 it('reads the browser session with a row lock that a revocation waits for', function () {

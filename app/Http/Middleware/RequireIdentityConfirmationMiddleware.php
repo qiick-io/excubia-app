@@ -15,6 +15,7 @@ use Qiick\Access\Contracts\StepUpProductContract;
 use Qiick\Access\Data\StepUpConfirmationData;
 use Qiick\Access\StepUp\StepUpProtectionService;
 use Qiick\Access\StepUp\StepUpService;
+use Qiick\Access\SuperAdminMutex;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
@@ -23,6 +24,13 @@ use Throwable;
 final readonly class RequireIdentityConfirmationMiddleware
 {
     public const string PROOF = 'X-Identity-Confirmation';
+
+    /**
+     * Routes whose action takes the access mutex of qiick/laravel-access.
+     *
+     * @var list<string>
+     */
+    private const array ACCESS_WRITES = ['users.*', 'groups.*', 'roles.*', 'permissions.sync', 'project-groups.*', 'profile.destroy'];
 
     public const string CONFIRMED_METHOD = 'identity_confirmation.verified_method';
 
@@ -46,11 +54,11 @@ final readonly class RequireIdentityConfirmationMiddleware
         }
 
         if (! $this->actions->requiresProof($request, $user)) {
-            if (! $request->routeIs('two-factor.*')) {
+            if (! $request->routeIs('two-factor.*', 'projects.update')) {
                 return $next($request);
             }
 
-            $response = $this->actions->continueEnrollment($request, $user, fn (): Response => $this->afterFactorChange($request, $next($request), null));
+            $response = $this->actions->withoutProof($request, $user, fn (): Response => $this->afterFactorChange($request, $next($request), null));
             if ($response !== null) {
                 return $response;
             }
@@ -92,6 +100,12 @@ final readonly class RequireIdentityConfirmationMiddleware
 
                 // A refused proof changes nothing, so its audit entry commits and the refusal is raised afterwards.
                 $outcome = DB::transaction(function () use ($request, $proof, $apply, $user, $sessionId): Response|HttpException {
+                    // An access write takes this mutex first and its rows after. Taking it before the
+                    // proof locks the roles, groups and memberships it is bound to keeps that order.
+                    if ($request->routeIs(self::ACCESS_WRITES)) {
+                        SuperAdminMutex::acquire(DB::connection(), shouldAdvance: false);
+                    }
+
                     try {
                         $response = $this->protection->consume($request, $proof, $apply);
                     } catch (HttpException $refusal) {

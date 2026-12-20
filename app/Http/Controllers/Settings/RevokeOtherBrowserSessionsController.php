@@ -11,7 +11,6 @@ use App\Models\BrowserSession;
 use App\Services\BrowserSessionTerminationOfferService;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
-use Throwable;
 
 /** Retires other browser sign-ins after a verified factor change. */
 class RevokeOtherBrowserSessionsController extends Controller
@@ -21,15 +20,7 @@ class RevokeOtherBrowserSessionsController extends Controller
         $userId = $terminationOffer->claim($request);
         abort_if($userId === null, 403);
         $publicId = $request->session()->get(BrowserSession::SESSION_KEY);
-
-        try {
-            $isComplete = $revoke->execute($userId, is_string($publicId) ? $publicId : null);
-        } catch (Throwable $exception) {
-            // The offer was not used: the person can try again.
-            $terminationOffer->release($request, $userId);
-
-            throw $exception;
-        }
+        $isComplete = $revoke->execute($userId, is_string($publicId) ? $publicId : null);
         $terminationOffer->dismiss($request);
         Inertia::flash('toast', $isComplete
             ? ['type' => 'success', 'message' => __('Other browser sessions signed out.')]
