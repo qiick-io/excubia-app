@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Actions\ConfirmTwoFactorAuthenticationAction;
 use App\Actions\DeletePasskeyAction;
 use App\Actions\DisableTwoFactorAuthenticationAction;
 use App\Http\Controllers\Settings\SavedRecoveryCodesController;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Events\RecoveryCodesGenerated;
@@ -52,6 +54,7 @@ final class IdentityConfirmationServiceProvider extends ServiceProvider
         $this->app->bind(RecoveryCodeController::class, SavedRecoveryCodesController::class);
         $this->app->bind(DeletePasskey::class, DeletePasskeyAction::class);
         $this->app->bind(DisableTwoFactorAuthentication::class, DisableTwoFactorAuthenticationAction::class);
+        $this->app->bind(ConfirmTwoFactorAuthentication::class, ConfirmTwoFactorAuthenticationAction::class);
     }
 
     public function boot(): void
