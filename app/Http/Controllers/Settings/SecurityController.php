@@ -49,13 +49,57 @@ class SecurityController extends Controller
         ];
 
         if (Features::canManageTwoFactorAuthentication()) {
-            $request->ensureStateIsValid();
+            $this->clearAbandonedEnrollment($request, $user);
 
             $props['twoFactorEnabled'] = $user->hasEnabledTwoFactorAuthentication();
             $props['requiresConfirmation'] = Features::optionEnabled(Features::twoFactorAuthentication(), 'confirm');
         }
 
         return Inertia::render('settings/security', $props);
+    }
+
+    /**
+     * Fortify's own cleanup (`ensureStateIsValid()`) disables two-factor authentication whenever
+     * any of its columns is set. On an account with a passkey and no authenticator app that
+     * replaced the saved recovery codes and revoked connected apps each time the page was read.
+     * This keeps Fortify's timing and clears only an unconfirmed secret.
+     */
+    private function clearAbandonedEnrollment(TwoFactorAuthenticationRequest $request, User $user): void
+    {
+        $session = $request->session();
+        $now = now()->getTimestamp();
+        $isPending = $user->two_factor_secret !== null && $user->two_factor_confirmed_at === null;
+
+        if (! $user->hasEnabledTwoFactorAuthentication()) {
+            $session->put('two_factor_empty_at', $now);
+        }
+
+        if (! $isPending) {
+            $session->forget('two_factor_confirming_at');
+
+            return;
+        }
+
+        // The first read with a pending secret starts the clock, as in Fortify: a later one ends it.
+        if ($session->get('two_factor_confirming_at') === null) {
+            $session->put('two_factor_confirming_at', $now);
+        }
+
+        if (! $session->hasOldInput('code') && $session->get('two_factor_confirming_at', 0) !== $now) {
+            // Only the enrollment this request saw, and only while it is unconfirmed: a confirmation
+            // that takes the row first keeps its secret. Enabling replaced the recovery codes: a
+            // passkey still needs them, an account without one does not.
+            $user->getConnection()->transaction(function () use ($user): void {
+                // A passkey registration takes this row lock before it decides to keep the codes, and
+                // the codes are cleared in the same write that finds no passkey.
+                User::query()->whereKey($user->id)->lockForUpdate()->value('id');
+                $pending = User::query()->whereKey($user->id)->whereNull('two_factor_confirmed_at')->where('two_factor_secret', $user->two_factor_secret);
+                (clone $pending)->whereDoesntHave('passkeys')->update(['two_factor_recovery_codes' => null]);
+                $pending->update(['two_factor_secret' => null]);
+            });
+            $user->refresh();
+            $session->forget('two_factor_confirming_at');
+        }
     }
 
     /**
