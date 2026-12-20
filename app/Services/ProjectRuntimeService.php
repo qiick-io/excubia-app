@@ -39,6 +39,8 @@ class ProjectRuntimeService
     /** Upper bounds (inclusive, ms) of histogram buckets 0 to 10; bucket 11 is the overflow. */
     private const HISTOGRAM_BOUNDS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 
+    private const CACHE_NOT_COLLECTED_HINT = "No cache events were received. The cache type is off by default in excubia-core: set runtime.cache.enabled to true in the project's excubia.json to collect the hits and misses of every cache store, the database store included.";
+
     /** Log levels of core's `logLevel`, most severe first. */
     private const LOG_LEVELS = ['emergency', 'alert', 'critical', 'error', 'warning', 'notice', 'info', 'debug', 'unknown'];
 
@@ -642,7 +644,7 @@ class ProjectRuntimeService
      * and the hit rate of all of them.
      *
      * @param  Collection<int, Series>  $series
-     * @return array{hits: int, misses: int, hitRate: float|null, rows: list<array<string, mixed>>}
+     * @return array{hits: int, misses: int, hitRate: float|null, hint: string|null, rows: list<array<string, mixed>>}
      */
     private function cache(Collection $series): array
     {
@@ -654,6 +656,8 @@ class ProjectRuntimeService
 
         return [
             ...$counters($series),
+            // The cache type is off by default in excubia-core: say so, so zeros do not read as "no cache use" (MCP, assistant).
+            'hint' => $series->isEmpty() ? self::CACHE_NOT_COLLECTED_HINT : null,
             'rows' => $this->table($series, ['store', 'keyPrefix'], fn (Collection $group): array => [
                 'count' => $this->estimate($group, fn (array $one): float => $one['count']),
                 ...$counters($group),
