@@ -370,14 +370,15 @@ return [
             'sentAt' => '2026-11-22T08:00:00Z',
             'report' => $report,
         ];
-        $headers = ['Authorization' => 'Bearer '.$token, 'Idempotency-Key' => 'conformance-key-123'];
+        $headers = ['Authorization' => 'Bearer '.$token, 'Idempotency-Key' => (string) Str::uuid()];
 
         $first = test()->postJson('/api/reports', $envelope, $headers)->assertCreated();
         $replay = test()->postJson('/api/reports', $envelope, $headers);
+        $mismatch = test()->postJson('/api/reports', [...$envelope, 'batchId' => (string) Str::uuid()], $headers);
 
-        expect($replay->getStatusCode())->toBe(201)
-            ->and($replay->json('reportId'))->toBe($first->json('reportId'))
-            ->and(HealthReport::query()->count())->toBe(1);
+        $replay->assertCreated()->assertExactJson($first->json())->assertHeader('Idempotent-Replayed', 'true');
+        $mismatch->assertUnprocessable()->assertJsonPath('error', 'idempotency_payload_mismatch');
+        expect(HealthReport::query()->count())->toBe(1);
     },
 
     'assertWebhooks' => static function () use ($sendAlertWebhook): void {
