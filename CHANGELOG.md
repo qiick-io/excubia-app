@@ -9,6 +9,10 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ## [Unreleased]
 
+### Fixed
+
+- **`queue:work` stays up through a MySQL restart** (#818). With a database cache or queue, the daemon no longer exits when MySQL drops while it reads the restart key or maintenance state. It keeps the last readable restart signal, waits while maintenance status is unreadable, backs off, and exits after eight failed iterations so the supervisor can replace the process. Schema errors still surface. No migration or configuration change.
+
 ### Changed
 
 - **Public UUIDs for API and MCP records** (#379). Report ingest, MCP and the dashboard use public UUIDs for their project, report, user, exception and finding identifiers. Activity properties and personal-data exports use UUIDs for record references. The API-key list uses public UUIDs. An existing beta database needs a reset. See [UPGRADING](UPGRADING.md#public-uuids-for-api-and-mcp-records).

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Actions\RecordAlertDeliveryAction;
+use App\Console\ResilientQueueWorkCommand;
 use App\Contracts\FileScannerContract;
 use App\Enums\ActivityEventEnum;
 use App\Jobs\DeliverAlertJob;
@@ -63,6 +64,7 @@ use Illuminate\Foundation\MaintenanceModeManager;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Markdown;
+use Illuminate\Queue\Console\WorkCommand;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -128,6 +130,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->extend(WorkCommand::class, fn (): WorkCommand => new ResilientQueueWorkCommand(
+            $this->app->make('queue.worker'), $this->app->make('cache.store'),
+        ));
         $this->app->bind(ConversationPolicyContract::class, AssistantConversationPolicy::class);
         $this->app->bind(ConversationArtifactEraserContract::class, AssistantConversationArtifactService::class);
 
