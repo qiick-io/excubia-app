@@ -96,6 +96,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Fixed
 
+- **Account recovery actions follow the form footer** (#798). On a centred auth-style page, **Cancel** is an outline control immediately left of **Security**, with the shared gap, right-aligned on desktop and stacked full width on a phone (primary on top). The confirm-password **Account recovery** link is centred under the confirmation form.
+
 - **Opening Security keeps saved recovery codes** (#776). On an account with a passkey, saved recovery codes and no authenticator app, opening **Settings → Security** a second time cleared the codes, generated a new batch the person never saw, sent the account-change notification and revoked connected apps. The page now clears only an authenticator setup that was started and never confirmed.
 
     **Upgrade.** No migration or configuration change. A person affected before this fix has recovery codes they have not seen: they can view or regenerate them under **Settings → Security**, and reconnect any app that was revoked.
