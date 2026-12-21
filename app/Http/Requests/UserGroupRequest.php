@@ -12,6 +12,7 @@ use App\Services\EffectivePermissionResolverService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 use Qiick\Access\Contracts\TeamContextContract;
@@ -35,6 +36,26 @@ class UserGroupRequest extends FormRequest
         return $group instanceof UserGroup
             ? (bool) $this->user()?->can('update', $group)
             : (bool) $this->user()?->can('create', UserGroup::class);
+    }
+
+    /** Translate picker UUIDs before applying existing membership and organisation checks. */
+    protected function prepareForValidation(): void
+    {
+        $users = $this->input('users');
+
+        if (! is_array($users)) {
+            return;
+        }
+
+        $publicIds = array_filter($users, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id));
+
+        if ($publicIds !== []) {
+            $usersByPublicId = User::query()->whereIn('public_id', array_map(strtolower(...), $publicIds))->pluck('id', 'public_id');
+            $this->merge(['users' => array_map(
+                static fn (mixed $id): mixed => is_string($id) ? ($usersByPublicId[strtolower($id)] ?? $id) : $id,
+                $users,
+            )]);
+        }
     }
 
     /**

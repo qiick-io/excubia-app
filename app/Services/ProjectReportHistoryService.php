@@ -31,7 +31,7 @@ class ProjectReportHistoryService
             ->paginate($perPage)
             ->withQueryString()
             ->through(fn (HealthReport $report): array => [
-                'id' => $report->id,
+                'id' => $report->public_id,
                 'received_at' => $report->received_at->toIso8601String(),
                 'release' => $report->release,
                 'deployed_at' => $report->deployed_at?->toIso8601String(),

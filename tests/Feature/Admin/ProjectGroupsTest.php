@@ -86,7 +86,7 @@ it('creates, updates and deletes a project group with its projects', function ()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/project-groups/index')
             ->where('projectGroups.data.0.name', 'Acme Inc')
-            ->where('projectGroups.data.0.projects.0.id', $api->id));
+            ->where('projectGroups.data.0.projects.0.id', $api->public_id));
 
     $this->actingAs($admin)->delete(route('project-groups.destroy', $projectGroup))->assertRedirect(route('project-groups.index'));
 
@@ -114,7 +114,7 @@ it('keeps admin-only projects when a non-admin edits the group', function () {
     $this->actingAs($manager)->get(route('project-groups.index'))
         ->assertInertia(fn (Assert $page) => $page
             ->has('projectGroups.data.0.projects', 1)
-            ->where('projectGroups.data.0.projects.0.id', $visible->id));
+            ->where('projectGroups.data.0.projects.0.id', $visible->public_id));
 
     $this->actingAs($manager)->put(route('project-groups.update', $projectGroup), [
         'name' => 'Acme',
@@ -132,7 +132,7 @@ it('answers the project picker with the visible projects as JSON', function () {
     $this->actingAs($manager)->getJson(route('projects.index', ['search' => 'Sho']))
         ->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.id', $visible->id)
+        ->assertJsonPath('data.0.id', $visible->public_id)
         ->assertJsonPath('data.0.name', 'Shop');
 });
 
@@ -150,7 +150,7 @@ it('scopes the group project list and applies both the group and project access 
             ->component('projects/index')
             ->where('projectGroup.name', 'Client services')
             ->has('projects.data', 1)
-            ->where('projects.data.0.id', $visible->id));
+            ->where('projects.data.0.id', $visible->public_id));
 
     $this->actingAs(projectGroupActor(RoleEnum::Reader))->get($url)->assertForbidden();
 });

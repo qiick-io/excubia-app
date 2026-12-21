@@ -8,6 +8,7 @@ use App\Enums\SeverityEnum;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
  * as received; the severity columns count the findings that warn or fail.
  *
  * @property int $id
+ * @property string $public_id
  * @property int $project_id
  * @property string $batch_id
  * @property Carbon $received_at
@@ -39,8 +41,16 @@ use Illuminate\Support\Carbon;
 #[Fillable(['batch_id', 'received_at', 'generated_at', 'release', 'deployed_at', 'worst_severity', 'critical_count', 'high_count', 'medium_count', 'low_count', 'info_count', 'worst_check_status', 'checks_count', 'failed_checks_count', 'report'])]
 class HealthReport extends Model
 {
+    use HasUuids;
+
+    /** @return list<string> */
+    public function uniqueIds(): array
+    {
+        return ['public_id'];
+    }
+
     public const array SUMMARY_COLUMNS = [
-        'health_reports.id', 'health_reports.project_id', 'received_at', 'generated_at', 'release', 'deployed_at', 'worst_severity',
+        'health_reports.id', 'health_reports.public_id', 'health_reports.project_id', 'received_at', 'generated_at', 'release', 'deployed_at', 'worst_severity',
         'critical_count', 'high_count', 'medium_count', 'low_count', 'info_count',
     ];
 

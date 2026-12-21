@@ -59,7 +59,7 @@ it('lets a user gain and lose a permission through a group', function () {
     $this->actingAs($admin)->post(route('groups.store'), [
         'name' => 'viewers',
         'roles' => [RoleEnum::Reader->value],
-        'users' => [$member->id],
+        'users' => [strtoupper($member->public_id)],
     ])->assertRedirect(route('groups.index'));
 
     $group = UserGroup::query()->where('name', 'viewers')->sole();
@@ -94,7 +94,7 @@ it('lists and deletes groups', function () {
         ->assertInertia(fn (Assert $page) => $page->component('admin/groups/index')
             ->has('groups.data', 1)
             ->where('groups.data.0.users_count', 1)
-            ->where('groups.data.0.users.0.id', $member->id));
+            ->where('groups.data.0.users.0.id', $member->public_id));
 
     $this->actingAs($admin)->delete(route('groups.destroy', $group))->assertRedirect(route('groups.index'));
 

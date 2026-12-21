@@ -60,7 +60,7 @@ class UserGroupController extends Controller
         }
 
         $groups = $request->applySearch($query, ['name', 'description'])
-            ->with(['roles:id,name', 'users:id,first_name,last_name,email', 'projectGroups:id,name'])
+            ->with(['roles:id,name', 'users:id,public_id,first_name,last_name,email', 'projectGroups:id,name'])
             ->withCount('users')
             ->orderBy($sort, $direction)
             ->orderBy('id')

@@ -110,7 +110,7 @@ it('finds recent exception groups of visible projects, linking to their drawer',
     $exceptions = collect($answer['groups'])->firstWhere('type', 'exceptions');
 
     expect($exceptions['items'])->toHaveCount(1)
-        ->and($exceptions['items'][0]['url'])->toBe(route('projects.view', ['project' => 'shop', 'view' => 'exceptions', 'range' => '14d', 'status' => 'all', 'exception' => $recent->id], false));
+        ->and($exceptions['items'][0]['url'])->toBe(route('projects.view', ['project' => 'shop', 'view' => 'exceptions', 'range' => '14d', 'status' => 'all', 'exception' => $recent->public_id], false));
 });
 
 it('puts a name that starts with the query first, then one with a word that starts with it', function () {

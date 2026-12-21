@@ -83,6 +83,7 @@ it('bounds each report delete and keeps the newest report when receive times tie
 
     foreach (array_chunk(range(1, PruneRowsAction::BATCH_SIZE + 1), 100) as $numbers) {
         DB::table('health_reports')->insert(array_map(fn (int $number): array => [
+            'public_id' => (string) Str::uuid7(),
             'project_id' => $project->id,
             'batch_id' => (string) Str::uuid(),
             'received_at' => $receivedAt,

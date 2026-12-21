@@ -536,13 +536,12 @@ return [
         $users = test()->actingAs($admin)->getJson(route('users.index'))->json('data');
 
         expect($users)->not->toBeEmpty()
-            ->and($users[0]['id'] ?? null)->not->toBeInt();
+            ->and($users[0]['id'] ?? null)->toBe($admin->public_id);
 
         $apiKey = ApiKey::factory()->create();
         $resource = (new ApiKeyResource($apiKey))->resolve(request());
 
-        expect($resource)->not->toHaveKey('id')
-            ->and($resource['uuid'])->toBe($apiKey->public_id);
+        expect($resource['id'])->toBe($apiKey->public_id);
     },
 
     'assertEncryptedCasts' => static function (): void {

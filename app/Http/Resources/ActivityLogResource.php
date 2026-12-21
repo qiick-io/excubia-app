@@ -45,6 +45,24 @@ class ActivityLogResource extends JsonResource
      */
     public static function publicProperties(array $properties): array
     {
+        // Earlier activity rows used database keys for these references.
+        foreach (['assigned_user_id', 'maintenance_window_id', 'alert_mute_id', 'finding_id'] as $name) {
+            $value = $properties[$name] ?? null;
+
+            if ($value !== null && (! is_string($value) || ! Str::isUuid($value))) {
+                unset($properties[$name]);
+            }
+        }
+
+        if (is_array($properties['project_ids'] ?? null)) {
+            $properties['project_ids'] = array_values(array_filter(
+                $properties['project_ids'],
+                static fn (mixed $id): bool => is_string($id) && Str::isUuid($id),
+            ));
+        } else {
+            unset($properties['project_ids']);
+        }
+
         return [
             'ip' => $properties['ip'] ?? null,
             'user_agent' => $properties['user_agent'] ?? null,

@@ -23,8 +23,8 @@ class CompareReportsTool extends AssistantTool
     {
         return [
             'project' => $schema->string()->description('Project slug, from ListProjects.')->required(),
-            'from_report_id' => $schema->integer()->description('Older report id, from GetReportHistory.'),
-            'to_report_id' => $schema->integer()->description('Newer report id, from GetReportHistory.'),
+            'from_report_id' => $schema->string()->description('Older report UUID, from GetReportHistory.'),
+            'to_report_id' => $schema->string()->description('Newer report UUID, from GetReportHistory.'),
         ];
     }
 
@@ -32,8 +32,8 @@ class CompareReportsTool extends AssistantTool
     {
         return [
             'project' => ['required', 'string'],
-            'from_report_id' => ['nullable', 'integer'],
-            'to_report_id' => ['nullable', 'integer'],
+            'from_report_id' => ['nullable', 'uuid'],
+            'to_report_id' => ['nullable', 'uuid'],
         ];
     }
 
@@ -41,8 +41,8 @@ class CompareReportsTool extends AssistantTool
     {
         return $query->compareReports(
             (string) $request['project'],
-            isset($request['from_report_id']) ? (int) $request['from_report_id'] : null,
-            isset($request['to_report_id']) ? (int) $request['to_report_id'] : null,
+            isset($request['from_report_id']) ? (string) $request['from_report_id'] : null,
+            isset($request['to_report_id']) ? (string) $request['to_report_id'] : null,
         );
     }
 }

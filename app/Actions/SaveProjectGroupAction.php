@@ -54,7 +54,7 @@ class SaveProjectGroupAction
             activity()
                 ->performedOn($projectGroup)
                 ->event('projects_synced')
-                ->withProperties(['project_ids' => $eligibleIds])
+                ->withProperties(['project_ids' => Project::query()->whereKey($eligibleIds)->orderBy('id')->pluck('public_id')->all()])
                 ->log('Project group projects synced');
 
             return $projectGroup;

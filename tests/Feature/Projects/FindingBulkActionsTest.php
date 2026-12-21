@@ -33,14 +33,14 @@ it('assigns the selected findings, with an activity and a history event each', f
     $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $project = Project::factory()->create(['slug' => 'shop']);
     $findings = [bulkFinding($project, 'vendor/one'), bulkFinding($project, 'vendor/two')];
-    $ids = array_map(fn (Finding $finding): int => $finding->id, $findings);
+    $ids = array_map(fn (Finding $finding): string => $finding->public_id, $findings);
 
     $this->actingAs($admin)
-        ->put(route('projects.findings.bulk.assignee', $project), ['ids' => $ids, 'assigned_user_id' => $admin->id])
+        ->put(route('projects.findings.bulk.assignee', $project), ['ids' => $ids, 'assigned_user_id' => $admin->public_id])
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 
-    expect(Finding::query()->whereIn('id', $ids)->pluck('assigned_user_id')->unique()->all())->toBe([$admin->id])
+    expect(Finding::query()->whereIn('public_id', $ids)->pluck('assigned_user_id')->unique()->all())->toBe([$admin->id])
         ->and(Activity::query()->where('event', 'assigned')->count())->toBe(2)
         ->and($findings[0]->events()->where('event', FindingEventEnum::Assigned->value)->count())->toBe(1);
 });
@@ -53,10 +53,10 @@ it('refuses findings of another project and users who cannot handle findings', f
     $foreign = bulkFinding(Project::factory()->create(['slug' => 'other']), 'vendor/two');
 
     $this->actingAs($admin)
-        ->put(route('projects.findings.bulk.assignee', $project), ['ids' => [$own->id, $foreign->id], 'assigned_user_id' => $admin->id])
+        ->put(route('projects.findings.bulk.assignee', $project), ['ids' => [$own->public_id, $foreign->public_id], 'assigned_user_id' => $admin->public_id])
         ->assertSessionHasErrors('ids');
     $this->actingAs($reader)
-        ->put(route('projects.findings.bulk.assignee', $project), ['ids' => [$own->id], 'assigned_user_id' => $reader->id])
+        ->put(route('projects.findings.bulk.assignee', $project), ['ids' => [$own->public_id], 'assigned_user_id' => $reader->public_id])
         ->assertForbidden();
 
     expect($own->fresh()->assigned_user_id)->toBeNull();

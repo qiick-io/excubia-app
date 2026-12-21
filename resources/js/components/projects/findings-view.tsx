@@ -56,7 +56,7 @@ export function FindingsView({
 }: {
     rows: LifecycleRow[];
     fixes: Record<string, FindingFix>;
-    projectId: number;
+    projectId: string;
     latestReceivedAt: string | null;
     canDismiss: boolean;
     assignees: AssigneeOption[];

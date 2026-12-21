@@ -143,13 +143,14 @@ it('persists and rejects timezone on the admin user form', function () {
 it('searches, sorts and paginates users', function () {
     $admin = managedUser(RoleEnum::Admin, ['first_name' => 'Zed', 'last_name' => 'Admin']);
     // Distinctive local-part: a short needle like `ada@` also matches Faker emails such as `jada@…`.
-    managedUser(attributes: ['first_name' => 'Ada', 'last_name' => 'Lovelace', 'email' => 'ada.lovelace.search-probe@example.test']);
+    $ada = managedUser(attributes: ['first_name' => 'Ada', 'last_name' => 'Lovelace', 'email' => 'ada.lovelace.search-probe@example.test']);
     managedUser(attributes: ['first_name' => 'Alan', 'last_name' => 'Turing']);
 
     $this->actingAs($admin)->get(route('users.index', ['search' => 'ada.lovelace.search-probe@', 'sort' => 'name', 'direction' => 'asc']))
         ->assertInertia(fn (Assert $page) => $page
             ->has('users.data', 1)
             ->where('users.data.0.name', 'Ada Lovelace')
+            ->where('users.data.0.id', $ada->public_id)
             ->where('filters', ['search' => 'ada.lovelace.search-probe@', 'sort' => 'name', 'direction' => 'asc']));
 
     foreach (range(1, 8) as $index) {
@@ -176,7 +177,8 @@ it('lets group managers search users for the group picker', function () {
     $this->actingAs($keeper)->getJson(route('users.index', ['search' => $keeper->email]))
         ->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.email', $keeper->email);
+        ->assertJsonPath('data.0.email', $keeper->email)
+        ->assertJsonPath('data.0.id', $keeper->public_id);
 });
 
 it('creates a verified user with roles', function () {

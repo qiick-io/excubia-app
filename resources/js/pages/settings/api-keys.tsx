@@ -36,7 +36,7 @@ import { edit as editProfile } from '@/routes/profile';
 import type { BreadcrumbItem, Paginated } from '@/types';
 
 type ApiKeyRow = ApiKeyListRow & {
-    id: number;
+    id: string;
     previous_key_valid_until: string | null;
 };
 

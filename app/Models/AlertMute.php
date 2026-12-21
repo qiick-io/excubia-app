@@ -7,6 +7,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Date;
  * `until`, or forever when it is null.
  *
  * @property int $id
+ * @property string $public_id
  * @property int $project_id
  * @property string $event
  * @property string|null $subject
@@ -29,6 +31,14 @@ use Illuminate\Support\Facades\Date;
 #[Fillable(['project_id', 'event', 'subject', 'label', 'until', 'user_id'])]
 class AlertMute extends Model
 {
+    use HasUuids;
+
+    /** @return list<string> */
+    public function uniqueIds(): array
+    {
+        return ['public_id'];
+    }
+
     /**
      * @return BelongsTo<Project, $this>
      */

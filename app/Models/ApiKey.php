@@ -79,6 +79,11 @@ class ApiKey extends Model implements ApiKeyRecordContract
     /** @use HasFactory<ApiKeyFactory> */
     use HasFactory, HasUuids, LogsActivityTrait;
 
+    public function getRouteKeyName(): string
+    {
+        return 'public_id';
+    }
+
     /** @var list<string> */
     protected $fillable = [
         'name',

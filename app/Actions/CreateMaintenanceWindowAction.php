@@ -43,7 +43,7 @@ class CreateMaintenanceWindowAction
                 ->performedOn($project)
                 ->causedBy($actor)
                 ->event(ActivityEventEnum::MaintenanceWindowCreated->value)
-                ->withProperties(['maintenance_window_id' => $window->id, 'recurrence' => $window->recurrence, 'starts_at' => $window->starts_at?->toIso8601String(), 'ends_at' => $window->ends_at?->toIso8601String()])
+                ->withProperties(['maintenance_window_id' => $window->public_id, 'recurrence' => $window->recurrence, 'starts_at' => $window->starts_at?->toIso8601String(), 'ends_at' => $window->ends_at?->toIso8601String()])
                 ->log(ActivityEventEnum::MaintenanceWindowCreated->value);
 
             return $window;

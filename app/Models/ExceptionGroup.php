@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\ExceptionStatusEnum;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
  * occurrence count and when it was first and last seen.
  *
  * @property int $id
+ * @property string $public_id
  * @property int $project_id
  * @property string $fingerprint
  * @property string $environment
@@ -40,6 +42,19 @@ use Illuminate\Support\Carbon;
 #[Fillable(['project_id', 'fingerprint', 'environment', 'class', 'message', 'frames', 'previous', 'context_kind', 'context_name', 'count', 'first_seen_at', 'last_seen_at', 'first_release', 'last_release', 'regressed_release', 'status', 'resolved_at'])]
 class ExceptionGroup extends Model
 {
+    use HasUuids;
+
+    /** @return list<string> */
+    public function uniqueIds(): array
+    {
+        return ['public_id'];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'public_id';
+    }
+
     /**
      * The largest stored occurrence count (#473). Counts add up on every push; past this they stay
      * put instead of overflowing a 64-bit integer, which broke the push and the project page.
