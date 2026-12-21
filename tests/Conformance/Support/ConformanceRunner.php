@@ -547,20 +547,29 @@ final class ConformanceRunner
         // Real fixture user: inserting user_id=1 without a row aborts PostgreSQL's transaction.
         $userId = $this->insertFixtureUser();
 
-        // Probe: case-sensitive uniqueness should allow Issuer/X and issuer/x as two rows.
-        $probeIssuerA = 'ConformanceIssuer/Case';
-        $probeIssuerB = 'conformanceissuer/case';
+        // Case-sensitive uniqueness should allow issuer spellings that differ only by case.
+        $probeIssuers = ['ConformanceIssuer/Case', 'conformanceissuer/case'];
         $probeSubject = 'conformance-subject-'.bin2hex(random_bytes(4));
+        $hasIdentityPublicId = $this->schema->hasColumn($table, 'public_id');
+        $timestamp = now();
 
         try {
-            $this->schema->statement(
-                "INSERT INTO {$table} (user_id, issuer, subject, created_at, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
-                [$userId, $probeIssuerA, $probeSubject],
-            );
-            $this->schema->statement(
-                "INSERT INTO {$table} (user_id, issuer, subject, created_at, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
-                [$userId, $probeIssuerB, $probeSubject],
-            );
+            foreach ($probeIssuers as $probeIssuer) {
+                $identityAttributes = [
+                    'user_id' => $userId,
+                    'issuer' => $probeIssuer,
+                    'subject' => $probeSubject,
+                    'created_at' => $timestamp,
+                    'updated_at' => $timestamp,
+                ];
+
+                // The shared OIDC migration requires a distinct public UUID for each identity.
+                if ($hasIdentityPublicId) {
+                    $identityAttributes['public_id'] = (string) Str::uuid();
+                }
+
+                $this->schema->connection()->table($table)->insert($identityAttributes);
+            }
         } catch (\Throwable $exception) {
             throw new \RuntimeException(
                 'user_identities UNIQUE(issuer, subject) must be case-sensitive: '.$exception->getMessage(),
