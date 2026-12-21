@@ -29,6 +29,7 @@ use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Contracts\PasskeyUser;
 use Laravel\Passkeys\Passkeys;
+use Qiick\Access\Passwords\PasswordSignInTimeboxService;
 use Qiick\Oidc\Services\SsoOnlyModeService;
 
 class FortifyServiceProvider extends ServiceProvider
@@ -70,48 +71,12 @@ class FortifyServiceProvider extends ServiceProvider
      * in SSO-only mode everyone but the break-glass accounts (OidcBreakGlassPolicyService).
      *
      * Both callbacks bypass Auth::attempt(), so qiick/laravel-oidc's own SSO-only listener never
-     * sees these logins: canUseLocalLogin() is checked here instead. The password is checked
-     * first, so the SSO-only message never tells a stranger that an email exists.
-     *
-     * @throws ValidationException in SSO-only mode for a valid password of a non-break-glass user
+     * sees these logins. Both paths apply its local sign-in policy explicitly.
      */
     private function configureAuthentication(): void
     {
-        Fortify::authenticateUsing(function (Request $request): ?User {
-            $user = User::query()->where('email', $request->input(Fortify::username()))->first();
-
-            if ($user === null || ! $user->is_active || $user->password === null || ! Hash::check((string) $request->input('password'), $user->password)) {
-                return null;
-            }
-
-            $ssoOnlyMode = app(SsoOnlyModeService::class);
-
-            // A break-glass password sign-in needs a confirmed TOTP, which Fortify then challenges:
-            // a passkey qualifies the account for the passkey login, never for a password alone.
-            if (! $ssoOnlyMode->canUseLocalLogin($user) || ($ssoOnlyMode->isActive() && ! $user->hasEnabledTwoFactorAuthentication())) {
-                throw ValidationException::withMessages([Fortify::username() => __('Password sign-in is disabled. Use single sign-on.')]);
-            }
-
-            // A custom callback skips Fortify's own rehash, so a legacy bcrypt hash moves to
-            // Argon2id here (qiick/laravel-access accepts it only below 72 bytes without NUL).
-            if (config('hashing.rehash_on_login', true) === true && Hash::needsRehash($user->password)) {
-                $rehash = Hash::make((string) $request->input('password'));
-                // Only over the hash just verified, on a still active account: a password reset
-                // or change committed meanwhile wins, and this sign-in with the old one stops.
-                $isRehashed = User::query()->whereKey($user->getKey())
-                    ->where('password', $user->password)
-                    ->where('is_active', true)
-                    ->update(['password' => $rehash]) === 1;
-
-                if (! $isRehashed) {
-                    return null;
-                }
-
-                $user->setRawAttributes(['password' => $rehash] + $user->getAttributes(), true);
-            }
-
-            return $user;
-        });
+        Fortify::authenticateUsing(fn (Request $request): ?User => app(PasswordSignInTimeboxService::class)
+            ->authenticate(fn (): ?User => $this->authenticatePassword($request)));
 
         // A passkey may outlive its user (a soft-deleted account, or an orphaned row): the
         // relation resolves to null, so this must be an ordinary refusal, not a TypeError → 500.
@@ -120,6 +85,48 @@ class FortifyServiceProvider extends ServiceProvider
                 && $user->is_active
                 && app(SsoOnlyModeService::class)->canUseLocalLogin($user),
         );
+    }
+
+    /**
+     * Verify credentials before revealing SSO-only mode and rehash within the same Timebox.
+     *
+     * @throws ValidationException in SSO-only mode for a valid password of a non-break-glass user
+     */
+    private function authenticatePassword(Request $request): ?User
+    {
+        $user = User::query()->where('email', $request->input(Fortify::username()))->first();
+
+        if ($user === null || ! $user->is_active || $user->password === null || ! Hash::check((string) $request->input('password'), $user->password)) {
+            return null;
+        }
+
+        $ssoOnlyMode = app(SsoOnlyModeService::class);
+
+        // A break-glass password sign-in needs a confirmed TOTP, which Fortify then challenges:
+        // a passkey qualifies the account for the passkey login, never for a password alone.
+        if (! $ssoOnlyMode->canUseLocalLogin($user) || ($ssoOnlyMode->isActive() && ! $user->hasEnabledTwoFactorAuthentication())) {
+            throw ValidationException::withMessages([Fortify::username() => __('Password sign-in is disabled. Use single sign-on.')]);
+        }
+
+        // A custom callback skips Fortify's own rehash, so a legacy bcrypt hash moves to
+        // Argon2id here (qiick/laravel-access accepts it only below 72 bytes without NUL).
+        if (config('hashing.rehash_on_login', true) === true && Hash::needsRehash($user->password)) {
+            $rehash = Hash::make((string) $request->input('password'));
+            // Only over the hash just verified, on a still active account: a password reset
+            // or change committed meanwhile wins, and this sign-in with the old one stops.
+            $isRehashed = User::query()->whereKey($user->getKey())
+                ->where('password', $user->password)
+                ->where('is_active', true)
+                ->update(['password' => $rehash]) === 1;
+
+            if (! $isRehashed) {
+                return null;
+            }
+
+            $user->setRawAttributes(['password' => $rehash] + $user->getAttributes(), true);
+        }
+
+        return $user;
     }
 
     /**
