@@ -72,7 +72,8 @@ function ingestContractAnswer(TestResponse $response): array
     $body = json_decode((string) $response->getContent(), true, flags: JSON_THROW_ON_ERROR);
 
     if (is_array($body) && array_key_exists('reportId', $body)) {
-        $body['reportId'] = '<'.get_debug_type($body['reportId']).'>';
+        expect($body['reportId'])->toBeString()->toBeUuid();
+        $body['reportId'] = '<uuid>';
     }
 
     $answer = ['status' => $response->getStatusCode(), 'body' => $body];

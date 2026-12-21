@@ -59,6 +59,7 @@ class ProjectTelemetryService
             ->get()
             ->map(fn (ExceptionGroup $group): array => [
                 ...(new ExceptionGroupResource($group))->summary(),
+                'id' => $group->public_id,
                 'range_count' => (int) $group->range_count,
             ])->all());
     }

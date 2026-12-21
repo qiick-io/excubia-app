@@ -280,6 +280,7 @@ it('filters the activity log by user, action, log, date and search', function ()
 
     $cases = [
         [['user_ids' => [$other->id]], ['User logged in', 'User logged out']],
+        [['user_ids' => [$other->public_id]], ['User logged in', 'User logged out']],
         [['user_id' => $owner->id], ['Project settings updated']],
         [['event' => 'login'], ['User logged in']],
         [['log_name' => 'settings'], ['Project settings updated']],

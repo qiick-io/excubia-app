@@ -20,7 +20,7 @@ class ExceptionGroupResource extends JsonResource
 {
     /** Columns for the compact tool response. The stack and assignee belong to the web view. */
     public const array SUMMARY_COLUMNS = [
-        'exception_groups.id', 'environment', 'class', 'message', 'context_kind', 'context_name',
+        'exception_groups.id', 'exception_groups.public_id', 'environment', 'class', 'message', 'context_kind', 'context_name',
         'count', 'first_seen_at', 'last_seen_at', 'first_release', 'last_release', 'regressed_release',
         'status', 'resolved_at',
     ];

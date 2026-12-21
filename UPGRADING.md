@@ -1,5 +1,15 @@
 # Upgrading Excubia
 
+## Public UUIDs for API and MCP records
+
+The report ingest response returns a UUID string in `reportId`. In MCP, report, exception group,
+alert mute and maintenance window identifiers are UUID strings. Refresh identifiers through the
+read tools before calling a write tool or comparing saved reports.
+
+Existing beta databases need a reset because the UUID columns are added in the table creation
+migrations. Back up the database before changing code and wait for the operator's production reset
+decision. A disposable beta database can be recreated with `php artisan migrate:fresh --seed`.
+
 ## Unnamed routes show their URI template
 
 A monitored app on `qiick/excubia-core` 1.0.0-rc.3 or later, which records the URI template of a route without a name (qiick-io/excubia-core#326) sends `/mcp/{server}` with its HTTP method where it sent `unnamed`. Named routes keep their name, and a request without a matched route stays `unnamed`. Never the URL, an id or a query string. Excubia stores and shows the value as it arrives: there is no migration, no configuration and nothing to do on this side. Series already stored as `unnamed` stay as they are and age out with the retention period; a route then appears twice in a range that spans the core upgrade.

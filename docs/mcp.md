@@ -1,5 +1,9 @@
 # MCP server
 
+Use the UUID strings returned by the tools when referring to reports, exception groups and
+maintenance windows. The report comparison tool takes report UUIDs, exception writes take group
+UUIDs, and `unmute-alert` takes the maintenance window UUID returned by `mute-alert`.
+
 Excubia serves the Model Context Protocol over streamable HTTP at `{APP_URL}/mcp`.
 Clients can sign in with OAuth or present a personal API key. Each tool checks
 the credential's selected scope, the owner's current permissions and project access.

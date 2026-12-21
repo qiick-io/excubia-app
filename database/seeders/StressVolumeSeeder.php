@@ -154,6 +154,7 @@ final class StressVolumeSeeder extends Seeder
             $finding = $findings[$reportNumber % $findingCount];
 
             return [
+                'public_id' => (string) Str::uuid7(),
                 'project_id' => $projectId,
                 'batch_id' => (string) Str::uuid(),
                 'received_at' => $receivedAt,
@@ -230,6 +231,7 @@ final class StressVolumeSeeder extends Seeder
                 default => 'open',
             };
             $groupId = DB::table('exception_groups')->insertGetId([
+                'public_id' => (string) Str::uuid7(),
                 'project_id' => $projectId,
                 'fingerprint' => hash('sha256', "stress-exception-{$groupNumber}"),
                 'environment' => 'production',

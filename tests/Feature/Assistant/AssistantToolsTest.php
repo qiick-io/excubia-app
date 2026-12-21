@@ -143,15 +143,15 @@ it('compares the latest two reports and returns the history', function () {
 
     $user = toolUser();
     $comparison = runTool(CompareReportsTool::class, $user, ['project' => 'shop']);
-    $explicitComparison = runTool(CompareReportsTool::class, $user, ['project' => 'shop', 'from_report_id' => $older->id, 'to_report_id' => $newer->id]);
+    $explicitComparison = runTool(CompareReportsTool::class, $user, ['project' => 'shop', 'from_report_id' => $older->public_id, 'to_report_id' => $newer->public_id]);
     $history = runTool(GetReportHistoryTool::class, $user, ['project' => 'shop', 'limit' => 5]);
 
-    expect($comparison['from']['id'])->toBe($older->id)
-        ->and($comparison['to']['id'])->toBe($newer->id)
+    expect($comparison['from']['id'])->toBe($older->public_id)
+        ->and($comparison['to']['id'])->toBe($newer->public_id)
         ->and(collect($comparison['new'])->pluck('subject')->all())->toBe(['symfony/http-kernel'])
         ->and(collect($comparison['resolved'])->pluck('subject')->all())->toBe(['monolog/monolog'])
         ->and($explicitComparison)->toBe($comparison)
-        ->and(collect($history['reports'])->pluck('id')->all())->toBe([$newer->id, $older->id]);
+        ->and(collect($history['reports'])->pluck('id')->all())->toBe([$newer->public_id, $older->public_id]);
 });
 
 it('reads dated findings in bounded pages without losing reports tied on receive time', function () {
@@ -173,7 +173,7 @@ it('reads dated findings in bounded pages without losing reports tied on receive
 
     $result = runTool(SearchFindingsTool::class, $user, ['from' => '2026-11-02', 'package' => 'needle']);
 
-    expect(array_column($result['findings'], 'reportId'))->toBe([$match->id])
+    expect(array_column($result['findings'], 'reportId'))->toBe([$match->public_id])
         ->and($result['isTruncated'])->toBeFalse()
         ->and($historyQueries)->toHaveCount(2)
         ->and(implode("\n", $historyQueries))->not->toContain('select *');
@@ -217,19 +217,21 @@ it('applies the exception status filter before the tool result limit', function 
     $rows = [];
 
     foreach (range(1, 100) as $number) {
-        $rows[] = [...$attributes, 'fingerprint' => hash('sha256', "open-{$number}")];
+        $rows[] = [...$attributes, 'public_id' => (string) Str::uuid7(), 'fingerprint' => hash('sha256', "open-{$number}")];
     }
 
     DB::table('exception_groups')->insert($rows);
-    $resolvedId = DB::table('exception_groups')->insertGetId([
+    $resolvedId = (string) Str::uuid7();
+    DB::table('exception_groups')->insert([
         ...$attributes,
+        'public_id' => $resolvedId,
         'fingerprint' => hash('sha256', 'resolved'),
         'status' => 'resolved',
     ]);
 
     $result = runTool(ListExceptionGroupsTool::class, toolUser(), ['project' => 'shop', 'status' => 'resolved']);
 
-    expect(array_column($result['exceptionGroups'], 'id'))->toBe([(int) $resolvedId]);
+    expect(array_column($result['exceptionGroups'], 'id'))->toBe([$resolvedId]);
 });
 
 it('answers a missing project with an error the model can act on', function (string $tool) {
@@ -267,7 +269,7 @@ it('says why there is nothing to compare', function () {
     $user = toolUser();
 
     expect(runTool(CompareReportsTool::class, $user, ['project' => 'shop']))->toBe(['error' => 'This project has no earlier report to compare with yet.'])
-        ->and(runTool(CompareReportsTool::class, $user, ['project' => 'shop', 'to_report_id' => 999999]))->toBe(['error' => 'This project has no report with this id. Call GetReportHistory for the report ids.']);
+        ->and(runTool(CompareReportsTool::class, $user, ['project' => 'shop', 'to_report_id' => (string) Str::uuid7()]))->toBe(['error' => 'This project has no report with this id. Call GetReportHistory for the report ids.']);
 });
 
 it('gives nothing to a user without can-show-projects', function (string $tool) {
@@ -395,8 +397,8 @@ function writeToolCalls(Project $shop): array
         'finding' => toolFinding('guzzlehttp/guzzle', 'high', 'GHSA-1'), 'first_seen_at' => now(), 'last_seen_at' => now(),
     ]);
     AlertLog::query()->create(['uuid' => (string) Str::uuid(), 'project_id' => $shop->id, 'event' => 'finding.new', 'severity' => 'high', 'subject' => 'app/Secret/SecretPathAction.php', 'summary' => 'New finding', 'status' => AlertLog::SENT, 'deliveries' => []]);
-    $groupId = ExceptionGroup::query()->where('project_id', $shop->id)->value('id');
-    $windowId = MaintenanceWindow::query()->create(['project_id' => $shop->id, 'name' => 'Deploy', 'recurrence' => MaintenanceWindow::WEEKLY, 'timezone' => 'UTC', 'weekdays' => [1], 'start_time' => '02:00', 'duration_minutes' => 30])->id;
+    $groupId = ExceptionGroup::query()->where('project_id', $shop->id)->value('public_id');
+    $windowId = MaintenanceWindow::query()->create(['project_id' => $shop->id, 'name' => 'Deploy', 'recurrence' => MaintenanceWindow::WEEKLY, 'timezone' => 'UTC', 'weekdays' => [1], 'start_time' => '02:00', 'duration_minutes' => 30])->public_id;
 
     return [
         'update-exception-status' => ['project' => 'shop', 'ids' => [$groupId], 'status' => 'resolved'],

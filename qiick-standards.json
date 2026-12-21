@@ -2433,11 +2433,6 @@
             "decision": "knowledge/decisions/2026-11-20-core-hardening",
             "review_by": "2027-01-15"
         },
-        "C31": {
-            "reason": "work in progress, Luca 2026-12-21. Tracked security work, not hidden: API resources still expose internal bigint ids instead of public UUIDs (#379).",
-            "decision": "knowledge/decisions/2026-11-20-core-hardening",
-            "review_by": "2027-01-15"
-        },
         "C71": {
             "reason": "work in progress, Luca 2026-12-21. Runner/package mismatch: C71's assertSpatiePermissionGateBeforeIsInactive() calls Gate::forUser() with an anonymous Authorizable that is not Authenticatable, and qiick/laravel-access 0.1.0-beta.2's GateBefore::__invoke(?Authenticatable $user) throws a TypeError before any assertion. The config checks and both proved hooks (assertRoleDetachClearsResolver, assertApiActorDeniedSuperAdmin) pass on their own; reported upstream.",
             "decision": "knowledge/decisions/2026-11-20-core-hardening",

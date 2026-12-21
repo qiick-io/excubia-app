@@ -234,8 +234,8 @@ it('exports Excubia\'s own records: the person\'s in full, the ones they acted o
     ];
     DB::table('findings')->insert([$findingRow('a', $user->id, null), $findingRow('b', null, $user->id), $findingRow('c', $other->id, $other->id)]);
     DB::table('alert_mutes')->insert([
-        ['project_id' => $project->id, 'event' => 'finding', 'label' => 'Muted by Exporta', 'user_id' => $user->id, 'created_at' => $now, 'updated_at' => $now],
-        ['project_id' => $project->id, 'event' => 'finding', 'label' => 'Muted by Otherina', 'user_id' => $other->id, 'created_at' => $now, 'updated_at' => $now],
+        ['public_id' => (string) Str::uuid7(), 'project_id' => $project->id, 'event' => 'finding', 'label' => 'Muted by Exporta', 'user_id' => $user->id, 'created_at' => $now, 'updated_at' => $now],
+        ['public_id' => (string) Str::uuid7(), 'project_id' => $project->id, 'event' => 'finding', 'label' => 'Muted by Otherina', 'user_id' => $other->id, 'created_at' => $now, 'updated_at' => $now],
     ]);
     DB::table('user_project_pins')->insert(['user_id' => $user->id, 'project_id' => $project->id, 'position' => 1, 'created_at' => $now, 'updated_at' => $now]);
     DB::table('passkeys')->insert(['user_id' => $user->id, 'name' => 'Exporta phone', 'credential_id' => 'CREDENTIAL-ID', 'credential' => '{"publicKey":"CREDENTIAL-KEY"}', 'created_at' => $now, 'updated_at' => $now]);

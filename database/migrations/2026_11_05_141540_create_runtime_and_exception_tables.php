@@ -78,6 +78,7 @@ return new class extends Migration
 
         Schema::create('exception_groups', function (Blueprint $table): void {
             $table->id();
+            $table->uuid('public_id')->unique();
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             $table->char('fingerprint', 64);
             $table->string('environment', 64);

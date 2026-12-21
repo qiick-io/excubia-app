@@ -21,6 +21,7 @@ return new class extends Migration
     {
         Schema::create('alert_mutes', function (Blueprint $table): void {
             $table->id();
+            $table->uuid('public_id')->unique();
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             $table->string('event', 64);
             // Null mutes the whole event (rule) of the project.
@@ -38,6 +39,7 @@ return new class extends Migration
 
         Schema::create('maintenance_windows', function (Blueprint $table): void {
             $table->id();
+            $table->uuid('public_id')->unique();
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             $table->string('name', 100);
             $table->string('recurrence', 16);
