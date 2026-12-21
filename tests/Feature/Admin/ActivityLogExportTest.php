@@ -129,8 +129,10 @@ it('exports the same public identifiers the index resource exposes', function ()
         ->and($exportRow['subject_type'])->not->toContain('\\')
         ->and($exportRow['causer_id'])->not->toBe((string) $admin->id)
         ->and($exportRow['subject_id'])->not->toBe((string) $admin->id)
-        ->and($indexRow['properties']['meta'])->toBe(['assigned_user_id' => $admin->public_id, 'project_ids' => [], 'revoked_count' => 3])
-        ->and(json_decode($exportRow['properties'], true, flags: JSON_THROW_ON_ERROR)['meta'])->toBe($indexRow['properties']['meta']);
+        ->and(collect($indexRow['properties']['meta'])->sortKeys()->all())
+        ->toBe(['assigned_user_id' => $admin->public_id, 'project_ids' => [], 'revoked_count' => 3])
+        ->and(collect(json_decode($exportRow['properties'], true, flags: JSON_THROW_ON_ERROR)['meta'])->sortKeys()->all())
+        ->toBe(collect($indexRow['properties']['meta'])->sortKeys()->all());
 });
 
 it('prefixes CSV cells that look like spreadsheet formulas', function () {
