@@ -19,7 +19,8 @@
     "resources/js/components/command-palette.tsx": "Doc comment names the optional pattern path under docs/optional.",
     "resources/js/lib/command-palette-search.ts": "Doc comment names the optional pattern path under docs/optional.",
     "resources/js/components/form-footer-actions.tsx": "Product oxfmt expands FormFooterProcessingSlot onto separate lines; registry ships a single-line union (app-ui pin 7b8c498).",
-    "resources/js/components/step-up-dialog-support.ts": "Keeps product oxfmt/export differences on step-up-dialog support files while the registry pin tracks the merged slugify pin. Drop when product formatting matches the registry.",
-    "resources/js/components/step-up-dialog-parts.tsx": "Keeps product oxfmt/export differences on step-up-dialog support files while the registry pin tracks the merged slugify pin. Drop when product formatting matches the registry.",
+    "resources/js/components/step-up-dialog-support.ts": "Adopts the unmerged one-dialog radio-card step-up choice (Team Leader item 315) while the registry pin stays at aa56c0d. Drop when the pin includes that change.",
+    "resources/js/components/step-up-dialog-parts.tsx": "Adopts the unmerged one-dialog radio-card step-up choice (Team Leader item 315) while the registry pin stays at aa56c0d. Drop when the pin includes that change.",
+    "resources/js/components/step-up-dialog.tsx": "Adopts the unmerged one-dialog radio-card step-up choice (Team Leader item 315) while the registry pin stays at aa56c0d. Drop when the pin includes that change.",
     "resources/js/components/admin/data-table-content.tsx": "Renders ColumnMeta.isRowHeader as th scope=row for calendar and MCP grant tables. Drop when the registry data-table-content accepts isRowHeader."
 }

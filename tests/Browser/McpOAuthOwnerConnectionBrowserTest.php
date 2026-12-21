@@ -101,7 +101,7 @@ it('exchanges the code issued to a fresh owner after browser consent', function 
 
     expect(DB::table('oauth_auth_codes')->count())->toBe(0);
     if ($hasPasskey) {
-        $page->press('Passkey');
+        $page->click('[role="alertdialog"] button[type="submit"]');
     } else {
         confirmBrowserIdentity($page, value: $password);
     }
