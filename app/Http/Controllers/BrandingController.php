@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Actions\SaveBrandingFilesAction;
-use App\Services\MailLogoService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Qiick\HttpBasics\Security\SecurityHeaderBuilder;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -39,20 +37,6 @@ class BrandingController extends Controller
             'X-Content-Type-Options' => 'nosniff',
             // An uploaded SVG opened on its own runs no script.
             'Content-Security-Policy' => ProjectLogoController::IMAGE_CONTENT_SECURITY_POLICY,
-        ]);
-    }
-
-    /**
-     * Public PNG rendition of the uploaded logo for transactional mail clients.
-     */
-    public function mailLogo(Request $request, MailLogoService $mailLogo): Response
-    {
-        $request->attributes->set(SecurityHeaderBuilder::KEEP_RESPONSE_CSP_ATTRIBUTE, true);
-
-        return response($mailLogo->pngBytes(), 200, [
-            'Content-Type' => 'image/png',
-            'Cache-Control' => 'public, max-age=31536000, immutable',
-            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 }

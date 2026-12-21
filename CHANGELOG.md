@@ -96,7 +96,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Fixed
 
-- **Transactional mail shows a public PNG logo** (#800). After a database reset the markdown header showed only the app name, so Gmail, Apple Mail and Outlook had no mark. The header now uses a public HTTPS PNG: an uploaded PNG, or a PNG rendition of an uploaded JPEG or WebP, when that file is still on disk, and otherwise the shipped `apple-touch-icon.png`. The image keeps its aspect ratio. SVG stays in the UI.
+- **Transactional mail shows a public PNG logo** (#800). After a database reset the markdown header showed only the app name, so Gmail, Apple Mail and Outlook had no mark. The header now uses an uploaded PNG or JPEG when that file is still on disk, and otherwise the shipped `apple-touch-icon.png`. The URL is public HTTPS, and the image keeps its aspect ratio. WebP and SVG stay in the UI.
 
 - **Opening Security keeps saved recovery codes** (#776). On an account with a passkey, saved recovery codes and no authenticator app, opening **Settings → Security** a second time cleared the codes, generated a new batch the person never saw, sent the account-change notification and revoked connected apps. The page now clears only an authenticator setup that was started and never confirmed.
 
