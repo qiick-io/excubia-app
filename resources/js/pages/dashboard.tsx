@@ -37,6 +37,8 @@ import {
     RequestsKpi,
     TelemetryRow,
 } from '@/components/dashboard/telemetry-row';
+import { InstanceHealthCard } from '@/components/instance-health-card';
+import type { InstanceHealthSnapshot } from '@/components/instance-health-card';
 import { AssignedToYouCard } from '@/components/dashboard/assigned-to-you-card';
 import { TopIssuesCard } from '@/components/dashboard/top-issues-card';
 import { EndOfSupportCard } from '@/components/dashboard/end-of-support-card';
@@ -66,6 +68,7 @@ export default function Dashboard({
     kpiHistory = {},
     liveHealth,
     assignedToMe = [],
+    instanceHealth,
 }: {
     /** Open exception groups and findings assigned to the user, per project (#254). */
     assignedToMe?: AssignedRow[];
@@ -85,6 +88,7 @@ export default function Dashboard({
     kpiHistory?: DashboardHistory;
     /** Project slug → live health, for the projects that send health samples (#143). */
     liveHealth: Record<string, LiveHealthSummary>;
+    instanceHealth?: InstanceHealthSnapshot | null;
 }) {
     const { t } = useTranslation();
     const formatNumber = useNumberFormat();
@@ -125,6 +129,12 @@ export default function Dashboard({
                     <p className="text-sm text-muted-foreground">
                         {t('dashboard.noAccess')}
                     </p>
+                    {instanceHealth !== undefined ? (
+                        <InstanceHealthCard
+                            className="mt-4"
+                            health={instanceHealth}
+                        />
+                    ) : null}
                 </PageLayout>
             </>
         );
@@ -150,6 +160,12 @@ export default function Dashboard({
                             ) : undefined
                         }
                     />
+                    {instanceHealth !== undefined ? (
+                        <InstanceHealthCard
+                            className="mt-4"
+                            health={instanceHealth}
+                        />
+                    ) : null}
                 </PageLayout>
             </>
         );
@@ -458,6 +474,10 @@ export default function Dashboard({
                         <EndOfSupportCard rows={overview.endOfSupport} />
                         <LicensesCard rows={overview.licenses} />
                     </section>
+
+                    {instanceHealth !== undefined ? (
+                        <InstanceHealthCard health={instanceHealth} />
+                    ) : null}
                 </div>
             </PageLayout>
         </>

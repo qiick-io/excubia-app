@@ -44,6 +44,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 - **Request correlation** (#388). Valid client `X-Request-Id` values are preserved on responses and in request logs. Missing and malformed values are replaced with a generated UUID.
 
+- Dashboard: admin-only **instance health** card (#797). Current queue, scheduler, database, cache, disk, version and build. Only a viewer who may open the System page receives the snapshot. The System page stays the detailed view.
+
 - **Laravel Boost fleet standard** (Team Leader item, 2026-12-16). `laravel/boost` `^2.10` in `require-dev` with shared `boost.json` (`guidelines: false`, `mcp: true`), skills under `.github/skills`, and `docs/agents/laravel-boost.md` linked from `AGENTS.md`. Production installs stay `--no-dev`.
 
 - **AI-first ergonomics item 1 (first monitored project and AI setup):** `docs/setup-with-your-ai.md` with a copyable install prompt linked from `llms.txt` and self-hosting (the operator runs `excubia:setup-link` themselves so the claim token never enters an AI transcript; the agent never uses `excubia:install --force`; after `create-project` the expected `.env` abort is documented with the operator's next steps); the project push-token dialog adds **Ask your AI** (sanitised project name, non-secret Composer / URL / scheduler / verify steps) while the push token stays on the operator surface. Screenshots under `docs/screenshots/ai-first-setup/` (light, dark, 390px).

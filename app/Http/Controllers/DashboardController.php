@@ -8,15 +8,19 @@ use App\Data\TimeRangeData;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
 use App\Models\ProjectGroup;
+use App\Models\User;
 use App\Services\DashboardHistoryService;
 use App\Services\DashboardOverviewService;
 use App\Services\FindingsTrendService;
 use App\Services\HealthStatusService;
+use App\Services\InstanceHealthService;
 use App\Services\ProjectAssigneeService;
+use App\Services\SystemHealthService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -33,10 +37,11 @@ class DashboardController extends Controller
 {
     public const DEFAULT_PERIOD = 14;
 
-    public function index(Request $request, DashboardOverviewService $overview, FindingsTrendService $trend, HealthStatusService $health): Response
+    public function index(Request $request, DashboardOverviewService $overview, FindingsTrendService $trend, HealthStatusService $health, InstanceHealthService $instanceHealth): Response
     {
         $canViewProjects = (bool) $request->user()?->can('viewAny', Project::class);
         $period = in_array($request->integer('period'), TimeRangeData::DASHBOARD_PERIODS, true) ? $request->integer('period') : self::DEFAULT_PERIOD;
+        $instanceHealthProps = $this->instanceHealthProps($request, $instanceHealth);
 
         if (! $canViewProjects) {
             return Inertia::render('dashboard', [
@@ -49,6 +54,7 @@ class DashboardController extends Controller
                 'kpiHistory' => [],
                 'liveHealth' => (object) [],
                 'assignedToMe' => [],
+                ...$instanceHealthProps,
             ]);
         }
 
@@ -88,6 +94,23 @@ class DashboardController extends Controller
             'liveHealth' => fn (): object => (object) $health->summaries($projects),
             // Open exception groups and findings assigned to the user, per project (#254).
             'assignedToMe' => fn (): array => app(ProjectAssigneeService::class)->assignedTo($request->user(), $projects),
+            ...$instanceHealthProps,
         ]);
+    }
+
+    /**
+     * The instance health snapshot is withheld unless the viewer may open the System page.
+     *
+     * @return array{instanceHealth?: \Closure(): (array<string, mixed>|null)}
+     */
+    private function instanceHealthProps(Request $request, InstanceHealthService $instanceHealth): array
+    {
+        $viewer = $request->user();
+
+        if (! $viewer instanceof User || ! Gate::forUser($viewer)->allows('viewAny', SystemHealthService::class)) {
+            return [];
+        }
+
+        return ['instanceHealth' => fn (): ?array => $instanceHealth->snapshot()];
     }
 }
