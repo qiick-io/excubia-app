@@ -32,7 +32,7 @@ it('asks before a write call and resumes the turn once approved', function (stri
         'first_seen_at' => now(), 'last_seen_at' => now(), 'status' => 'open',
     ]);
     ExcubiaAssistantAgent::fake([
-        new ToolCall('call_1', 'UpdateExceptionStatusTool', ['project' => 'shop', 'ids' => [$group->id], 'status' => 'resolved']),
+        new ToolCall('call_1', 'UpdateExceptionStatusTool', ['project' => 'shop', 'ids' => [$group->public_id], 'status' => 'resolved']),
         'Resolved the payment exception.',
     ]);
     $this->post(route('ai.store'), ['message' => 'Resolve the payment exception on shop']);

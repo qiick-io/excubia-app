@@ -73,7 +73,7 @@ it('opens a group from its link and resolves the selection in bulk', function (s
     $project = seededA11yProject();
     $group = ExceptionGroup::query()->where('project_id', $project->id)->firstOrFail();
 
-    $path = route('projects.view', [$project->slug, 'exceptions', 'exception' => $group->id], false);
+    $path = route('projects.view', [$project->slug, 'exceptions', 'exception' => $group->public_id], false);
     $page = ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
         ->assertPresent('button[aria-label^="Unresolved "][aria-label$=", Saved views"]')
         ->assertSee('Stack')
@@ -108,7 +108,7 @@ it('changes the inbox status on the server and opens a linked group outside it',
         ->assertPresent('[aria-label="Remove filter Status: Resolved"]')
         ->assertNoJavaScriptErrors();
 
-    $linkedPath = route('projects.view', [$project->slug, 'exceptions', 'status' => 'resolved', 'exception' => $linkedGroup->id], false);
+    $linkedPath = route('projects.view', [$project->slug, 'exceptions', 'status' => 'resolved', 'exception' => $linkedGroup->public_id], false);
     ($scheme === 'dark' ? visit($linkedPath)->inDarkMode() : visit($linkedPath)->inLightMode())
         ->assertSee('Stack')
         ->assertNoJavaScriptErrors();
@@ -238,7 +238,7 @@ it('closes the exception and finding drawers with a visible button on a phone', 
     $group = ExceptionGroup::query()->where('project_id', $project->id)->firstOrFail();
 
     // #454: full-screen drawers on a phone had no close control.
-    visit(route('projects.view', [$project->slug, 'exceptions', 'exception' => $group->id], false))
+    visit(route('projects.view', [$project->slug, 'exceptions', 'exception' => $group->public_id], false))
         ->resize(390, 844)
         ->assertVisible('[role="dialog"] [data-test="drawer-close"]')
         ->click('[role="dialog"] [data-test="drawer-close"]')
