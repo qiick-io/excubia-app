@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\ProjectVisibilityEnum;
+use App\Rules\BrandingImageRule;
 use App\Services\ProjectPerimeterService;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -209,7 +210,7 @@ class Project extends Model
      */
     public function logoUrl(): ?string
     {
-        if ($this->logo_path === null) {
+        if ($this->logo_path === null || BrandingImageRule::contentTypeForPath($this->logo_path) === null) {
             return null;
         }
 

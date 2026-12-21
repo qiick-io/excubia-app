@@ -33,14 +33,14 @@ it('confirms the project and logo draft before creating its first push token', f
     $this->confirmOrdinarySensitiveRequests(false);
     signInForConfirmation($this, logoActor());
     $url = route('projects.store');
-    $draft = ['name' => 'Shop', 'logo' => svgLogo()];
+    $draft = ['name' => 'Shop', 'logo' => UploadedFile::fake()->image('logo.png', 8, 8)];
     $json = ['Accept' => 'application/json'];
 
     $context = $this->post($url, $draft, $json)->assertStatus(423)->json('context');
     $this->assertDatabaseMissing('projects', ['slug' => 'shop']);
     $proof = identityProof($this, $context)['proof'];
     $headers = [RequireIdentityConfirmationMiddleware::PROOF => $proof];
-    $changed = [...$draft, 'logo' => svgLogo('<rect width="8" height="8"/>')];
+    $changed = [...$draft, 'logo' => UploadedFile::fake()->image('logo.png', 16, 16)];
     $this->post($url, $changed, [...$json, ...$headers])->assertStatus(423);
     $this->assertDatabaseMissing('projects', ['slug' => 'shop']);
 
@@ -52,11 +52,6 @@ it('confirms the project and logo draft before creating its first push token', f
 function logoActor(RoleEnum $role = RoleEnum::Admin): User
 {
     return assignTestRole(User::factory()->create(), $role->value);
-}
-
-function svgLogo(string $markup = '<circle r="4"/>'): UploadedFile
-{
-    return UploadedFile::fake()->createWithContent('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8">'.$markup.'</svg>');
 }
 
 /** Updates a project through the form's request: a POST with `_method`, as for a file. */
@@ -119,7 +114,7 @@ it('preserves the previous project logo when the replacement fails scanning', fu
     $originalPath = (string) $project->refresh()->logo_path;
 
     $this->mock(FileScannerContract::class)->shouldReceive('scan')->once()->andReturn(FileScanResultEnum::Infected);
-    updateProjectLogo($admin, $project, ['logo' => svgLogo()])->assertSessionHasErrors('logo');
+    updateProjectLogo($admin, $project, ['logo' => UploadedFile::fake()->image('logo.png', 8, 8)])->assertSessionHasErrors('logo');
 
     expect($project->refresh()->logo_path)->toBe($originalPath)
         ->and(Storage::disk(SaveProjectLogoAction::DEFAULT_DISK)->allFiles())->toBe([$originalPath]);
@@ -131,9 +126,9 @@ it('replaces a logo and deletes the old file', function () {
 
     updateProjectLogo($admin, $project, ['logo' => UploadedFile::fake()->image('first.png', 64, 64)])->assertRedirect();
     $firstPath = (string) $project->refresh()->logo_path;
-    updateProjectLogo($admin, $project, ['logo' => svgLogo()])->assertRedirect();
+    updateProjectLogo($admin, $project, ['logo' => UploadedFile::fake()->image('logo.png', 8, 8)])->assertRedirect();
 
-    expect($project->refresh()->logo_path)->not->toBe($firstPath)->toEndWith('.svg');
+    expect($project->refresh()->logo_path)->not->toBe($firstPath)->toEndWith('.png');
     Storage::disk(SaveProjectLogoAction::DEFAULT_DISK)->assertMissing($firstPath);
     Storage::disk(SaveProjectLogoAction::DEFAULT_DISK)->assertExists((string) $project->logo_path);
 });
@@ -161,20 +156,17 @@ it('keeps the logo when the form changes something else', function () {
     expect($project->refresh()->logo_path)->toBe($path);
 });
 
-it('stores an uploaded SVG without its script', function () {
-    $project = Project::factory()->create();
+it('ignores a stored SVG logo and uses the initials fallback', function () {
+    $path = SaveProjectLogoAction::DIRECTORY.'/legacy.svg';
+    Storage::disk(SaveProjectLogoAction::DEFAULT_DISK)->put($path, '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    $project = Project::factory()->create(['logo_path' => $path]);
 
-    updateProjectLogo(logoActor(), $project, [
-        'logo' => svgLogo('<script>alert(1)</script><rect onclick="alert(2)" width="8" height="8"/>'),
-    ])->assertRedirect()->assertSessionHasNoErrors();
-
-    $stored = (string) Storage::disk(SaveProjectLogoAction::DEFAULT_DISK)->get((string) $project->refresh()->logo_path);
-
-    expect($stored)->toContain('<rect width="8" height="8"/>')
-        ->and($stored)->not->toContain('alert');
+    expect($project->logoUrl())->toBeNull();
+    $this->actingAs(logoActor())->get(route('projects.logo', $project->slug))->assertNotFound();
+    Storage::disk(SaveProjectLogoAction::DEFAULT_DISK)->assertExists($path);
 });
 
-it('validates the logo type, size and SVG content', function (UploadedFile $upload) {
+it('validates the logo type, size and extension', function (UploadedFile $upload) {
     $project = Project::factory()->create();
 
     updateProjectLogo(logoActor(), $project, ['logo' => $upload])->assertSessionHasErrors('logo');
@@ -184,7 +176,8 @@ it('validates the logo type, size and SVG content', function (UploadedFile $uplo
     'GIF' => fn () => UploadedFile::fake()->image('logo.gif', 32, 32),
     'PDF' => fn () => UploadedFile::fake()->create('logo.pdf', 10, 'application/pdf'),
     'over 256 KB' => fn () => UploadedFile::fake()->image('logo.png', 32, 32)->size(300),
-    'SVG with a DOCTYPE' => fn () => UploadedFile::fake()->createWithContent('logo.svg', '<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY a "a">]><svg xmlns="http://www.w3.org/2000/svg">&a;</svg>'),
+    'SVG' => fn () => UploadedFile::fake()->createWithContent('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>'),
+    'PNG with SVG extension' => fn () => UploadedFile::fake()->create('logo.svg', 1, 'image/png'),
     'HTML named .svg' => fn () => UploadedFile::fake()->createWithContent('logo.svg', '<html><body><script>alert(1)</script></body></html>'),
 ]);
 
@@ -201,15 +194,15 @@ it('lets only people who may edit the project change its logo', function () {
     expect(Storage::disk(SaveProjectLogoAction::DEFAULT_DISK)->allFiles())->toBe([]);
 });
 
-it('serves the logo to people who may see the project, with headers that keep an SVG inert', function () {
+it('serves the logo to people who may see the project, with restrictive raster response headers', function () {
     $admin = logoActor();
     $project = Project::factory()->create();
-    updateProjectLogo($admin, $project, ['logo' => svgLogo()]);
+    updateProjectLogo($admin, $project, ['logo' => UploadedFile::fake()->image('logo.png', 8, 8)]);
     $project->refresh();
 
     $response = $this->actingAs(logoActor(RoleEnum::Reader))->get((string) $project->logoUrl())->assertOk();
 
-    expect($response->headers->get('Content-Type'))->toBe('image/svg+xml')
+    expect($response->headers->get('Content-Type'))->toBe('image/png')
         ->and($response->headers->get('X-Content-Type-Options'))->toBe('nosniff')
         ->and($response->headers->get('Content-Security-Policy'))->toContain("default-src 'none'", "object-src 'none'", "base-uri 'none'", 'sandbox');
 });

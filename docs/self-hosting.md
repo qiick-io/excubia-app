@@ -64,7 +64,7 @@ Any other setting of `.env.example` (another database, the AI provider, retentio
 
 ### Upload malware scanning
 
-`EXCUBIA_UPLOAD_SCANNER` defaults to `off`. Image uploads still use MIME and size validation, and project logo SVGs are sanitized. Enable the ASVS malware-scanning control for your installation by running `clamd` with current signatures and setting the following before you redeploy or rebuild the configuration cache.
+`EXCUBIA_UPLOAD_SCANNER` defaults to `off`. Branding uploads still validate the file extension, detected MIME type and size. Enable the ASVS malware-scanning control for your installation by running `clamd` with current signatures and setting the following before you redeploy or rebuild the configuration cache.
 
 ```dotenv
 EXCUBIA_UPLOAD_SCANNER=clamav
