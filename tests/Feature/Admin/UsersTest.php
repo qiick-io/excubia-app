@@ -321,9 +321,12 @@ it('validates new users', function () {
 it('updates a user and keeps the password when empty', function () {
     $user = managedUser();
     $password = $user->password;
+    $payload = userPayload(['password' => '', 'roles' => [RoleEnum::Admin->value]]);
 
     $this->actingAs(managedUser(RoleEnum::Admin))
-        ->put(route('users.update', $user), userPayload(['password' => '', 'roles' => [RoleEnum::Admin->value]]))
+        ->put(route('users.update', $user->id), $payload)
+        ->assertNotFound();
+    $this->put(route('users.update', $user), $payload)
         ->assertRedirect(route('users.index'));
 
     $user->refresh();

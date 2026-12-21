@@ -197,7 +197,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     /** Administrative routes bind only accounts listed in the caller's current team. */
     public function resolveRouteBinding($value, $field = null): ?self
     {
-        $field ??= ctype_digit((string) $value) ? 'id' : $this->getRouteKeyName();
+        $field ??= $this->getRouteKeyName();
 
         if ($field === 'public_id') {
             if (! Str::isUuid($value)) {

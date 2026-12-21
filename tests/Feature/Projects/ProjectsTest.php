@@ -162,7 +162,8 @@ it('updates a project and keeps its slug', function () {
     $project = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
     Project::factory()->create(['name' => 'Blog']);
 
-    $this->actingAs($admin)->put(route('projects.update', $project), ['name' => 'Blog'])->assertSessionHasErrors('name');
+    $this->actingAs($admin)->put(route('projects.update', $project->id), ['name' => 'Shop EU'])->assertNotFound();
+    $this->put(route('projects.update', $project), ['name' => 'Blog'])->assertSessionHasErrors('name');
 
     $this->actingAs($admin)->put(route('projects.update', $project), ['name' => 'Shop EU', 'is_enabled' => false])
         ->assertRedirect(route('projects.index'));

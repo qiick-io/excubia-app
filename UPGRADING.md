@@ -7,10 +7,11 @@ alert mute and maintenance window identifiers are UUID strings. Refresh identifi
 read tools before calling a write tool or comparing saved reports.
 
 Session JSON and dashboard project, report, user, exception group and finding identifiers also use
-UUIDs. Refresh existing links to an individual exception. Activity log user filters, exception and
-finding bulk selections and assignment requests take UUIDs. Activity properties and personal-data
-exports use the same public UUIDs for references to these records. The activity log index and export
-hide legacy numeric reference properties.
+UUIDs. Use public UUIDs for project and user routes that take an ID. Refresh existing links to an
+individual exception. Activity log user filters, exception and finding bulk selections and
+assignment requests take UUIDs. Activity properties and personal-data exports use the same public
+UUIDs for references to these records. The activity log index and export hide legacy numeric
+reference properties.
 
 Existing beta databases need a reset because the UUID columns are added in the table creation
 migrations. Back up the database before changing code and wait for the operator's production reset
@@ -23,6 +24,10 @@ A monitored app on `qiick/excubia-core` 1.0.0-rc.3 or later, which records the U
 The runtime summary of a project (MCP `get-runtime-summary`, the assistant) now carries `cache.hint` next to `hits`, `misses` and `hitRate`. It explains empty cache statistics: the range holds no cache events, either because the app did not use its cache or because the `cache` runtime type is off (the default in excubia-core; set `runtime.cache.enabled` in the project's `excubia.json`). `hint` is `null` once cache events arrive.
 
 - **Rollback:** deploy the previous version. Nothing stored changes.
+
+## Request correlation IDs
+
+Every response carries `X-Request-Id`. A well-formed client value is preserved, otherwise Excubia generates a UUID. The same value is recorded in request logs as `request_id`. No database reset is required.
 
 ## Personal-data export cells are scalars
 
@@ -38,6 +43,10 @@ The file from **Settings → Profile → Export my data** and `excubia:export-pe
 Update any script that reads these cells from an export file. Store names, `basis` values and Excubia's own tables are unchanged. Excubia keeps idempotency records in the cache and uses the default audit anonymiser, so the same rule in `laravel-http-basics` and `laravel-audit` changes nothing in the file.
 
 `laravel-oidc` and `laravel-outbound` require Guzzle 7.19.1 or 8.8.1 and later. Excubia already locks a fixed release.
+
+## Language negotiation
+
+API and MCP clients can send `Accept-Language`. Excubia returns its negotiated BCP 47 language in `Content-Language` on success and error responses, with `Vary: Accept-Language` on those machine routes. Supported languages are English, Italian and German. No database reset is required.
 
 ## Shared identity confirmation
 

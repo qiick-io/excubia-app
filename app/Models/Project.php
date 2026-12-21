@@ -178,7 +178,7 @@ class Project extends Model
      */
     public function resolveRouteBinding($value, $field = null): ?Model
     {
-        $field ??= ctype_digit((string) $value) ? 'id' : $this->getRouteKeyName();
+        $field ??= $this->getRouteKeyName();
 
         if ($field === 'public_id') {
             if (! Str::isUuid($value)) {

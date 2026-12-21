@@ -2403,16 +2403,6 @@
             "reason": "The pinned settings package adds the generated organisation_key to its unique index so two organisations can use the same setting identity. The app asserts the five-column key in SettingsPackageAdoptionTest and retains the C15 duplicate-instance check.",
             "decision": "docs/adoption-plan.md#resource-grants-and-users-cutover",
             "review_by": "2027-01-15"
-        },
-        "C21": {
-            "reason": "work in progress, Luca 2026-12-21. Accept-Language negotiation does not set Content-Language on responses yet. Tracked in #386, not hidden.",
-            "decision": "knowledge/decisions/2026-11-20-core-hardening",
-            "review_by": "2027-01-15"
-        },
-        "C24": {
-            "reason": "work in progress, Luca 2026-12-21. X-Request-Id response header and log propagation are not implemented yet. Tracked in #388, not hidden.",
-            "decision": "knowledge/decisions/2026-11-20-core-hardening",
-            "review_by": "2027-01-15"
         }
     },
     "requiredItems": [
