@@ -46,6 +46,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 - **Request correlation** (#388). Valid client `X-Request-Id` values are preserved on responses and in request logs. Missing and malformed values are replaced with a generated UUID.
 
+- Dashboard: admin-only **instance health** card (#797). Current queue, scheduler, database, cache, disk, version and build. Only an admin or super-admin receives the snapshot, including a grant that comes from a group. A delegated System operator does not. The System page stays the detailed view. A failed-jobs count that hits the cap shows as `999+`.
+
 - **Laravel Boost fleet standard** (Team Leader item, 2026-12-16). `laravel/boost` `^2.10` in `require-dev` with shared `boost.json` (`guidelines: false`, `mcp: true`), skills under `.github/skills`, and `docs/agents/laravel-boost.md` linked from `AGENTS.md`. Production installs stay `--no-dev`.
 
 - **AI-first ergonomics item 1 (first monitored project and AI setup):** `docs/setup-with-your-ai.md` with a copyable install prompt linked from `llms.txt` and self-hosting (the operator runs `excubia:setup-link` themselves so the claim token never enters an AI transcript; the agent never uses `excubia:install --force`; after `create-project` the expected `.env` abort is documented with the operator's next steps); the project push-token dialog adds **Ask your AI** (sanitised project name, non-secret Composer / URL / scheduler / verify steps) while the push token stays on the operator surface. Screenshots under `docs/screenshots/ai-first-setup/` (light, dark, 390px).
@@ -95,6 +97,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 - **One fleet settings map** (#660): Account adds Connected apps (empty until MCP OAuth, #589) and keeps API keys; Jobs and System move under a System group out of Access; Sessions lives at `/settings/sessions`; Instance adds Mail (env empty state); AI splits into Models and Tools. Once any user exists, GET `/setup` always renders `auth/setup-closed` (first-project creation is outside `/setup`). Revoking an API key switches the list to All so the revoked row stays visible. Passkey empty copy and required-expiry wording align with the fleet. Standards pin follows app-ui with Mail (`db58af6`).
 
 ### Fixed
+
+- **Account recovery actions follow the form footer** (#798). On a centred auth-style page, **Cancel** is an outline control immediately left of **Security**, with the shared gap, right-aligned on desktop and stacked full width on a phone (primary on top). The confirm-password **Account recovery** link is centred under the confirmation form.
 
 - **Opening Security keeps saved recovery codes** (#776). On an account with a passkey, saved recovery codes and no authenticator app, opening **Settings → Security** a second time cleared the codes, generated a new batch the person never saw, sent the account-change notification and revoked connected apps. The page now clears only an authenticator setup that was started and never confirmed.
 
