@@ -1,5 +1,7 @@
 # Ingest API
 
+The machine-readable contract is available at `GET /api/openapi.json` (OpenAPI 3.1).
+
 Projects that install [`qiick/excubia-core`](https://github.com/qiick-io/excubia-core) push to three endpoints of the app. This page describes them as they are frozen for the 1.x line: every excubia-core 1.x can push to every Excubia App 1.x. Which core version each feature needs: [compatibility.md](./compatibility.md). How the data is validated, stored and kept: [SECURITY-MODEL.md](./SECURITY-MODEL.md).
 
 | Endpoint               | Sent by (excubia-core)                                    | Payload                                                                                                                               |
