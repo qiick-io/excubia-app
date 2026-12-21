@@ -46,13 +46,13 @@ use Database\Seeders\CreateSuperAdminSeeder;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Database\Schema\Builder;
 use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Log\LogManager;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -355,12 +355,13 @@ return [
     },
 
     'assertRequestId' => static function (): void {
-        $logger = Log::getLogger();
+        $logs = app(LogManager::class);
+        $logger = $logs->getLogger();
         expect($logger)->toBeInstanceOf(Logger::class);
         $handler = new TestHandler;
         $logger->pushHandler($handler);
-        Route::get('/__test/conformance/request-id', static function () {
-            Log::info('Conformance correlation');
+        app(Router::class)->get('/__test/conformance/request-id', static function () use ($logs) {
+            $logs->info('Conformance correlation');
 
             return response()->noContent();
         });
