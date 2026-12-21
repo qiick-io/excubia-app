@@ -8,6 +8,10 @@ The runtime summary of a project (MCP `get-runtime-summary`, the assistant) now 
 
 - **Rollback:** deploy the previous version. Nothing stored changes.
 
+## Request correlation IDs
+
+Every response carries `X-Request-Id`. A well-formed client value is preserved, otherwise Excubia generates a UUID. The same value is recorded in request logs as `request_id`. No database reset is required.
+
 ## Personal-data export cells are scalars
 
 The qiick packages move to the release candidates of 2026-12-17: `laravel-oidc` and `laravel-settings` `1.0.0-rc.3`, `laravel-mcp-oauth` `1.0.0-rc.4`, and `laravel-api-keys`, `laravel-audit`, `laravel-http-basics` and `laravel-outbound` `1.0.0-rc.2`. `laravel-access` stays on `1.0.0-rc.4`. There are no migrations, configuration changes or new environment keys. Deploy the code and dependencies together as usual.
@@ -22,6 +26,10 @@ The file from **Settings → Profile → Export my data** and `excubia:export-pe
 Update any script that reads these cells from an export file. Store names, `basis` values and Excubia's own tables are unchanged. Excubia keeps idempotency records in the cache and uses the default audit anonymiser, so the same rule in `laravel-http-basics` and `laravel-audit` changes nothing in the file.
 
 `laravel-oidc` and `laravel-outbound` require Guzzle 7.19.1 or 8.8.1 and later. Excubia already locks a fixed release.
+
+## Language negotiation
+
+API and MCP clients can send `Accept-Language`. Excubia returns its negotiated BCP 47 language in `Content-Language` on success and error responses, with `Vary: Accept-Language` on those machine routes. Supported languages are English, Italian and German. No database reset is required.
 
 ## Shared identity confirmation
 

@@ -18,7 +18,6 @@ use App\Http\Middleware\EnsureMcpEnabledMiddleware;
 use App\Mcp\Servers\ExcubiaServer;
 use Laravel\Mcp\Facades\Mcp;
 use Laravel\Mcp\Server\Middleware\AddWwwAuthenticateHeader;
-use Qiick\HttpBasics\Locale\SetLocaleMiddleware;
 use Qiick\McpOAuth\McpOAuthRoutes;
 
 Mcp::web('/mcp', ExcubiaServer::class)
@@ -27,8 +26,6 @@ Mcp::web('/mcp', ExcubiaServer::class)
     ->withoutMiddleware(AddWwwAuthenticateHeader::class)
     ->middleware([
         EnsureMcpEnabledMiddleware::class,
-        // Accept-Language first on a machine door (qiick/laravel-http-basics).
-        SetLocaleMiddleware::class,
         AuthenticateMcpMiddleware::class,
     ])
     ->name('mcp');

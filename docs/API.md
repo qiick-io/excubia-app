@@ -19,11 +19,19 @@ The envelope of all three is [`push-schema.json`](https://github.com/qiick-io/ex
 - HTTPS. excubia-core refuses plain HTTP except to `localhost` and does not follow redirects, so a redirect is a failed push.
 - `Authorization: Bearer <project token>`. The token is created per project in the app (shown once) and stored only as a SHA-256 hash. It never goes in the URL or the body. A user session does not authenticate a push.
 
+### Request correlation IDs
+
+Every response carries `X-Request-Id`. A well-formed client value is preserved, otherwise Excubia generates a UUID. The same value is recorded in request logs as `request_id`. No database reset is required.
+
 ### Protocol version
 
 - Every envelope carries `protocolVersion`. The app accepts **`1`**, which every excubia-core 1.x sends, for the whole 1.x line.
 - The report inside `/api/reports` also carries `report.schemaVersion`, which must be `1`.
 - `/api/runtime` and `/api/exceptions` also need `type` (`runtime`, `exceptions`); `/api/runtime` needs `runtime.bucketSeconds` = `60`.
+
+### Language negotiation
+
+API and MCP clients can send `Accept-Language`. Excubia returns its negotiated BCP 47 language in `Content-Language` on success and error responses, with `Vary: Accept-Language` on those machine routes. Supported languages are English, Italian and German. No database reset is required.
 
 ### Idempotency (`batchId`)
 
