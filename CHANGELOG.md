@@ -11,6 +11,10 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
+- **Qiick package release candidates of 2026-12-21** (#811). Password sign-in pads rejected attempts. API key notices use one queued job per notice, and webhook retries exhaust when the receiver asks for a delay above the retry cap. Settings archives preserve large JSON integers.
+
+    **Upgrade.** No database reset or migration required. MCP clients must re-authorize once when their existing authorization code or refresh token is rejected. Drain webhook deliveries before replacing workers. See [UPGRADING](UPGRADING.md#qiick-package-release-candidates-of-2026-12-21).
+
 - **Public UUIDs for API and MCP records** (#379). Report ingest, MCP and the dashboard use public UUIDs for their project, report, user, exception and finding identifiers. Activity properties and personal-data exports use UUIDs for record references. The API-key list uses public UUIDs. An existing beta database needs a reset. See [UPGRADING](UPGRADING.md#public-uuids-for-api-and-mcp-records).
 
 - **qiick/excubia-core 1.0.0-rc.3** (#780). The app moves from a pinned `dev-develop` commit to the tagged release, so monitored apps on rc.3 show routes without a name by their URI template. The patch updates of `composer/semver` and Symfony 8.2.2 come with it. No migration or configuration change.

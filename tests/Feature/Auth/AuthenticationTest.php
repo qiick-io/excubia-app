@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Sleep;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
@@ -63,6 +66,20 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertGuest();
+    }
+
+    public function test_an_unknown_account_still_waits_for_the_password_sign_in_timebox(): void
+    {
+        Sleep::fake();
+
+        $this->post(route('login.store'), [
+            'email' => 'unknown@example.test',
+            'password' => 'wrong-password',
+        ])->assertSessionHasErrors(['email' => __('auth.failed')]);
+
+        $this->assertGuest();
+        // The fake records both the callback's Timebox and Fortify's outer one without waiting.
+        Sleep::assertSleptTimes(2);
     }
 
     public function test_users_can_logout()

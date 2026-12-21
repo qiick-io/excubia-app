@@ -8,6 +8,7 @@ use App\Notifications\ApiKeyExpiringNotification;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Qiick\ApiKeys\Contracts\ApiKeyRepositoryContract;
 
 /**
@@ -82,6 +83,23 @@ it('warns once even when the command runs again or the key stays in the window',
 
     expect($apiKey->fresh()->expiry_notified_at?->toDateTimeString())->toBe('2026-11-17 10:00:00')
         ->and($apiKey->fresh()->expiry_notice_claimed_at)->toBeNull();
+});
+
+it('queues one expiry notice for both recipients and waits for delivery to mark it sent', function () {
+    Queue::fake();
+    config(['queue.default' => 'database']);
+    $issuer = User::factory()->create();
+    $apiKey = ApiKey::factory()->create([
+        'created_by' => $issuer->id,
+        'expires_at' => now()->addDays(6),
+    ]);
+
+    $this->artisan('api-keys:notify-expiring')
+        ->expectsOutput('Expiry notices queued: 1')
+        ->assertSuccessful();
+
+    Queue::assertCount(1);
+    expect($apiKey->fresh()->expiry_notified_at)->toBeNull();
 });
 
 it('lets only one of two overlapping runs claim a notice until its lease lapses', function () {
