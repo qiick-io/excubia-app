@@ -408,6 +408,46 @@ it('renders the CIMD metadata host and honours the audited administrator switch'
     $this->getJson($discovery)->assertOk()->assertJsonPath('client_id_metadata_document_supported', true);
 });
 
+it('persists the authorization code before redirecting an Inertia consent approval', function (): void {
+    $this->withoutVite()->confirmOrdinarySensitiveRequests(false);
+    $owner = mcpUser();
+    signInForConfirmation($this, $owner);
+    $callback = 'https://client.example.com/callback';
+    $client = $this->postJson('/oauth/register', [
+        'client_name' => 'Inertia consent client',
+        'redirect_uris' => [$callback],
+        'token_endpoint_auth_method' => 'none',
+    ])->assertCreated()->json('client_id');
+
+    $this->get('/oauth/authorize?'.http_build_query([
+        'response_type' => 'code',
+        'client_id' => $client,
+        'redirect_uri' => $callback,
+        'resource' => config('app.url').'/mcp',
+        'code_challenge' => str_repeat('a', 43),
+        'code_challenge_method' => 'S256',
+        'scope' => 'mcp:use projects:read',
+    ]))->assertOk();
+    $approval = ['auth_token' => session('authToken'), 'scopes' => ['projects:read']];
+    $context = $this->postJson('/oauth/authorize', $approval)->assertStatus(423)->json('context');
+    $proof = identityProof($this, $context)['proof'];
+    $this->assertDatabaseCount('oauth_auth_codes', 0);
+
+    $response = $this->postJson('/oauth/authorize', $approval, [
+        'X-Inertia' => 'true',
+        'X-Identity-Confirmation' => $proof,
+    ])->assertConflict()->assertHeader('X-Inertia-Location');
+    $location = $response->headers->get('X-Inertia-Location');
+    expect($location)->toStartWith($callback.'?');
+    parse_str((string) parse_url($location, PHP_URL_QUERY), $redirect);
+    expect($redirect)->toHaveKey('code');
+    $this->assertDatabaseHas('oauth_auth_codes', [
+        'client_id' => $client,
+        'user_id' => $owner->id,
+        'revoked' => false,
+    ]);
+});
+
 it('connects a new client without key provisioning and blocks its token while the admin switch is off', function (): void {
     $this->withoutVite();
     config(['app.url' => 'https://excubia.example.com']);
