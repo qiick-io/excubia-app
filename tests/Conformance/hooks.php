@@ -28,6 +28,7 @@ use App\Data\ApiKeyData;
 use App\Enums\ApiKeyScopeEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Http\Middleware\AuthenticateApiKeyMiddleware;
 use App\Http\Resources\ApiKeyResource;
 use App\Http\Resources\ProjectResource;
 use App\Jobs\SendAlertWebhooksJob;
@@ -51,6 +52,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -656,24 +658,30 @@ return [
         $probe->pass();
     },
 
-    // C71: behind an API key the owner's super-admin grant is gone, in the Gate and in the policies.
+    // C71: policies use the owner's permission ceiling; a key cannot use the super-admin Gate pass.
     'assertApiActorDeniedSuperAdmin' => static function (ConformanceBehaviourProbe $probe) use ($seedPermissions): void {
         $seedPermissions();
 
         $owner = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
-        $resolver = app(EffectivePermissionResolverService::class);
+        $plainKey = app(CreateApiKeyAction::class)->execute(
+            $owner,
+            new ApiKeyData('Conformance access', [ApiKeyScopeEnum::ProjectsRead], null),
+        );
+        $unregisteredAbility = 'conformance_unregistered_ability';
+        expect(Gate::forUser($owner)->allows($unregisteredAbility))->toBeTrue();
 
-        AccessContext::enter(new ActorContextData(ActorKindEnum::ApiKey, $owner, (string) Str::uuid()));
+        Route::middleware(AuthenticateApiKeyMiddleware::class.':projects:read')
+            ->get('/__test/conformance/access', static fn () => response()->json([
+                'can_show_system' => Gate::allows(PermissionEnum::CanShowSystem->value),
+                'can_view_projects' => Gate::allows('viewAny', Project::class),
+                'can_use_unregistered_ability' => Gate::allows($unregisteredAbility),
+            ]));
 
-        try {
-            expect(Gate::forUser($owner)->allows(PermissionEnum::CanShowSystem->value))->toBeFalse()
-                ->and(Gate::forUser($owner)->allows('viewAny', Project::class))->toBeFalse()
-                ->and($resolver->isSuperAdmin($owner))->toBeFalse();
-        } finally {
-            AccessContext::clear();
-        }
-
-        expect($resolver->isSuperAdmin($owner))->toBeTrue();
+        test()->getJson('/__test/conformance/access', ['Authorization' => 'Bearer '.$plainKey])
+            ->assertOk()
+            ->assertJsonPath('can_show_system', false)
+            ->assertJsonPath('can_view_projects', true)
+            ->assertJsonPath('can_use_unregistered_ability', false);
         $probe->pass();
     },
 
