@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\RoleEnum;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Support\Facades\Route;
 use Pest\Browser\Support\Selector;
 use Qiick\McpOAuth\McpOAuthServer;
 
@@ -15,14 +16,15 @@ it('previews only the final selection after rapid scope changes', function (stri
     $user = User::factory()->create($mode === 'dark' ? ['password' => null] : []);
     signInForConfirmation($this, assignTestRole($user, RoleEnum::SuperAdmin->value));
 
-    $callback = 'https://client.example.com/callback';
+    Route::get('/mcp-consent-callback', static fn (): string => 'Consent callback');
+    $discovery = visit('/.well-known/oauth-protected-resource/mcp')->assertSee('resource');
+    $callback = $discovery->script('window.location.origin').'/mcp-consent-callback';
     $client = $this->postJson('/oauth/register', [
         'client_name' => 'Preview client',
         'redirect_uris' => [$callback],
         'token_endpoint_auth_method' => 'none',
     ])->assertCreated()->json('client_id');
 
-    visit('/.well-known/oauth-protected-resource/mcp')->assertSee('resource');
     $authorize = '/oauth/authorize?'.http_build_query([
         'response_type' => 'code',
         'client_id' => $client,
@@ -83,37 +85,50 @@ it('previews only the final selection after rapid scope changes', function (stri
         ->assertScript('() => window.consentPreview.scopes', [['reports:write']]);
     $page->press('Connect')
         ->waitForText('Confirm it’s you')
-        ->waitForText('No eligible confirmation method is available for this action.')
-        ->assertScript("() => document.documentElement.classList.contains('dark')", $mode === 'dark')
-        ->assertScript(<<<'JS'
-            () => {
-                const dialog = document.querySelector('[role="alertdialog"]');
-                const cancel = dialog.querySelector('[data-step-up-cancel]');
-                const link = dialog.querySelector('a');
-                return document.activeElement === cancel
-                    && link.parentElement === cancel.parentElement
-                    && link.classList.contains('bg-primary')
-                    && link.textContent.trim() === 'Account recovery'
-                    && link.href === new URL('/settings/passkeys/recover', window.location.origin).href
-                    && dialog.querySelector('[role="status"]').classList.contains('text-warning');
-            }
-            JS, true);
+        ->assertScript("() => document.documentElement.classList.contains('dark')", $mode === 'dark');
+
+    if ($mode === 'dark') {
+        $page->waitForText('No eligible confirmation method is available for this action.')
+            ->assertScript(<<<'JS'
+                () => {
+                    const dialog = document.querySelector('[role="alertdialog"]');
+                    const cancel = dialog.querySelector('[data-step-up-cancel]');
+                    const link = dialog.querySelector('a');
+                    return document.activeElement === cancel
+                        && link.parentElement === cancel.parentElement
+                        && link.classList.contains('bg-primary')
+                        && link.textContent.trim() === 'Account recovery'
+                        && link.href === new URL('/settings/passkeys/recover', window.location.origin).href
+                        && dialog.querySelector('[role="status"]').classList.contains('text-warning');
+                }
+                JS, true);
+    } else {
+        $page->assertVisible('[role="alertdialog"] input[autocomplete="current-password"]');
+    }
+
     $page->page()->locator(':focus')->press('Escape');
     $page->assertVisible('[data-test="mcp-oauth-consent"] button[type="submit"]:focus')
         ->assertScript('() => window.consentPreview.scopes', [['reports:write']]);
 
-    if ($mode === 'dark') {
-        $page->press('Connect')->waitForText('Account recovery');
-        $page->page()->locator(':focus')->press('Tab');
-        $page->assertScript('() => document.activeElement?.textContent?.trim()', 'Account recovery');
-        $page->page()->locator(':focus')->press('Enter');
-        $page->waitForText('Contact your Excubia administrator')
-            ->assertPathIs('/settings/passkeys/recover')
-            ->navigate('/settings/security')
-            ->waitForText('Confirm it’s you')
-            ->assertPathIs('/user/confirm-password')
-            ->press('Sign out and reset password')
-            ->waitForText('Forgot password')
-            ->assertPathIs('/forgot-password');
+    $page->press('Connect');
+    if ($mode === 'light') {
+        confirmBrowserIdentity($page)->waitForText('Consent callback')
+            ->assertPathIs('/mcp-consent-callback')
+            ->assertQueryStringHas('code');
+
+        return;
     }
+
+    $page->waitForText('Account recovery');
+    $page->page()->locator(':focus')->press('Tab');
+    $page->assertScript('() => document.activeElement?.textContent?.trim()', 'Account recovery');
+    $page->page()->locator(':focus')->press('Enter');
+    $page->waitForText('Contact your Excubia administrator')
+        ->assertPathIs('/settings/passkeys/recover')
+        ->navigate('/settings/security')
+        ->waitForText('Confirm it’s you')
+        ->assertPathIs('/user/confirm-password')
+        ->press('Sign out and reset password')
+        ->waitForText('Forgot password')
+        ->assertPathIs('/forgot-password');
 })->with(['light', 'dark']);
