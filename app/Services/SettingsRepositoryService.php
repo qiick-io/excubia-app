@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Actions\SaveBrandingFilesAction;
 use App\Ai\Agents\ExcubiaAssistantAgent;
 use App\Data\AlertFilterData;
 use App\Enums\AiToolKindEnum;
@@ -372,6 +373,32 @@ class SettingsRepositoryService
         };
 
         return ['logoUrl' => $url('logo'), 'logoDarkUrl' => $url('logo-dark'), 'faviconUrl' => $url('favicon')];
+    }
+
+    /**
+     * Absolute URL of a PNG or JPEG logo that mail clients can fetch without signing in.
+     *
+     * SVG and WebP stay in the UI: classic Outlook and some other clients do not show them.
+     * After a settings reset, or when the stored file is missing from the files disk, the
+     * shipped `apple-touch-icon.png` is used so the header still has a logo.
+     */
+    public function mailLogoUrl(): string
+    {
+        $path = $this->string(self::BRANDING_ASSETS['logo']);
+
+        if (is_string($path)) {
+            $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+            if (in_array($extension, ['png', 'jpg', 'jpeg'], true) && SaveBrandingFilesAction::disk()->exists($path)) {
+                $logoUrl = $this->brandingUrls()['logoUrl'];
+
+                if (is_string($logoUrl) && $logoUrl !== '') {
+                    return $logoUrl;
+                }
+            }
+        }
+
+        return url('/apple-touch-icon.png');
     }
 
     public function reportBugUrl(): ?string
