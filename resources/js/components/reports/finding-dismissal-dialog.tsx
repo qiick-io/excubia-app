@@ -39,7 +39,7 @@ export function FindingDismissalDialog({
     isDismissed,
     url,
 }: {
-    findingId: number;
+    findingId: string;
     isDismissed: boolean;
     url: string;
 }) {

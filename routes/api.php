@@ -23,3 +23,8 @@ Route::middleware([
     Route::post('runtime', [PushedRuntimeController::class, 'store'])->name('api.runtime.store');
     Route::post('exceptions', [PushedExceptionsController::class, 'store'])->name('api.exceptions.store');
 });
+
+Route::get('openapi.json', static fn () => response()->file(
+    resource_path('openapi/ingest-v1.json'),
+    ['Content-Type' => 'application/json'],
+))->name('api.openapi');

@@ -10,7 +10,7 @@ use App\Enums\ExceptionStatusEnum;
 readonly class ExceptionInboxData
 {
     /**
-     * @param  list<int>  $assigneeIds
+     * @param  list<string>  $assigneeIds
      * @param  list<string>  $environments  Empty for every environment.
      * @param  list<string>  $contextKinds  Where it was thrown (request, job, command); empty for all.
      * @param  'asc'|'desc'|null  $assigneeSortDirection
@@ -36,7 +36,7 @@ readonly class ExceptionInboxData
             'status' => $this->status->value ?? 'all',
             'search' => $this->search,
             'isMine' => $this->assignedUserId !== null,
-            'assignees' => [...array_map(strval(...), $this->assigneeIds), ...($this->shouldIncludeUnassigned ? ['none'] : [])],
+            'assignees' => [...$this->assigneeIds, ...($this->shouldIncludeUnassigned ? ['none'] : [])],
             'isNewOnly' => $this->isNewOnly,
             'isAllTime' => $this->isAllTime,
             'environments' => $this->environments,

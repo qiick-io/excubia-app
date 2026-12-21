@@ -48,7 +48,7 @@ trait TargetsProjectItemsTrait
     {
         return [
             'ids' => ['required', 'array', 'min:1', 'max:'.self::MAX_SELECTED_ITEMS],
-            'ids.*' => ['integer', 'distinct'],
+            'ids.*' => ['uuid', 'distinct:ignore_case'],
         ];
     }
 
@@ -73,15 +73,15 @@ trait TargetsProjectItemsTrait
 
         return $model::query()
             ->where('project_id', $project instanceof Project ? $project->id : 0)
-            ->whereIn('id', $this->selectedIds())
+            ->whereIn('public_id', $this->selectedIds())
             ->get();
     }
 
     /**
-     * @return list<int>
+     * @return list<string>
      */
     private function selectedIds(): array
     {
-        return array_values(array_map(intval(...), (array) $this->input('ids', [])));
+        return array_values(array_map(strtolower(...), $this->array('ids')));
     }
 }

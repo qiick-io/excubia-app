@@ -96,7 +96,7 @@ final class GlobalSearchService
             ->with('project:id,name,slug')
             ->orderByDesc('last_seen_at')
             ->limit(self::LIMIT_PER_GROUP)
-            ->get(['id', 'project_id', 'class', 'message']);
+            ->get(['public_id', 'project_id', 'class', 'message']);
         $results = [];
 
         foreach ($groups as $group) {
@@ -107,10 +107,10 @@ final class GlobalSearchService
             }
 
             $results[] = new GlobalSearchResultData(
-                id: "exception:{$group->id}",
+                id: "exception:{$group->public_id}",
                 label: $group->class,
                 description: "{$project->name} · {$group->message}",
-                url: route('projects.view', ['project' => $project->slug, 'view' => 'exceptions', 'range' => '14d', 'status' => 'all', 'exception' => $group->id], false),
+                url: route('projects.view', ['project' => $project->slug, 'view' => 'exceptions', 'range' => '14d', 'status' => 'all', 'exception' => $group->public_id], false),
             );
         }
 
@@ -151,9 +151,9 @@ final class GlobalSearchService
             ->orderBy('first_name')
             ->orderBy('last_name')
             ->limit(self::LIMIT_PER_GROUP)
-            ->get(['id', 'first_name', 'last_name', 'email'])
+            ->get(['public_id', 'first_name', 'last_name', 'email'])
             ->map(fn (User $foundUser): GlobalSearchResultData => new GlobalSearchResultData(
-                id: "user:{$foundUser->id}",
+                id: "user:{$foundUser->public_id}",
                 label: trim("{$foundUser->first_name} {$foundUser->last_name}"),
                 description: $foundUser->email,
                 url: route('users.index', ['search' => $foundUser->email], false),

@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Collection;
 class ProjectAssigneeService
 {
     /**
-     * @return list<array{id: int, name: string}>
+     * @return list<array{id: string, name: string}>
      */
     public function optionsFor(Project $project): array
     {
@@ -35,7 +35,7 @@ class ProjectAssigneeService
             ->orderBy('id')
             ->get()
             ->filter(fn (User $user): bool => $this->canBeAssigned($user, $project))
-            ->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name])
+            ->map(fn (User $user): array => ['id' => $user->public_id, 'name' => $user->name])
             ->all());
     }
 

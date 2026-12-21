@@ -79,9 +79,13 @@ final readonly class RequireIdentityConfirmationMiddleware
 
                     $roles = $this->actions->assignedRoles($request);
                     $response = $next($request);
-                    $isPendingRevocation = $response->getStatusCode() === 409
+                    $hasConflictStatus = $response->getStatusCode() === Response::HTTP_CONFLICT;
+                    $isPendingRevocation = $hasConflictStatus
                         && $request->routeIs('connected-apps.destroy', 'mcp-oauth.admin.grants.destroy');
-                    if (! $isPendingRevocation && ($response->isClientError() || $response->isServerError() || ($response->exception ?? null) !== null)) {
+                    // Inertia sends the OAuth client redirect as 409. Commit the code before the client can exchange it.
+                    $isConsentRedirect = $hasConflictStatus && $request->routeIs('passport.authorizations.approve')
+                        && $response->headers->has('X-Inertia-Location');
+                    if (! $isPendingRevocation && ! $isConsentRedirect && ($response->isClientError() || $response->isServerError() || ($response->exception ?? null) !== null)) {
                         throw new HttpResponseException($response);
                     }
 

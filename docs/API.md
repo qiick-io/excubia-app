@@ -1,5 +1,7 @@
 # Ingest API
 
+The machine-readable contract is available at `GET /api/openapi.json` (OpenAPI 3.1).
+
 Projects that install [`qiick/excubia-core`](https://github.com/qiick-io/excubia-core) push to three endpoints of the app. This page describes them as they are frozen for the 1.x line: every excubia-core 1.x can push to every Excubia App 1.x. Which core version each feature needs: [compatibility.md](./compatibility.md). How the data is validated, stored and kept: [SECURITY-MODEL.md](./SECURITY-MODEL.md).
 
 | Endpoint               | Sent by (excubia-core)                                    | Payload                                                                                                                               |
@@ -8,7 +10,7 @@ Projects that install [`qiick/excubia-core`](https://github.com/qiick-io/excubia
 | `POST /api/runtime`    | `php artisan excubia:push-runtime` (every minute, opt-in) | runtime aggregates ([`runtime-schema.json`](https://github.com/qiick-io/excubia-core/blob/develop/docs/runtime-schema.json))          |
 | `POST /api/exceptions` | `php artisan excubia:push-runtime` (every minute, opt-in) | masked exception groups ([`exception-schema.json`](https://github.com/qiick-io/excubia-core/blob/develop/docs/exception-schema.json)) |
 
-The envelope of all three is [`push-schema.json`](https://github.com/qiick-io/excubia-core/blob/develop/docs/push-schema.json) (`$defs.runtimeEnvelope`, `$defs.exceptionsEnvelope` for the batches). The core freezes these files in its [`docs/CONTRACTS.md`](https://github.com/qiick-io/excubia-core/blob/develop/docs/CONTRACTS.md) and describes the protocol in [`docs/SPEC.md` section 13](https://github.com/qiick-io/excubia-core/blob/develop/docs/SPEC.md#13-push-protocol-approved-2026-11-02). There are no other routes under `/api`.
+The envelope of all three is [`push-schema.json`](https://github.com/qiick-io/excubia-core/blob/develop/docs/push-schema.json) (`$defs.runtimeEnvelope`, `$defs.exceptionsEnvelope` for the batches). The core freezes these files in its [`docs/CONTRACTS.md`](https://github.com/qiick-io/excubia-core/blob/develop/docs/CONTRACTS.md) and describes the protocol in [`docs/SPEC.md` section 13](https://github.com/qiick-io/excubia-core/blob/develop/docs/SPEC.md#13-push-protocol-approved-2026-11-02). The unauthenticated `GET /api/openapi.json` route serves this ingest contract as OpenAPI 3.1.
 
 ## Common rules
 
@@ -51,8 +53,8 @@ Older excubia-core clients that omit the header continue to deduplicate by `batc
 | Limit         | Value                                                                                                                                                                          | Answer |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
 | Body size     | `EXCUBIA_PUSH_MAX_KILOBYTES` (default 1024 KB), checked after the token. PHP's `post_max_size` caps it first (16 MB in the Docker image).                                      | `413`  |
-| JSON depth    | PHP's default decoding depth (512). A deeper body, like a body that is not valid JSON, decodes to nothing and fails validation on the required fields.                         | `422`  |
-| Field lengths | per field in the request validators (for example an exception message of at most 1000 characters, at most 50 frames, runtime dimensions of at most 2000 characters)            | `422`  |
+| JSON depth    | PHP's default decoding depth (512). A deeper body or malformed JSON fails validation.                                                                                          | `422`  |
+| Field lengths | Per field in the request validators (for example an exception message of at most 1000 characters, at most 50 frames, runtime dimensions of at most 2000 characters).           | `422`  |
 | Rate          | `EXCUBIA_PUSH_REQUESTS_PER_MINUTE` (default 30) per minute, per project for a valid token, per client IP for a missing or unknown token. The three endpoints share the bucket. | `429`  |
 
 The rate limit runs before the token check, so a throttled client gets `429` whatever its token. Every response carries `RateLimit-Policy` and `RateLimit` (draft-ietf-httpapi-ratelimit-headers-12, for example `RateLimit-Policy: "excubia-push";q=30;w=60` and `RateLimit: "excubia-push";a=29;w=60`). A `429` also carries `Retry-After` (seconds). `X-RateLimit-Limit` / `X-RateLimit-Remaining` are still sent but deprecated, and will be removed with laravel-http-basics 1.1; excubia-core retries it with backoff and, for batches, keeps the data for the next run.
@@ -62,8 +64,9 @@ The rate limit runs before the token check, so a throttled client gets `429` wha
 1. Rate limit → `429`
 2. Token: missing, unknown or revoked → `401`; the project is disabled → `403`
 3. Body size → `413`
-4. Validation of the envelope and the payload → `422`
-5. Store, or find the `batchId` → `201` or `200`
+4. With `Idempotency-Key`, validate the key and media type, then check for an existing request.
+5. Validation of the envelope and the payload → `422`
+6. Store, or find the `batchId` → `201` or `200`
 
 Every 4xx is counted per hour on Settings → System (endpoint, status and a reason: `token`, `disabled`, `too_large`, `throttled`, or the first invalid field such as `runtime.aggregates.*.count`). The body, the token and the IP are never kept.
 
@@ -71,21 +74,26 @@ Every 4xx is counted per hour on Settings → System (endpoint, status and a rea
 
 Success bodies are JSON objects; excubia-core decodes them and fails a push whose 2xx body is not a JSON object or list.
 
-| Status | When                                      | Body                                                                                                                                        |
-| ------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `201`  | new `batchId`, stored                     | `{"status": "stored"}`; `/api/reports` adds `"reportId": <integer>`, `/api/runtime` and `/api/exceptions` add `capabilities`                |
-| `200`  | `batchId` already received                | `{"status": "duplicate"}`; `/api/reports` adds the `reportId` of the stored report, `/api/runtime` and `/api/exceptions` add `capabilities` |
-| `401`  | missing, unknown or revoked token         | `{"error": "unauthenticated", "message": "Missing, unknown or revoked project token."}`                                                     |
-| `403`  | the project is disabled in the app        | `{"error": "forbidden", "message": "This project is disabled in Excubia."}`                                                                 |
-| `405`  | any method other than `POST`              | `{"error": "method_not_allowed", "message": "The GET method is not supported for route api/reports. Supported methods: POST."}`             |
-| `413`  | body above `EXCUBIA_PUSH_MAX_KILOBYTES`   | `{"error": "http_error", "message": "The body is larger than 1024 KB."}` (the configured value)                                             |
-| `422`  | invalid envelope or payload, invalid JSON | `{"error": "validation_failed", "message": "<first error>[ (and N more errors)]", "errors": {"<field path>": ["<message>", …]}}`            |
-| `429`  | rate limit                                | `{"error": "too_many_requests", "message": "Too Many Attempts."}` with `Retry-After`                                                        |
-| `5xx`  | server error                              | `{"error": "server_error", "message": "Server Error"}` (with `APP_DEBUG` off); excubia-core keeps batches and retries                       |
+| Status | When                                       | Body                                                                                                                                        |
+| ------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `201`  | new `batchId`, stored                      | `{"status": "stored"}`; `/api/reports` adds `"reportId": "<UUID>"`, `/api/runtime` and `/api/exceptions` add `capabilities`                 |
+| `200`  | `batchId` already received                 | `{"status": "duplicate"}`; `/api/reports` adds the `reportId` of the stored report, `/api/runtime` and `/api/exceptions` add `capabilities` |
+| `400`  | malformed idempotency key                  | `idempotency_key_invalid`                                                                                                                   |
+| `401`  | missing, unknown or revoked token          | `{"error": "unauthenticated", "message": "Missing, unknown or revoked project token."}`                                                     |
+| `403`  | the project is disabled in the app         | `{"error": "forbidden", "message": "This project is disabled in Excubia."}`                                                                 |
+| `405`  | unsupported HTTP method                    | `{"error": "method_not_allowed", "message": "The GET method is not supported for route api/reports. Supported methods: POST."}`             |
+| `409`  | keyed duplicate in flight or sealed        | `idempotency_in_progress` with `Retry-After`, or `idempotency_not_replayable`                                                               |
+| `413`  | body above `EXCUBIA_PUSH_MAX_KILOBYTES`    | `{"error": "http_error", "message": "The body is larger than 1024 KB."}` (the configured value)                                             |
+| `415`  | keyed request with a non-JSON Content-Type | `idempotency_unsupported_media`                                                                                                             |
+| `422`  | invalid envelope or payload, invalid JSON  | `{"error": "validation_failed", "message": "<first error>[ (and N more errors)]", "errors": {"<field path>": ["<message>", …]}}`            |
+| `422`  | same key and different payload             | `idempotency_payload_mismatch`                                                                                                              |
+| `429`  | rate limit                                 | `{"error": "too_many_requests", "message": "Too Many Attempts."}` with `Retry-After`                                                        |
+| `503`  | application or replay store unavailable    | `service_unavailable` or `idempotency_unavailable`, with `Retry-After` on a replay store failure                                            |
+| `5xx`  | server error                               | `{"error": "server_error", "message": "Server Error"}` (with `APP_DEBUG` off); excubia-core keeps batches and retries                       |
 
 Clients must ignore keys of a success body they do not know: within 1.x the app may add keys to success bodies (see the versioning policy). excubia-core decodes the body as a JSON object and reads no key of it up to 1.0.
 
-Every HTTP error body has a human-readable `message` and a stable `error` string. An unknown API route returns `not_found` (404). With `APP_DEBUG=true` (never in production) framework errors such as `405`, `429` and `5xx` also carry `exception`, `file`, `line` and `trace`. A `422` also has `errors`: the keys are field paths of the envelope with list indexes as numbers (`runtime.aggregates.0.count`), the values lists of messages. An unsupported protocol version answers:
+Every HTTP error body has a human-readable `message` and a stable `error` string. An unknown API route returns `not_found` (404). With `APP_DEBUG=true` (never in production) framework errors such as `405`, `429` and `5xx` also carry `exception`, `file`, `line` and `trace`. Field validation includes `errors`: the keys are field paths of the envelope with list indexes as numbers (`runtime.aggregates.0.count`), the values lists of messages. An unsupported protocol version answers:
 
 ```json
 {
@@ -151,7 +159,7 @@ Accept: application/json
 HTTP/1.1 201 Created
 Content-Type: application/json
 
-{"status": "stored", "reportId": 42}
+{"status": "stored", "reportId": "01932e93-22e0-7ee1-9c2a-a200d2d68c69"}
 ```
 
 ## `POST /api/runtime`
@@ -172,7 +180,7 @@ Answers `201 {"status": "stored", "capabilities": {…}}` or `200 {"status": "du
 
 ## `POST /api/exceptions`
 
-Envelope (`$defs.exceptionsEnvelope`): `protocolVersion`, `type: "exceptions"`, `batchId`, `sentAt`, `exceptions` with `groups` (a list, may be empty) and an optional `release`. Payload: [`exception-schema.json`](https://github.com/qiick-io/excubia-core/blob/develop/docs/exception-schema.json). Each group carries `class`, `fingerprint` (64 hex characters), the masked `message`, `frames` (paths relative to the project), `previous`, `context` (`kind`, `name`), `environment`, `count`, `firstSeen` and `lastSeen`. Groups are additive: the app adds `count` and widens `firstSeen` / `lastSeen` for the same fingerprint.
+Envelope (`$defs.exceptionsEnvelope`): `protocolVersion`, `type: "exceptions"`, `batchId`, `sentAt`, `exceptions` with `groups` (a list, may be empty) and an optional `release`. Payload: [`exception-schema.json`](https://github.com/qiick-io/excubia-core/blob/develop/docs/exception-schema.json). Each group carries `class`, `fingerprint` (64 hex characters), the masked `message`, `frames` (paths relative to the project), `previous`, `context` (`kind`, `name`), `environment`, `count`, `firstSeen` and `lastSeen`. Both timestamps use UTC whole seconds (`Y-m-d\TH:i:s\Z`). Groups are additive: the app adds `count` and widens `firstSeen` / `lastSeen` for the same fingerprint.
 
 ```json
 {

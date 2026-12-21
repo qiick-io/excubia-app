@@ -36,7 +36,7 @@ class AssignItemsTool extends AssistantWriteTool
     {
         return [
             'project' => $schema->string()->description('Project slug, from ListProjects.')->required(),
-            'exception_group_ids' => $schema->array()->items($schema->integer())->description('Exception group ids. Give these or finding_fingerprints.'),
+            'exception_group_ids' => $schema->array()->items($schema->string())->description('Exception group ids. Give these or finding_fingerprints.'),
             'finding_fingerprints' => $schema->array()->items($schema->string())->description('Finding fingerprints. Give these or exception_group_ids.'),
             'assignee' => $schema->string()->description('"me", "nobody", or an email address.')->required(),
         ];
@@ -53,7 +53,7 @@ class AssignItemsTool extends AssistantWriteTool
 
         return [
             'exception_group_ids' => ['required_without:finding_fingerprints', 'prohibits:finding_fingerprints', 'array', 'min:1', $maximum],
-            'exception_group_ids.*' => ['integer', 'distinct'],
+            'exception_group_ids.*' => ['uuid', 'distinct:ignore_case'],
             'finding_fingerprints' => ['required_without:exception_group_ids', 'array', 'min:1', $maximum],
             'finding_fingerprints.*' => ['string', 'distinct'],
             'assignee' => ['required', 'string', 'max:255'],
@@ -63,9 +63,9 @@ class AssignItemsTool extends AssistantWriteTool
     protected function write(Project $project, Request $request): array
     {
         $isException = $request->filled('exception_group_ids');
-        $keys = $isException ? array_map(intval(...), (array) $request['exception_group_ids']) : array_map(strval(...), (array) $request['finding_fingerprints']);
+        $keys = $isException ? array_map(strtolower(...), (array) $request['exception_group_ids']) : array_map(strval(...), (array) $request['finding_fingerprints']);
         $items = $isException
-            ? ExceptionGroup::query()->where('project_id', $project->id)->whereIn('id', $keys)->get()
+            ? ExceptionGroup::query()->where('project_id', $project->id)->whereIn('public_id', $keys)->get()
             : Finding::query()->where('project_id', $project->id)->whereIn('fingerprint', $keys)->get();
 
         if ($items->count() !== count($keys)) {

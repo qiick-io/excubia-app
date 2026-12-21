@@ -32,7 +32,7 @@ concurrency:
 #   stub. The full matrix still runs on the merge to develop, before any release.
 # - pull_request → develop touching a migration, the database config or a toolchain/stack file:
 #   full mode, so a migration always meets MySQL and PostgreSQL before it reaches develop.
-# - pull_request → develop with docs only: every heavy job stubs.
+# - pull_request → develop with docs only: heavy jobs stub except the MCP OAuth browser gate.
 jobs:
   changes:
     # Only a pull request to `develop` is ever reduced. On every other event this job is
@@ -474,27 +474,10 @@ jobs:
           echo "::error::changes=${{ needs.changes.result }} - failing this required check instead of reporting a skipped (= passing) gate."
           exit 1
 
-      # A docs-only pull request cannot change a rendered page: no Playwright, no build.
-      - name: Resolve whether to run the browser tests
-        id: gate
-        env:
-          MODE: ${{ needs.changes.outputs.mode }}
-        run: |
-          RUN=true
-          if [ "$MODE" = 'docs' ]; then RUN=false; fi
-          echo "run=$RUN" >> "$GITHUB_OUTPUT"
-          echo "mode=${MODE:-full} run=$RUN"
-
-      - name: Stub success (the CI gate skipped the heavy work)
-        if: steps.gate.outputs.run != 'true'
-        run: echo "Stub success for the required check Accessibility - mode=${{ needs.changes.outputs.mode }}."
-
       - name: Checkout
-        if: steps.gate.outputs.run == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup PHP
-        if: steps.gate.outputs.run == 'true'
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
@@ -503,19 +486,16 @@ jobs:
           tools: composer:v2
 
       - name: Setup Node
-        if: steps.gate.outputs.run == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: npm
 
       - name: Composer cache directory
-        if: steps.gate.outputs.run == 'true'
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
       - name: Cache Composer packages
-        if: steps.gate.outputs.run == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
@@ -523,20 +503,16 @@ jobs:
           restore-keys: composer-${{ runner.os }}-php8.4-
 
       - name: Install Composer dependencies
-        if: steps.gate.outputs.run == 'true'
         run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: Install npm dependencies
-        if: steps.gate.outputs.run == 'true'
         run: npm ci
 
       - name: Playwright version
-        if: steps.gate.outputs.run == 'true'
         id: playwright
         run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Cache Playwright browsers
-        if: steps.gate.outputs.run == 'true'
         id: playwright-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -544,33 +520,39 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
 
       - name: Install Playwright Chromium
-        if: steps.gate.outputs.run == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
 
       - name: Install Playwright system dependencies
-        if: steps.gate.outputs.run == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
 
-      - name: Prepare environment
-        if: steps.gate.outputs.run == 'true'
+      - name: Install and upgrade on an empty SQLite database
         run: |
+          test ! -e database/database.sqlite
           cp .env.example .env
-          php artisan key:generate --ansi
+          grep -qx 'DB_CONNECTION=sqlite' .env
+          php artisan excubia:install --force --no-interaction --no-npm --db=sqlite --url=http://127.0.0.1
+          grep -qx 'DB_CONNECTION=sqlite' .env
+          APP_ENV=production php artisan excubia:upgrade --force --no-interaction
+          cp database/database.sqlite database/mcp-connect-baseline.sqlite
 
       - name: Build
-        if: steps.gate.outputs.run == 'true'
         run: npm run build
 
+      - name: MCP OAuth connect end to end
+        run: vendor/bin/pest tests/BrowserMcp/McpOAuthConnectBrowserTest.php
+
       - name: Rendered UI parity
-        if: steps.gate.outputs.run == 'true'
+        if: needs.changes.outputs.mode != 'docs'
         uses: qiick-io/app-ui/.github/actions/browser-parity@97fe57bcefd77de15fd9cd4ac118beec469e25a6 # app-ui develop after #447
 
       - name: Axe smoke and API keys (PR → develop, no UI change)
-        if: steps.gate.outputs.run == 'true' && github.event_name == 'pull_request' && github.base_ref == 'develop' && needs.changes.outputs.browser != 'true'
+        if: needs.changes.outputs.mode != 'docs' && github.event_name == 'pull_request' && github.base_ref == 'develop' && needs.changes.outputs.browser != 'true'
         run: vendor/bin/pest tests/Browser/A11ySmokeBrowserTest.php tests/Browser/ApiKeysBrowserTest.php
 
       - name: Browser tests
-        if: steps.gate.outputs.run == 'true' && (github.event_name != 'pull_request' || github.base_ref != 'develop' || needs.changes.outputs.browser == 'true')
+        if: needs.changes.outputs.mode != 'docs' && (github.event_name != 'pull_request' || github.base_ref != 'develop' || needs.changes.outputs.browser == 'true')
         run: vendor/bin/pest tests/Browser
 
   # Keep the full browser suite in Accessibility and run these WCAG checks through app-ui.

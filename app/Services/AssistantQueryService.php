@@ -145,7 +145,7 @@ class AssistantQueryService
      *
      * @return array<string, mixed>|null null when the project does not exist, an `error` when a report does not
      */
-    public function compareReports(string $slug, ?int $fromReportId, ?int $toReportId): ?array
+    public function compareReports(string $slug, ?string $fromReportId, ?string $toReportId): ?array
     {
         $project = $this->project($slug);
 
@@ -154,10 +154,10 @@ class AssistantQueryService
         }
 
         $reports = $project->healthReports()->orderByDesc('received_at')->orderByDesc('id');
-        $to = $toReportId === null ? (clone $reports)->first() : (clone $reports)->find($toReportId);
+        $to = $toReportId === null ? (clone $reports)->first() : (clone $reports)->where('public_id', $toReportId)->first();
         // Without a "from", the report before "to" (none when there is no "to" either).
         $from = match (true) {
-            $fromReportId !== null => (clone $reports)->find($fromReportId),
+            $fromReportId !== null => (clone $reports)->where('public_id', $fromReportId)->first(),
             $to instanceof HealthReport => (clone $reports)->where('id', '!=', $to->id)->where('received_at', '<=', $to->received_at)->first(),
             default => null,
         };
@@ -199,7 +199,7 @@ class AssistantQueryService
         $projects = $this->visibleProjects()
             ->when($projectSlug !== null, fn ($query) => $query->where('slug', $projectSlug))
             ->when(! $isRange, fn (Builder $projects) => $projects->with([
-                'latestReport' => fn ($reports) => $reports->select(['health_reports.id', 'health_reports.project_id', 'received_at'])->withReportFields(['checks']),
+                'latestReport' => fn ($reports) => $reports->select(['health_reports.id', 'health_reports.public_id', 'health_reports.project_id', 'received_at'])->withReportFields(['checks']),
             ]))
             ->orderBy('name')
             ->get();
@@ -228,7 +228,7 @@ class AssistantQueryService
                         return ['findings' => $matches, 'isTruncated' => true];
                     }
 
-                    $matches[] = ['project' => $project->slug, 'reportId' => $report->id, 'receivedAt' => $report->received_at->toIso8601String(), ...$finding, 'fingerprint' => $this->findings->fingerprint($finding)];
+                    $matches[] = ['project' => $project->slug, 'reportId' => $report->public_id, 'receivedAt' => $report->received_at->toIso8601String(), ...$finding, 'fingerprint' => $this->findings->fingerprint($finding)];
                 }
             }
         }
@@ -247,7 +247,7 @@ class AssistantQueryService
         $reports = $project->healthReports()
             ->when($from !== null, fn ($query) => $query->where('received_at', '>=', Date::parse($from)->startOfDay()))
             ->when($to !== null, fn ($query) => $query->where('received_at', '<=', Date::parse($to)->endOfDay()))
-            ->select(['id', 'received_at'])
+            ->select(['id', 'public_id', 'received_at'])
             ->withReportFields(['checks'])
             ->orderByDesc('received_at')->orderByDesc('id')
             ->limit(self::REPORT_SEARCH_PAGE_SIZE);

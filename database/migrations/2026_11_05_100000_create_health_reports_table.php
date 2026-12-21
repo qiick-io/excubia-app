@@ -17,6 +17,7 @@ return new class extends Migration
     {
         Schema::create('health_reports', function (Blueprint $table): void {
             $table->id();
+            $table->uuid('public_id')->unique();
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             $table->uuid('batch_id');
             $table->dateTime('received_at');

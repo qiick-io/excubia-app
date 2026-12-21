@@ -73,7 +73,7 @@ export function AiUsageView({
     ai,
     canManage,
 }: {
-    projectId: number;
+    projectId: string;
     slug: string;
     ai: AiUsageSummary | null;
     canManage: boolean;
@@ -368,7 +368,7 @@ function BudgetCard({
     canManage,
     className,
 }: {
-    projectId: number;
+    projectId: string;
     month: AiUsageSummary['month'];
     money: (value: number | null) => string;
     canManage: boolean;
@@ -439,7 +439,9 @@ function BudgetCard({
                             event.preventDefault();
                             form.put(
                                 projectsRoutes.aiBudget.update.url(projectId),
-                                { preserveScroll: true },
+                                {
+                                    preserveScroll: true,
+                                },
                             );
                         }}
                     >

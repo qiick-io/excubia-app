@@ -148,7 +148,7 @@ class SyncFindingLifecycleAction
             ->performedOn($project)
             ->causedByAnonymous()
             ->event(ActivityEventEnum::FindingResurfaced->value)
-            ->withProperties(['finding_id' => $finding->id, 'check_id' => $finding->check_id, 'dismissal_kind' => $finding->dismissed_kind?->value, 'reason' => $reason])
+            ->withProperties(['finding_id' => $finding->public_id, 'check_id' => $finding->check_id, 'dismissal_kind' => $finding->dismissed_kind?->value, 'reason' => $reason])
             ->log(ActivityEventEnum::FindingResurfaced->value);
     }
 }

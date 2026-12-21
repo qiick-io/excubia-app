@@ -95,7 +95,7 @@ it('stores a valid push with its summary and updates last_report_at', function (
 
     $report = HealthReport::query()->sole();
 
-    expect($response->json('reportId'))->toBe($report->id)
+    expect($response->json('reportId'))->toBe($report->public_id)
         ->and($report->project_id)->toBe($project->id)
         ->and($report->batch_id)->toBe($envelope['batchId'])
         ->and($report->generated_at->toIso8601ZuluString())->toBe('2026-11-05T08:00:00Z')

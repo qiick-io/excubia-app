@@ -35,7 +35,7 @@ import type { FilterDefinition } from '@/lib/filter-bar';
 import type { Auth } from '@/types';
 
 /** A user an exception group or a finding may be assigned to (#254). */
-export type AssigneeOption = { id: number; name: string };
+export type AssigneeOption = { id: string; name: string };
 
 /** Select value of "nobody"; user ids are numeric strings. */
 const UNASSIGNED = 'none';
@@ -52,7 +52,7 @@ export function isAssignedToMeLinked(): boolean {
  * Saves who is on one exception group or finding (`null` unassigns), through its single assign
  * route: the drawer select, the row actions and the `a` shortcut all go through here.
  */
-export function saveAssignee(url: string, assigneeId: number | null): void {
+export function saveAssignee(url: string, assigneeId: string | null): void {
     router.put(
         url,
         { assigned_user_id: assigneeId },
@@ -61,10 +61,10 @@ export function saveAssignee(url: string, assigneeId: number | null): void {
 }
 
 /** The signed-in user's id, to filter what is assigned to them. */
-export function useCurrentUserId(): number | null {
+export function useCurrentUserId(): string | null {
     const { auth } = usePage<{ auth: Auth }>().props;
 
-    return auth.user?.id ?? null;
+    return auth.user?.public_id ?? null;
 }
 
 /**
@@ -124,10 +124,7 @@ export function AssigneeSelect({
                 value={assignee === null ? UNASSIGNED : String(assignee.id)}
                 disabled={!canAssign}
                 onValueChange={(value) =>
-                    saveAssignee(
-                        url,
-                        value === UNASSIGNED ? null : Number(value),
-                    )
+                    saveAssignee(url, value === UNASSIGNED ? null : value)
                 }
             >
                 <SelectTrigger id={id} className="w-full sm:w-72">
@@ -266,7 +263,7 @@ export function sortByAssignee<Row>(
 }
 
 /**
- * The assignee facet of the list's filter row (`?assignee=none,12`): "Unassigned" and each
+ * The assignee facet of the list's filter row (`?assignee=none,<uuid>`): "Unassigned" and each
  * user, several at once. Empty means everyone.
  */
 export function useAssigneeFilter(): [string[], (values: string[]) => void] {
@@ -384,7 +381,7 @@ export function AssigneeRowActions({
                         onValueChange={(value) =>
                             saveAssignee(
                                 url,
-                                value === UNASSIGNED ? null : Number(value),
+                                value === UNASSIGNED ? null : value,
                             )
                         }
                     >

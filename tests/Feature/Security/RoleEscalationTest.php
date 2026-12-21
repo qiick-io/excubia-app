@@ -132,9 +132,9 @@ it('keeps users above the actor out of reach, so nobody strips or takes over a s
 
     $this->actingAs($manager)->get(route('users.index'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('users.data', fn ($rows) => collect($rows)->firstWhere('id', $admin->id)['can_update'] === false
-                && collect($rows)->firstWhere('id', $manager->id)['can_update'] === true
-                && collect($rows)->firstWhere('id', $manager->id)['can_change_roles'] === false));
+            ->where('users.data', fn ($rows) => collect($rows)->firstWhere('id', $admin->public_id)['can_update'] === false
+                && collect($rows)->firstWhere('id', $manager->public_id)['can_update'] === true
+                && collect($rows)->firstWhere('id', $manager->public_id)['can_change_roles'] === false));
 
     expect($admin->fresh()->hasRole(RoleEnum::Admin->value))->toBeTrue()
         ->and(User::query()->whereKey($admin->id)->exists())->toBeTrue();

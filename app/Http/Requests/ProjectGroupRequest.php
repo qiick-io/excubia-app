@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\ProjectGroup;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
@@ -23,6 +24,26 @@ class ProjectGroupRequest extends FormRequest
         return $projectGroup instanceof ProjectGroup
             ? (bool) $this->user()?->can('update', $projectGroup)
             : (bool) $this->user()?->can('create', ProjectGroup::class);
+    }
+
+    /** Resolve UUIDs before checking the existing visible-project selection. */
+    protected function prepareForValidation(): void
+    {
+        $projects = $this->input('projects');
+
+        if (! is_array($projects)) {
+            return;
+        }
+
+        $publicIds = array_map(strtolower(...), array_filter($projects, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id)));
+
+        if ($publicIds !== []) {
+            $ids = Project::query()->whereIn('public_id', $publicIds)->pluck('id', 'public_id');
+            $this->merge(['projects' => array_map(
+                static fn (mixed $id): mixed => is_string($id) ? ($ids[strtolower($id)] ?? $id) : $id,
+                $projects,
+            )]);
+        }
     }
 
     /**

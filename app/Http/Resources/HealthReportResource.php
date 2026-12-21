@@ -31,7 +31,7 @@ class HealthReportResource extends JsonResource
         $report = $this->resource;
 
         return [
-            'id' => $report->id,
+            'id' => $report->public_id,
             'received_at' => $report->received_at->toIso8601String(),
             'generated_at' => $report->generated_at->toIso8601String(),
             'release' => $report->release,

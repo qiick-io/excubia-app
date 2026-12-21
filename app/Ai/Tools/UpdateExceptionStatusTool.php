@@ -29,7 +29,7 @@ class UpdateExceptionStatusTool extends AssistantWriteTool
     {
         return [
             'project' => $schema->string()->description('Project slug, from ListProjects.')->required(),
-            'ids' => $schema->array()->items($schema->integer())->description('Exception group ids, from ListExceptionGroups.')->required(),
+            'ids' => $schema->array()->items($schema->string())->description('Exception group ids, from ListExceptionGroups.')->required(),
             'status' => $schema->string()->enum(array_column(ExceptionStatusEnum::cases(), 'value'))->description('The new status.')->required(),
         ];
     }
@@ -43,15 +43,15 @@ class UpdateExceptionStatusTool extends AssistantWriteTool
     {
         return [
             'ids' => ['required', 'array', 'min:1', 'max:'.BulkUpdateExceptionStatusRequest::MAX_SELECTED_ITEMS],
-            'ids.*' => ['integer', 'distinct'],
+            'ids.*' => ['uuid', 'distinct:ignore_case'],
             'status' => ['required', Rule::enum(ExceptionStatusEnum::class)],
         ];
     }
 
     protected function write(Project $project, Request $request): array
     {
-        $ids = array_map(intval(...), (array) $request['ids']);
-        $groups = ExceptionGroup::query()->where('project_id', $project->id)->whereIn('id', $ids)->get();
+        $ids = array_map(strtolower(...), (array) $request['ids']);
+        $groups = ExceptionGroup::query()->where('project_id', $project->id)->whereIn('public_id', $ids)->get();
 
         if ($groups->count() !== count($ids)) {
             return ['error' => 'Some exception groups are not in this project. Call ListExceptionGroups for the ids.'];

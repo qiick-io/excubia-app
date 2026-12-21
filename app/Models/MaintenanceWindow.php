@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
  * AlertSuppressionService::isWindowActive() decides whether it is in force.
  *
  * @property int $id
+ * @property string $public_id
  * @property int $project_id
  * @property string $name
  * @property string $recurrence once|weekly
@@ -30,6 +32,14 @@ use Illuminate\Support\Carbon;
 #[Fillable(['project_id', 'name', 'recurrence', 'starts_at', 'ends_at', 'weekdays', 'start_time', 'duration_minutes', 'timezone'])]
 class MaintenanceWindow extends Model
 {
+    use HasUuids;
+
+    /** @return list<string> */
+    public function uniqueIds(): array
+    {
+        return ['public_id'];
+    }
+
     public const ONCE = 'once';
 
     public const WEEKLY = 'weekly';
