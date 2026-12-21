@@ -19,25 +19,29 @@
             "missing_token": {
                 "status": 401,
                 "body": {
-                    "message": "Missing, unknown or revoked project token."
+                    "message": "Missing, unknown or revoked project token.",
+                    "error": "unauthenticated"
                 }
             },
             "unknown_token": {
                 "status": 401,
                 "body": {
-                    "message": "Missing, unknown or revoked project token."
+                    "message": "Missing, unknown or revoked project token.",
+                    "error": "unauthenticated"
                 }
             },
             "disabled_project": {
                 "status": 403,
                 "body": {
-                    "message": "This project is disabled in Excubia."
+                    "message": "This project is disabled in Excubia.",
+                    "error": "forbidden"
                 }
             },
             "too_large": {
                 "status": 413,
                 "body": {
-                    "message": "The body is larger than 2 KB."
+                    "message": "The body is larger than 2 KB.",
+                    "error": "http_error"
                 }
             },
             "protocol_version_2": {
@@ -48,7 +52,8 @@
                         "protocolVersion": [
                             "Unsupported protocolVersion. This Excubia app accepts: 1. Update qiick/excubia-core or the app."
                         ]
-                    }
+                    },
+                    "error": "validation_failed"
                 }
             },
             "invalid_json": {
@@ -71,7 +76,8 @@
                         "report.upgradePlan": [
                             "The report.upgrade plan field must be present."
                         ]
-                    }
+                    },
+                    "error": "validation_failed"
                 }
             },
             "json_too_deep": {
@@ -94,19 +100,22 @@
                         "report.upgradePlan": [
                             "The report.upgrade plan field must be present."
                         ]
-                    }
+                    },
+                    "error": "validation_failed"
                 }
             },
             "wrong_method": {
                 "status": 405,
                 "body": {
-                    "message": "The GET method is not supported for route api/reports. Supported methods: POST."
+                    "message": "The GET method is not supported for route api/reports. Supported methods: POST.",
+                    "error": "method_not_allowed"
                 }
             },
             "throttled": {
                 "status": 429,
                 "body": {
-                    "message": "Too Many Attempts."
+                    "message": "Too Many Attempts.",
+                    "error": "too_many_requests"
                 },
                 "headers": ["Retry-After"]
             }
@@ -189,25 +198,29 @@
             "missing_token": {
                 "status": 401,
                 "body": {
-                    "message": "Missing, unknown or revoked project token."
+                    "message": "Missing, unknown or revoked project token.",
+                    "error": "unauthenticated"
                 }
             },
             "unknown_token": {
                 "status": 401,
                 "body": {
-                    "message": "Missing, unknown or revoked project token."
+                    "message": "Missing, unknown or revoked project token.",
+                    "error": "unauthenticated"
                 }
             },
             "disabled_project": {
                 "status": 403,
                 "body": {
-                    "message": "This project is disabled in Excubia."
+                    "message": "This project is disabled in Excubia.",
+                    "error": "forbidden"
                 }
             },
             "too_large": {
                 "status": 413,
                 "body": {
-                    "message": "The body is larger than 2 KB."
+                    "message": "The body is larger than 2 KB.",
+                    "error": "http_error"
                 }
             },
             "protocol_version_2": {
@@ -218,7 +231,8 @@
                         "protocolVersion": [
                             "Unsupported protocolVersion. This Excubia app accepts: 1. Update qiick/excubia-core or the app."
                         ]
-                    }
+                    },
+                    "error": "validation_failed"
                 }
             },
             "invalid_json": {
@@ -239,7 +253,8 @@
                         "runtime.aggregates": [
                             "The runtime.aggregates field must be present."
                         ]
-                    }
+                    },
+                    "error": "validation_failed"
                 }
             },
             "json_too_deep": {
@@ -260,7 +275,8 @@
                         "runtime.aggregates": [
                             "The runtime.aggregates field must be present."
                         ]
-                    }
+                    },
+                    "error": "validation_failed"
                 }
             },
             "unknown_runtime_type": {
@@ -303,13 +319,15 @@
             "wrong_method": {
                 "status": 405,
                 "body": {
-                    "message": "The GET method is not supported for route api/runtime. Supported methods: POST."
+                    "message": "The GET method is not supported for route api/runtime. Supported methods: POST.",
+                    "error": "method_not_allowed"
                 }
             },
             "throttled": {
                 "status": 429,
                 "body": {
-                    "message": "Too Many Attempts."
+                    "message": "Too Many Attempts.",
+                    "error": "too_many_requests"
                 },
                 "headers": ["Retry-After"]
             }
@@ -392,25 +410,29 @@
             "missing_token": {
                 "status": 401,
                 "body": {
-                    "message": "Missing, unknown or revoked project token."
+                    "message": "Missing, unknown or revoked project token.",
+                    "error": "unauthenticated"
                 }
             },
             "unknown_token": {
                 "status": 401,
                 "body": {
-                    "message": "Missing, unknown or revoked project token."
+                    "message": "Missing, unknown or revoked project token.",
+                    "error": "unauthenticated"
                 }
             },
             "disabled_project": {
                 "status": 403,
                 "body": {
-                    "message": "This project is disabled in Excubia."
+                    "message": "This project is disabled in Excubia.",
+                    "error": "forbidden"
                 }
             },
             "too_large": {
                 "status": 413,
                 "body": {
-                    "message": "The body is larger than 2 KB."
+                    "message": "The body is larger than 2 KB.",
+                    "error": "http_error"
                 }
             },
             "protocol_version_2": {
@@ -421,7 +443,8 @@
                         "protocolVersion": [
                             "Unsupported protocolVersion. This Excubia app accepts: 1. Update qiick/excubia-core or the app."
                         ]
-                    }
+                    },
+                    "error": "validation_failed"
                 }
             },
             "invalid_json": {
@@ -439,7 +462,8 @@
                         "exceptions.groups": [
                             "The exceptions.groups field must be present."
                         ]
-                    }
+                    },
+                    "error": "validation_failed"
                 }
             },
             "json_too_deep": {
@@ -457,19 +481,22 @@
                         "exceptions.groups": [
                             "The exceptions.groups field must be present."
                         ]
-                    }
+                    },
+                    "error": "validation_failed"
                 }
             },
             "wrong_method": {
                 "status": 405,
                 "body": {
-                    "message": "The GET method is not supported for route api/exceptions. Supported methods: POST."
+                    "message": "The GET method is not supported for route api/exceptions. Supported methods: POST.",
+                    "error": "method_not_allowed"
                 }
             },
             "throttled": {
                 "status": 429,
                 "body": {
-                    "message": "Too Many Attempts."
+                    "message": "Too Many Attempts.",
+                    "error": "too_many_requests"
                 },
                 "headers": ["Retry-After"]
             }

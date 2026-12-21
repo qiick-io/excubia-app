@@ -291,7 +291,7 @@ return [
         ], '{}');
 
         expect($unauthorized->getStatusCode())->toBe(401)
-            ->and($unauthorized->json('error'))->toBe('invalid_token')
+            ->and($unauthorized->json('error'))->toBe('unauthenticated')
             ->and($unauthorized->json())->not->toHaveKey('exception')
             ->not->toHaveKey('trace')
             ->not->toHaveKey('file')
@@ -300,9 +300,9 @@ return [
         $withoutAccept = test()->call('GET', '/api/does-not-exist');
 
         expect($withoutAccept->headers->get('Content-Type'))->toContain('application/json')
-            ->and($withoutAccept->json())->toBeArray();
+            ->and($withoutAccept->json('error'))->toBe('not_found');
 
-        // The backed error-code enum is still pending (#390): a 422 must carry a stable code too.
+        // Validation errors include a stable code and keep the field-level details.
         $project = Project::factory()->create();
         $token = app(RotateProjectTokenAction::class)->execute($project);
         $invalid = test()->postJson('/api/reports', ['protocolVersion' => 1], ['Authorization' => 'Bearer '.$token]);

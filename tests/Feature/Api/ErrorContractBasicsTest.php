@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
 
-/**
- * The two error-contract behaviours that are already safe while the backed error-code
- * enum of C20 is still tracked as a divergence (#390).
- */
 beforeEach(function (): void {
     config(['app.debug' => false]);
 });
@@ -18,7 +14,7 @@ it('does not leak a stack trace on api errors with APP_DEBUG disabled', function
         'HTTP_ACCEPT' => 'application/json',
     ], '{}');
 
-    $response->assertStatus(401);
+    $response->assertStatus(401)->assertJsonPath('error', 'unauthenticated');
 
     expect($response->json())->not->toHaveKey('exception')
         ->not->toHaveKey('trace')
@@ -37,12 +33,9 @@ it('renders thrown exceptions as clean JSON on api and mcp paths', function (str
         Route::get($path, $explode);
     }
 
-    $response = test()->call($method, $path, [], [], [], [
-        'CONTENT_TYPE' => 'application/json',
-        'HTTP_ACCEPT' => 'application/json',
-    ]);
+    $response = test()->call($method, $path);
 
-    $response->assertStatus(500);
+    $response->assertStatus(500)->assertExactJson(['message' => 'Server Error', 'error' => 'server_error']);
 
     expect($response->getContent())->not->toContain('error-contract-secret-marker')
         ->and($response->json())->not->toHaveKey('exception')
