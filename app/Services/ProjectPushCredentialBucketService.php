@@ -15,8 +15,17 @@ final class ProjectPushCredentialBucketService implements CredentialBucketResolv
     {
         $project = $request->attributes->get('project');
 
-        return $project instanceof Project && $project->push_token_hash !== null
-            ? 'project:'.$project->public_id.':'.$project->push_token_hash
-            : null;
+        if (! $project instanceof Project || $project->push_token_hash === null) {
+            return null;
+        }
+
+        // The package cache key includes the bucket and key, so put the operation in the bucket too.
+        return 'push:'.hash('sha256', implode("\n", [
+            'excubia-push',
+            $project->public_id,
+            $project->push_token_hash,
+            $request->getMethod(),
+            $request->getPathInfo(),
+        ]));
     }
 }

@@ -184,6 +184,7 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerHttpBasicsBindings(): void
     {
+        config(['http-basics.idempotency.max_body_bytes' => config('excubia.push_max_kilobytes') * 1024]);
         $this->app->bind(CredentialBucketResolverContract::class, ProjectPushCredentialBucketService::class);
         $this->app->bind(SupportedLocalesContract::class, LocalePreferencesService::class);
         $this->app->bind(DefaultLocaleResolverContract::class, LocalePreferencesService::class);

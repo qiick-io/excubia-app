@@ -34,7 +34,7 @@ The envelope of all three is [`push-schema.json`](https://github.com/qiick-io/ex
 
 ### HTTP request replay
 
-Send `Idempotency-Key` as a UUID on a retryable push. Within the replay window, the same credential, key and payload return the original status and body with `Idempotent-Replayed: true`. Reusing the key with a different payload yields HTTP 422 and `idempotency_payload_mismatch`. An in-flight duplicate receives HTTP 409 with `Retry-After`. Keys are scoped to the current project credential.
+Send `Idempotency-Key` as a UUID on a retryable push. Within the replay window, the same credential, key and payload return the original status and body with `Idempotent-Replayed: true`. Reusing the key with a different payload yields HTTP 422 and `idempotency_payload_mismatch`. An in-flight duplicate receives HTTP 409 with `Retry-After`. Keys are scoped to the current project credential and endpoint. The push body limit applies with or without the header.
 
 Older excubia-core clients that omit the header continue to deduplicate by `batchId`. The default replay window is 24 hours and requires a shared cache when the app runs on multiple servers.
 

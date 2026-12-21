@@ -4,11 +4,20 @@ declare(strict_types=1);
 
 use App\Actions\RotateProjectTokenAction;
 use App\Models\Project;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Qiick\HttpBasics\Contracts\CredentialBucketResolverContract;
+use Qiick\HttpBasics\Contracts\IdempotencyStoreContract;
+use Qiick\HttpBasics\Idempotency\ClaimOutcomeEnum;
+use Qiick\HttpBasics\Idempotency\Fingerprinter;
+use Qiick\HttpBasics\Idempotency\IdempotencyContextData;
+use Qiick\HttpBasics\Idempotency\IdempotencyKeyFormatEnum;
+use Qiick\HttpBasics\Idempotency\IdempotencyScopeData;
+use Qiick\HttpBasics\Locale\LocaleNegotiator;
 
 /**
  * Frozen ingest API (#50, `docs/API.md`): the status code and the JSON body of every documented
@@ -141,6 +150,51 @@ it('replays a keyed ingest only for the same body and credential', function (str
     $this->postJson('/api/'.$endpoint, $envelope, ['Authorization' => 'Bearer '.$otherToken, 'Idempotency-Key' => $key])
         ->assertCreated()->assertHeaderMissing('Idempotent-Replayed');
 })->with(['reports', 'runtime', 'exceptions']);
+
+it('returns a retryable conflict while a matching push is in flight', function () {
+    $project = Project::factory()->create();
+    $token = app(RotateProjectTokenAction::class)->execute($project);
+    $envelope = ingestContractEnvelope('reports');
+    $key = (string) Str::uuid();
+    $request = Request::create('/api/reports', 'POST', server: ['CONTENT_TYPE' => 'application/json'], content: json_encode($envelope, JSON_THROW_ON_ERROR));
+    $request->attributes->set('project', $project);
+    $bucket = app(CredentialBucketResolverContract::class)->bucket($request);
+    expect($bucket)->toBeString()->not->toContain($project->push_token_hash);
+    $fingerprint = app(Fingerprinter::class)->fingerprint($request, 2048, app(LocaleNegotiator::class)->current($request)->locale, $bucket);
+    $claim = app(IdempotencyStoreContract::class)->claim(
+        new IdempotencyScopeData($bucket, 'POST', '/api/reports'),
+        $key,
+        $fingerprint,
+        new DateTimeImmutable,
+        new IdempotencyContextData(IdempotencyKeyFormatEnum::Uuid),
+    );
+    expect($claim->outcome)->toBe(ClaimOutcomeEnum::New);
+
+    $headers = ['Authorization' => 'Bearer '.$token, 'Idempotency-Key' => $key];
+    $this->postJson('/api/reports', $envelope, $headers)
+        ->assertConflict()->assertJsonPath('error', 'idempotency_in_progress')
+        ->assertHeader('Retry-After', (string) config('http-basics.idempotency.lock_ttl_seconds'));
+    expect($project->healthReports()->exists())->toBeFalse();
+
+    $this->postJson('/api/runtime', ingestContractEnvelope('runtime'), $headers)->assertCreated();
+});
+
+it('applies the operator body limit equally to keyed and unkeyed pushes', function () {
+    $limit = (int) env('EXCUBIA_PUSH_MAX_KILOBYTES', 1024);
+    config(['excubia.push_max_kilobytes' => $limit]);
+    $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
+    $envelope = ingestContractEnvelope('reports');
+    $headers = ['Authorization' => 'Bearer '.$token];
+    $keyedHeaders = [...$headers, 'Idempotency-Key' => (string) Str::uuid()];
+    $padding = $limit * 1024 - strlen(json_encode([...$envelope, 'padding' => ''], JSON_THROW_ON_ERROR));
+    $envelope['padding'] = str_repeat('x', $padding + 1);
+    $this->postJson('/api/reports', $envelope, $keyedHeaders)->assertStatus(413);
+    $this->postJson('/api/reports', $envelope, $headers)->assertStatus(413);
+
+    $envelope['padding'] = substr($envelope['padding'], 1);
+    $this->postJson('/api/reports', $envelope, $keyedHeaders)->assertCreated();
+    $this->postJson('/api/reports', $envelope, $headers)->assertOk()->assertJsonPath('status', 'duplicate');
+});
 
 it('requires the ingest batch id in the JSON body', function (string $endpoint) {
     $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
