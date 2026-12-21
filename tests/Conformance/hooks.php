@@ -47,6 +47,8 @@ use Database\Seeders\CreateSuperAdminSeeder;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Database\Schema\Builder;
 use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Log\LogManager;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -58,6 +60,8 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Fortify;
+use Monolog\Handler\TestHandler;
+use Monolog\Logger;
 use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\Data\ActorContextData;
 use Qiick\Access\EffectivePermissionResolver;
@@ -312,8 +316,20 @@ return [
     },
 
     'assertContentLanguage' => static function (): void {
-        expect(test()->getJson('/up')->headers->get('Content-Language'))->toBe('en')
-            ->and(test()->call('GET', '/api/does-not-exist')->headers->get('Content-Language'))->toBe('en');
+        test()->getJson('/up')->assertOk()->assertHeader('Content-Language', 'en');
+        $project = Project::factory()->create();
+        $token = app(RotateProjectTokenAction::class)->execute($project);
+        $response = test()->postJson('/api/runtime', [
+            'protocolVersion' => 1,
+            'batchId' => (string) Str::uuid(),
+            'sentAt' => '2026-11-22T08:00:00Z',
+            'type' => 'runtime',
+            'runtime' => ['bucketSeconds' => 60, 'aggregates' => []],
+        ], ['Authorization' => 'Bearer '.$token, 'Accept-Language' => 'fr, de;q=0.8, it;q=0.7']);
+        $response->assertCreated()->assertHeader('Content-Language', 'de');
+        expect($response->headers->get('Vary'))->toContain('Accept-Language');
+        test()->get('/api/does-not-exist', ['Accept-Language' => 'it'])->assertNotFound()->assertHeader('Content-Language', 'it');
+        test()->post('/mcp', [], ['Accept-Language' => 'fr'])->assertUnauthorized()->assertHeader('Content-Language', 'en');
     },
 
     'assertPaginationShape' => static function () use ($seedPermissions): void {
@@ -353,11 +369,30 @@ return [
     },
 
     'assertRequestId' => static function (): void {
-        $inbound = test()->withHeaders(['X-Request-Id' => 'conformance-request-123'])->getJson('/up');
-        $generated = test()->getJson('/up');
+        $logs = app(LogManager::class);
+        $logger = $logs->getLogger();
+        expect($logger)->toBeInstanceOf(Logger::class);
+        $handler = new TestHandler;
+        $logger->pushHandler($handler);
+        app(Router::class)->get('/__test/conformance/request-id', static function () use ($logs) {
+            $logs->info('Conformance correlation');
 
-        expect($inbound->headers->get('X-Request-Id'))->toBe('conformance-request-123')
-            ->and($generated->headers->get('X-Request-Id'))->not->toBeEmpty();
+            return response()->noContent();
+        });
+
+        try {
+            test()->getJson('/__test/conformance/request-id', ['X-Request-Id' => 'conformance-request-123'])
+                ->assertNoContent()->assertHeader('X-Request-Id', 'conformance-request-123');
+            $generated = test()->getJson('/up')->assertOk()->headers->get('X-Request-Id');
+            $replaced = test()->getJson('/api/does-not-exist', ['X-Request-Id' => 'bad id'])
+                ->assertNotFound()->headers->get('X-Request-Id');
+
+            expect($handler->getRecords()[0]->extra['request_id'] ?? null)->toBe('conformance-request-123')
+                ->and($generated)->toBeString()->toBeUuid()
+                ->and($replaced)->toBeString()->toBeUuid()->not->toBe($generated);
+        } finally {
+            $logger->popHandler();
+        }
     },
 
     'assertIdempotency' => static function (): void {
@@ -370,14 +405,15 @@ return [
             'sentAt' => '2026-11-22T08:00:00Z',
             'report' => $report,
         ];
-        $headers = ['Authorization' => 'Bearer '.$token, 'Idempotency-Key' => 'conformance-key-123'];
+        $headers = ['Authorization' => 'Bearer '.$token, 'Idempotency-Key' => (string) Str::uuid()];
 
         $first = test()->postJson('/api/reports', $envelope, $headers)->assertCreated();
         $replay = test()->postJson('/api/reports', $envelope, $headers);
+        $mismatch = test()->postJson('/api/reports', [...$envelope, 'batchId' => (string) Str::uuid()], $headers);
 
-        expect($replay->getStatusCode())->toBe(201)
-            ->and($replay->json('reportId'))->toBe($first->json('reportId'))
-            ->and(HealthReport::query()->count())->toBe(1);
+        $replay->assertCreated()->assertExactJson($first->json())->assertHeader('Idempotent-Replayed', 'true');
+        $mismatch->assertUnprocessable()->assertJsonPath('error', 'idempotency_payload_mismatch');
+        expect(HealthReport::query()->count())->toBe(1);
     },
 
     'assertWebhooks' => static function () use ($sendAlertWebhook): void {
@@ -762,7 +798,7 @@ return [
     },
 
     // C81: the locales offered by the language switcher and settings, which SetLocaleMiddleware
-    // also emits; Content-Language itself is the C21 divergence.
+    // also emits. C21 covers Content-Language on machine responses.
     'publicLanguageTags' => static fn (): array => [
         ...array_keys((array) config('i18n.available_locales')),
         (string) config('app.locale'),

@@ -19,11 +19,19 @@ The envelope of all three is [`push-schema.json`](https://github.com/qiick-io/ex
 - HTTPS. excubia-core refuses plain HTTP except to `localhost` and does not follow redirects, so a redirect is a failed push.
 - `Authorization: Bearer <project token>`. The token is created per project in the app (shown once) and stored only as a SHA-256 hash. It never goes in the URL or the body. A user session does not authenticate a push.
 
+### Request correlation IDs
+
+Every response carries `X-Request-Id`. A well-formed client value is preserved, otherwise Excubia generates a UUID. The same value is recorded in request logs as `request_id`. No database reset is required.
+
 ### Protocol version
 
 - Every envelope carries `protocolVersion`. The app accepts **`1`**, which every excubia-core 1.x sends, for the whole 1.x line.
 - The report inside `/api/reports` also carries `report.schemaVersion`, which must be `1`.
 - `/api/runtime` and `/api/exceptions` also need `type` (`runtime`, `exceptions`); `/api/runtime` needs `runtime.bucketSeconds` = `60`.
+
+### Language negotiation
+
+API and MCP clients can send `Accept-Language`. Excubia returns its negotiated BCP 47 language in `Content-Language` on success and error responses, with `Vary: Accept-Language` on those machine routes. Supported languages are English, Italian and German. No database reset is required.
 
 ### Idempotency (`batchId`)
 
@@ -31,6 +39,12 @@ The envelope of all three is [`push-schema.json`](https://github.com/qiick-io/ex
 - The first push of a `batchId` is stored and answers `201`. Any later push with the same `batchId` to the same project and endpoint stores nothing and answers `200` with `"status": "duplicate"`, also when two retries arrive at once. The body of the repeat is not compared with the first one.
 - excubia-core keeps the `batchId` across HTTP retries and resends a runtime or exception batch with the same id until it gets a 2xx, so a retry never counts twice.
 - The body is validated before the `batchId` is looked up: an invalid repeat still answers `422`.
+
+### HTTP request replay
+
+Send `Idempotency-Key` as a UUID on a retryable push. Within the replay window, the same credential, key and payload return the original status and body with `Idempotent-Replayed: true`. Reusing the key with a different payload yields HTTP 422 and `idempotency_payload_mismatch`. An in-flight duplicate receives HTTP 409 with `Retry-After`. Keys are scoped to the current project credential and endpoint. The push body limit applies with or without the header.
+
+Older excubia-core clients that omit the header continue to deduplicate by `batchId`. The default replay window is 24 hours and requires a shared cache when the app runs on multiple servers.
 
 ### Limits
 

@@ -44,13 +44,19 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Added
 
+- **Request correlation** (#388). Valid client `X-Request-Id` values are preserved on responses and in request logs. Missing and malformed values are replaced with a generated UUID.
+
 - **Laravel Boost fleet standard** (Team Leader item, 2026-12-16). `laravel/boost` `^2.10` in `require-dev` with shared `boost.json` (`guidelines: false`, `mcp: true`), skills under `.github/skills`, and `docs/agents/laravel-boost.md` linked from `AGENTS.md`. Production installs stay `--no-dev`.
 
 - **AI-first ergonomics item 1 (first monitored project and AI setup):** `docs/setup-with-your-ai.md` with a copyable install prompt linked from `llms.txt` and self-hosting (the operator runs `excubia:setup-link` themselves so the claim token never enters an AI transcript; the agent never uses `excubia:install --force`; after `create-project` the expected `.env` abort is documented with the operator's next steps); the project push-token dialog adds **Ask your AI** (sanitised project name, non-secret Composer / URL / scheduler / verify steps) while the push token stays on the operator surface. Screenshots under `docs/screenshots/ai-first-setup/` (light, dark, 390px).
 
 - OpenVEX next to the SBOM (app-ui F54 pilot, item 210): each GitHub release attaches `excubia-app-<tag>.openvex.json`, built by `scripts/generate-openvex.mjs` from the reviewed statements in `security/vex-statements.json` and attested on the release's source archive. The first statement marks GHSA-fm9p-5jp3-v552 (laravel/framework `enforceSameOrigin()` open redirect) `not_affected`: Excubia never calls that method. The release SBOM workflow moves to the current app-ui pin, which also attests the SBOMs and the source archive (F36).
 - Wire-format conformance (app-ui F53, item 210): C80 checks that API instants are RFC 3339 in UTC, C81 that the offered locales are BCP 47 tags, C82 that the profile time zone rule follows the IANA database; C83 (E.164) is skipped because Excubia stores no phone numbers.
+- **Idempotency-Key replay for ingest** (#383). A retry to the same endpoint with the same credential, UUID key and payload returns the original HTTP response. Both kinds of push use the configured body limit. Existing excubia-core clients continue using `batchId`. No database reset is required.
+
 - **IETF rate limit fields on the push API** (Team Leader item 212). `/api/reports`, `/api/runtime` and `/api/exceptions` send `RateLimit-Policy` and `RateLimit` (draft-ietf-httpapi-ratelimit-headers-12) through laravel-http-basics' `ThrottleRequestsWithRateLimitHeadersMiddleware`. A `429` keeps `Retry-After`. `X-RateLimit-Limit` / `X-RateLimit-Remaining` are still sent and are deprecated. The package moves to its pre-RC develop commit; its renamed `SecurityHeadersPolicyData` replaces `SecurityHeadersPolicy` in the tests.
+
+- **Machine response language** (#386). API and MCP success and error responses carry `Content-Language` from `Accept-Language` negotiation, with the instance language as fallback.
 
 - **Finding dismissal kinds and automatic resurfacing** (#693). Choose accepted risk, false positive or fixed elsewhere when dismissing a finding. The kind is visible in the finding details, history, filters and activity log. A later report resurfaces a finding whose severity increases or whose affected details change, records why and raises a new-finding alert.
 

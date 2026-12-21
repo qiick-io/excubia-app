@@ -2403,21 +2403,6 @@
             "decision": "docs/adoption-plan.md#resource-grants-and-users-cutover",
             "review_by": "2027-01-15"
         },
-        "C21": {
-            "reason": "work in progress, Luca 2026-12-21. Accept-Language negotiation does not set Content-Language on responses yet. Tracked in #386, not hidden.",
-            "decision": "knowledge/decisions/2026-11-20-core-hardening",
-            "review_by": "2027-01-15"
-        },
-        "C24": {
-            "reason": "work in progress, Luca 2026-12-21. X-Request-Id response header and log propagation are not implemented yet. Tracked in #388, not hidden.",
-            "decision": "knowledge/decisions/2026-11-20-core-hardening",
-            "review_by": "2027-01-15"
-        },
-        "C25": {
-            "reason": "work in progress, Luca 2026-12-21. HTTP-level Idempotency-Key replay on retryable creates is not implemented yet: ingest already de-duplicates by batchId (201 for a new batch, 200 for a repeat), but that is payload identity, not a replayed request with the same key and body. Tracked in #383, not hidden.",
-            "decision": "knowledge/decisions/2026-11-20-core-hardening",
-            "review_by": "2027-01-15"
-        },
         "C26": {
             "reason": "work in progress, Luca 2026-12-21. No OpenAPI 3.1 document covering the named /api routes (reports, runtime, exceptions) exists yet. Tracked in #378, not hidden.",
             "decision": "knowledge/decisions/2026-11-20-core-hardening",
