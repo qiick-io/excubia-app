@@ -266,8 +266,10 @@ it('freezes exactly the routes of routes/api.php, each documented in docs/API.md
         ->all();
     $documentation = (string) file_get_contents(base_path('docs/API.md'));
 
-    expect($routes)->toBe(['POST /api/exceptions', 'POST /api/reports', 'POST /api/runtime'])
+    expect($routes)->toBe(['GET|HEAD /api/openapi.json', 'POST /api/exceptions', 'POST /api/reports', 'POST /api/runtime'])
         ->and(array_keys(ingestContractSnapshot()['endpoints']))->toBe(['reports', 'runtime', 'exceptions']);
+
+    expect($documentation)->toContain('`GET /api/openapi.json`');
 
     foreach (['reports', 'runtime', 'exceptions'] as $endpoint) {
         expect($documentation)->toContain('`POST /api/'.$endpoint.'`');

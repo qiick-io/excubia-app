@@ -1,0 +1,1401 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "Excubia Ingest API",
+        "version": "1",
+        "description": "Push health reports, runtime aggregates and exception batches for a project."
+    },
+    "externalDocs": {
+        "description": "Ingest protocol and type-specific validation rules",
+        "url": "https://github.com/qiick-io/excubia-app/blob/develop/docs/API.md"
+    },
+    "paths": {
+        "/api/reports": {
+            "post": {
+                "operationId": "storeReport",
+                "summary": "Ingest reports",
+                "security": [
+                    {
+                        "projectToken": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AcceptLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/RequestId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReportEnvelope"
+                            },
+                            "example": {
+                                "protocolVersion": 1,
+                                "batchId": "6f1c2b8e-4d3a-4f5b-9c7d-1e2f3a4b5c6d",
+                                "sentAt": "2026-11-07T08:00:00Z",
+                                "report": {
+                                    "schemaVersion": 1,
+                                    "checks": [],
+                                    "upgradePlan": []
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "This batch was already received.",
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            },
+                            "Content-Language": {
+                                "$ref": "#/components/headers/Content-Language"
+                            },
+                            "RateLimit-Policy": {
+                                "$ref": "#/components/headers/RateLimit-Policy"
+                            },
+                            "RateLimit": {
+                                "$ref": "#/components/headers/RateLimit"
+                            },
+                            "Idempotent-Replayed": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "true"
+                                },
+                                "description": "Present with value true when a keyed retry replays this stored response."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "The batch was stored.",
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            },
+                            "Content-Language": {
+                                "$ref": "#/components/headers/Content-Language"
+                            },
+                            "RateLimit-Policy": {
+                                "$ref": "#/components/headers/RateLimit-Policy"
+                            },
+                            "RateLimit": {
+                                "$ref": "#/components/headers/RateLimit"
+                            },
+                            "Idempotent-Replayed": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "true"
+                                },
+                                "description": "Present with value true when a keyed retry replays this stored response."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/InvalidRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/InvalidCredential"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/DisabledProject"
+                    },
+                    "405": {
+                        "$ref": "#/components/responses/MethodNotAllowed"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/RequestInProgress"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMedia"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/InvalidPayload"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Unavailable"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/UnexpectedError"
+                    }
+                }
+            }
+        },
+        "/api/runtime": {
+            "post": {
+                "operationId": "storeRuntime",
+                "summary": "Ingest runtime",
+                "security": [
+                    {
+                        "projectToken": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AcceptLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/RequestId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RuntimeEnvelope"
+                            },
+                            "example": {
+                                "protocolVersion": 1,
+                                "batchId": "6f1c2b8e-4d3a-4f5b-9c7d-1e2f3a4b5c6d",
+                                "sentAt": "2026-11-07T08:00:00Z",
+                                "type": "runtime",
+                                "runtime": {
+                                    "bucketSeconds": 60,
+                                    "aggregates": []
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "This batch was already received.",
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            },
+                            "Content-Language": {
+                                "$ref": "#/components/headers/Content-Language"
+                            },
+                            "RateLimit-Policy": {
+                                "$ref": "#/components/headers/RateLimit-Policy"
+                            },
+                            "RateLimit": {
+                                "$ref": "#/components/headers/RateLimit"
+                            },
+                            "Idempotent-Replayed": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "true"
+                                },
+                                "description": "Present with value true when a keyed retry replays this stored response."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TelemetryReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "The batch was stored.",
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            },
+                            "Content-Language": {
+                                "$ref": "#/components/headers/Content-Language"
+                            },
+                            "RateLimit-Policy": {
+                                "$ref": "#/components/headers/RateLimit-Policy"
+                            },
+                            "RateLimit": {
+                                "$ref": "#/components/headers/RateLimit"
+                            },
+                            "Idempotent-Replayed": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "true"
+                                },
+                                "description": "Present with value true when a keyed retry replays this stored response."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TelemetryReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/InvalidRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/InvalidCredential"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/DisabledProject"
+                    },
+                    "405": {
+                        "$ref": "#/components/responses/MethodNotAllowed"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/RequestInProgress"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMedia"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/InvalidPayload"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Unavailable"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/UnexpectedError"
+                    }
+                }
+            }
+        },
+        "/api/exceptions": {
+            "post": {
+                "operationId": "storeExceptions",
+                "summary": "Ingest exceptions",
+                "security": [
+                    {
+                        "projectToken": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AcceptLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/RequestId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ExceptionsEnvelope"
+                            },
+                            "example": {
+                                "protocolVersion": 1,
+                                "batchId": "6f1c2b8e-4d3a-4f5b-9c7d-1e2f3a4b5c6d",
+                                "sentAt": "2026-11-07T08:00:00Z",
+                                "type": "exceptions",
+                                "exceptions": {
+                                    "groups": [
+                                        {
+                                            "class": "RuntimeException",
+                                            "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                            "message": "Payment could not be completed.",
+                                            "frames": [],
+                                            "previous": [],
+                                            "context": {
+                                                "kind": "request",
+                                                "name": "checkout.store"
+                                            },
+                                            "environment": "production",
+                                            "count": 1,
+                                            "firstSeen": "2026-11-07T07:59:00Z",
+                                            "lastSeen": "2026-11-07T07:59:00Z"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "This batch was already received.",
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            },
+                            "Content-Language": {
+                                "$ref": "#/components/headers/Content-Language"
+                            },
+                            "RateLimit-Policy": {
+                                "$ref": "#/components/headers/RateLimit-Policy"
+                            },
+                            "RateLimit": {
+                                "$ref": "#/components/headers/RateLimit"
+                            },
+                            "Idempotent-Replayed": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "true"
+                                },
+                                "description": "Present with value true when a keyed retry replays this stored response."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TelemetryReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "The batch was stored.",
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            },
+                            "Content-Language": {
+                                "$ref": "#/components/headers/Content-Language"
+                            },
+                            "RateLimit-Policy": {
+                                "$ref": "#/components/headers/RateLimit-Policy"
+                            },
+                            "RateLimit": {
+                                "$ref": "#/components/headers/RateLimit"
+                            },
+                            "Idempotent-Replayed": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "true"
+                                },
+                                "description": "Present with value true when a keyed retry replays this stored response."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TelemetryReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/InvalidRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/InvalidCredential"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/DisabledProject"
+                    },
+                    "405": {
+                        "$ref": "#/components/responses/MethodNotAllowed"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/RequestInProgress"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMedia"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/InvalidPayload"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Unavailable"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/UnexpectedError"
+                    }
+                }
+            }
+        },
+        "/api/openapi.json": {
+            "get": {
+                "operationId": "readOpenApi",
+                "summary": "Read the OpenAPI 3.1 document",
+                "responses": {
+                    "200": {
+                        "description": "The current ingest API contract.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "securitySchemes": {
+            "projectToken": {
+                "type": "http",
+                "scheme": "bearer",
+                "description": "The project push token issued by Excubia."
+            }
+        },
+        "schemas": {
+            "IngestEnvelope": {
+                "type": "object",
+                "properties": {
+                    "protocolVersion": {
+                        "type": "integer",
+                        "const": 1
+                    },
+                    "batchId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                    },
+                    "sentAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": ["protocolVersion", "batchId", "sentAt"]
+            },
+            "ReportEnvelope": {
+                "allOf": [
+                    {
+                        "$ref": "#/components/schemas/IngestEnvelope"
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "report": {
+                                "$ref": "#/components/schemas/Report"
+                            }
+                        },
+                        "required": ["report"]
+                    }
+                ]
+            },
+            "RuntimeEnvelope": {
+                "allOf": [
+                    {
+                        "$ref": "#/components/schemas/IngestEnvelope"
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "type": {
+                                "type": "string",
+                                "const": "runtime"
+                            },
+                            "runtime": {
+                                "$ref": "#/components/schemas/RuntimeBatch"
+                            }
+                        },
+                        "required": ["type", "runtime"]
+                    }
+                ]
+            },
+            "ExceptionsEnvelope": {
+                "allOf": [
+                    {
+                        "$ref": "#/components/schemas/IngestEnvelope"
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "type": {
+                                "type": "string",
+                                "const": "exceptions"
+                            },
+                            "exceptions": {
+                                "$ref": "#/components/schemas/ExceptionBatch"
+                            }
+                        },
+                        "required": ["type", "exceptions"]
+                    }
+                ]
+            },
+            "Report": {
+                "type": "object",
+                "properties": {
+                    "schemaVersion": {
+                        "type": "integer",
+                        "const": 1
+                    },
+                    "generatedAt": {
+                        "type": ["string", "null"],
+                        "format": "date-time"
+                    },
+                    "release": {
+                        "type": ["string", "null"],
+                        "maxLength": 100
+                    },
+                    "deployedAt": {
+                        "type": ["string", "null"],
+                        "format": "date-time"
+                    },
+                    "environment": {
+                        "type": "string",
+                        "description": "Values outside the configured environment-name syntax are ignored."
+                    },
+                    "checks": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Check"
+                        }
+                    },
+                    "upgradePlan": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/UpgradeStep"
+                        }
+                    },
+                    "schedule": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ScheduleTask"
+                        },
+                        "maxItems": 500
+                    }
+                },
+                "required": ["schemaVersion", "checks", "upgradePlan"]
+            },
+            "Check": {
+                "type": "object",
+                "properties": {
+                    "checkId": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": ["pass", "warn", "fail", "skipped"]
+                    },
+                    "findings": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Finding"
+                        }
+                    }
+                },
+                "required": ["checkId", "name", "status", "findings"]
+            },
+            "Finding": {
+                "type": "object",
+                "properties": {
+                    "checkId": {
+                        "type": "string"
+                    },
+                    "severity": {
+                        "type": "string",
+                        "enum": ["critical", "high", "medium", "low", "info"]
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": ["pass", "warn", "fail", "skipped"]
+                    },
+                    "subject": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "fixHint": {
+                        "type": "string"
+                    },
+                    "evidenceUrl": {
+                        "type": ["string", "null"]
+                    },
+                    "advisoryId": {
+                        "type": ["string", "null"]
+                    }
+                },
+                "required": [
+                    "checkId",
+                    "severity",
+                    "status",
+                    "subject",
+                    "message",
+                    "fixHint",
+                    "evidenceUrl"
+                ]
+            },
+            "UpgradeStep": {
+                "type": "object",
+                "properties": {
+                    "stepNumber": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "required": ["stepNumber", "message"]
+            },
+            "ScheduleTask": {
+                "type": "object",
+                "properties": {
+                    "taskId": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "task": {
+                        "type": "string"
+                    },
+                    "expression": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "timezone": {
+                        "type": "string",
+                        "maxLength": 64
+                    },
+                    "withoutOverlapping": {
+                        "type": "boolean"
+                    },
+                    "onOneServer": {
+                        "type": "boolean"
+                    },
+                    "runsInMaintenanceMode": {
+                        "type": "boolean"
+                    },
+                    "environments": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 64
+                        }
+                    },
+                    "lateAfterMinutes": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 525600
+                    }
+                },
+                "required": [
+                    "taskId",
+                    "task",
+                    "expression",
+                    "timezone",
+                    "withoutOverlapping",
+                    "onOneServer",
+                    "runsInMaintenanceMode",
+                    "environments"
+                ]
+            },
+            "RuntimeBatch": {
+                "type": "object",
+                "properties": {
+                    "release": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "environment": {
+                        "type": "string"
+                    },
+                    "bucketSeconds": {
+                        "type": "integer",
+                        "const": 60
+                    },
+                    "aggregates": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RuntimeAggregate"
+                        }
+                    }
+                },
+                "required": ["bucketSeconds", "aggregates"]
+            },
+            "RuntimeAggregate": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string"
+                    }
+                },
+                "description": "Known types have type-specific fields and rules as described in the ingest reference. Unrecognized types require only type and are skipped.",
+                "required": ["type"]
+            },
+            "ExceptionBatch": {
+                "type": "object",
+                "properties": {
+                    "release": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "groups": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ExceptionGroup"
+                        }
+                    }
+                },
+                "required": ["groups"]
+            },
+            "ExceptionGroup": {
+                "type": "object",
+                "properties": {
+                    "class": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "fingerprint": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "message": {
+                        "type": "string",
+                        "maxLength": 1000
+                    },
+                    "frames": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Frame"
+                        },
+                        "maxItems": 50
+                    },
+                    "previous": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 255
+                        },
+                        "maxItems": 5
+                    },
+                    "context": {
+                        "type": "object",
+                        "properties": {
+                            "kind": {
+                                "type": "string",
+                                "maxLength": 64
+                            },
+                            "name": {
+                                "type": "string",
+                                "maxLength": 255
+                            }
+                        },
+                        "required": ["kind", "name"]
+                    },
+                    "environment": {
+                        "type": "string",
+                        "maxLength": 64
+                    },
+                    "count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000000000
+                    },
+                    "firstSeen": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                        "description": "UTC timestamp with whole seconds, such as 2026-11-07T08:00:00Z."
+                    },
+                    "lastSeen": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                        "description": "UTC timestamp with whole seconds, such as 2026-11-07T08:00:00Z."
+                    }
+                },
+                "required": [
+                    "class",
+                    "fingerprint",
+                    "message",
+                    "frames",
+                    "previous",
+                    "context",
+                    "environment",
+                    "count",
+                    "firstSeen",
+                    "lastSeen"
+                ]
+            },
+            "Frame": {
+                "type": "object",
+                "properties": {
+                    "file": {
+                        "type": ["string", "null"],
+                        "maxLength": 500
+                    },
+                    "line": {
+                        "type": ["integer", "null"],
+                        "minimum": 0,
+                        "maximum": 1000000000
+                    },
+                    "function": {
+                        "type": ["string", "null"],
+                        "maxLength": 500
+                    },
+                    "inApp": {
+                        "type": "boolean"
+                    }
+                },
+                "required": ["file", "line", "function", "inApp"]
+            },
+            "ReportReceipt": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "enum": ["stored", "duplicate"]
+                    },
+                    "reportId": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": ["status", "reportId"]
+            },
+            "TelemetryReceipt": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "enum": ["stored", "duplicate"]
+                    },
+                    "capabilities": {
+                        "$ref": "#/components/schemas/Capabilities"
+                    }
+                },
+                "required": ["status", "capabilities"]
+            },
+            "Capabilities": {
+                "type": "object",
+                "properties": {
+                    "privacyLevel": {
+                        "type": "string",
+                        "const": "aggregate"
+                    },
+                    "types": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "skipped": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                },
+                "required": ["privacyLevel", "types", "skipped"]
+            },
+            "Error": {
+                "type": "object",
+                "properties": {
+                    "error": {
+                        "type": "string",
+                        "description": "Stable machine-readable code."
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "errors": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "required": ["error", "message"]
+            }
+        },
+        "headers": {
+            "X-Request-Id": {
+                "schema": {
+                    "type": "string"
+                },
+                "description": "Request correlation identifier."
+            },
+            "Content-Language": {
+                "schema": {
+                    "type": "string"
+                },
+                "description": "Negotiated BCP 47 language tag."
+            },
+            "RateLimit-Policy": {
+                "schema": {
+                    "type": "string"
+                },
+                "description": "Ingest quota policy."
+            },
+            "RateLimit": {
+                "schema": {
+                    "type": "string"
+                },
+                "description": "Remaining ingest quota and window."
+            }
+        },
+        "parameters": {
+            "IdempotencyKey": {
+                "name": "Idempotency-Key",
+                "in": "header",
+                "schema": {
+                    "type": "string"
+                },
+                "description": "Optional UUID scoped to the current project credential and endpoint. Pushes without a key deduplicate by batchId.",
+                "required": false
+            },
+            "AcceptLanguage": {
+                "name": "Accept-Language",
+                "in": "header",
+                "schema": {
+                    "type": "string"
+                },
+                "description": "Preferred languages for the response."
+            },
+            "RequestId": {
+                "name": "X-Request-Id",
+                "in": "header",
+                "schema": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128
+                },
+                "description": "Optional request correlation identifier."
+            }
+        },
+        "responses": {
+            "InvalidRequest": {
+                "description": "The optional Idempotency-Key header was supplied with an invalid value.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["idempotency_key_invalid"]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "InvalidCredential": {
+                "description": "Missing, invalid or revoked project token.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["unauthenticated"]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "DisabledProject": {
+                "description": "The project is disabled.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["forbidden"]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "RequestInProgress": {
+                "description": "A matching keyed request is still in progress (with Retry-After), or a prior response cannot be replayed.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    },
+                    "Retry-After": {
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "description": "Wait time in seconds when provided."
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": [
+                                                "idempotency_in_progress",
+                                                "idempotency_not_replayable"
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "PayloadTooLarge": {
+                "description": "Body exceeds the configured push limit.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["http_error"]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "UnsupportedMedia": {
+                "description": "A request with an Idempotency-Key must use a JSON Content-Type. With no key, a non-JSON push fails body validation with 422.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": [
+                                                "idempotency_unsupported_media"
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "InvalidPayload": {
+                "description": "Body validation failed, or this idempotency key was used with a different payload.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": [
+                                                "validation_failed",
+                                                "idempotency_payload_mismatch"
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "Throttled": {
+                "description": "The request exceeds the rate limit.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    },
+                    "Retry-After": {
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "description": "Wait time in seconds when provided."
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["too_many_requests"]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "Unavailable": {
+                "description": "The application is temporarily unavailable, or the idempotency store cannot accept a keyed request (with Retry-After).",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    },
+                    "Retry-After": {
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "description": "Wait time in seconds when provided."
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": [
+                                                "idempotency_unavailable",
+                                                "service_unavailable"
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "UnexpectedError": {
+                "description": "Unexpected error.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "MethodNotAllowed": {
+                "description": "The requested HTTP method is unsupported for this ingest endpoint.",
+                "headers": {
+                    "Allow": {
+                        "schema": {
+                            "type": "string",
+                            "const": "POST"
+                        }
+                    },
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["method_not_allowed"]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
