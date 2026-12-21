@@ -30,6 +30,12 @@ class InstanceHealthService
     private const DISK_FAILING_PERCENT = 95;
 
     /**
+     * ponytail: cap the failed-jobs read so a cache-down dashboard cannot scan an unbounded
+     * failed_jobs table. Upgrade path: increment a cached counter when a job fails.
+     */
+    public const FAILED_JOBS_COUNT_CAP = 999;
+
+    /**
      * @return array{
      *     status: 'ok'|'warning'|'failing',
      *     queue: array{status: 'ok'|'warning'|'failing', pending: int|null, failed: int|null},
@@ -75,7 +81,6 @@ class InstanceHealthService
         $database = $this->database();
         $cache = $this->cache();
         $disk = $this->disk();
-        $build = SystemHealthService::appBuild();
 
         return [
             'status' => $this->worst([$queue['status'], $scheduler['status'], $database['status'], $cache['status'], $disk['status']]),
@@ -85,7 +90,7 @@ class InstanceHealthService
             'cache' => $cache,
             'disk' => $disk,
             'version' => SystemHealthService::appVersion(),
-            'buildId' => $build['id'] ?? null,
+            'buildId' => $this->configuredOrRecordedBuild(),
             // This app is Excubia; the System page is the details view.
             'excubiaUrl' => null,
         ];
@@ -97,8 +102,8 @@ class InstanceHealthService
     private function queue(): array
     {
         try {
-            $pending = Queue::connection()->size();
-            $failed = (int) DB::table((string) config('queue.failed.table', 'failed_jobs'))->count();
+            $pending = Queue::connection()->pendingSize();
+            $failed = $this->failedJobsCount();
         } catch (Throwable) {
             return ['status' => 'failing', 'pending' => null, 'failed' => null];
         }
@@ -121,7 +126,9 @@ class InstanceHealthService
             return ['status' => 'failing', 'lastRunAt' => null, 'isLate' => true, 'isReadable' => false];
         }
 
-        if (! is_int($timestamp)) {
+        $timestamp = $this->cacheInteger($timestamp);
+
+        if ($timestamp === null) {
             return ['status' => 'failing', 'lastRunAt' => null, 'isLate' => true, 'isReadable' => true];
         }
 
@@ -159,7 +166,7 @@ class InstanceHealthService
     {
         try {
             Cache::put('instance-health:cache-probe', 1, 10);
-            $isReachable = Cache::get('instance-health:cache-probe') === 1;
+            $isReachable = $this->cacheInteger(Cache::get('instance-health:cache-probe')) === 1;
 
             return [
                 'status' => $isReachable ? 'ok' : 'failing',
@@ -211,5 +218,54 @@ class InstanceHealthService
         }
 
         return 'ok';
+    }
+
+    /**
+     * Redis and some other stores return integers as numeric strings.
+     */
+    private function cacheInteger(mixed $cachedValue): ?int
+    {
+        if (is_int($cachedValue)) {
+            return $cachedValue;
+        }
+
+        if (is_string($cachedValue) && ctype_digit($cachedValue)) {
+            return (int) $cachedValue;
+        }
+
+        return null;
+    }
+
+    private function failedJobsCount(): int
+    {
+        $cappedFailedJobs = DB::table((string) config('queue.failed.table', 'failed_jobs'))
+            ->select('id')
+            ->limit(self::FAILED_JOBS_COUNT_CAP);
+
+        return DB::query()->fromSub($cappedFailedJobs, 'capped_failed_jobs')->count();
+    }
+
+    /**
+     * The full configured or recorded build ID. The sidebar shortens a commit SHA; the card keeps the whole value.
+     */
+    private function configuredOrRecordedBuild(): ?string
+    {
+        $configuredBuild = config('app.build');
+
+        if (is_string($configuredBuild) && trim($configuredBuild) !== '') {
+            return trim($configuredBuild);
+        }
+
+        try {
+            $recordedBuild = is_file(SystemHealthService::buildFile())
+                ? json_decode((string) file_get_contents(SystemHealthService::buildFile()), true)
+                : null;
+        } catch (Throwable) {
+            $recordedBuild = null;
+        }
+
+        return is_array($recordedBuild) && is_string($recordedBuild['commit'] ?? null)
+            ? $recordedBuild['commit']
+            : null;
     }
 }

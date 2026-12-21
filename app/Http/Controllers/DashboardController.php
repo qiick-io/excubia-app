@@ -11,16 +11,15 @@ use App\Models\ProjectGroup;
 use App\Models\User;
 use App\Services\DashboardHistoryService;
 use App\Services\DashboardOverviewService;
+use App\Services\EffectivePermissionResolverService;
 use App\Services\FindingsTrendService;
 use App\Services\HealthStatusService;
 use App\Services\InstanceHealthService;
 use App\Services\ProjectAssigneeService;
-use App\Services\SystemHealthService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
-use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -99,7 +98,8 @@ class DashboardController extends Controller
     }
 
     /**
-     * The instance health snapshot is withheld unless the viewer may open the System page.
+     * The instance health snapshot is withheld unless the viewer is an admin or super-admin,
+     * including a grant that comes from a group. A delegated System operator is not enough.
      *
      * @return array{instanceHealth?: \Closure(): (array<string, mixed>|null)}
      */
@@ -107,7 +107,7 @@ class DashboardController extends Controller
     {
         $viewer = $request->user();
 
-        if (! $viewer instanceof User || ! Gate::forUser($viewer)->allows('viewAny', SystemHealthService::class)) {
+        if (! $viewer instanceof User || ! app(EffectivePermissionResolverService::class)->isAdmin($viewer)) {
             return [];
         }
 

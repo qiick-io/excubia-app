@@ -44,7 +44,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 - **Request correlation** (#388). Valid client `X-Request-Id` values are preserved on responses and in request logs. Missing and malformed values are replaced with a generated UUID.
 
-- Dashboard: admin-only **instance health** card (#797). Current queue, scheduler, database, cache, disk, version and build. Only a viewer who may open the System page receives the snapshot. The System page stays the detailed view.
+- Dashboard: admin-only **instance health** card (#797). Current queue, scheduler, database, cache, disk, version and build. Only an admin or super-admin receives the snapshot, including a grant that comes from a group. A delegated System operator does not. The System page stays the detailed view.
 
 - **Laravel Boost fleet standard** (Team Leader item, 2026-12-16). `laravel/boost` `^2.10` in `require-dev` with shared `boost.json` (`guidelines: false`, `mcp: true`), skills under `.github/skills`, and `docs/agents/laravel-boost.md` linked from `AGENTS.md`. Production installs stay `--no-dev`.
 
