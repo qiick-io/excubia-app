@@ -36,3 +36,7 @@ A user with only a local password can use it for an email change, password chang
 After signing in with a saved recovery code, users go to Account recovery to verify a new authenticator app or add a passkey before confirming sensitive changes. Successful enrollment replaces the saved recovery codes and sends a security notification.
 
 To roll back the application, deploy the previous code and dependencies together. Leave the additive tables and columns in place. The older code does not use confirmation records created by the newer version.
+
+## Machine-readable HTTP errors
+
+HTTP failure objects from Excubia ingest and MCP include an `error` string alongside `message`. Clients that validate response objects against a closed schema must allow the new field. MCP protocol errors keep their JSON-RPC structure. No database reset is required.
