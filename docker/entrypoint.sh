@@ -1,8 +1,8 @@
 #!/bin/sh
 # Entrypoint of the Excubia image (#116). Prepares /app/storage, generates and keeps an APP_KEY
 # when none is set, migrates the database (only where EXCUBIA_RUN_MIGRATIONS is not "false"),
-# seeds the permissions and the system project (both idempotent), caches the config, then runs
-# the command (the web server by default, or queue:work / schedule:work).
+# removes legacy vector branding, seeds the permissions and the system project, caches the config,
+# then runs the command (the web server by default, or queue:work / schedule:work).
 set -eu
 
 cd /app
@@ -28,6 +28,7 @@ fi
 
 if [ "${EXCUBIA_RUN_MIGRATIONS:-true}" != "false" ]; then
     php artisan migrate --force --no-interaction
+    php artisan excubia:purge-legacy-branding --no-interaction
     php artisan db:seed --class='Database\Seeders\PermissionSeeder' --force --no-interaction
     php artisan db:seed --class='Database\Seeders\SystemProjectSeeder' --force --no-interaction
 fi
