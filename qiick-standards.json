@@ -2408,11 +2408,6 @@
             "decision": "knowledge/decisions/2026-11-20-core-hardening",
             "review_by": "2027-01-15"
         },
-        "C24": {
-            "reason": "work in progress, Luca 2026-12-21. X-Request-Id response header and log propagation are not implemented yet. Tracked in #388, not hidden.",
-            "decision": "knowledge/decisions/2026-11-20-core-hardening",
-            "review_by": "2027-01-15"
-        },
         "C25": {
             "reason": "work in progress, Luca 2026-12-21. HTTP-level Idempotency-Key replay on retryable creates is not implemented yet: ingest already de-duplicates by batchId (201 for a new batch, 200 for a repeat), but that is payload identity, not a replayed request with the same key and body. Tracked in #383, not hidden.",
             "decision": "knowledge/decisions/2026-11-20-core-hardening",

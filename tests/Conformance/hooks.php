@@ -47,6 +47,8 @@ use Database\Seeders\CreateSuperAdminSeeder;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Database\Schema\Builder;
 use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Log\LogManager;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -58,6 +60,8 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Fortify;
+use Monolog\Handler\TestHandler;
+use Monolog\Logger;
 use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\Data\ActorContextData;
 use Qiick\Access\EffectivePermissionResolver;
@@ -353,11 +357,30 @@ return [
     },
 
     'assertRequestId' => static function (): void {
-        $inbound = test()->withHeaders(['X-Request-Id' => 'conformance-request-123'])->getJson('/up');
-        $generated = test()->getJson('/up');
+        $logs = app(LogManager::class);
+        $logger = $logs->getLogger();
+        expect($logger)->toBeInstanceOf(Logger::class);
+        $handler = new TestHandler;
+        $logger->pushHandler($handler);
+        app(Router::class)->get('/__test/conformance/request-id', static function () use ($logs) {
+            $logs->info('Conformance correlation');
 
-        expect($inbound->headers->get('X-Request-Id'))->toBe('conformance-request-123')
-            ->and($generated->headers->get('X-Request-Id'))->not->toBeEmpty();
+            return response()->noContent();
+        });
+
+        try {
+            test()->getJson('/__test/conformance/request-id', ['X-Request-Id' => 'conformance-request-123'])
+                ->assertNoContent()->assertHeader('X-Request-Id', 'conformance-request-123');
+            $generated = test()->getJson('/up')->assertOk()->headers->get('X-Request-Id');
+            $replaced = test()->getJson('/api/does-not-exist', ['X-Request-Id' => 'bad id'])
+                ->assertNotFound()->headers->get('X-Request-Id');
+
+            expect($handler->getRecords()[0]->extra['request_id'] ?? null)->toBe('conformance-request-123')
+                ->and($generated)->toBeString()->toBeUuid()
+                ->and($replaced)->toBeString()->toBeUuid()->not->toBe($generated);
+        } finally {
+            $logger->popHandler();
+        }
     },
 
     'assertIdempotency' => static function (): void {
