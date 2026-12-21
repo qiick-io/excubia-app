@@ -7,6 +7,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\SettingsRepositoryService;
 use App\Services\Upgrade\UpgradeCacheWorkflow;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Contracts\Process\ProcessResult;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Permission;
 
 /**
@@ -619,4 +621,45 @@ it('refuses to migrate when the pre-adoption settings table still has rows', fun
         ->expectsOutputToContain('reshapes the settings table')
         ->expectsOutputToContain('fresh empty database')
         ->assertFailed();
+});
+
+it('removes legacy branding files and references from configured and original disks during upgrade', function (): void {
+    config(['excubia.files_disk' => 's3']);
+    $public = Storage::fake('public');
+    $local = Storage::fake('local');
+    $configured = Storage::fake('s3');
+    $projectSvg = 'project-logos/project.svg';
+    $projectRaster = 'project-logos/keep.png';
+    $orphaned = 'project-logos/orphan.svgz';
+    $brandingSvg = 'branding/logo.SVG';
+    $brandingRaster = 'branding/keep.ico';
+    $unrelatedSvg = 'unrelated/keep.svg';
+
+    $public->put($projectSvg, 'legacy');
+    $public->put($orphaned, 'legacy');
+    $local->put($brandingSvg, 'legacy copy');
+    $configured->put($projectSvg, 'legacy copy');
+    $configured->put($brandingSvg, 'legacy');
+    $configured->put($projectRaster, 'raster');
+    $configured->put($brandingRaster, 'raster');
+    $configured->put($unrelatedSvg, 'unrelated');
+
+    $project = Project::factory()->create(['logo_path' => $projectSvg]);
+    $rasterProject = Project::factory()->create(['logo_path' => $projectRaster]);
+    $settings = app(SettingsRepositoryService::class);
+    $settings->setMany(['project_logo' => $brandingSvg, 'public_favicon' => $brandingRaster]);
+
+    $options = ['--force' => true, '--no-migrate' => true, '--no-permissions' => true];
+    $this->artisan(UpgradeCommand::class, $options)->assertSuccessful();
+    $this->artisan(UpgradeCommand::class, $options)->assertSuccessful();
+
+    $public->assertMissing([$projectSvg, $orphaned]);
+    $local->assertMissing($brandingSvg);
+    $configured->assertMissing([$projectSvg, $brandingSvg]);
+    $configured->assertExists([$projectRaster, $brandingRaster, $unrelatedSvg]);
+
+    expect($project->refresh()->logo_path)->toBeNull()
+        ->and($rasterProject->refresh()->logo_path)->toBe($projectRaster)
+        ->and($settings->all()['project_logo'])->toBeNull()
+        ->and($settings->all()['public_favicon'])->toBe($brandingRaster);
 });

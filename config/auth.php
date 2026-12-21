@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Models\User;
 
 return [
@@ -123,5 +125,8 @@ return [
     */
 
     'password_timeout' => max(1, min((int) env('AUTH_PASSWORD_TIMEOUT', 300), 300)),
+
+    // Minimum failure delay in microseconds, including lookup and both password verification passes.
+    'timebox_duration' => 500_000,
 
 ];

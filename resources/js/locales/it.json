@@ -1088,7 +1088,7 @@
             "choose": "Scegli file",
             "change": "Cambia file",
             "remove": "Rimuovi logo",
-            "hint": "PNG, JPEG, WebP o SVG, fino a 256 KB. Senza logo, il progetto mostra le sue iniziali."
+            "hint": "PNG, JPEG, WebP o ICO, fino a 256 KB. Senza logo, il progetto mostra le sue iniziali."
         },
         "save": "Salva progetto",
         "requiredHint": "I campi contrassegnati con * sono obbligatori.",
