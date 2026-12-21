@@ -376,28 +376,28 @@ it('filters before paginating the exception inbox and loads a linked group outsi
     $ignored = $createGroup('Muted order', 'ignored');
     $open = collect(range(1, 105))->map(fn (int $number): ExceptionGroup => $createGroup("Open order {$number}", 'open'));
 
-    $this->get(route('projects.view', ['shop', 'exceptions', 'page' => 2, 'per_page' => 100, 'exception' => $ignored->id]))
+    $this->get(route('projects.view', ['shop', 'exceptions', 'page' => 2, 'per_page' => 100, 'exception' => $ignored->public_id]))
         ->assertInertia(fn (Assert $page) => $page
             ->where('exceptionInbox.counts.all', 107)
             ->where('exceptionInbox.counts.open', 105)
             ->where('exceptionInbox.groups.total', 105)
             ->has('exceptionInbox.groups.data', 5)
-            ->where('exceptionInbox.groups.data.0.id', $open[4]->id)
-            ->where('linkedException.id', $ignored->id));
+            ->where('exceptionInbox.groups.data.0.id', $open[4]->public_id)
+            ->where('linkedException.id', $ignored->public_id));
 
     $this->get(route('projects.view', ['shop', 'exceptions', 'status' => 'resolved', 'search' => 'ORDER 100%']))
         ->assertInertia(fn (Assert $page) => $page
             ->where('exceptionInbox.groups.total', 1)
-            ->where('exceptionInbox.groups.data.0.id', $resolved->id));
+            ->where('exceptionInbox.groups.data.0.id', $resolved->public_id));
 
     $this->get(route('projects.view', ['shop', 'exceptions', 'status' => 'ignored']))
         ->assertInertia(fn (Assert $page) => $page
             ->where('exceptionInbox.groups.total', 1)
-            ->where('exceptionInbox.groups.data.0.id', $ignored->id));
+            ->where('exceptionInbox.groups.data.0.id', $ignored->public_id));
 
     $other = Project::factory()->create();
     $ignored->forceFill(['project_id' => $other->id])->save();
-    $this->get(route('projects.view', ['shop', 'exceptions', 'exception' => $ignored->id]))
+    $this->get(route('projects.view', ['shop', 'exceptions', 'exception' => $ignored->public_id]))
         ->assertInertia(fn (Assert $page) => $page->where('linkedException', null));
 });
 
@@ -424,7 +424,7 @@ it('filters the exception inbox by environment and where it was thrown, and list
     $this->get(route('projects.view', ['shop', 'exceptions', 'environment' => 'production', 'where' => 'request,bogus']))
         ->assertInertia(fn (Assert $page) => $page
             ->where('exceptionInbox.groups.total', 1)
-            ->where('exceptionInbox.groups.data.0.id', $productionRequest->id)
+            ->where('exceptionInbox.groups.data.0.id', $productionRequest->public_id)
             ->where('exceptionInbox.filters.environments', ['production'])
             ->where('exceptionInbox.filters.where', ['request'])
             ->where('exceptionInbox.environments', ['production', 'staging'])
@@ -435,7 +435,7 @@ it('filters the exception inbox by environment and where it was thrown, and list
     $this->get(route('projects.view', ['shop', 'exceptions', 'environment' => 'staging,', 'where' => 'job']))
         ->assertInertia(fn (Assert $page) => $page
             ->where('exceptionInbox.groups.total', 1)
-            ->where('exceptionInbox.groups.data.0.id', $stagingJob->id));
+            ->where('exceptionInbox.groups.data.0.id', $stagingJob->public_id));
 });
 
 it('reads a custom range from the URL with its window and bucket (#247)', function () {

@@ -6,6 +6,12 @@ The report ingest response returns a UUID string in `reportId`. In MCP, report, 
 alert mute and maintenance window identifiers are UUID strings. Refresh identifiers through the
 read tools before calling a write tool or comparing saved reports.
 
+Session JSON and dashboard project, report, user, exception group and finding identifiers also use
+UUIDs. Refresh existing links to an individual exception. Activity log user filters, exception and
+finding bulk selections and assignment requests take UUIDs. Activity properties and personal-data
+exports use the same public UUIDs for references to these records. The activity log index and export
+hide legacy numeric reference properties.
+
 Existing beta databases need a reset because the UUID columns are added in the table creation
 migrations. Back up the database before changing code and wait for the operator's production reset
 decision. A disposable beta database can be recreated with `php artisan migrate:fresh --seed`.

@@ -50,6 +50,11 @@ class ExceptionGroup extends Model
         return ['public_id'];
     }
 
+    public function getRouteKeyName(): string
+    {
+        return 'public_id';
+    }
+
     /**
      * The largest stored occurrence count (#473). Counts add up on every push; past this they stay
      * put instead of overflowing a 64-bit integer, which broke the push and the project page.

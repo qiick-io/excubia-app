@@ -217,7 +217,9 @@ it('writes dismissing and restoring a finding to the activity log', function () 
     // #431: dismissals were only in the finding's own history.
     expect(Activity::query()->whereIn('event', ['finding_dismissed', 'finding_restored'])->orderBy('id')->pluck('event')->all())
         ->toBe(['finding_dismissed', 'finding_restored']);
-    expect(Activity::query()->where('event', 'finding_dismissed')->sole()->properties->get('dismissal_kind'))->toBe('accepted_risk');
+    $properties = Activity::query()->where('event', 'finding_dismissed')->sole()->properties;
+    expect($properties->get('dismissal_kind'))->toBe('accepted_risk')
+        ->and($properties->get('finding_id'))->toBe($finding->public_id);
 });
 
 it('resurfaces a finding once on worsening or changed affected details and alerts as for a new finding', function (string $severity, array $details, string $reason) {

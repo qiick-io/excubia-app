@@ -279,9 +279,9 @@ it('filters the activity log by user, action, log, date and search', function ()
         ->where('activityLogs.data', fn ($rows) => collect($rows)->pluck('description')->sort()->values()->all() === $query['expected']);
 
     $cases = [
-        [['user_ids' => [$other->id]], ['User logged in', 'User logged out']],
+        [['user_ids' => [strtoupper($other->public_id)]], ['User logged in', 'User logged out']],
         [['user_ids' => [$other->public_id]], ['User logged in', 'User logged out']],
-        [['user_id' => $owner->id], ['Project settings updated']],
+        [['user_id' => $owner->public_id], ['Project settings updated']],
         [['event' => 'login'], ['User logged in']],
         [['log_name' => 'settings'], ['Project settings updated']],
         [['log_name' => 'auth', 'date_from' => now()->subDay()->toDateString()], ['User logged in']],
@@ -295,11 +295,15 @@ it('filters the activity log by user, action, log, date and search', function ()
             ->assertInertia($descriptions(['expected' => $expected]));
     }
 
-    $this->actingAs($owner)->get(route('activity-logs.index', ['user_ids' => [$other->id]]))
+    $this->actingAs($owner)->get(route('activity-logs.index', ['user_ids' => [$other->public_id]]))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('filters.user_ids', [$other->id])
-            ->where('users', [['id' => $other->id, 'name' => $other->name, 'email' => $other->email]])
+            ->where('filters.user_ids', [$other->public_id])
+            ->where('users', [['id' => $other->public_id, 'name' => $other->name, 'email' => $other->email]])
             ->where('activityLogs.data.0.causer.email', $other->email));
+
+    $this->getJson(route('activity-logs.index', ['user_ids' => [$other->id]]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('user_ids.0');
 });
 
 it('ignores an unknown action filter', function () {

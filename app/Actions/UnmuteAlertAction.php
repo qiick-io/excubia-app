@@ -28,7 +28,7 @@ class UnmuteAlertAction
                 ->performedOn($mute->loadMissing('project')->project ?? $mute)
                 ->causedBy($actor)
                 ->event(ActivityEventEnum::AlertUnmuted->value)
-                ->withProperties(['alert_mute_id' => $mute->id, 'event' => $mute->event])
+                ->withProperties(['alert_mute_id' => $mute->public_id, 'event' => $mute->event])
                 ->log(ActivityEventEnum::AlertUnmuted->value);
         });
     }

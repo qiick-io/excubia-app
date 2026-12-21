@@ -28,7 +28,7 @@ class DeleteMaintenanceWindowAction
                 ->performedOn($window->loadMissing('project')->project ?? $window)
                 ->causedBy($actor)
                 ->event(ActivityEventEnum::MaintenanceWindowDeleted->value)
-                ->withProperties(['maintenance_window_id' => $window->id])
+                ->withProperties(['maintenance_window_id' => $window->public_id])
                 ->log(ActivityEventEnum::MaintenanceWindowDeleted->value);
         });
     }

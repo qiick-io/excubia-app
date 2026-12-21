@@ -3,7 +3,7 @@ export type ProjectVisibility = 'everyone' | 'admins';
 
 /** One row of `App\Http\Resources\ProjectResource`. */
 export type ProjectRow = {
-    id: number;
+    id: string;
     name: string;
     slug: string;
     is_enabled: boolean;
@@ -78,7 +78,7 @@ export type LiveHealthSummary = {
 
 /** One row of `App\Http\Resources\HealthReportResource`. */
 export type HealthReportSummary = {
-    id: number;
+    id: string;
     received_at: string;
     generated_at: string;
     /** Release identifier of the deployed code (excubia-core 1.0.0-beta.2 and later). */
@@ -609,7 +609,7 @@ type ExceptionFrame = {
 
 /** An exception group of a project (#26), masked by excubia-core. */
 export type ExceptionGroupRow = {
-    id: number;
+    id: string;
     fingerprint: string;
     environment: string;
     class: string;
@@ -628,7 +628,7 @@ export type ExceptionGroupRow = {
     status: 'open' | 'resolved' | 'ignored';
     resolved_at: string | null;
     /** Who is on it (#254). */
-    assignee: { id: number; name: string } | null;
+    assignee: { id: string; name: string } | null;
     fix: { command: string | null; prompt: string };
     /** On the Exceptions tab (#113): occurrences in the range and per chart bucket. */
     range_count?: number;

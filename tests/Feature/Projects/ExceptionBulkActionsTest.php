@@ -40,7 +40,7 @@ it('resolves the selected groups and logs one entry per changed group', function
     $alreadyResolved = bulkException($project, 'c', 'resolved');
 
     $this->actingAs($admin)
-        ->patch(route('projects.exceptions.bulk.status', $project), ['ids' => [$first->id, $second->id, $alreadyResolved->id], 'status' => 'resolved'])
+        ->patch(route('projects.exceptions.bulk.status', $project), ['ids' => [$first->public_id, $second->public_id, $alreadyResolved->public_id], 'status' => 'resolved'])
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 
@@ -77,19 +77,19 @@ it('assigns the selected groups to a user who can see the project', function () 
     $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $project = Project::factory()->create(['slug' => 'shop']);
     $groups = [bulkException($project, 'a'), bulkException($project, 'b')];
-    $ids = array_map(fn (ExceptionGroup $group): int => $group->id, $groups);
+    $ids = array_map(fn (ExceptionGroup $group): string => $group->public_id, $groups);
 
     $this->actingAs($admin)
-        ->put(route('projects.exceptions.bulk.assignee', $project), ['ids' => $ids, 'assigned_user_id' => $reader->id])
+        ->put(route('projects.exceptions.bulk.assignee', $project), ['ids' => $ids, 'assigned_user_id' => $reader->public_id])
         ->assertSessionHasNoErrors();
 
-    expect(ExceptionGroup::query()->whereIn('id', $ids)->pluck('assigned_user_id')->unique()->all())->toBe([$reader->id])
+    expect(ExceptionGroup::query()->whereIn('public_id', $ids)->pluck('assigned_user_id')->unique()->all())->toBe([$reader->id])
         ->and(Activity::query()->where('event', 'assigned')->count())->toBe(2);
 
     $project->update(['visibility' => ProjectVisibilityEnum::Admins]);
 
     $this->actingAs($admin)
-        ->put(route('projects.exceptions.bulk.assignee', $project), ['ids' => $ids, 'assigned_user_id' => $reader->id])
+        ->put(route('projects.exceptions.bulk.assignee', $project), ['ids' => $ids, 'assigned_user_id' => $reader->public_id])
         ->assertSessionHasErrors('assigned_user_id');
 });
 
@@ -102,13 +102,13 @@ it('refuses groups of another project, users without the permission and empty se
     $foreign = bulkException($other, 'b');
 
     $this->actingAs($admin)
-        ->patch(route('projects.exceptions.bulk.status', $project), ['ids' => [$own->id, $foreign->id], 'status' => 'ignored'])
+        ->patch(route('projects.exceptions.bulk.status', $project), ['ids' => [$own->public_id, $foreign->public_id], 'status' => 'ignored'])
         ->assertSessionHasErrors('ids');
     $this->actingAs($admin)
         ->patch(route('projects.exceptions.bulk.status', $project), ['ids' => [], 'status' => 'ignored'])
         ->assertSessionHasErrors('ids');
     $this->actingAs($reader)
-        ->patch(route('projects.exceptions.bulk.status', $project), ['ids' => [$own->id], 'status' => 'ignored'])
+        ->patch(route('projects.exceptions.bulk.status', $project), ['ids' => [$own->public_id], 'status' => 'ignored'])
         ->assertForbidden();
 
     expect($own->fresh()->status->value)->toBe('open')

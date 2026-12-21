@@ -358,6 +358,6 @@ class AssistantQueryService
      */
     private function reportSummary(HealthReport $report): array
     {
-        return [...(new HealthReportResource($report))->resolve(), 'id' => $report->public_id];
+        return (new HealthReportResource($report))->resolve();
     }
 }

@@ -28,14 +28,14 @@ class AssignProjectItemAction
             return $item;
         }
 
-        return DB::transaction(function () use ($item, $actor, $assigneeId): ExceptionGroup|Finding {
+        return DB::transaction(function () use ($item, $actor, $assignee, $assigneeId): ExceptionGroup|Finding {
             $item->forceFill(['assigned_user_id' => $assigneeId])->save();
 
             activity()
                 ->performedOn($item)
                 ->causedBy($actor)
                 ->event($assigneeId === null ? 'unassigned' : 'assigned')
-                ->withProperties(['assigned_user_id' => $assigneeId])
+                ->withProperties(['assigned_user_id' => $assignee?->public_id])
                 ->log($assigneeId === null ? 'Unassigned' : 'Assigned');
 
             if ($item instanceof Finding) {

@@ -34,7 +34,7 @@ class ProjectGroupResource extends JsonResource
             'slug' => Str::slug($projectGroup->name),
             'description' => $projectGroup->description,
             'projects' => $this->whenLoaded('projects', fn (): array => $projectGroup->projects
-                ->map(fn (Project $project): array => ['id' => $project->id, 'name' => $project->name])
+                ->map(fn (Project $project): array => ['id' => $project->public_id, 'name' => $project->name])
                 ->values()
                 ->all(), []),
             'can_update' => Gate::allows('update', $projectGroup),

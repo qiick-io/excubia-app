@@ -30,7 +30,7 @@ class UserResource extends JsonResource
         $canUpdate = Gate::allows('update', $user);
 
         return [
-            'id' => $request->expectsJson() ? $user->public_id : $user->id,
+            'id' => $user->public_id,
             'first_name' => $user->first_name,
             'last_name' => $user->last_name,
             'name' => $user->name,

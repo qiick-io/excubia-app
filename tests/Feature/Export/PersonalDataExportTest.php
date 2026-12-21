@@ -227,14 +227,23 @@ it('exports Excubia\'s own records: the person\'s in full, the ones they acted o
     $project = Project::factory()->create(['slug' => 'shop']);
     $now = now();
     $findingRow = fn (string $fingerprint, ?int $assignee, ?int $dismissedBy): array => [
-        'project_id' => $project->id, 'fingerprint' => str_pad($fingerprint, 64, '0'), 'check_id' => 'composer-audit', 'severity' => 'high', 'status' => 'open',
+        'public_id' => (string) Str::uuid7(), 'project_id' => $project->id, 'fingerprint' => str_pad($fingerprint, 64, '0'), 'check_id' => 'composer-audit', 'severity' => 'high', 'status' => 'open',
         'finding' => '{"title":"Project secret detail"}', 'first_seen_at' => $now, 'last_seen_at' => $now, 'assigned_user_id' => $assignee,
         'dismissed_by_user_id' => $dismissedBy, 'dismissed_at' => $dismissedBy === null ? null : $now, 'dismissed_reason' => $dismissedBy === null ? null : 'False positive by Exporta',
         'created_at' => $now, 'updated_at' => $now,
     ];
     DB::table('findings')->insert([$findingRow('a', $user->id, null), $findingRow('b', null, $user->id), $findingRow('c', $other->id, $other->id)]);
+    $finding = DB::table('findings')->where('dismissed_by_user_id', $user->id)->first();
+    DB::table('finding_events')->insert(['finding_id' => $finding->id, 'user_id' => $user->id, 'event' => 'dismissed', 'occurred_at' => $now]);
+    $exception = $project->exceptionGroups()->create([
+        'fingerprint' => str_repeat('a', 64), 'environment' => 'production', 'class' => 'RuntimeException',
+        'message' => 'Private exception detail', 'frames' => [], 'previous' => [], 'context_kind' => 'unknown',
+        'context_name' => '', 'count' => 1, 'first_seen_at' => $now, 'last_seen_at' => $now, 'status' => 'open',
+    ]);
+    $exception->forceFill(['assigned_user_id' => $user->id])->save();
+    $muteId = (string) Str::uuid7();
     DB::table('alert_mutes')->insert([
-        ['public_id' => (string) Str::uuid7(), 'project_id' => $project->id, 'event' => 'finding', 'label' => 'Muted by Exporta', 'user_id' => $user->id, 'created_at' => $now, 'updated_at' => $now],
+        ['public_id' => $muteId, 'project_id' => $project->id, 'event' => 'finding', 'label' => 'Muted by Exporta', 'user_id' => $user->id, 'created_at' => $now, 'updated_at' => $now],
         ['public_id' => (string) Str::uuid7(), 'project_id' => $project->id, 'event' => 'finding', 'label' => 'Muted by Otherina', 'user_id' => $other->id, 'created_at' => $now, 'updated_at' => $now],
     ]);
     DB::table('user_project_pins')->insert(['user_id' => $user->id, 'project_id' => $project->id, 'position' => 1, 'created_at' => $now, 'updated_at' => $now]);
@@ -255,13 +264,17 @@ it('exports Excubia\'s own records: the person\'s in full, the ones they acted o
     expect($excubia['findings']['rows'])->toHaveCount(2)
         ->and(collect($excubia['findings']['rows'])->pluck('action')->all())->toBe(['assigned', 'dismissed'])
         ->and($excubia['findings']['rows'][1]['dismissed_reason'])->toBe('False positive by Exporta')
+        ->and($excubia['findings']['rows'][1]['id'])->toBe($finding->public_id)
+        ->and($excubia['finding_events']['rows'][0]['finding_id'])->toBe($finding->public_id)
+        ->and($excubia['exception_groups']['rows'][0]['id'])->toBe($exception->public_id)
         ->and($excubia['alert_mutes']['rows'])->toHaveCount(1)
+        ->and($excubia['alert_mutes']['rows'][0]['id'])->toBe($muteId)
         ->and($excubia['user_project_pins']['rows'][0])->toMatchArray(['project' => 'shop', 'position' => 1])
         ->and($excubia['passkeys']['rows'][0]['name'])->toBe('Exporta phone')
         // A question and its answer can share a second, so their order is not part of the contract.
         ->and(collect($excubia['agent_conversation_messages']['rows'])->pluck('basis', 'role')->sortKeys()->all())->toBe(['assistant' => 'observed', 'user' => 'provided'])
         ->and($excubia['activity_log']['rows'])->toHaveCount(1)
-        ->and($json)->not->toContain('Project secret detail')
+        ->and($json)->not->toContain('Project secret detail', 'Private exception detail')
         ->and($json)->not->toContain('Muted by')
         ->and($json)->not->toContain('CREDENTIAL');
 });

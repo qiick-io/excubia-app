@@ -186,10 +186,12 @@ class PersonalDataExportService
                 ...$this->references('findings', 'assigned_user_id', $user, 'assigned', 'updated_at'),
                 ...$this->references('findings', 'dismissed_by_user_id', $user, 'dismissed', 'dismissed_at', ['dismissed_reason']),
             ]),
-            'finding_events' => $this->store(self::OBSERVED, DB::table('finding_events')->useWritePdo()->where('user_id', $user->id)
-                ->whereIn('finding_id', DB::table('findings')->whereIn('project_id', (clone $projects)->select('id'))->select('id'))->orderBy('occurred_at')->get()
+            'finding_events' => $this->store(self::OBSERVED, DB::table('finding_events')->useWritePdo()->join('findings', 'findings.id', '=', 'finding_events.finding_id')
+                ->where('finding_events.user_id', $user->id)
+                ->whereIn('findings.project_id', (clone $projects)->select('id'))->orderBy('finding_events.occurred_at')
+                ->get(['findings.public_id', 'finding_events.event', 'finding_events.reason', 'finding_events.occurred_at'])
                 ->map(fn (object $event): array => [
-                    'finding_id' => (int) $event->finding_id,
+                    'finding_id' => (string) $event->public_id,
                     'event' => $event->event,
                     'reason' => $event->reason,
                     'occurred_at' => $this->instant($event->occurred_at),
@@ -265,10 +267,10 @@ class PersonalDataExportService
 
         return array_values(DB::table($table)->useWritePdo()->joinSub($projects, 'projects', 'projects.id', '=', $table.'.project_id')
             ->where($table.'.'.$userColumn, $user->id)->orderBy($table.'.id')
-            ->get([$table.'.id', 'projects.slug', $table.'.'.$atColumn.' as at', ...array_map(fn (string $column): string => $table.'.'.$column, $ownColumns)])
+            ->get([$table.'.public_id', 'projects.slug', $table.'.'.$atColumn.' as at', ...array_map(fn (string $column): string => $table.'.'.$column, $ownColumns)])
             ->map(fn (object $record): array => [
                 'type' => $table,
-                'id' => (int) $record->id,
+                'id' => (string) $record->public_id,
                 'project' => (string) $record->slug,
                 'action' => $action,
                 'at' => $this->instant($record->at),

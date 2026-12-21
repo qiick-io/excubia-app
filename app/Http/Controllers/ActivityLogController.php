@@ -45,7 +45,7 @@ class ActivityLogController extends Controller
                 ->orderBy('first_name')
                 ->orderBy('last_name')
                 ->get(['id', 'public_id', 'first_name', 'last_name', 'email'])
-                ->map(fn (User $user): array => ['id' => in_array($user->id, $filters['user_ids'], true) ? $user->id : $user->public_id, 'name' => $user->name, 'email' => $user->email]),
+                ->map(fn (User $user): array => ['id' => $user->public_id, 'name' => $user->name, 'email' => $user->email]),
             'events' => ActivityEventEnum::values(),
             'logNames' => ActivityLogRequest::LOG_NAMES,
             'filters' => $filters,

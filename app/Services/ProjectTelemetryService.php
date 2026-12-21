@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Str;
 
 /**
  * The exceptions and schedule tabs of a project over a time range (#113): the exception groups
@@ -42,7 +43,7 @@ class ProjectTelemetryService
     public function exceptions(Project $project, ?TimeRangeData $range = null): array
     {
         $groups = $this->recentExceptionGroups($project, $range)
-            ->with('assignee:id,first_name,last_name')
+            ->with('assignee:id,public_id,first_name,last_name')
             ->get();
 
         if ($range === null) {
@@ -59,7 +60,6 @@ class ProjectTelemetryService
             ->get()
             ->map(fn (ExceptionGroup $group): array => [
                 ...(new ExceptionGroupResource($group))->summary(),
-                'id' => $group->public_id,
                 'range_count' => (int) $group->range_count,
             ])->all());
     }
@@ -115,7 +115,7 @@ class ProjectTelemetryService
 
         if ($filters->assigneeIds !== [] || $filters->shouldIncludeUnassigned) {
             $query->where(fn (Builder $groups) => $groups
-                ->whereHas('assignee', fn (Builder $users) => $users->whereKey($filters->assigneeIds))
+                ->whereHas('assignee', fn (Builder $users) => $users->whereIn('users.public_id', $filters->assigneeIds))
                 ->when($filters->shouldIncludeUnassigned, fn (Builder $groups) => $groups->orWhereDoesntHave('assignee')));
         }
 
@@ -149,13 +149,13 @@ class ProjectTelemetryService
      *
      * @return array<string, mixed>|null
      */
-    public function linkedException(Project $project, TimeRangeData $range, int $id): ?array
+    public function linkedException(Project $project, TimeRangeData $range, string $publicId): ?array
     {
-        if ($id < 1) {
+        if (! Str::isUuid($publicId)) {
             return null;
         }
 
-        $rows = $this->withExceptionRangeCount($project->exceptionGroups()->getQuery(), $range)->whereKey($id)->get();
+        $rows = $this->withExceptionRangeCount($project->exceptionGroups()->getQuery(), $range)->where('exception_groups.public_id', strtolower($publicId))->get();
 
         return $this->exceptionRows($rows, $range)[0] ?? null;
     }
@@ -166,7 +166,7 @@ class ProjectTelemetryService
      */
     private function withExceptionRangeCount(Builder $groups, TimeRangeData $range): Builder
     {
-        return $groups->with('assignee:id,first_name,last_name')
+        return $groups->with('assignee:id,public_id,first_name,last_name')
             ->withSum(['occurrences as range_count' => fn ($occurrences) => $occurrences->whereBetween('bucket', [$range->from, $range->until])], 'count');
     }
 

@@ -99,7 +99,7 @@ export function AlertsView({
     alerts,
     canManage,
 }: {
-    projectId: number;
+    projectId: string;
     alerts: ProjectAlerts;
     canManage: boolean;
 }) {
@@ -366,7 +366,7 @@ function HistoryRow({
     alert,
     canManage,
 }: {
-    projectId: number;
+    projectId: string;
     alert: AlertHistoryRow;
     canManage: boolean;
 }) {
@@ -494,7 +494,7 @@ function MaintenanceWindowDrawer({
     projectId,
     onDone,
 }: {
-    projectId: number;
+    projectId: string;
     onDone: () => void;
 }) {
     const { t } = useTranslation();

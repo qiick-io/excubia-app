@@ -11,7 +11,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
-- **Public UUIDs for API and MCP records** (#379). Report ingest and MCP no longer return numeric database identifiers for reports, exception groups or alert controls. The dashboard's user picker and API-key list use public UUIDs. An existing beta database needs a reset. See [UPGRADING](UPGRADING.md#public-uuids-for-api-and-mcp-records).
+- **Public UUIDs for API and MCP records** (#379). Report ingest, MCP and the dashboard use public UUIDs for their project, report, user, exception and finding identifiers. Activity properties and personal-data exports use UUIDs for record references. The API-key list uses public UUIDs. An existing beta database needs a reset. See [UPGRADING](UPGRADING.md#public-uuids-for-api-and-mcp-records).
 
 - **qiick/excubia-core 1.0.0-rc.3** (#780). The app moves from a pinned `dev-develop` commit to the tagged release, so monitored apps on rc.3 show routes without a name by their URI template. The patch updates of `composer/semver` and Symfony 8.2.2 come with it. No migration or configuration change.
 - **Unnamed routes and empty cache statistics explained** (#778). A route without a name shows under the URI template that excubia-core records (qiick-io/excubia-core#326), for example `POST /mcp/{server}`, never a URL, id or query string. The runtime summary (MCP, assistant) carries `cache.hint` when the range holds no cache events: the app may not use its cache, or the `cache` type is off (the default in excubia-core; switch it on in the project's `excubia.json`). README lists the cost of `cache`, `commands` and `queueWait`.

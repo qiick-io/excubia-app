@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Qiick\Audit\Concerns\LogsActivityTrait;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -69,6 +70,11 @@ class Project extends Model
     public function uniqueIds(): array
     {
         return ['public_id'];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'public_id';
     }
 
     /**
@@ -172,10 +178,20 @@ class Project extends Model
      */
     public function resolveRouteBinding($value, $field = null): ?Model
     {
+        $field ??= ctype_digit((string) $value) ? 'id' : $this->getRouteKeyName();
+
+        if ($field === 'public_id') {
+            if (! Str::isUuid($value)) {
+                return null;
+            }
+
+            $value = strtolower($value);
+        }
+
         $user = auth()->user();
 
         return self::query()->visibleTo($user instanceof User ? $user : null)
-            ->where($field ?? $this->getRouteKeyName(), $value)->first();
+            ->where($field, $value)->first();
     }
 
     /**

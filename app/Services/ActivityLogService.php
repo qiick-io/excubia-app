@@ -23,21 +23,16 @@ class ActivityLogService
 {
     public function __construct(private EffectivePermissionResolverService $permissions) {}
 
-    /** @param list<int|string> $identifiers
+    /** @param list<string> $identifiers
      * @return Builder<User>
      */
     public function filterUsers(array $identifiers, User $viewer): Builder
     {
-        $databaseIds = array_filter($identifiers, is_int(...));
-        $publicIds = array_filter($identifiers, is_string(...));
-
-        return User::query()->withTrashed()->visibleTo($viewer)->where(
-            fn (Builder $users) => $users->whereIntegerInRaw('id', $databaseIds)->orWhereIn('public_id', $publicIds),
-        );
+        return User::query()->withTrashed()->visibleTo($viewer)->whereIn('public_id', $identifiers);
     }
 
     /**
-     * @param  array{search: string, user_ids: list<int|string>, event: string, log_name: string, date_from: string, date_to: string}  $filters
+     * @param  array{search: string, user_ids: list<string>, event: string, log_name: string, date_from: string, date_to: string}  $filters
      * @return Builder<Activity>
      */
     public function filteredQuery(array $filters, User $viewer): Builder

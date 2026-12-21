@@ -50,9 +50,9 @@ class UserGroupRequest extends FormRequest
         $publicIds = array_filter($users, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id));
 
         if ($publicIds !== []) {
-            $usersByPublicId = User::query()->whereIn('public_id', $publicIds)->pluck('id', 'public_id');
+            $usersByPublicId = User::query()->whereIn('public_id', array_map(strtolower(...), $publicIds))->pluck('id', 'public_id');
             $this->merge(['users' => array_map(
-                static fn (mixed $id): mixed => is_string($id) ? ($usersByPublicId[$id] ?? $id) : $id,
+                static fn (mixed $id): mixed => is_string($id) ? ($usersByPublicId[strtolower($id)] ?? $id) : $id,
                 $users,
             )]);
         }

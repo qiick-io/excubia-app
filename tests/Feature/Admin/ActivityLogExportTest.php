@@ -108,7 +108,9 @@ it('masks soft-deleted causers the same way the index does', function () {
 
 it('exports the same public identifiers the index resource exposes', function () {
     $admin = activityExportAdmin();
-    $logged = activity()->causedBy($admin)->performedOn($admin)->event('login')->log('public-ids');
+    $logged = activity()->causedBy($admin)->performedOn($admin)->event('login')
+        ->withProperties(['assigned_user_id' => $admin->public_id, 'finding_id' => 999, 'project_ids' => [999], 'revoked_count' => 3])
+        ->log('public-ids');
 
     $this->actingAs($admin);
     $indexRow = collect($this->get(route('activity-logs.index'))->assertOk()->viewData('page')['props']['activityLogs']['data'])
@@ -126,7 +128,9 @@ it('exports the same public identifiers the index resource exposes', function ()
         ->and($exportRow['subject_id'])->toBe($indexRow['subject']['id'])
         ->and($exportRow['subject_type'])->not->toContain('\\')
         ->and($exportRow['causer_id'])->not->toBe((string) $admin->id)
-        ->and($exportRow['subject_id'])->not->toBe((string) $admin->id);
+        ->and($exportRow['subject_id'])->not->toBe((string) $admin->id)
+        ->and($indexRow['properties']['meta'])->toBe(['assigned_user_id' => $admin->public_id, 'project_ids' => [], 'revoked_count' => 3])
+        ->and(json_decode($exportRow['properties'], true, flags: JSON_THROW_ON_ERROR)['meta'])->toBe($indexRow['properties']['meta']);
 });
 
 it('prefixes CSV cells that look like spreadsheet formulas', function () {

@@ -732,9 +732,11 @@ it('writes mutes and maintenance windows to the activity log with the acting use
     $admin = controlsAdmin();
 
     $this->actingAs($admin)->post(route('projects.alert-mutes.store', $project), ['alert_id' => AlertLog::query()->value('id'), 'scope' => 'rule', 'duration' => '24h']);
-    $this->actingAs($admin)->delete(route('projects.alert-mutes.destroy', [$project, AlertMute::query()->sole()]));
+    $mute = AlertMute::query()->sole();
+    $this->actingAs($admin)->delete(route('projects.alert-mutes.destroy', [$project, $mute]));
     $this->actingAs($admin)->post(route('projects.maintenance-windows.store', $project), ['name' => 'Nightly', 'recurrence' => 'weekly', 'timezone' => 'UTC', 'weekdays' => [1], 'start_time' => '02:00', 'duration_minutes' => 30]);
-    $this->actingAs($admin)->delete(route('projects.maintenance-windows.destroy', [$project, MaintenanceWindow::query()->sole()]));
+    $window = MaintenanceWindow::query()->sole();
+    $this->actingAs($admin)->delete(route('projects.maintenance-windows.destroy', [$project, $window]));
 
     // #431: silencing alerts left no trace in the audit trail.
     $audit = Activity::query()->whereIn('event', ['alert_muted', 'alert_unmuted', 'maintenance_window_created', 'maintenance_window_deleted'])->orderBy('id')->get();
@@ -745,6 +747,8 @@ it('writes mutes and maintenance windows to the activity log with the acting use
         ->and($audit->pluck('subject_type')->unique()->all())->toBe([$project->getMorphClass()])
         ->and($audit->pluck('subject_id')->unique()->all())->toBe([(string) $project->id])
         ->and($audit->first()->properties['event'])->toBe('project.stale')
+        ->and($audit->take(2)->pluck('properties.alert_mute_id')->all())->toBe([$mute->public_id, $mute->public_id])
+        ->and($audit->slice(2)->pluck('properties.maintenance_window_id')->all())->toBe([$window->public_id, $window->public_id])
         // No free text (window name) in the retained metadata.
         ->and($audit->pluck('properties')->flatten()->all())->not->toContain('Nightly');
 

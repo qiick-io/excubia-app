@@ -50,7 +50,7 @@ export function FindingLifecycleSection({
 }: {
     finding: IssueRow;
     lifecycle: FindingLifecycle;
-    projectId: number;
+    projectId: string;
     canDismiss: boolean;
     /** Who the finding may be assigned to (#254). */
     assignees?: AssigneeOption[];

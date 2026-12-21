@@ -98,7 +98,7 @@ it('shows the latest report and its upgrade plan on the overview', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('projects/show')
             ->where('project.slug', 'shop')
-            ->where('project.latest_report.id', $latest->id)
+            ->where('project.latest_report.id', $latest->public_id)
             ->where('report.checks.0.name', 'Composer audit')
             ->where('report.checks.0.findings.0.subject', 'guzzlehttp/guzzle')
             ->where('report.checks.0.findings.0.fixHint', 'composer update guzzlehttp/guzzle')
@@ -184,7 +184,7 @@ it('paginates history with a stable order and a chart independent of the table p
             ->where('reports.current_page', 2)
             ->where('reports.total', 111)
             ->has('reports.data', 50)
-            ->where('reports.data.0.id', $reports[59]->id)
+            ->where('reports.data.0.id', $reports[59]->public_id)
             ->missing('reports.data.0.top_finding')
             ->has('historyChart', 100)
             ->where('historyChart.0.counts.low', 110)

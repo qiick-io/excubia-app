@@ -188,6 +188,7 @@ final class StressVolumeSeeder extends Seeder
             $oldestReportNumber = $findingNumber + $findingCount * intdiv($reportCount - $findingNumber - 1, $findingCount);
             $firstSeenAt = $anchor->subMinutes(intdiv($oldestReportNumber * $reportWindowMinutes, $reportCount));
             $findingId = DB::table('findings')->insertGetId([
+                'public_id' => (string) Str::uuid7(),
                 'project_id' => $projectId,
                 'fingerprint' => $finding['fingerprint'],
                 'check_id' => $finding['checkId'],

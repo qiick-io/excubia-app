@@ -6,7 +6,6 @@ namespace App\Http\Requests;
 
 use App\Enums\ActivityEventEnum;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Support\Str;
 
 /**
  * Validates the activity log filters (user, action, log, date range) on top of search and
@@ -27,17 +26,11 @@ class ActivityLogRequest extends ListQueryRequest
      */
     public function rules(): array
     {
-        $userIdentifier = static function (string $attribute, mixed $value, \Closure $fail): void {
-            if ((! is_string($value) && ! is_int($value)) || (! ctype_digit((string) $value) && ! Str::isUuid((string) $value))) {
-                $fail('validation.uuid')->translate();
-            }
-        };
-
         return [
             ...parent::rules(),
             'user_ids' => ['nullable', 'array'],
-            'user_ids.*' => [$userIdentifier],
-            'user_id' => ['nullable', $userIdentifier],
+            'user_ids.*' => ['uuid'],
+            'user_id' => ['nullable', 'uuid'],
             'event' => ['nullable', 'string'],
             'log_name' => ['nullable', 'string'],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
@@ -48,7 +41,7 @@ class ActivityLogRequest extends ListQueryRequest
     /**
      * The filters for ActivityLogService and the page, normalized.
      *
-     * @return array{search: string, user_ids: list<int|string>, user_id: int|string|null, event: string, log_name: string, date_from: string, date_to: string}
+     * @return array{search: string, user_ids: list<string>, user_id: string|null, event: string, log_name: string, date_from: string, date_to: string}
      */
     public function activityFilters(): array
     {
@@ -70,7 +63,7 @@ class ActivityLogRequest extends ListQueryRequest
     /**
      * Causer ids from `user_ids[]`, or the single `user_id` of a deep link.
      *
-     * @return list<int|string>
+     * @return list<string>
      */
     private function userIds(): array
     {
@@ -78,8 +71,8 @@ class ActivityLogRequest extends ListQueryRequest
         $ids = is_array($raw) ? $raw : [$raw];
 
         return array_values(array_unique(array_map(
-            static fn (int|string $id): int|string => is_int($id) || ctype_digit($id) ? (int) $id : strtolower($id),
-            array_filter($ids, static fn (mixed $id): bool => is_int($id) || is_string($id)),
+            strtolower(...),
+            array_filter($ids, is_string(...)),
         )));
     }
 }

@@ -195,7 +195,7 @@ export function FindingDrawer({
     finding: IssueRow;
     fix: FindingFix | undefined;
     lifecycle?: FindingLifecycle;
-    projectId?: number;
+    projectId?: string;
     canDismiss?: boolean;
     /** Who the finding may be assigned to (#254). */
     assignees?: AssigneeOption[];
