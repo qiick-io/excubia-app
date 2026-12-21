@@ -16,6 +16,10 @@ This update from the 17 December package RCs needs no database reset, new migrat
 on the active and original storage disks and clears their saved references. The default branding and project
 initials appear until you upload a supported PNG, JPEG, WebP or ICO replacement.
 
+The migration-owning Docker container runs the same cleanup during startup. If your deployment manages
+migrations outside the container, run `php artisan excubia:purge-legacy-branding --no-interaction` after
+migrating and before starting the application.
+
 ## Public UUIDs for API and MCP records
 
 The report ingest response returns a UUID string in `reportId`. In MCP, report, exception group,
