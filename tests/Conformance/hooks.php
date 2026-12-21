@@ -310,8 +310,20 @@ return [
     },
 
     'assertContentLanguage' => static function (): void {
-        expect(test()->getJson('/up')->headers->get('Content-Language'))->toBe('en')
-            ->and(test()->call('GET', '/api/does-not-exist')->headers->get('Content-Language'))->toBe('en');
+        test()->getJson('/up')->assertOk()->assertHeader('Content-Language', 'en');
+        $project = Project::factory()->create();
+        $token = app(RotateProjectTokenAction::class)->execute($project);
+        $response = test()->postJson('/api/runtime', [
+            'protocolVersion' => 1,
+            'batchId' => (string) Str::uuid(),
+            'sentAt' => '2026-11-22T08:00:00Z',
+            'type' => 'runtime',
+            'runtime' => ['bucketSeconds' => 60, 'aggregates' => []],
+        ], ['Authorization' => 'Bearer '.$token, 'Accept-Language' => 'fr, de;q=0.8, it;q=0.7']);
+        $response->assertCreated()->assertHeader('Content-Language', 'de');
+        expect($response->headers->get('Vary'))->toContain('Accept-Language');
+        test()->get('/api/does-not-exist', ['Accept-Language' => 'it'])->assertNotFound()->assertHeader('Content-Language', 'it');
+        test()->post('/mcp', [], ['Accept-Language' => 'fr'])->assertUnauthorized()->assertHeader('Content-Language', 'en');
     },
 
     'assertPaginationShape' => static function () use ($seedPermissions): void {
@@ -755,7 +767,7 @@ return [
     },
 
     // C81: the locales offered by the language switcher and settings, which SetLocaleMiddleware
-    // also emits; Content-Language itself is the C21 divergence.
+    // also emits. C21 covers Content-Language on machine responses.
     'publicLanguageTags' => static fn (): array => [
         ...array_keys((array) config('i18n.available_locales')),
         (string) config('app.locale'),
