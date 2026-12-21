@@ -8,37 +8,39 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Route;
 use League\OAuth2\Server\AuthorizationServer;
-use Pest\Browser\Playwright\Client;
-use Pest\Browser\Playwright\Page;
 use Qiick\McpOAuth\Contracts\ClientMetadataDocumentFetcherContract;
 use Qiick\McpOAuth\Data\ClientMetadataDocumentData;
 use Qiick\McpOAuth\Enums\ClientMetadataFetchStatusEnum;
 
 require_once __DIR__.'/BrowserIdentityConfirmation.php';
 
-/** Pest does not expose CDP yet. Use its Chromium channel to exercise genuine WebAuthn. */
-function addConsentVirtualAuthenticator(Page $page): void
+/**
+ * Restoring a seeded credential installs Playwright's virtual authenticator.
+ * The unrelated relying party leaves the test owner to register a new passkey.
+ *
+ * @return array{cookies: array{}, origins: array{}, credentials: list<array{rpId: string, id: string, userHandle: string, privateKey: string, publicKey: string, signCount: int}>}
+ */
+function consentPasskeyStorageState(): array
 {
-    $context = $page->context();
-    $browser = Client::instance();
-    $messages = iterator_to_array($browser->execute(
-        (new ReflectionProperty($context, 'guid'))->getValue($context),
-        'newCDPSession',
-        ['page' => ['guid' => (new ReflectionProperty($page, 'guid'))->getValue($page)]],
-    ));
-    $session = end($messages)['result']['session']['guid'];
-    iterator_to_array($browser->execute($session, 'send', ['method' => 'WebAuthn.enable']));
-    iterator_to_array($browser->execute($session, 'send', [
-        'method' => 'WebAuthn.addVirtualAuthenticator',
-        'params' => ['options' => [
-            'protocol' => 'ctap2',
-            'transport' => 'internal',
-            'hasResidentKey' => true,
-            'hasUserVerification' => true,
-            'isUserVerified' => true,
-            'automaticPresenceSimulation' => true,
+    $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    expect($key)->toBeInstanceOf(OpenSSLAsymmetricKey::class);
+    expect(openssl_pkey_export($key, $privateKey))->toBeTrue();
+    $keyDetails = openssl_pkey_get_details($key);
+    expect($keyDetails)->toBeArray();
+    $encodeKey = fn (string $pem): string => strtr(rtrim(preg_replace('/-----[A-Z ]+-----|\s/', '', $pem), '='), '+/', '-_');
+
+    return [
+        'cookies' => [],
+        'origins' => [],
+        'credentials' => [[
+            'rpId' => 'unused.example.test',
+            'id' => str_repeat('A', 22),
+            'userHandle' => str_repeat('A', 22),
+            'privateKey' => $encodeKey($privateKey),
+            'publicKey' => $encodeKey($keyDetails['key']),
+            'signCount' => 0,
         ]],
-    ]));
+    ];
 }
 
 it('exchanges the code issued to a fresh owner after browser consent', function (bool $hasPasskey): void {
@@ -48,7 +50,7 @@ it('exchanges the code issued to a fresh owner after browser consent', function 
     expect(Artisan::call('excubia:setup-link'))->toBe(0);
     expect(preg_match('/#token=([^\s]+)/', Artisan::output(), $setupLink))->toBe(1);
 
-    $page = visit('/setup')->withHost('localhost');
+    $page = visit('/setup', $hasPasskey ? ['storageState' => consentPasskeyStorageState()] : [])->withHost('localhost');
     $page = $hasPasskey ? $page->inDarkMode() : $page->inLightMode();
     $password = 'Local-owner-Passphrase42!';
     $page->script('window.location.hash = '.json_encode('token='.$setupLink[1], JSON_THROW_ON_ERROR));
@@ -63,7 +65,6 @@ it('exchanges the code issued to a fresh owner after browser consent', function 
     $origin = $page->script('() => location.origin');
     if ($hasPasskey) {
         config(['passkeys.relying_party_id' => 'localhost', 'passkeys.allowed_origins' => [$origin]]);
-        addConsentVirtualAuthenticator($page->page());
         $page->page()->goto($origin.'/settings/security');
         confirmBrowserIdentity($page, isDialog: false, value: $password)
             ->fill('[data-test="passkey-name-input"]', 'Consent test passkey')
@@ -111,14 +112,16 @@ it('exchanges the code issued to a fresh owner after browser consent', function 
     // Pest recycles the browser container. Rebuild Passport's server with the token request's scoped repositories.
     app()->forgetInstance(AuthorizationServer::class);
     config(['app.url' => $origin]);
-    $token = $this->post($origin.'/oauth/token', [
+    $exchange = [
         'grant_type' => 'authorization_code',
         'client_id' => $client,
         'redirect_uri' => $callback,
         'resource' => $resource,
         'code' => $code,
         'code_verifier' => $verifier,
-    ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('scope', 'mcp:use');
+    ];
+    $token = $this->post($origin.'/oauth/token', $exchange, ['Accept' => 'application/json'])
+        ->assertOk()->assertJsonPath('scope', 'mcp:use');
     $version = '2026-07-28';
     $this->postJson($origin.'/mcp', [
         'jsonrpc' => '2.0',
@@ -135,4 +138,6 @@ it('exchanges the code issued to a fresh owner after browser consent', function 
         'MCP-Protocol-Version' => $version,
         'Mcp-Method' => 'tools/list',
     ])->assertOk()->assertJsonStructure(['result' => ['tools']]);
+    $this->post($origin.'/oauth/token', $exchange, ['Accept' => 'application/json'])
+        ->assertBadRequest()->assertJsonPath('error', 'invalid_grant');
 })->with(['password-only owner' => false, 'owner with a passkey' => true]);
