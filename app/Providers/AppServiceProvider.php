@@ -41,6 +41,7 @@ use App\Services\OidcSettingsRepositoryService;
 use App\Services\OidcSsoSettingsService;
 use App\Services\OidcUserProvisioningService;
 use App\Services\ProjectPerimeterService;
+use App\Services\ProjectPushCredentialBucketService;
 use App\Services\ResourceAccessGovernanceService;
 use App\Services\SelfMonitoringService;
 use App\Services\SettingsRepositoryService;
@@ -101,6 +102,7 @@ use Qiick\ApiKeys\TokenCodecService;
 use Qiick\Audit\Contracts\OrganisationResolverContract;
 use Qiick\Excubia\Contracts\HttpClientContract;
 use Qiick\Excubia\Services\SymfonyHttpClientService;
+use Qiick\HttpBasics\Contracts\CredentialBucketResolverContract;
 use Qiick\HttpBasics\Contracts\DefaultLocaleResolverContract;
 use Qiick\HttpBasics\Contracts\SupportedLocalesContract;
 use Qiick\Oidc\Contracts\BreakGlassPolicyContract;
@@ -182,6 +184,8 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerHttpBasicsBindings(): void
     {
+        config(['http-basics.idempotency.max_body_bytes' => config('excubia.push_max_kilobytes') * 1024]);
+        $this->app->bind(CredentialBucketResolverContract::class, ProjectPushCredentialBucketService::class);
         $this->app->bind(SupportedLocalesContract::class, LocalePreferencesService::class);
         $this->app->bind(DefaultLocaleResolverContract::class, LocalePreferencesService::class);
     }
