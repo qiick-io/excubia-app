@@ -33,7 +33,7 @@ class InstanceHealthService
      * @return array{
      *     status: 'ok'|'warning'|'failing',
      *     queue: array{status: 'ok'|'warning'|'failing', pending: int|null, failed: int|null},
-     *     scheduler: array{status: 'ok'|'warning'|'failing', lastRunAt: string|null, isLate: bool},
+     *     scheduler: array{status: 'ok'|'warning'|'failing', lastRunAt: string|null, isLate: bool, isReadable: bool},
      *     database: array{status: 'ok'|'warning'|'failing', isReachable: bool|null},
      *     cache: array{status: 'ok'|'warning'|'failing', isReachable: bool|null},
      *     disk: array{status: 'ok'|'warning'|'failing', freeBytes: int|null, usedPercent: int|null},
@@ -59,7 +59,7 @@ class InstanceHealthService
      * @return array{
      *     status: 'ok'|'warning'|'failing',
      *     queue: array{status: 'ok'|'warning'|'failing', pending: int|null, failed: int|null},
-     *     scheduler: array{status: 'ok'|'warning'|'failing', lastRunAt: string|null, isLate: bool},
+     *     scheduler: array{status: 'ok'|'warning'|'failing', lastRunAt: string|null, isLate: bool, isReadable: bool},
      *     database: array{status: 'ok'|'warning'|'failing', isReachable: bool|null},
      *     cache: array{status: 'ok'|'warning'|'failing', isReachable: bool|null},
      *     disk: array{status: 'ok'|'warning'|'failing', freeBytes: int|null, usedPercent: int|null},
@@ -111,18 +111,18 @@ class InstanceHealthService
     }
 
     /**
-     * @return array{status: 'ok'|'warning'|'failing', lastRunAt: string|null, isLate: bool}
+     * @return array{status: 'ok'|'warning'|'failing', lastRunAt: string|null, isLate: bool, isReadable: bool}
      */
     private function scheduler(): array
     {
         try {
             $timestamp = Cache::get(ExcubiaHeartbeatCommand::CACHE_KEY);
         } catch (Throwable) {
-            return ['status' => 'failing', 'lastRunAt' => null, 'isLate' => true];
+            return ['status' => 'failing', 'lastRunAt' => null, 'isLate' => true, 'isReadable' => false];
         }
 
         if (! is_int($timestamp)) {
-            return ['status' => 'failing', 'lastRunAt' => null, 'isLate' => true];
+            return ['status' => 'failing', 'lastRunAt' => null, 'isLate' => true, 'isReadable' => true];
         }
 
         $lastRunAt = CarbonImmutable::createFromTimestamp($timestamp);
@@ -132,6 +132,7 @@ class InstanceHealthService
             'status' => $isLate ? 'warning' : 'ok',
             'lastRunAt' => $lastRunAt->toIso8601String(),
             'isLate' => $isLate,
+            'isReadable' => true,
         ];
     }
 
