@@ -450,6 +450,7 @@ it('persists the authorization code before redirecting an Inertia consent approv
 
 it('connects a new client without key provisioning and blocks its token while the admin switch is off', function (): void {
     $this->withoutVite();
+    $this->freezeSecond();
     config(['app.url' => 'https://excubia.example.com']);
     $resource = 'https://excubia.example.com/mcp';
     $callback = 'https://client.example.com/callback';
@@ -504,14 +505,13 @@ it('connects a new client without key provisioning and blocks its token while th
         ->assertUnprocessable();
     $this->confirmOrdinarySensitiveRequests(false);
     $confirm = function (array $scopes) use ($page, $secret): array {
+        $this->travel(30)->seconds();
         $draft = ['auth_token' => $page->json('props.authToken'), 'scopes' => $scopes];
         $context = $this->postJson('/oauth/authorize', $draft)->assertStatus(423)->json('context');
-        $isWrite = array_any($scopes, fn (string $scope): bool => str_ends_with($scope, ':write'));
-        $credentials = ['password' => 'password'];
-        if ($isWrite) {
-            $credentials['code'] = (new Google2FA)->oathTotp($secret, intdiv(now()->unix(), 30));
-        }
-        $proof = identityProof($this, $context, $isWrite ? 'password_and_totp' : 'password', $credentials)['proof'];
+        $proof = identityProof($this, $context, 'password_and_totp', [
+            'password' => 'password',
+            'code' => (new Google2FA)->oathTotp($secret, intdiv(now()->unix(), 30)),
+        ])['proof'];
 
         return ['X-Identity-Confirmation' => $proof];
     };

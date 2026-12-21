@@ -1,5 +1,21 @@
 # Upgrading Excubia
 
+## Qiick package release candidates of 2026-12-21
+
+This update from the 17 December package RCs needs no database reset, new migration, or password reset. Follow the [normal deploy procedure](docs/runbooks/deploy.md#deploy-or-upgrade) to run the package checks, rebuild any config and route caches used in production, and restart long-lived workers.
+
+- **MCP clients must reconnect once.** The new default in `laravel-mcp-oauth` rejects authorization codes and refresh tokens issued by the previous build with HTTP 400 `invalid_grant`. Restart incomplete authorizations and re-authorize connected clients when they next refresh. Existing access tokens stay valid until expiry or revocation. Deploy the same version and application key across all issuer replicas in one cutover. Rolling back also requires clients holding codes or refresh tokens issued by this build to re-authorize.
+- **Webhook delivery.** Let in-flight delivery attempts finish before switching versions, then restart all delivery workers on the new version together. A single [Laravel Cloud deployment](https://laravel.com/cloud/docs/deployments) covers this step when it manages the scheduler and workers together. If the deployment rolls the scheduler and workers separately, pause the delivery schedule for the cutover. A receiver's `Retry-After` above the configured cap or 30 days now exhausts the delivery with `retry_after_exceeds_cap`. Any custom retry jitter or cap must be zero or positive.
+- **Password sign-in.** Rejected attempts have a 500 ms minimum delay through `auth.timebox_duration`. Before deploying, verify that account lookup and both password verification passes fit within the budget on the slowest production instance under expected load. Adjust the integer in `config/auth.php` in microseconds if needed. The supported range is 500,000 to 5,000,000.
+- **API key notices.** Asynchronous expiry and legacy-format notices run as one job per notice on the default queue in Excubia. The command reports them as queued until delivery. Update any monitoring that parses the command's counts.
+- **Custom settings.** Keep the existing OIDC callback registered at the provider (`/auth/oidc/callback` for the shipped config). Validate any pinned MCP spec revision as a real calendar date and remove any retired published OAuth or CIMD switch keys. If a stored JSON setting falls back to its default because a number exceeds the finite float range, `php artisan settings:verify` identifies the affected rows so you can correct them.
+
+## Uploaded logos and favicons
+
+`php artisan excubia:upgrade` deletes old SVG and SVGZ uploads from the branding and project logo directories
+on the active and original storage disks and clears their saved references. The default branding and project
+initials appear until you upload a supported PNG, JPEG, WebP or ICO replacement.
+
 ## Public UUIDs for API and MCP records
 
 The report ingest response returns a UUID string in `reportId`. In MCP, report, exception group,

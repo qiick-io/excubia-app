@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\RevokeAccountMcpOAuthGrantsAction;
 use App\Enums\RoleEnum;
+use App\Http\Middleware\RequireIdentityConfirmationMiddleware;
 use App\Jobs\RetryMcpOAuthGrantRevocationJob;
 use App\Jobs\RevokeUserMcpOAuthGrantsJob;
 use App\Models\Activity;
@@ -13,6 +14,7 @@ use App\Models\User;
 use App\Services\Mcp\McpOAuthAuditService;
 use App\Services\Mcp\McpOAuthGrantService;
 use App\Services\SettingsRepositoryService;
+use App\Services\StepUp\StepUpFactorsService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -235,6 +237,81 @@ it('logs account and individual grant failures after the queue exhausts retries'
     (new RetryMcpOAuthGrantRevocationJob('test-grant', RevocationReasonEnum::SessionsRevoked))->failed();
 });
 
+it('confirms MCP consent with the methods allowed by the owner’s enrolled factors and browser session', function (array $methods, ?string $restrictedSession, string $scope): void {
+    $this->freezeSecond();
+    config(['mcp-oauth.bind_consent_to_browser' => false]);
+    $hasTotp = in_array('password_and_totp', $methods, true);
+    $owner = assignTestRole(($hasTotp ? User::factory()->withTwoFactor() : User::factory())->create(), RoleEnum::SuperAdmin->value);
+    if ($hasTotp) {
+        lifecycleTotp($owner);
+    }
+
+    if (in_array('passkey', $methods, true)) {
+        $owner->passkeys()->create(['name' => 'Work', 'credential_id' => 'work-passkey', 'credential' => []]);
+    }
+
+    signInForConfirmation($this, $owner);
+    $callback = 'https://client.example.com/callback';
+    $client = $this->postJson('/oauth/register', [
+        'client_name' => 'Test MCP client',
+        'redirect_uris' => [$callback],
+        'token_endpoint_auth_method' => 'none',
+    ])->assertCreated()->json('client_id');
+    $this->get('/oauth/authorize?'.http_build_query([
+        'response_type' => 'code',
+        'client_id' => $client,
+        'redirect_uri' => $callback,
+        'resource' => app(McpOAuthServer::class)->resourceIdentifier(),
+        'code_challenge' => str_repeat('a', 43),
+        'code_challenge_method' => 'S256',
+        'scope' => 'mcp:use '.$scope,
+    ]))->assertOk();
+
+    $draft = ['auth_token' => session('authToken'), 'scopes' => [$scope]];
+    $context = $this->postJson('/oauth/authorize', $draft)->assertStatus(423)->json('context');
+    $begin = route('access.step-up.begin');
+    $this->postJson($begin, ['context' => $context])
+        ->assertOk()->assertExactJson(['methods' => $methods]);
+
+    if ($methods !== ['password']) {
+        $this->postJson($begin, ['context' => $context, 'method' => 'password'])->assertForbidden();
+        $this->postJson($begin, ['context' => $context, 'method' => 'recovery_code'])->assertForbidden();
+    }
+
+    if ($methods === ['passkey']) {
+        $this->assertDatabaseCount('oauth_auth_codes', 0);
+
+        return;
+    }
+
+    $proof = $hasTotp
+        ? identityProof($this, $context, 'password_and_totp', ['password' => 'password', 'code' => lifecycleCode()])
+        : identityProof($this, $context);
+    $headers = [RequireIdentityConfirmationMiddleware::PROOF => $proof['proof']];
+
+    if ($restrictedSession !== null) {
+        $isImpersonated = $restrictedSession === 'impersonated';
+        $this->withSession($isImpersonated
+            ? ['impersonated_by' => User::factory()->create()->id]
+            : [StepUpFactorsService::RECOVERED_SIGN_IN => true]);
+        session()->save();
+        $this->postJson($begin, ['context' => $context])->assertForbidden();
+        $this->postJson('/oauth/authorize', $draft, $headers)->assertStatus($isImpersonated ? 403 : 423);
+        $this->assertDatabaseCount('oauth_auth_codes', 0);
+
+        return;
+    }
+
+    $this->post('/oauth/authorize', $draft, $headers)->assertRedirectContains($callback.'?code=');
+})->with([
+    'password-only owner' => [['password'], null],
+    'passkey owner' => [['passkey'], null],
+    'TOTP owner' => [['password_and_totp'], null],
+    'passkey and TOTP owner' => [['passkey', 'password_and_totp'], null],
+    'impersonated session' => [['password'], 'impersonated'],
+    'recovered session' => [['password_and_totp'], 'recovered'],
+])->with(['read consent' => 'projects:read', 'write consent' => 'reports:write']);
+
 it('requires a new MFA sign-in by the linked provider identity for SSO-only OAuth consent', function (string $subject, array $assurance, ?int $secondsAgo, bool $isAccepted, string $attemptedBypass = '', bool $shouldRequestAcr = true): void {
     $this->freezeSecond();
     config(['mcp-oauth.bind_consent_to_browser' => false]);
@@ -425,7 +502,7 @@ it('shows a queued organisation grant revocation without a browser session marke
         ->assertJsonPath('grants.0.isRevocationPending', true)->assertJsonPath('grants.0.canRevoke', false);
 });
 
-it('offers only enrolled strong confirmation methods and requests passkey user verification', function (): void {
+it('replaces password confirmation with a user-verified passkey after enrollment', function (): void {
     $owner = User::factory()->create();
     $this->mock(VerifyPasskey::class)->shouldReceive('__invoke')->once()
         ->withArgs(fn (PublicKeyCredential $assertion, PublicKeyCredentialRequestOptions $options, User $subject): bool => $assertion->rawId === 'test-passkey'
@@ -436,7 +513,8 @@ it('offers only enrolled strong confirmation methods and requests passkey user v
         'auth_token' => Str::random(40), 'scopes' => ['projects:write'],
     ])->assertStatus(423)->json('context')];
     $endpoint = route('access.step-up.begin');
-    $this->postJson($endpoint, $context + ['can_use_passkey' => true])->assertForbidden();
+    $this->postJson($endpoint, $context + ['can_use_passkey' => true])
+        ->assertOk()->assertExactJson(['methods' => ['password']]);
 
     $passkey = $owner->passkeys()->create(['name' => 'Passkey', 'credential_id' => 'dGVzdC1wYXNza2V5', 'credential' => []]);
     $this->postJson($endpoint, $context + ['can_use_passkey' => true])->assertOk()->assertJsonPath('methods', ['passkey']);

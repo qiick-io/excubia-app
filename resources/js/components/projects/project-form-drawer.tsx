@@ -56,7 +56,7 @@ const EMPTY_PROJECT_FORM: ProjectFormData = {
 };
 
 /** File types and size of the logo, as validated by ValidatesProjectLogoTrait. */
-const LOGO_ACCEPT = 'image/png,image/jpeg,image/webp,image/svg+xml';
+const LOGO_ACCEPT = '.png,.jpg,.jpeg,.webp,.ico';
 
 export type ProjectFormDrawerProps = {
     editing: ProjectRow | null;

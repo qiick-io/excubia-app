@@ -11,6 +11,10 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
+- **Qiick package release candidates of 2026-12-21** (#811). Password sign-in pads rejected attempts. API key notices use one queued job per notice, and webhook retries exhaust when the receiver asks for a delay above the retry cap. Settings archives preserve large JSON integers.
+
+    **Upgrade.** No database reset or migration required. MCP clients must re-authorize once when their existing authorization code or refresh token is rejected. Drain webhook deliveries before replacing workers. See [UPGRADING](UPGRADING.md#qiick-package-release-candidates-of-2026-12-21).
+
 - **Public UUIDs for API and MCP records** (#379). Report ingest, MCP and the dashboard use public UUIDs for their project, report, user, exception and finding identifiers. Activity properties and personal-data exports use UUIDs for record references. The API-key list uses public UUIDs. An existing beta database needs a reset. See [UPGRADING](UPGRADING.md#public-uuids-for-api-and-mcp-records).
 
 - **qiick/excubia-core 1.0.0-rc.3** (#780). The app moves from a pinned `dev-develop` commit to the tagged release, so monitored apps on rc.3 show routes without a name by their URI template. The patch updates of `composer/semver` and Symfony 8.2.2 come with it. No migration or configuration change.
@@ -45,6 +49,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 ### Added
 
 - **Request correlation** (#388). Valid client `X-Request-Id` values are preserved on responses and in request logs. Missing and malformed values are replaced with a generated UUID.
+
+- Dashboard: admin-only **instance health** card (#797). Current queue, scheduler, database, cache, disk, version and build. Only an admin or super-admin receives the snapshot, including a grant that comes from a group. A delegated System operator does not. The System page stays the detailed view. A failed-jobs count that hits the cap shows as `999+`.
 
 - **Laravel Boost fleet standard** (Team Leader item, 2026-12-16). `laravel/boost` `^2.10` in `require-dev` with shared `boost.json` (`guidelines: false`, `mcp: true`), skills under `.github/skills`, and `docs/agents/laravel-boost.md` linked from `AGENTS.md`. Production installs stay `--no-dev`.
 
@@ -97,6 +103,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 ### Fixed
 
 - **Transactional mail shows a public PNG logo** (#800). After a database reset the markdown header showed only the app name, so Gmail, Apple Mail and Outlook had no mark. The header now uses an uploaded PNG or JPEG when that file is still on disk, and otherwise the shipped `apple-touch-icon.png`. The URL is rooted in the public HTTPS `APP_URL`, and the image keeps its aspect ratio. WebP and SVG stay in the UI.
+
+- **Account recovery actions follow the form footer** (#798). On a centred auth-style page, **Cancel** is an outline control immediately left of **Security**, with the shared gap, right-aligned on desktop and stacked full width on a phone (primary on top). The confirm-password **Account recovery** link is centred under the confirmation form.
 
 - **Opening Security keeps saved recovery codes** (#776). On an account with a passkey, saved recovery codes and no authenticator app, opening **Settings → Security** a second time cleared the codes, generated a new batch the person never saw, sent the account-change notification and revoked connected apps. The page now clears only an authenticator setup that was started and never confirmed.
 

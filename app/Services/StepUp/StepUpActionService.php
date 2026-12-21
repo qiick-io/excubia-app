@@ -103,7 +103,7 @@ final class StepUpActionService
             'passkey.store' => $request->boolean('replace_lost_passkey') ? Requirement::ReplacePasskey : Requirement::FirstFactor,
             'two-factor.enable', 'two-factor.confirm', 'two-factor.qr-code', 'two-factor.secret-key' => Requirement::FirstFactor,
             'passkey.destroy', 'two-factor.disable', 'two-factor.recovery-codes', 'two-factor.regenerate-recovery-codes', 'mcp-oauth.admin.grants.destroy' => Requirement::Strong,
-            'passport.authorizations.approve' => $this->isWriteConsent($request) ? Requirement::Strong : Requirement::Recent,
+            'passport.authorizations.approve' => Requirement::StrongOrPasswordOnly,
             default => Requirement::Recent,
         };
 
@@ -394,17 +394,6 @@ final class StepUpActionService
         $token = $request->session()->get('authToken');
 
         return is_string($token) ? hash_hmac('sha256', $token, Crypt::getKey()) : null;
-    }
-
-    private function isWriteConsent(Request $request): bool
-    {
-        foreach ($request->array('scopes') as $scope) {
-            if (! is_string($scope) || ! str_ends_with($scope, ':read')) {
-                return true;
-            }
-        }
-
-        return $request->array('sensitive_scopes') !== [];
     }
 
     private function normalise(mixed $value): mixed
