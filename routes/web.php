@@ -42,6 +42,7 @@ use Illuminate\Support\Facades\Route;
 Route::redirect('/', '/dashboard')->name('home');
 
 // Uploaded logo and favicon (Settings → Appearance), public for the login page.
+Route::get('branding/mail-logo', [BrandingController::class, 'mailLogo'])->name('branding.mail-logo');
 Route::get('branding/{asset}', [BrandingController::class, 'show'])
     ->whereIn('asset', array_keys(SettingsRepositoryService::BRANDING_ASSETS))
     ->name('branding.show');
