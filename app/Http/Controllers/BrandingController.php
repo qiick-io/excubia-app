@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Actions\SaveBrandingFilesAction;
+use App\Rules\BrandingImageRule;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Http\Request;
 use Qiick\HttpBasics\Security\SecurityHeaderBuilder;
@@ -19,12 +20,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class BrandingController extends Controller
 {
-    private const array CONTENT_TYPES = [...ProjectLogoController::CONTENT_TYPES, 'ico' => 'image/x-icon'];
-
     public function show(Request $request, string $asset, SettingsRepositoryService $settings): StreamedResponse
     {
+        abort_unless(array_key_exists($asset, SettingsRepositoryService::BRANDING_ASSETS), 404);
+
         $path = $settings->all()[SettingsRepositoryService::BRANDING_ASSETS[$asset]] ?? null;
-        $contentType = self::CONTENT_TYPES[pathinfo(is_string($path) ? $path : '', PATHINFO_EXTENSION)] ?? null;
+        $contentType = BrandingImageRule::contentTypeForPath(is_string($path) ? $path : null);
         $disk = SaveBrandingFilesAction::disk();
 
         abort_unless(is_string($path) && $contentType !== null && $disk->exists($path), 404);
@@ -35,7 +36,6 @@ class BrandingController extends Controller
             'Content-Type' => $contentType,
             'Cache-Control' => 'public, max-age=31536000, immutable',
             'X-Content-Type-Options' => 'nosniff',
-            // An uploaded SVG opened on its own runs no script.
             'Content-Security-Policy' => ProjectLogoController::IMAGE_CONTENT_SECURITY_POLICY,
         ]);
     }

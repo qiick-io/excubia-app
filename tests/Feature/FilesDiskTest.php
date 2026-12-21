@@ -95,7 +95,7 @@ it('uploads, serves, replaces and removes the branding files on the configured d
 
     saveBrandingThroughForm($admin, [
         'project_logo' => UploadedFile::fake()->image('logo.png', 64, 64),
-        'project_logo_dark' => UploadedFile::fake()->createWithContent('logo-dark.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle r="4"/></svg>'),
+        'project_logo_dark' => UploadedFile::fake()->image('logo-dark.png', 64, 64),
         'public_favicon' => UploadedFile::fake()->image('favicon.png', 32, 32),
     ])->assertRedirect(route('appearance.edit'));
 
@@ -113,7 +113,7 @@ it('uploads, serves, replaces and removes the branding files on the configured d
         ->assertOk()
         ->assertHeader('Content-Type', 'image/png')
         ->assertHeader('Cache-Control', 'immutable, max-age=31536000, public');
-    $this->get(route('branding.show', 'logo-dark'))->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
+    $this->get(route('branding.show', 'logo-dark'))->assertOk()->assertHeader('Content-Type', 'image/png');
     $this->get(route('branding.show', 'favicon'))->assertOk()->assertHeader('Content-Type', 'image/png');
 
     saveBrandingThroughForm($admin, ['project_logo' => UploadedFile::fake()->image('second.png', 64, 64)])->assertRedirect();

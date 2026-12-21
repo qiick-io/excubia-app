@@ -12,6 +12,7 @@ use App\Enums\SeverityEnum;
 use App\Enums\ThemePresetEnum;
 use App\Models\Organisation;
 use App\Models\Setting;
+use App\Rules\BrandingImageRule;
 use App\Services\Mcp\McpCimdSettingsService;
 use App\Services\Mcp\McpOAuthSettingsService;
 use Illuminate\Validation\Rules\Password;
@@ -368,7 +369,9 @@ class SettingsRepositoryService
         $url = function (string $asset): ?string {
             $path = $this->string(self::BRANDING_ASSETS[$asset]);
 
-            return $path === null ? null : route('branding.show', ['asset' => $asset, 'v' => pathinfo($path, PATHINFO_FILENAME)]);
+            return BrandingImageRule::contentTypeForPath($path) === null || $path === null
+                ? null
+                : route('branding.show', ['asset' => $asset, 'v' => pathinfo($path, PATHINFO_FILENAME)]);
         };
 
         return ['logoUrl' => $url('logo'), 'logoDarkUrl' => $url('logo-dark'), 'faviconUrl' => $url('favicon')];

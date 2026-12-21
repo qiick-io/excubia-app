@@ -5,20 +5,18 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Models\Project;
-use App\Services\SvgSanitizerService;
 use GdImage;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 /**
  * Sets, replaces or removes a project's logo (#287). The file is stored on the files disk
  * (disk()) under a random name, and the file it replaces is deleted. Raster images are
  * re-encoded as a transparent square PNG, which drops metadata and anything appended to the
- * image. SvgSanitizerService sanitises vector uploads, which the avatar draws square.
+ * image.
  * The avatar shows the project's initials when no logo is uploaded.
  */
 final class SaveProjectLogoAction
@@ -30,8 +28,6 @@ final class SaveProjectLogoAction
 
     /** Edge of the stored square in pixels: sharp at the largest avatar (40px) on 3x screens. */
     public const int SIZE = 128;
-
-    public function __construct(private SvgSanitizerService $svgSanitizer) {}
 
     /**
      * The disk logos live on: `excubia.files_disk` when set (#312: a bucket, on hosts whose
@@ -48,7 +44,6 @@ final class SaveProjectLogoAction
     /**
      * Nothing changes without an upload and without `$shouldRemove`; an upload wins over a removal.
      *
-     * @throws ValidationException when an SVG cannot be sanitised
      * @throws RuntimeException when the disk refuses the file
      */
     public function execute(Project $project, ?UploadedFile $upload, bool $shouldRemove = false): Project
@@ -77,23 +72,17 @@ final class SaveProjectLogoAction
 
     private function store(UploadedFile $upload): string
     {
-        // The extension comes from the content (finfo), never from the client's file name.
-        $extension = $upload->extension();
+        $extension = strtolower($upload->getClientOriginalExtension());
         $contents = $upload->get();
 
         if (! is_string($contents)) {
             throw new RuntimeException('The uploaded logo could not be read.');
         }
 
-        if ($extension === 'svg') {
-            $contents = $this->svgSanitizer->sanitize($contents)
-                ?? throw ValidationException::withMessages(['logo' => __('The logo is not a valid SVG image.')]);
-        } else {
-            $squarePng = $this->squarePng($contents);
+        $squarePng = $this->squarePng($contents);
 
-            if ($squarePng !== null) {
-                [$contents, $extension] = [$squarePng, 'png'];
-            }
+        if ($squarePng !== null) {
+            [$contents, $extension] = [$squarePng, 'png'];
         }
 
         $path = self::DIRECTORY.'/'.Str::random(32).'.'.$extension;
