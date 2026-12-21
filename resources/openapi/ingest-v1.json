@@ -71,7 +71,7 @@
                                     "type": "string",
                                     "const": "true"
                                 },
-                                "description": "The stored response to this idempotency key was replayed."
+                                "description": "Present with value true when a keyed retry replays this stored response."
                             }
                         },
                         "content": {
@@ -102,7 +102,7 @@
                                     "type": "string",
                                     "const": "true"
                                 },
-                                "description": "The stored response to this idempotency key was replayed."
+                                "description": "Present with value true when a keyed retry replays this stored response."
                             }
                         },
                         "content": {
@@ -121,6 +121,9 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/DisabledProject"
+                    },
+                    "405": {
+                        "$ref": "#/components/responses/MethodNotAllowed"
                     },
                     "409": {
                         "$ref": "#/components/responses/RequestInProgress"
@@ -207,7 +210,7 @@
                                     "type": "string",
                                     "const": "true"
                                 },
-                                "description": "The stored response to this idempotency key was replayed."
+                                "description": "Present with value true when a keyed retry replays this stored response."
                             }
                         },
                         "content": {
@@ -238,7 +241,7 @@
                                     "type": "string",
                                     "const": "true"
                                 },
-                                "description": "The stored response to this idempotency key was replayed."
+                                "description": "Present with value true when a keyed retry replays this stored response."
                             }
                         },
                         "content": {
@@ -257,6 +260,9 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/DisabledProject"
+                    },
+                    "405": {
+                        "$ref": "#/components/responses/MethodNotAllowed"
                     },
                     "409": {
                         "$ref": "#/components/responses/RequestInProgress"
@@ -315,7 +321,23 @@
                                 "sentAt": "2026-11-07T08:00:00Z",
                                 "type": "exceptions",
                                 "exceptions": {
-                                    "groups": []
+                                    "groups": [
+                                        {
+                                            "class": "RuntimeException",
+                                            "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                            "message": "Payment could not be completed.",
+                                            "frames": [],
+                                            "previous": [],
+                                            "context": {
+                                                "kind": "request",
+                                                "name": "checkout.store"
+                                            },
+                                            "environment": "production",
+                                            "count": 1,
+                                            "firstSeen": "2026-11-07T07:59:00Z",
+                                            "lastSeen": "2026-11-07T07:59:00Z"
+                                        }
+                                    ]
                                 }
                             }
                         }
@@ -342,7 +364,7 @@
                                     "type": "string",
                                     "const": "true"
                                 },
-                                "description": "The stored response to this idempotency key was replayed."
+                                "description": "Present with value true when a keyed retry replays this stored response."
                             }
                         },
                         "content": {
@@ -373,7 +395,7 @@
                                     "type": "string",
                                     "const": "true"
                                 },
-                                "description": "The stored response to this idempotency key was replayed."
+                                "description": "Present with value true when a keyed retry replays this stored response."
                             }
                         },
                         "content": {
@@ -392,6 +414,9 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/DisabledProject"
+                    },
+                    "405": {
+                        "$ref": "#/components/responses/MethodNotAllowed"
                     },
                     "409": {
                         "$ref": "#/components/responses/RequestInProgress"
@@ -796,11 +821,15 @@
                     },
                     "firstSeen": {
                         "type": "string",
-                        "format": "date-time"
+                        "format": "date-time",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                        "description": "UTC timestamp with whole seconds, such as 2026-11-07T08:00:00Z."
                     },
                     "lastSeen": {
                         "type": "string",
-                        "format": "date-time"
+                        "format": "date-time",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                        "description": "UTC timestamp with whole seconds, such as 2026-11-07T08:00:00Z."
                     }
                 },
                 "required": [
@@ -941,7 +970,8 @@
                 "schema": {
                     "type": "string"
                 },
-                "description": "UUID for replaying the original response. Older clients may continue to use batchId."
+                "description": "Optional UUID scoped to the current project credential and endpoint. Pushes without a key deduplicate by batchId.",
+                "required": false
             },
             "AcceptLanguage": {
                 "name": "Accept-Language",
@@ -964,7 +994,7 @@
         },
         "responses": {
             "InvalidRequest": {
-                "description": "Malformed idempotency key.",
+                "description": "The optional Idempotency-Key header was supplied with an invalid value.",
                 "headers": {
                     "X-Request-Id": {
                         "$ref": "#/components/headers/X-Request-Id"
@@ -982,7 +1012,18 @@
                 "content": {
                     "application/json": {
                         "schema": {
-                            "$ref": "#/components/schemas/Error"
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["idempotency_key_invalid"]
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -1006,7 +1047,18 @@
                 "content": {
                     "application/json": {
                         "schema": {
-                            "$ref": "#/components/schemas/Error"
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["unauthenticated"]
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -1030,13 +1082,24 @@
                 "content": {
                     "application/json": {
                         "schema": {
-                            "$ref": "#/components/schemas/Error"
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["forbidden"]
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
             },
             "RequestInProgress": {
-                "description": "A request with this idempotency key is in progress.",
+                "description": "A matching keyed request is still in progress (with Retry-After), or a prior response cannot be replayed.",
                 "headers": {
                     "X-Request-Id": {
                         "$ref": "#/components/headers/X-Request-Id"
@@ -1061,13 +1124,27 @@
                 "content": {
                     "application/json": {
                         "schema": {
-                            "$ref": "#/components/schemas/Error"
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": [
+                                                "idempotency_in_progress",
+                                                "idempotency_not_replayable"
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
             },
             "PayloadTooLarge": {
-                "description": "Body exceeds the ingestion or keyed request limit.",
+                "description": "Body exceeds the configured push limit.",
                 "headers": {
                     "X-Request-Id": {
                         "$ref": "#/components/headers/X-Request-Id"
@@ -1085,13 +1162,24 @@
                 "content": {
                     "application/json": {
                         "schema": {
-                            "$ref": "#/components/schemas/Error"
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["http_error"]
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
             },
             "UnsupportedMedia": {
-                "description": "The keyed request must use JSON.",
+                "description": "A request with an Idempotency-Key must use a JSON Content-Type. With no key, a non-JSON push fails body validation with 422.",
                 "headers": {
                     "X-Request-Id": {
                         "$ref": "#/components/headers/X-Request-Id"
@@ -1109,13 +1197,26 @@
                 "content": {
                     "application/json": {
                         "schema": {
-                            "$ref": "#/components/schemas/Error"
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": [
+                                                "idempotency_unsupported_media"
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
             },
             "InvalidPayload": {
-                "description": "Validation failed or this idempotency key was used with a different payload.",
+                "description": "Body validation failed, or this idempotency key was used with a different payload.",
                 "headers": {
                     "X-Request-Id": {
                         "$ref": "#/components/headers/X-Request-Id"
@@ -1133,7 +1234,21 @@
                 "content": {
                     "application/json": {
                         "schema": {
-                            "$ref": "#/components/schemas/Error"
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": [
+                                                "validation_failed",
+                                                "idempotency_payload_mismatch"
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -1164,13 +1279,24 @@
                 "content": {
                     "application/json": {
                         "schema": {
-                            "$ref": "#/components/schemas/Error"
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["too_many_requests"]
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
             },
             "Unavailable": {
-                "description": "The application or the idempotency store is temporarily unavailable.",
+                "description": "The application is temporarily unavailable, or the idempotency store cannot accept a keyed request (with Retry-After).",
                 "headers": {
                     "X-Request-Id": {
                         "$ref": "#/components/headers/X-Request-Id"
@@ -1195,7 +1321,21 @@
                 "content": {
                     "application/json": {
                         "schema": {
-                            "$ref": "#/components/schemas/Error"
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": [
+                                                "idempotency_unavailable",
+                                                "service_unavailable"
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -1220,6 +1360,38 @@
                     "application/json": {
                         "schema": {
                             "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "MethodNotAllowed": {
+                "description": "The requested HTTP method is unsupported for this ingest endpoint.",
+                "headers": {
+                    "Allow": {
+                        "schema": {
+                            "type": "string",
+                            "const": "POST"
+                        }
+                    },
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["method_not_allowed"]
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
