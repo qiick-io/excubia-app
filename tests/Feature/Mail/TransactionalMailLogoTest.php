@@ -6,6 +6,7 @@ use App\Actions\SaveBrandingFilesAction;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 
 /**
  * Transactional mail headers must show a public HTTPS PNG or JPEG: Gmail, Apple Mail
@@ -39,6 +40,8 @@ test('transactional mail shows the shipped PNG logo when no logo is stored', fun
 });
 
 test('transactional mail uses an uploaded PNG or JPEG logo that is still on disk', function () {
+    config(['app.url' => 'https://excubia.test']);
+    URL::forceRootUrl('http://internal.excubia');
     Storage::fake(brandingDiskName());
     Storage::disk(brandingDiskName())->put('branding/logo.png', 'png-bytes');
     app(SettingsRepositoryService::class)->setMany(['project_logo' => 'branding/logo.png']);
@@ -47,14 +50,16 @@ test('transactional mail uses an uploaded PNG or JPEG logo that is still on disk
 
     expect($html)
         ->toContain('class="logo"')
-        ->toMatch('/src="https:\\/\\/[^"]+\\/branding\\/logo/')
+        ->toContain('https://excubia.test/branding/logo')
+        ->not->toContain('internal.excubia')
         ->not->toContain('/apple-touch-icon.png');
 
     Storage::disk(brandingDiskName())->put('branding/logo.jpg', 'jpeg-bytes');
     app(SettingsRepositoryService::class)->setMany(['project_logo' => 'branding/logo.jpg']);
 
     expect(renderTransactionalMailHtml())
-        ->toMatch('/src="https:\\/\\/[^"]+\\/branding\\/logo/')
+        ->toContain('https://excubia.test/branding/logo')
+        ->not->toContain('internal.excubia')
         ->not->toContain('/apple-touch-icon.png');
 });
 
