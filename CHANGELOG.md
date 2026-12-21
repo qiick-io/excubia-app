@@ -40,6 +40,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
     **Upgrade.** Run `audit:verify` on the previous build before upgrading sealed activity data. Save MCP OAuth and CIMD opt-outs in Settings → Integrations before deploying, or run `php artisan excubia:upgrade --force` with any retired `MCP_OAUTH_ENABLED` or `MCP_OAUTH_CIMD_ENABLED` switches still set to preserve their off values. Remove the retired environment keys, then clear and rebuild any affected configuration and route caches before serving traffic. [Laravel Cloud environment cleanup](docs/self-hosting.md#laravel-cloud-environment-cleanup-qiick-package-rcs)
 
+- **Machine-readable HTTP errors** (#390). Ingest and MCP HTTP failures expose a stable `error` code and `message`. Failed validation retains its field errors and MCP protocol errors retain the JSON-RPC format. No database reset is required.
+
 ### Added
 
 - **Laravel Boost fleet standard** (Team Leader item, 2026-12-16). `laravel/boost` `^2.10` in `require-dev` with shared `boost.json` (`guidelines: false`, `mcp: true`), skills under `.github/skills`, and `docs/agents/laravel-boost.md` linked from `AGENTS.md`. Production installs stay `--no-dev`.
