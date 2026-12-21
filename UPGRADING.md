@@ -10,6 +10,12 @@ This update from the 17 December package RCs needs no database reset, new migrat
 - **API key notices.** Asynchronous expiry and legacy-format notices run as one job per notice on the default queue in Excubia. The command reports them as queued until delivery. Update any monitoring that parses the command's counts.
 - **Custom settings.** Keep the existing OIDC callback registered at the provider (`/auth/oidc/callback` for the shipped config). Validate any pinned MCP spec revision as a real calendar date and remove any retired published OAuth or CIMD switch keys. If a stored JSON setting falls back to its default because a number exceeds the finite float range, `php artisan settings:verify` identifies the affected rows so you can correct them.
 
+## Uploaded logos and favicons
+
+`php artisan excubia:upgrade` deletes old SVG and SVGZ uploads from the branding and project logo directories
+on the active and original storage disks and clears their saved references. The default branding and project
+initials appear until you upload a supported PNG, JPEG, WebP or ICO replacement.
+
 ## Public UUIDs for API and MCP records
 
 The report ingest response returns a UUID string in `reportId`. In MCP, report, exception group,

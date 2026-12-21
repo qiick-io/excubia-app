@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Actions\PreserveLegacyMcpOAuthOptOutsAction;
+use App\Actions\PurgeLegacyBrandingImagesAction;
 use App\Services\SystemHealthService;
 use App\Services\Upgrade\LegacyAuditChainCheckpointService;
 use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
@@ -139,6 +140,7 @@ class UpgradeCommand extends Command
 
         try {
             app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand();
+            app(PurgeLegacyBrandingImagesAction::class)->execute();
         } catch (RuntimeException $exception) {
             $this->error($exception->getMessage());
 

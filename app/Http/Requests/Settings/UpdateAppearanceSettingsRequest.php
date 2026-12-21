@@ -6,6 +6,7 @@ namespace App\Http\Requests\Settings;
 
 use App\Enums\ThemePresetEnum;
 use App\Http\Requests\Settings\Concerns\AuthorizesProjectSettingsTrait;
+use App\Rules\BrandingImageRule;
 use App\Rules\ScannedUploadRule;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -26,7 +27,7 @@ class UpdateAppearanceSettingsRequest extends FormRequest
      */
     public function rules(): array
     {
-        $imageRules = ['bail', 'nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:1024', new ScannedUploadRule];
+        $imageRules = ['bail', 'nullable', 'file', 'max:1024', new BrandingImageRule, new ScannedUploadRule];
 
         return [
             'theme_preset' => ['required', 'string', Rule::in(ThemePresetEnum::values())],
@@ -35,7 +36,7 @@ class UpdateAppearanceSettingsRequest extends FormRequest
             'default_appearance' => ['required', 'string', Rule::in(SettingsRepositoryService::APPEARANCES)],
             'project_logo' => $imageRules,
             'project_logo_dark' => $imageRules,
-            'public_favicon' => ['bail', 'nullable', 'file', 'mimes:ico,png,svg', 'max:512', new ScannedUploadRule],
+            'public_favicon' => ['bail', 'nullable', 'file', 'max:512', new BrandingImageRule, new ScannedUploadRule],
             'remove_files' => ['array'],
             'remove_files.*' => ['string', Rule::in(SettingsRepositoryService::BRANDING_ASSETS)],
         ];
