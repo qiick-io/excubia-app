@@ -1,6 +1,8 @@
 # MCP server
 
 Excubia serves the Model Context Protocol over streamable HTTP at `{APP_URL}/mcp`.
+HTTP failures carry a stable `error` code and a `message` in JSON. MCP protocol failures retain their JSON-RPC `error` object, including its numeric code.
+
 Clients can sign in with OAuth or present a personal API key. Each tool checks
 the credential's selected scope, the owner's current permissions and project access.
 No server-side AI provider is required.
