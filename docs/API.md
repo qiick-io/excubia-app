@@ -32,6 +32,12 @@ The envelope of all three is [`push-schema.json`](https://github.com/qiick-io/ex
 - excubia-core keeps the `batchId` across HTTP retries and resends a runtime or exception batch with the same id until it gets a 2xx, so a retry never counts twice.
 - The body is validated before the `batchId` is looked up: an invalid repeat still answers `422`.
 
+### HTTP request replay
+
+Send `Idempotency-Key` as a UUID on a retryable push. Within the replay window, the same credential, key and payload return the original status and body with `Idempotent-Replayed: true`. Reusing the key with a different payload yields HTTP 422 and `idempotency_payload_mismatch`. An in-flight duplicate receives HTTP 409 with `Retry-After`. Keys are scoped to the current project credential.
+
+Older excubia-core clients that omit the header continue to deduplicate by `batchId`. The default replay window is 24 hours and requires a shared cache when the app runs on multiple servers.
+
 ### Limits
 
 | Limit         | Value                                                                                                                                                                          | Answer |

@@ -7,6 +7,7 @@ use App\Models\Project;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
 /**
@@ -123,6 +124,22 @@ function ingestContractAnswers(string $endpoint): array
 
 it('answers every documented case of the endpoint as frozen in the snapshot', function (string $endpoint) {
     expect(ingestContractAnswers($endpoint))->toBe(ingestContractSnapshot()['endpoints'][$endpoint]);
+})->with(['reports', 'runtime', 'exceptions']);
+
+it('replays a keyed ingest only for the same body and credential', function (string $endpoint) {
+    $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
+    $otherToken = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
+    $key = (string) Str::uuid();
+    $envelope = ingestContractEnvelope($endpoint);
+    $headers = ['Authorization' => 'Bearer '.$token, 'Idempotency-Key' => $key];
+
+    $first = $this->postJson('/api/'.$endpoint, $envelope, $headers)->assertCreated();
+    $this->postJson('/api/'.$endpoint, $envelope, $headers)
+        ->assertCreated()->assertExactJson($first->json())->assertHeader('Idempotent-Replayed', 'true');
+    $this->postJson('/api/'.$endpoint, [...$envelope, 'sentAt' => '2026-11-07T08:01:00Z'], $headers)
+        ->assertUnprocessable()->assertJsonPath('error', 'idempotency_payload_mismatch');
+    $this->postJson('/api/'.$endpoint, $envelope, ['Authorization' => 'Bearer '.$otherToken, 'Idempotency-Key' => $key])
+        ->assertCreated()->assertHeaderMissing('Idempotent-Replayed');
 })->with(['reports', 'runtime', 'exceptions']);
 
 it('requires the ingest batch id in the JSON body', function (string $endpoint) {

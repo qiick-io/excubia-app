@@ -36,3 +36,7 @@ A user with only a local password can use it for an email change, password chang
 After signing in with a saved recovery code, users go to Account recovery to verify a new authenticator app or add a passkey before confirming sensitive changes. Successful enrollment replaces the saved recovery codes and sends a security notification.
 
 To roll back the application, deploy the previous code and dependencies together. Leave the additive tables and columns in place. The older code does not use confirmation records created by the newer version.
+
+## Idempotent ingest retries
+
+Clients can send an `Idempotency-Key` UUID to replay the first response to an ingest operation. Existing clients can keep using `batchId`. Multi-server installations need a shared cache for cross-server replay. No database reset is required.
