@@ -224,7 +224,7 @@ it('accepts a batch of future types up to the body limit and answers 413 above i
 
     forwardCompatPost('runtime', $token, forwardCompatBodyOf($envelope, 1024 * 1024 + 1))
         ->assertStatus(413)
-        ->assertExactJson(['message' => 'The body is larger than 1024 KB.']);
+        ->assertExactJson(['message' => 'The body is larger than 1024 KB.', 'error' => 'http_error']);
 
     expect($project->runtimeAggregates()->count())->toBe(2)
         ->and($project->fresh()?->skipped_runtime_aggregates)->toBe($unknownCount);
@@ -374,5 +374,5 @@ it('rejects an invalid check or group with the errors and messages of the wildca
 
     forwardCompatPost('exceptions', $token, json_encode($exceptions, JSON_THROW_ON_ERROR))
         ->assertUnprocessable()
-        ->assertExactJson(['message' => 'The exceptions.groups.0.lastSeen field is required.', 'errors' => ['exceptions.groups.0.lastSeen' => ['The exceptions.groups.0.lastSeen field is required.']]]);
+        ->assertExactJson(['message' => 'The exceptions.groups.0.lastSeen field is required.', 'error' => 'validation_failed', 'errors' => ['exceptions.groups.0.lastSeen' => ['The exceptions.groups.0.lastSeen field is required.']]]);
 });

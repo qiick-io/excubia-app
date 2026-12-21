@@ -71,10 +71,11 @@ Success bodies are JSON objects; excubia-core decodes them and fails a push whos
 
 Clients must ignore keys of a success body they do not know: within 1.x the app may add keys to success bodies (see the versioning policy). excubia-core decodes the body as a JSON object and reads no key of it up to 1.0.
 
-Every error body has a `message` string. With `APP_DEBUG=true` (never in production) framework errors such as `405`, `429` and `5xx` also carry `exception`, `file`, `line` and `trace`. A `422` also has `errors`: the keys are field paths of the envelope with list indexes as numbers (`runtime.aggregates.0.count`), the values lists of messages. An unsupported protocol version answers:
+Every HTTP error body has a human-readable `message` and a stable `error` string. Ingest uses `unauthenticated` (401), `forbidden` (403), `method_not_allowed` (405), `http_error` (413), `validation_failed` (422), `too_many_requests` (429) and `server_error` (unexpected 5xx). An unknown API route returns `not_found` (404). With `APP_DEBUG=true` (never in production) framework errors such as `405`, `429` and `5xx` also carry `exception`, `file`, `line` and `trace`. A `422` also has `errors`: the keys are field paths of the envelope with list indexes as numbers (`runtime.aggregates.0.count`), the values lists of messages. An unsupported protocol version answers:
 
 ```json
 {
+    "error": "validation_failed",
     "message": "Unsupported protocolVersion. This Excubia app accepts: 1. Update qiick/excubia-core or the app.",
     "errors": {
         "protocolVersion": [
