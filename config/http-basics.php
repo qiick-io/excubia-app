@@ -13,6 +13,11 @@ declare(strict_types=1);
  */
 return [
 
+    'request_id' => [
+        // Validated client correlation identifiers are safe to echo and include in logs.
+        'accept_from' => 'any',
+    ],
+
     'security' => [
 
         'csp' => [
