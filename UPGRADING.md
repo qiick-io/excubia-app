@@ -27,6 +27,10 @@ Update any script that reads these cells from an export file. Store names, `basi
 
 `laravel-oidc` and `laravel-outbound` require Guzzle 7.19.1 or 8.8.1 and later. Excubia already locks a fixed release.
 
+## Language negotiation
+
+API and MCP clients can send `Accept-Language`. Excubia returns its negotiated BCP 47 language in `Content-Language` on success and error responses, with `Vary: Accept-Language` on those machine routes. Supported languages are English, Italian and German. No database reset is required.
+
 ## Shared identity confirmation
 
 Deploy Laravel Access RC.4 or later with the application's normal additive migrations before serving requests to the new version. The migrations create separate tables for confirmation state and recovery-code generation. Existing accounts, authenticators, and browser sessions keep their data. Confirm that all application nodes use the same application key, writer database, server-side session store, and rate limiter.

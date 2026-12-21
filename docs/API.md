@@ -29,6 +29,10 @@ Every response carries `X-Request-Id`. A well-formed client value is preserved, 
 - The report inside `/api/reports` also carries `report.schemaVersion`, which must be `1`.
 - `/api/runtime` and `/api/exceptions` also need `type` (`runtime`, `exceptions`); `/api/runtime` needs `runtime.bucketSeconds` = `60`.
 
+### Language negotiation
+
+API and MCP clients can send `Accept-Language`. Excubia returns its negotiated BCP 47 language in `Content-Language` on success and error responses, with `Vary: Accept-Language` on those machine routes. Supported languages are English, Italian and German. No database reset is required.
+
 ### Idempotency (`batchId`)
 
 - `batchId` is a UUID v4 (`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`, lower case), unique per project and endpoint.
