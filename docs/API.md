@@ -65,20 +65,21 @@ Success bodies are JSON objects; excubia-core decodes them and fails a push whos
 | ------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `201`  | new `batchId`, stored                     | `{"status": "stored"}`; `/api/reports` adds `"reportId": <integer>`, `/api/runtime` and `/api/exceptions` add `capabilities`                |
 | `200`  | `batchId` already received                | `{"status": "duplicate"}`; `/api/reports` adds the `reportId` of the stored report, `/api/runtime` and `/api/exceptions` add `capabilities` |
-| `401`  | missing, unknown or revoked token         | `{"message": "Missing, unknown or revoked project token."}`                                                                                 |
-| `403`  | the project is disabled in the app        | `{"message": "This project is disabled in Excubia."}`                                                                                       |
-| `405`  | any method other than `POST`              | `{"message": "The GET method is not supported for route api/reports. Supported methods: POST."}`                                            |
-| `413`  | body above `EXCUBIA_PUSH_MAX_KILOBYTES`   | `{"message": "The body is larger than 1024 KB."}` (the configured value)                                                                    |
-| `422`  | invalid envelope or payload, invalid JSON | `{"message": "<first error>[ (and N more errors)]", "errors": {"<field path>": ["<message>", …]}}`                                          |
-| `429`  | rate limit                                | `{"message": "Too Many Attempts."}` with `Retry-After`                                                                                      |
-| `5xx`  | server error                              | `{"message": "Server Error"}` (with `APP_DEBUG` off); excubia-core keeps batches and retries                                                |
+| `401`  | missing, unknown or revoked token         | `{"error": "unauthenticated", "message": "Missing, unknown or revoked project token."}`                                                     |
+| `403`  | the project is disabled in the app        | `{"error": "forbidden", "message": "This project is disabled in Excubia."}`                                                                 |
+| `405`  | any method other than `POST`              | `{"error": "method_not_allowed", "message": "The GET method is not supported for route api/reports. Supported methods: POST."}`             |
+| `413`  | body above `EXCUBIA_PUSH_MAX_KILOBYTES`   | `{"error": "http_error", "message": "The body is larger than 1024 KB."}` (the configured value)                                             |
+| `422`  | invalid envelope or payload, invalid JSON | `{"error": "validation_failed", "message": "<first error>[ (and N more errors)]", "errors": {"<field path>": ["<message>", …]}}`            |
+| `429`  | rate limit                                | `{"error": "too_many_requests", "message": "Too Many Attempts."}` with `Retry-After`                                                        |
+| `5xx`  | server error                              | `{"error": "server_error", "message": "Server Error"}` (with `APP_DEBUG` off); excubia-core keeps batches and retries                       |
 
 Clients must ignore keys of a success body they do not know: within 1.x the app may add keys to success bodies (see the versioning policy). excubia-core decodes the body as a JSON object and reads no key of it up to 1.0.
 
-Every error body has a `message` string. With `APP_DEBUG=true` (never in production) framework errors such as `405`, `429` and `5xx` also carry `exception`, `file`, `line` and `trace`. A `422` also has `errors`: the keys are field paths of the envelope with list indexes as numbers (`runtime.aggregates.0.count`), the values lists of messages. An unsupported protocol version answers:
+Every HTTP error body has a human-readable `message` and a stable `error` string. An unknown API route returns `not_found` (404). With `APP_DEBUG=true` (never in production) framework errors such as `405`, `429` and `5xx` also carry `exception`, `file`, `line` and `trace`. A `422` also has `errors`: the keys are field paths of the envelope with list indexes as numbers (`runtime.aggregates.0.count`), the values lists of messages. An unsupported protocol version answers:
 
 ```json
 {
+    "error": "validation_failed",
     "message": "Unsupported protocolVersion. This Excubia app accepts: 1. Update qiick/excubia-core or the app.",
     "errors": {
         "protocolVersion": [
@@ -177,6 +178,6 @@ Answers `201 {"status": "stored", "capabilities": {…}}` or `200 {"status": "du
 
 ## Versioning policy
 
-- **1.x is additive only.** Within 1.x the app may add an endpoint, accept a new optional field, accept a new runtime type or check id, or add a key to a success body. It never removes or renames an endpoint, a field it accepts or a key it answers, never makes an optional field required, never narrows a value it accepts, and never changes a status code or the shape of an error body (`message`, and `errors` on a `422`).
+- **1.x is additive only.** Within 1.x the app may add an endpoint, accept a new optional field, accept a new runtime type or check id, or add a key to a success body. It never removes or renames an endpoint, a field it accepts or a key it answers, never makes an optional field required, never narrows a value it accepts, and never changes a status code or the shape of an error body (`error` and `message`, with field-level `errors` when validation fails).
 - **Protocol version 1 for the whole 1.x line.** A breaking change to the envelope or a payload would be `protocolVersion` 2, shipped only in a new major of both the app and the core.
 - **Frozen by tests.** `tests/Feature/Api/IngestApiContractTest.php` sends every case above to every endpoint and compares the status and body with `tests/Fixtures/ingest-api-contract.json`; `tests/Feature/Api/ForwardCompatibilityTest.php` pushes 1 MB batches of runtime types and fields the app does not know yet (nested span lists, 10 KB strings) to every endpoint; `scripts/e2e/core-contract.sh` pushes with a real excubia-core. A change to the snapshot must come with a CHANGELOG entry and an update of this page.

@@ -38,6 +38,8 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
     **Upgrade.** Run `audit:verify` on the previous build before upgrading sealed activity data. Save MCP OAuth and CIMD opt-outs in Settings → Integrations before deploying, or run `php artisan excubia:upgrade --force` with any retired `MCP_OAUTH_ENABLED` or `MCP_OAUTH_CIMD_ENABLED` switches still set to preserve their off values. Remove the retired environment keys, then clear and rebuild any affected configuration and route caches before serving traffic. [Laravel Cloud environment cleanup](docs/self-hosting.md#laravel-cloud-environment-cleanup-qiick-package-rcs)
 
+- **Machine-readable HTTP errors** (#390). Ingest and MCP HTTP failures expose a stable `error` code and `message`. Failed validation retains its field errors and MCP protocol errors retain the JSON-RPC format. No database reset is required.
+
 ### Added
 
 - **Request correlation** (#388). Valid client `X-Request-Id` values are preserved on responses and in request logs. Missing and malformed values are replaced with a generated UUID.
