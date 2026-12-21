@@ -2395,6 +2395,7 @@
         "hasPrincipals": true,
         "hasApiKeys": true,
         "hasSettings": true,
+        "hasBrandingUploads": true,
         "hasUserIdentities": true,
         "usesLaravelAccess": true
     },

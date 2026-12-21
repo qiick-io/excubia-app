@@ -1,5 +1,11 @@
 # Upgrading Excubia
 
+## Uploaded logos and favicons
+
+`php artisan excubia:upgrade` deletes old SVG and SVGZ uploads from the branding and project logo directories
+on the active and original storage disks and clears their saved references. The default branding and project
+initials appear until you upload a supported PNG, JPEG, WebP or ICO replacement.
+
 ## Public UUIDs for API and MCP records
 
 The report ingest response returns a UUID string in `reportId`. In MCP, report, exception group,
