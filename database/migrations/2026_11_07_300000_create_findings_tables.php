@@ -19,6 +19,7 @@ return new class extends Migration
     {
         Schema::create('findings', function (Blueprint $table): void {
             $table->id();
+            $table->uuid('public_id')->unique();
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             $table->char('fingerprint', 64);
             $table->string('check_id', 100);

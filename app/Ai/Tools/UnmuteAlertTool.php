@@ -33,7 +33,7 @@ class UnmuteAlertTool extends AssistantWriteTool
             'project' => $schema->string()->description('Project slug, from ListProjects.')->required(),
             'target' => $schema->string()->enum(['rule', 'maintenance_window'])->description('Unmute an alert event, or close a maintenance window.')->required(),
             'event' => $schema->string()->enum(AlertEventEnum::selectableValues())->description('For a rule: the alert event to unmute.'),
-            'maintenance_window_id' => $schema->integer()->description('For a window: its id, from MuteAlert.'),
+            'maintenance_window_id' => $schema->string()->description('For a window: its UUID, from MuteAlert.'),
         ];
     }
 
@@ -47,14 +47,14 @@ class UnmuteAlertTool extends AssistantWriteTool
         return [
             'target' => ['required', Rule::in(['rule', 'maintenance_window'])],
             'event' => ['required_if:target,rule', 'nullable', Rule::in(AlertEventEnum::selectableValues())],
-            'maintenance_window_id' => ['required_if:target,maintenance_window', 'nullable', 'integer'],
+            'maintenance_window_id' => ['required_if:target,maintenance_window', 'nullable', 'uuid'],
         ];
     }
 
     protected function write(Project $project, Request $request): array
     {
         if ($request['target'] === 'maintenance_window') {
-            $window = MaintenanceWindow::query()->where('project_id', $project->id)->find((int) $request['maintenance_window_id']);
+            $window = MaintenanceWindow::query()->where('project_id', $project->id)->where('public_id', strtolower((string) $request['maintenance_window_id']))->first();
 
             if ($window === null) {
                 return ['error' => 'This project has no maintenance window with this id.'];
@@ -62,7 +62,7 @@ class UnmuteAlertTool extends AssistantWriteTool
 
             app(DeleteMaintenanceWindowAction::class)->execute($window, $this->user);
 
-            return ['project' => $project->slug, 'closedMaintenanceWindowId' => $window->id];
+            return ['project' => $project->slug, 'closedMaintenanceWindowId' => $window->public_id];
         }
 
         $mutes = AlertMute::query()->where('project_id', $project->id)->where('event', (string) $request['event'])->get();

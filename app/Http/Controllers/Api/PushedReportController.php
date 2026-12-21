@@ -34,7 +34,7 @@ class PushedReportController extends Controller
         );
 
         return response()->json(
-            ['status' => $healthReport->wasRecentlyCreated ? 'stored' : 'duplicate', 'reportId' => $healthReport->id],
+            ['status' => $healthReport->wasRecentlyCreated ? 'stored' : 'duplicate', 'reportId' => $healthReport->public_id],
             $healthReport->wasRecentlyCreated ? 201 : 200,
         );
     }

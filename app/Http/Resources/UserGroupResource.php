@@ -44,7 +44,7 @@ class UserGroupResource extends JsonResource
                 ->values()
                 ->all(), []),
             'users' => $this->whenLoaded('users', fn (): array => $group->users
-                ->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email])
+                ->map(fn (User $user): array => ['id' => $user->public_id, 'name' => $user->name, 'email' => $user->email])
                 ->values()
                 ->all(), []),
             'project_groups' => $this->whenLoaded('projectGroups', fn (): array => $group->projectGroups

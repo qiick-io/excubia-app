@@ -23,8 +23,16 @@ class ActivityLogService
 {
     public function __construct(private EffectivePermissionResolverService $permissions) {}
 
+    /** @param list<string> $identifiers
+     * @return Builder<User>
+     */
+    public function filterUsers(array $identifiers, User $viewer): Builder
+    {
+        return User::query()->withTrashed()->visibleTo($viewer)->whereIn('public_id', $identifiers);
+    }
+
     /**
-     * @param  array{search: string, user_ids: list<int>, event: string, log_name: string, date_from: string, date_to: string}  $filters
+     * @param  array{search: string, user_ids: list<string>, event: string, log_name: string, date_from: string, date_to: string}  $filters
      * @return Builder<Activity>
      */
     public function filteredQuery(array $filters, User $viewer): Builder
@@ -39,7 +47,7 @@ class ActivityLogService
 
         if ($filters['user_ids'] !== []) {
             $query->where('causer_type', (new User)->getMorphClass())
-                ->whereIn('causer_id', array_map(strval(...), $filters['user_ids']));
+                ->whereIn('causer_id', $this->filterUsers($filters['user_ids'], $viewer)->pluck('id')->map(strval(...))->all());
         }
 
         if ($filters['event'] !== '') {

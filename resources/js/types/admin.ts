@@ -36,7 +36,7 @@ export type AdminUserRef = {
 
 /** One row of `App\Http\Resources\UserResource`. */
 export type AdminUserRow = {
-    id: number;
+    id: string;
     first_name: string;
     last_name: string | null;
     /** First and last name. */
@@ -81,7 +81,7 @@ export type AdminGroupRow = {
 
 /** A project as a project group lists it. */
 type AdminProjectRef = {
-    id: number;
+    id: string;
     name: string;
 };
 

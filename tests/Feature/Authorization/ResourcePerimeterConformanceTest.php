@@ -393,7 +393,7 @@ it('does not show activity about another organisation users to an admin', functi
     $this->actingAs($otherAdmin)->get(route('activity-logs.index', ['search' => 'Perimeter']))->assertOk()
         ->assertInertia(fn ($page) => $page->has('activityLogs.data', 1)
             ->where('activityLogs.data.0.description', 'Perimeter settings change in organisation B'));
-    $this->get(route('activity-logs.index', ['user_ids' => [$member->id]]))->assertOk()
+    $this->get(route('activity-logs.index', ['user_ids' => [$member->public_id]]))->assertOk()
         ->assertInertia(fn ($page) => $page->has('users', 0)->has('activityLogs.data', 0));
 });
 

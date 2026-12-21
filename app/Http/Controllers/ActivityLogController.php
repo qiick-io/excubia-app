@@ -41,12 +41,11 @@ class ActivityLogController extends Controller
                 ->paginate($request->perPage())
                 ->withQueryString()),
             // Labels for the selected users of the user filter; the picker searches the rest.
-            'users' => User::query()->visibleTo($viewer)
-                ->whereIn('id', $filters['user_ids'])
+            'users' => $activityLogs->filterUsers($filters['user_ids'], $viewer)
                 ->orderBy('first_name')
                 ->orderBy('last_name')
-                ->get(['id', 'first_name', 'last_name', 'email'])
-                ->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email]),
+                ->get(['id', 'public_id', 'first_name', 'last_name', 'email'])
+                ->map(fn (User $user): array => ['id' => $user->public_id, 'name' => $user->name, 'email' => $user->email]),
             'events' => ActivityEventEnum::values(),
             'logNames' => ActivityLogRequest::LOG_NAMES,
             'filters' => $filters,

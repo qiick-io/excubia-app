@@ -171,7 +171,7 @@ class ProjectReportController extends Controller
             'exceptions' => fn (): array => $view === null ? $telemetry->exceptions($project) : [],
             ...($exceptionFilters !== null ? [
                 'exceptionInbox' => fn (): array => $telemetry->exceptionInbox($project, $range, $exceptionFilters, $exceptionUserId, $now),
-                'linkedException' => fn (): ?array => $telemetry->linkedException($project, $range, $request->integer('exception')),
+                'linkedException' => fn (): ?array => $telemetry->linkedException($project, $range, $request->string('exception')->toString()),
             ] : []),
             // Exceptions of the overview's Application section (#250).
             'exceptionsOverview' => fn (): ?array => $view === null ? $telemetry->exceptionsOverview($project, $range) : null,

@@ -10,6 +10,7 @@ use App\Enums\SeverityEnum;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\Date;
  * `dismissed_at` is set and `dismissed_until` is empty or today or later.
  *
  * @property int $id
+ * @property string $public_id
  * @property int $project_id
  * @property string $fingerprint
  * @property string $check_id
@@ -46,6 +48,19 @@ use Illuminate\Support\Facades\Date;
 #[Fillable(['fingerprint', 'check_id', 'severity', 'status', 'finding', 'first_seen_at', 'last_seen_at', 'resolved_at', 'reopened_count', 'dismissed_at', 'dismissed_until', 'dismissed_reason', 'dismissed_by_user_id'])]
 class Finding extends Model
 {
+    use HasUuids;
+
+    /** @return list<string> */
+    public function uniqueIds(): array
+    {
+        return ['public_id'];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'public_id';
+    }
+
     /** Clear the decision and its baseline together so the next dismissal starts fresh. */
     public function clearDismissal(): void
     {

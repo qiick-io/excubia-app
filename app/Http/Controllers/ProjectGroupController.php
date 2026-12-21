@@ -36,7 +36,7 @@ class ProjectGroupController extends Controller
         $direction = $request->sortDirection('asc');
 
         $projectGroups = $request->applySearch(ProjectGroup::query()->where('organisation_id', getPermissionsTeamId()), ['name', 'description'])
-            ->with(['projects' => fn ($projects) => $projects->visibleTo($actor instanceof User ? $actor : null)->orderBy('name')->select(['projects.id', 'projects.name'])])
+            ->with(['projects' => fn ($projects) => $projects->visibleTo($actor instanceof User ? $actor : null)->orderBy('name')->select(['projects.id', 'projects.public_id', 'projects.name'])])
             ->orderBy($sort, $direction)
             ->orderBy('id')
             ->paginate($request->perPage())

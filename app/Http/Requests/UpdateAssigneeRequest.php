@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ResolvesProjectAssigneeTrait;
 use App\Models\ExceptionGroup;
 use App\Models\Finding;
 use App\Models\Project;
-use App\Models\User;
-use App\Services\ProjectAssigneeService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
@@ -23,6 +21,8 @@ use Illuminate\Validation\Validator;
  */
 class UpdateAssigneeRequest extends FormRequest
 {
+    use ResolvesProjectAssigneeTrait;
+
     public function authorize(): bool
     {
         $project = $this->route('project');
@@ -42,7 +42,7 @@ class UpdateAssigneeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'assigned_user_id' => ['present', 'nullable', 'integer', Rule::exists(User::class, 'id')],
+            'assigned_user_id' => ['bail', 'present', 'nullable', 'uuid', 'exists:users,public_id'],
         ];
     }
 
@@ -51,14 +51,7 @@ class UpdateAssigneeRequest extends FormRequest
      */
     public function after(): array
     {
-        return [function (Validator $validator): void {
-            $assignee = $this->assignee();
-            $project = $this->route('project');
-
-            if ($assignee !== null && $project instanceof Project && ! app(ProjectAssigneeService::class)->canBeAssigned($assignee, $project)) {
-                $validator->errors()->add('assigned_user_id', __('This user cannot see the project.'));
-            }
-        }];
+        return [fn (Validator $validator) => $this->validateAssignee($validator)];
     }
 
     /**
@@ -69,12 +62,5 @@ class UpdateAssigneeRequest extends FormRequest
         $item = $this->route('exceptionGroup') ?? $this->route('finding');
 
         return $item instanceof ExceptionGroup || $item instanceof Finding ? $item : null;
-    }
-
-    public function assignee(): ?User
-    {
-        $assigneeId = $this->input('assigned_user_id');
-
-        return is_numeric($assigneeId) ? User::query()->find((int) $assigneeId) : null;
     }
 }

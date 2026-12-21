@@ -106,7 +106,7 @@ export function ExceptionsView({
     canManage,
     assignees = [],
 }: {
-    projectId: number;
+    projectId: string;
     slug: string;
     inbox: ExceptionInbox;
     linkedException: ExceptionGroupRow | null;
@@ -136,18 +136,18 @@ export function ExceptionsView({
         filters.direction === null
             ? undefined
             : { id: 'assignee', direction: filters.direction };
-    const [selectedId, setSelectedId] = useState<number | null>(null);
+    const [selectedId, setSelectedId] = useState<string | null>(null);
     const selected =
         groups.find((group) => group.id === selectedId) ??
         (linkedException?.id === selectedId ? linkedException : null);
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-    const selectedIds = Object.keys(rowSelection)
-        .filter((id) => rowSelection[id])
-        .map(Number);
+    const selectedIds = Object.keys(rowSelection).filter(
+        (id) => rowSelection[id],
+    );
     // `?exception=<id>` opens a group's drawer, so the palette and links can point at one.
     const deepLink = useDrawerDeepLink({
         editParam: 'exception',
-        onEdit: (id) => setSelectedId(Number(id)),
+        onEdit: setSelectedId,
     });
 
     const visitFilters = useFilterBarVisit({
@@ -300,7 +300,7 @@ export function ExceptionsView({
             },
         );
     };
-    const assignSelection = (assigneeId: number | null): void => {
+    const assignSelection = (assigneeId: string | null): void => {
         router.put(
             projectsRoutes.exceptions.bulk.assignee.url(projectId),
             { ids: selectedIds, assigned_user_id: assigneeId },
@@ -645,7 +645,7 @@ function ExceptionDrawer({
     assignees,
     onZoom,
 }: {
-    projectId: number;
+    projectId: string;
     group: ExceptionGroupRow;
     range: TimeRange;
     deploys: RuntimeDeploy[];

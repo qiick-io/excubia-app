@@ -24,7 +24,7 @@ type FindingHistoryEvent = {
 
 /** A finding across reports (`FindingLifecycleService::forPage`, #18). */
 export type FindingLifecycle = {
-    id: number;
+    id: string;
     status: 'open' | 'dismissed' | 'resolved';
     firstSeenAt: string;
     lastSeenAt: string;
@@ -39,7 +39,7 @@ export type FindingLifecycle = {
         at: string | null;
     } | null;
     /** Who is on it (#254). */
-    assignee: { id: number; name: string } | null;
+    assignee: { id: string; name: string } | null;
     history: FindingHistoryEvent[];
 };
 

@@ -143,6 +143,23 @@ it('reads the runtime summary tables without querying chart buckets', function (
         ->and($runtimeQueries)->toBeLessThanOrEqual(4);
 });
 
+it('returns the public report UUID in MCP report history', function () {
+    $project = Project::factory()->create();
+    $report = $project->healthReports()->create([
+        'batch_id' => (string) Str::uuid(),
+        'received_at' => now(),
+        'generated_at' => now(),
+        'report' => ['checks' => []],
+    ]);
+    $name = 'get-report-history';
+    $body = mcpToolResult(mcpCall(mcpKey(mcpUser()), 'tools/call', [
+        'name' => $name,
+        'arguments' => ['project' => $project->slug],
+    ], $name)->assertOk());
+
+    expect($body['reports'][0]['id'])->toBe($report->public_id);
+});
+
 it('answers 404 when the product disables HTTP MCP, before looking at the key', function () {
     config(['excubia.mcp_enabled' => false]);
 

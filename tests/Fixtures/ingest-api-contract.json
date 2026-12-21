@@ -6,14 +6,14 @@
                 "status": 201,
                 "body": {
                     "status": "stored",
-                    "reportId": "<int>"
+                    "reportId": "<uuid>"
                 }
             },
             "duplicate": {
                 "status": 200,
                 "body": {
                     "status": "duplicate",
-                    "reportId": "<int>"
+                    "reportId": "<uuid>"
                 }
             },
             "missing_token": {

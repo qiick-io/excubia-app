@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -110,6 +111,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return ['public_id'];
     }
 
+    public function getRouteKeyName(): string
+    {
+        return 'public_id';
+    }
+
     /**
      * Groups the user belongs to; their roles add to the user's own (EffectivePermissionResolverService).
      *
@@ -191,10 +197,20 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     /** Administrative routes bind only accounts listed in the caller's current team. */
     public function resolveRouteBinding($value, $field = null): ?self
     {
+        $field ??= $this->getRouteKeyName();
+
+        if ($field === 'public_id') {
+            if (! Str::isUuid($value)) {
+                return null;
+            }
+
+            $value = strtolower($value);
+        }
+
         $actor = auth()->user();
 
         return $actor instanceof self
-            ? $this->newQuery()->visibleTo($actor)->where($field ?? $this->getRouteKeyName(), $value)->first()
+            ? $this->newQuery()->visibleTo($actor)->where($field, $value)->first()
             : null;
     }
 

@@ -78,7 +78,7 @@ class MuteAlertTool extends AssistantWriteTool
             $values = $request->all(array_keys(StoreMaintenanceWindowRequest::windowRules()));
             $window = app(CreateMaintenanceWindowAction::class)->execute($project, $values, $this->user);
 
-            return ['project' => $project->slug, 'maintenanceWindow' => ['id' => $window->id, 'name' => $window->name, 'recurrence' => $window->recurrence]];
+            return ['project' => $project->slug, 'maintenanceWindow' => ['id' => $window->public_id, 'name' => $window->name, 'recurrence' => $window->recurrence]];
         }
 
         $alert = AlertLog::query()->where('project_id', $project->id)->where('event', (string) $request['event'])->latest('id')->first();
@@ -89,6 +89,6 @@ class MuteAlertTool extends AssistantWriteTool
 
         $mute = app(MuteAlertAction::class)->execute($alert, false, (string) $request['duration'], $this->user);
 
-        return ['project' => $project->slug, 'mute' => ['id' => $mute->id, 'event' => $mute->event, 'until' => $mute->until?->toIso8601String()]];
+        return ['project' => $project->slug, 'mute' => ['id' => $mute->public_id, 'event' => $mute->event, 'until' => $mute->until?->toIso8601String()]];
     }
 }

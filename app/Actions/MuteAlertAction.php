@@ -40,7 +40,7 @@ class MuteAlertAction
                 ->performedOn($alert->loadMissing('project')->project ?? $mute)
                 ->causedBy($user)
                 ->event(ActivityEventEnum::AlertMuted->value)
-                ->withProperties(['alert_mute_id' => $mute->id, 'event' => $mute->event, 'is_issue' => $isIssue, 'until' => $mute->until?->toIso8601String()])
+                ->withProperties(['alert_mute_id' => $mute->public_id, 'event' => $mute->event, 'is_issue' => $isIssue, 'until' => $mute->until?->toIso8601String()])
                 ->log(ActivityEventEnum::AlertMuted->value);
 
             return $mute;

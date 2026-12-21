@@ -65,7 +65,7 @@ class UpdateFindingDismissalAction
                 ->performedOn($project)
                 ->causedBy($actor)
                 ->event($event->value)
-                ->withProperties(['finding_id' => $finding->id, 'check_id' => $finding->check_id, 'dismissal_kind' => $kind?->value, 'until' => $until])
+                ->withProperties(['finding_id' => $finding->public_id, 'check_id' => $finding->check_id, 'dismissal_kind' => $kind?->value, 'until' => $until])
                 ->log($event->value);
 
             return $finding;

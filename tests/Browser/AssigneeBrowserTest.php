@@ -27,7 +27,7 @@ it('assigns an exception group from its drawer and filters the list to mine', fu
     $path = route('projects.view', [$project, 'exceptions'], false);
     $page = ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
         ->click($group->class)
-        ->click('#exception-assignee-'.$group->id)
+        ->click('#exception-assignee-'.$group->public_id)
         ->click('[role="option"]:has-text("Ada Lovelace")')
         ->wait(1)
         ->assertNoJavaScriptErrors();

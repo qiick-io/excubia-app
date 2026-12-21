@@ -30,7 +30,7 @@ class ProjectResource extends JsonResource
         $project = $this->resource;
 
         return [
-            'id' => $project->id,
+            'id' => $project->public_id,
             'name' => $project->name,
             'slug' => $project->slug,
             'is_enabled' => $project->is_enabled,

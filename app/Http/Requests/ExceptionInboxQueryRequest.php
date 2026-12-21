@@ -6,6 +6,7 @@ namespace App\Http\Requests;
 
 use App\Data\ExceptionInboxData;
 use App\Enums\ExceptionStatusEnum;
+use Illuminate\Support\Str;
 
 /** Normalizes the exception inbox's shareable filters and standard page sizes. */
 class ExceptionInboxQueryRequest extends ListQueryRequest
@@ -31,15 +32,7 @@ class ExceptionInboxQueryRequest extends ListQueryRequest
     {
         $status = $this->string('status')->toString();
         $assignees = explode(',', $this->string('assignee')->toString());
-        $assigneeIds = [];
-
-        foreach ($assignees as $assignee) {
-            $assigneeId = filter_var($assignee, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-
-            if ($assigneeId !== false) {
-                $assigneeIds[] = $assigneeId;
-            }
-        }
+        $assigneeIds = array_map(strtolower(...), array_filter($assignees, Str::isUuid(...)));
 
         return new ExceptionInboxData(
             status: $status === 'all' ? null : (ExceptionStatusEnum::tryFrom($status) ?? ExceptionStatusEnum::Open),

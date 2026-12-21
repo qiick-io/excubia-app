@@ -138,14 +138,14 @@ it('resolves and reopens exception groups of one project with the bulk action, a
     $foreign = writerException(Project::factory()->create(['slug' => 'blog']), 'c');
     $admin = writerUser();
 
-    expect(runWriteTool('update-exception-status', $admin, ['project' => 'shop', 'ids' => [$first->id, $second->id], 'status' => 'resolved']))
+    expect(runWriteTool('update-exception-status', $admin, ['project' => 'shop', 'ids' => [$first->public_id, $second->public_id], 'status' => 'resolved']))
         ->toBe(['project' => 'shop', 'status' => 'resolved', 'selected' => 2, 'changed' => 2])
         ->and($first->fresh()->status)->toBe(ExceptionStatusEnum::Resolved)
         ->and(Activity::query()->where('event', 'status_changed')->where('causer_id', $admin->id)->count())->toBe(2)
-        ->and(runWriteTool('update-exception-status', $admin, ['project' => 'shop', 'ids' => [$first->id, $foreign->id], 'status' => 'open']))->toHaveKey('error')
+        ->and(runWriteTool('update-exception-status', $admin, ['project' => 'shop', 'ids' => [$first->public_id, $foreign->public_id], 'status' => 'open']))->toHaveKey('error')
         ->and($first->fresh()->status)->toBe(ExceptionStatusEnum::Resolved)
-        ->and(runWriteTool('update-exception-status', $admin, ['project' => 'shop', 'ids' => range(1, 201), 'status' => 'open']))->toHaveKey('error')
-        ->and(runWriteTool('update-exception-status', $admin, ['project' => 'shop', 'ids' => [$first->id], 'status' => 'gone']))->toHaveKey('error');
+        ->and(runWriteTool('update-exception-status', $admin, ['project' => 'shop', 'ids' => array_map(static fn (): string => (string) Str::uuid7(), range(1, 201)), 'status' => 'open']))->toHaveKey('error')
+        ->and(runWriteTool('update-exception-status', $admin, ['project' => 'shop', 'ids' => [$first->public_id], 'status' => 'gone']))->toHaveKey('error');
 
     $activity = Activity::query()->where('log_name', 'ai')->where('event', 'ai_tool')->oldest('id')->first();
 
@@ -163,7 +163,7 @@ it('assigns exception groups and findings to me, to a user by email or to nobody
     $otherAdmin = assignTestRole(User::factory()->create(['email' => 'ops@example.test']), RoleEnum::Admin->value);
     assignTestRole(User::factory()->create(['email' => 'reader@example.test']), RoleEnum::Reader->value);
 
-    $result = runWriteTool('assign-items', $admin, ['project' => 'shop', 'exception_group_ids' => [$group->id], 'assignee' => 'me']);
+    $result = runWriteTool('assign-items', $admin, ['project' => 'shop', 'exception_group_ids' => [$group->public_id], 'assignee' => 'me']);
 
     expect($result)->toBe(['project' => 'shop', 'type' => 'exception_groups', 'count' => 1, 'isAssigned' => true])
         ->and($group->fresh()->assigned_user_id)->toBe($admin->id)
@@ -173,9 +173,9 @@ it('assigns exception groups and findings to me, to a user by email or to nobody
         // A reader cannot see an admin-only project, and an unknown address gets the same answer.
         ->and(runWriteTool('assign-items', $admin, ['project' => 'shop', 'finding_fingerprints' => [$finding->fingerprint], 'assignee' => 'reader@example.test']))->toBe(['error' => 'No active user with this email address can see the project.'])
         ->and(runWriteTool('assign-items', $admin, ['project' => 'shop', 'finding_fingerprints' => [$finding->fingerprint], 'assignee' => 'nobody@example.test']))->toBe(['error' => 'No active user with this email address can see the project.'])
-        ->and(runWriteTool('assign-items', $admin, ['project' => 'shop', 'exception_group_ids' => [$group->id], 'finding_fingerprints' => [$finding->fingerprint], 'assignee' => 'me']))->toHaveKey('error');
+        ->and(runWriteTool('assign-items', $admin, ['project' => 'shop', 'exception_group_ids' => [$group->public_id], 'finding_fingerprints' => [$finding->fingerprint], 'assignee' => 'me']))->toHaveKey('error');
 
-    runWriteTool('assign-items', $admin, ['project' => 'shop', 'exception_group_ids' => [$group->id], 'assignee' => 'nobody']);
+    runWriteTool('assign-items', $admin, ['project' => 'shop', 'exception_group_ids' => [$group->public_id], 'assignee' => 'nobody']);
 
     expect($group->fresh()->assigned_user_id)->toBeNull();
 });
@@ -276,17 +276,17 @@ it('refuses a user without the permission and a project the user cannot see, and
     $vaultGroup = writerException($vault, 'b');
     $reader = writerUser(RoleEnum::Reader);
 
-    expect(runWriteTool('update-exception-status', $reader, ['project' => 'shop', 'ids' => [$shopGroup->id], 'status' => 'resolved']))
+    expect(runWriteTool('update-exception-status', $reader, ['project' => 'shop', 'ids' => [$shopGroup->public_id], 'status' => 'resolved']))
         ->toBe(['error' => 'The user lacks the permission for this action on this project.']);
 
     $reader->givePermissionTo(PermissionEnum::CanManageExceptions->value);
 
-    expect(runWriteTool('update-exception-status', $reader->fresh(), ['project' => 'vault', 'ids' => [$vaultGroup->id], 'status' => 'resolved']))
+    expect(runWriteTool('update-exception-status', $reader->fresh(), ['project' => 'vault', 'ids' => [$vaultGroup->public_id], 'status' => 'resolved']))
         ->toBe(['error' => 'No project matches this slug. Call ListProjects for the slugs.'])
-        ->and(runWriteTool('update-exception-status', User::factory()->create(), ['project' => 'shop', 'ids' => [$shopGroup->id], 'status' => 'resolved']))->toHaveKey('error')
+        ->and(runWriteTool('update-exception-status', User::factory()->create(), ['project' => 'shop', 'ids' => [$shopGroup->public_id], 'status' => 'resolved']))->toHaveKey('error')
         ->and($shopGroup->fresh()->status)->toBe(ExceptionStatusEnum::Open)
         ->and($vaultGroup->fresh()->status)->toBe(ExceptionStatusEnum::Open)
-        ->and(runWriteTool('update-exception-status', $reader->fresh(), ['project' => 'shop', 'ids' => [$shopGroup->id], 'status' => 'resolved'])['changed'])->toBe(1);
+        ->and(runWriteTool('update-exception-status', $reader->fresh(), ['project' => 'shop', 'ids' => [$shopGroup->public_id], 'status' => 'resolved'])['changed'])->toBe(1);
 });
 
 it('serves the write tools over MCP only with their resource scope', function () {
@@ -304,11 +304,11 @@ it('serves the write tools over MCP only with their resource scope', function ()
         ->and($tools['list-projects']['annotations'])->toMatchArray(['readOnlyHint' => true, 'idempotentHint' => true])
         ->and(writerMcpToolNames($readKey))->toBe(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Read));
 
-    writerMcp($readKey, 'tools/call', ['name' => 'update-exception-status', 'arguments' => ['project' => 'shop', 'ids' => [$group->id], 'status' => 'resolved']], 'update-exception-status')
+    writerMcp($readKey, 'tools/call', ['name' => 'update-exception-status', 'arguments' => ['project' => 'shop', 'ids' => [$group->public_id], 'status' => 'resolved']], 'update-exception-status')
         ->assertJsonPath('error.code', -32602);
     expect($group->fresh()->status)->toBe(ExceptionStatusEnum::Open);
 
-    writerMcp($writeKey, 'tools/call', ['name' => 'update-exception-status', 'arguments' => ['project' => 'shop', 'ids' => [$group->id], 'status' => 'resolved']], 'update-exception-status')
+    writerMcp($writeKey, 'tools/call', ['name' => 'update-exception-status', 'arguments' => ['project' => 'shop', 'ids' => [$group->public_id], 'status' => 'resolved']], 'update-exception-status')
         ->assertOk()
         ->assertJsonPath('result.isError', false);
 
@@ -344,7 +344,7 @@ it('runs every write tool over MCP with its resource write scope', function (str
     $finding->forceFill(['dismissed_at' => now(), 'dismissed_reason' => 'Old'])->save();
     AlertLog::query()->create(['uuid' => (string) Str::uuid(), 'project_id' => $shop->id, 'event' => 'project.stale', 'severity' => 'high', 'summary' => 'Shop', 'status' => AlertLog::SENT, 'deliveries' => []]);
     $window = MaintenanceWindow::query()->create(['project_id' => $shop->id, 'name' => 'Deploy', 'recurrence' => MaintenanceWindow::WEEKLY, 'timezone' => 'UTC', 'weekdays' => [1], 'start_time' => '02:00', 'duration_minutes' => 30]);
-    $placeholders = ['{group}' => $group->id, '{fingerprint}' => $finding->fingerprint, '{window}' => $window->id];
+    $placeholders = ['{group}' => $group->public_id, '{fingerprint}' => $finding->fingerprint, '{window}' => $window->public_id];
     $arguments = array_map(fn (mixed $value): mixed => is_array($value) ? array_map(fn (mixed $item): mixed => $placeholders[$item] ?? $item, $value) : ($placeholders[$value] ?? $value), $arguments);
 
     writerMcp(writerKey(writerUser()), 'tools/call', ['name' => $name, 'arguments' => $arguments], $name)
@@ -369,7 +369,7 @@ it('pauses an assistant turn on a write call until the user approves it', functi
     // resumes a faked agent, and this test proves the approved call runs.
     Http::fake(['*/api/chat' => Http::sequence()
         ->push(['model' => 'qwen', 'done_reason' => 'stop', 'message' => ['role' => 'assistant', 'content' => '', 'tool_calls' => [
-            ['id' => 'call_1', 'function' => ['name' => 'UpdateExceptionStatusTool', 'arguments' => ['project' => 'shop', 'ids' => [$group->id], 'status' => 'resolved']]],
+            ['id' => 'call_1', 'function' => ['name' => 'UpdateExceptionStatusTool', 'arguments' => ['project' => 'shop', 'ids' => [$group->public_id], 'status' => 'resolved']]],
         ]]])
         ->push(['model' => 'qwen', 'done_reason' => 'stop', 'message' => ['role' => 'assistant', 'content' => 'Resolved the payment exception.']]),
     ]);
@@ -410,7 +410,7 @@ it('keeps a slow approval locked until its write results are recorded', function
     $member = writerUser();
     Http::fake(['*/api/chat' => Http::sequence()
         ->push(['model' => 'qwen', 'done_reason' => 'stop', 'message' => ['role' => 'assistant', 'content' => '', 'tool_calls' => [
-            ['id' => 'slow_call', 'function' => ['name' => 'UpdateExceptionStatusTool', 'arguments' => ['project' => 'shop', 'ids' => [$group->id], 'status' => 'resolved']]],
+            ['id' => 'slow_call', 'function' => ['name' => 'UpdateExceptionStatusTool', 'arguments' => ['project' => 'shop', 'ids' => [$group->public_id], 'status' => 'resolved']]],
         ]]])
         ->push(['model' => 'qwen', 'done_reason' => 'stop', 'message' => ['role' => 'assistant', 'content' => 'Resolved.']]),
     ]);
@@ -452,7 +452,7 @@ it('does not resume or expose an expired approval', function () {
     $group = writerException($project, 'a');
     $member = writerUser();
     ExcubiaAssistantAgent::fake([
-        new ToolCall('expired_call', 'UpdateExceptionStatusTool', ['project' => 'shop', 'ids' => [$group->id], 'status' => 'resolved']),
+        new ToolCall('expired_call', 'UpdateExceptionStatusTool', ['project' => 'shop', 'ids' => [$group->public_id], 'status' => 'resolved']),
     ])->preventStrayPrompts();
 
     $conversationId = $this->actingAs($member)->postJson(route('ai.store'), ['message' => 'Resolve it'])
@@ -472,7 +472,7 @@ it('skips a rejected write call and tells the model', function () {
     $group = writerException(Project::factory()->create(['slug' => 'shop']), 'a');
     $admin = writerUser();
     ExcubiaAssistantAgent::fake([
-        new ToolCall('call_1', 'UpdateExceptionStatusTool', ['project' => 'shop', 'ids' => [$group->id], 'status' => 'ignored']),
+        new ToolCall('call_1', 'UpdateExceptionStatusTool', ['project' => 'shop', 'ids' => [$group->public_id], 'status' => 'ignored']),
         'Left it open.',
     ]);
 
@@ -496,11 +496,11 @@ it('stops asking for a tool approved "always" in the same conversation only', fu
     $third = writerException($shop, 'c');
     $admin = writerUser();
     ExcubiaAssistantAgent::fake([
-        new ToolCall('call_1', 'UpdateExceptionStatusTool', ['project' => 'shop', 'ids' => [$first->id], 'status' => 'resolved']),
+        new ToolCall('call_1', 'UpdateExceptionStatusTool', ['project' => 'shop', 'ids' => [$first->public_id], 'status' => 'resolved']),
         'Done.',
-        new ToolCall('call_2', 'UpdateExceptionStatusTool', ['project' => 'shop', 'ids' => [$second->id], 'status' => 'resolved']),
+        new ToolCall('call_2', 'UpdateExceptionStatusTool', ['project' => 'shop', 'ids' => [$second->public_id], 'status' => 'resolved']),
         'Done again.',
-        new ToolCall('call_3', 'UpdateExceptionStatusTool', ['project' => 'shop', 'ids' => [$third->id], 'status' => 'resolved']),
+        new ToolCall('call_3', 'UpdateExceptionStatusTool', ['project' => 'shop', 'ids' => [$third->public_id], 'status' => 'resolved']),
     ]);
 
     $this->actingAs($admin)->postJson(route('ai.store'), ['message' => 'Resolve the first']);
@@ -565,7 +565,7 @@ it('lets a super-admin\'s key use every permission in the MCP tools, never the s
 
     expect(collect($projects['projects'])->pluck('slug')->all())->toBe(['shop']);
 
-    writerMcp($plainKey, 'tools/call', ['name' => 'update-exception-status', 'arguments' => ['project' => 'shop', 'ids' => [$group->id], 'status' => 'ignored']], 'update-exception-status')
+    writerMcp($plainKey, 'tools/call', ['name' => 'update-exception-status', 'arguments' => ['project' => 'shop', 'ids' => [$group->public_id], 'status' => 'ignored']], 'update-exception-status')
         ->assertOk()
         ->assertJsonPath('result.isError', false);
 

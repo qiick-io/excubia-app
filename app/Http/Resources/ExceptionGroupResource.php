@@ -20,7 +20,7 @@ class ExceptionGroupResource extends JsonResource
 {
     /** Columns for the compact tool response. The stack and assignee belong to the web view. */
     public const array SUMMARY_COLUMNS = [
-        'exception_groups.id', 'environment', 'class', 'message', 'context_kind', 'context_name',
+        'exception_groups.id', 'exception_groups.public_id', 'environment', 'class', 'message', 'context_kind', 'context_name',
         'count', 'first_seen_at', 'last_seen_at', 'first_release', 'last_release', 'regressed_release',
         'status', 'resolved_at',
     ];
@@ -38,7 +38,7 @@ class ExceptionGroupResource extends JsonResource
             'fingerprint' => $group->fingerprint,
             'frames' => $group->frames,
             'previous' => $group->previous,
-            'assignee' => $group->assignee === null ? null : ['id' => $group->assignee->id, 'name' => $group->assignee->name],
+            'assignee' => $group->assignee === null ? null : ['id' => $group->assignee->public_id, 'name' => $group->assignee->name],
             'fix' => app(FixSuggestionService::class)->forException($group),
         ];
     }
@@ -50,7 +50,7 @@ class ExceptionGroupResource extends JsonResource
         $group = $this->resource;
 
         return [
-            'id' => $group->id,
+            'id' => $group->public_id,
             'environment' => $group->environment,
             'class' => $group->class,
             'message' => $group->message,

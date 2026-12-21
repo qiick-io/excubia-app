@@ -73,7 +73,7 @@ Success bodies are JSON objects; excubia-core decodes them and fails a push whos
 
 | Status | When                                      | Body                                                                                                                                        |
 | ------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `201`  | new `batchId`, stored                     | `{"status": "stored"}`; `/api/reports` adds `"reportId": <integer>`, `/api/runtime` and `/api/exceptions` add `capabilities`                |
+| `201`  | new `batchId`, stored                     | `{"status": "stored"}`; `/api/reports` adds `"reportId": "<uuid>"`, `/api/runtime` and `/api/exceptions` add `capabilities`                 |
 | `200`  | `batchId` already received                | `{"status": "duplicate"}`; `/api/reports` adds the `reportId` of the stored report, `/api/runtime` and `/api/exceptions` add `capabilities` |
 | `401`  | missing, unknown or revoked token         | `{"error": "unauthenticated", "message": "Missing, unknown or revoked project token."}`                                                     |
 | `403`  | the project is disabled in the app        | `{"error": "forbidden", "message": "This project is disabled in Excubia."}`                                                                 |
@@ -151,7 +151,7 @@ Accept: application/json
 HTTP/1.1 201 Created
 Content-Type: application/json
 
-{"status": "stored", "reportId": 42}
+{"status": "stored", "reportId": "019b35ee-135c-731e-9dcf-33b599293c28"}
 ```
 
 ## `POST /api/runtime`

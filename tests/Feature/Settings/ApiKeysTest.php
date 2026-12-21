@@ -335,7 +335,7 @@ it('searches keys by name and prefix server-side', function () {
     $this->actingAs($user)->get(route('api-keys.index', ['search' => $owned->key_prefix]))
         ->assertInertia(fn (Assert $page) => $page
             ->has('apiKeys.data', 1)
-            ->where('apiKeys.data.0.id', $owned->id));
+            ->where('apiKeys.data.0.id', $owned->public_id));
 });
 
 it('lets a key act as its owner on the api_key guard and logs its first use once', function () {

@@ -12,6 +12,7 @@ use App\Services\TimeSeriesService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Performance target of #113 and #137: the dashboard queries under 300 ms at 50 projects × 14 days.
@@ -66,6 +67,7 @@ function benchmarkSeed(CarbonImmutable $now): void
 
         for ($g = 0; $g < 10; $g++) {
             $groups[] = DB::table('exception_groups')->insertGetId([
+                'public_id' => (string) Str::uuid7(),
                 'project_id' => $project->id, 'fingerprint' => hash('sha256', "{$p}-{$g}"), 'environment' => 'production', 'class' => 'RuntimeException',
                 'message' => 'Failed', 'frames' => '[]', 'previous' => '[]', 'context_kind' => 'request', 'context_name' => 'home', 'count' => 336,
                 'first_seen_at' => $from, 'last_seen_at' => $now, 'status' => 'open',

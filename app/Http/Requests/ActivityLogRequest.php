@@ -29,8 +29,8 @@ class ActivityLogRequest extends ListQueryRequest
         return [
             ...parent::rules(),
             'user_ids' => ['nullable', 'array'],
-            'user_ids.*' => ['integer'],
-            'user_id' => ['nullable', 'integer'],
+            'user_ids.*' => ['uuid'],
+            'user_id' => ['nullable', 'uuid'],
             'event' => ['nullable', 'string'],
             'log_name' => ['nullable', 'string'],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
@@ -41,7 +41,7 @@ class ActivityLogRequest extends ListQueryRequest
     /**
      * The filters for ActivityLogService and the page, normalized.
      *
-     * @return array{search: string, user_ids: list<int>, user_id: int|null, event: string, log_name: string, date_from: string, date_to: string}
+     * @return array{search: string, user_ids: list<string>, user_id: string|null, event: string, log_name: string, date_from: string, date_to: string}
      */
     public function activityFilters(): array
     {
@@ -63,16 +63,16 @@ class ActivityLogRequest extends ListQueryRequest
     /**
      * Causer ids from `user_ids[]`, or the single `user_id` of a deep link.
      *
-     * @return list<int>
+     * @return list<string>
      */
     private function userIds(): array
     {
         $raw = $this->input('user_ids', $this->input('user_id'));
         $ids = is_array($raw) ? $raw : [$raw];
 
-        return array_values(array_unique(array_filter(
-            array_map('intval', $ids),
-            fn (int $id): bool => $id > 0,
+        return array_values(array_unique(array_map(
+            strtolower(...),
+            array_filter($ids, is_string(...)),
         )));
     }
 }
