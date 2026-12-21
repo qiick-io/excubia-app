@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
+use App\Services\SettingsRepositoryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Sleep;
@@ -25,6 +26,7 @@ class AuthenticationTest extends TestCase
     public function test_users_can_authenticate_using_the_login_screen()
     {
         $user = User::factory()->create();
+        Sleep::fake();
 
         $response = $this->post(route('login.store'), [
             'email' => $user->email,
@@ -33,6 +35,7 @@ class AuthenticationTest extends TestCase
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
+        Sleep::assertNeverSlept();
     }
 
     public function test_users_with_two_factor_enabled_are_redirected_to_two_factor_challenge()
@@ -79,6 +82,27 @@ class AuthenticationTest extends TestCase
 
         $this->assertGuest();
         // The fake records both the callback's Timebox and Fortify's outer one without waiting.
+        Sleep::assertSleptTimes(2);
+    }
+
+    public function test_sso_only_refusal_after_a_valid_password_waits_for_the_timebox(): void
+    {
+        app(SettingsRepositoryService::class)->save([
+            'oidc_enabled' => true,
+            'oidc_only' => true,
+            'oidc_issuer' => 'https://idp.example.test',
+            'oidc_client_id' => 'excubia',
+            'oidc_client_secret' => 'fake-client-secret',
+        ]);
+        $user = User::factory()->create();
+        Sleep::fake();
+
+        $this->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertSessionHasErrors(['email' => __('Password sign-in is disabled. Use single sign-on.')]);
+
+        $this->assertGuest();
         Sleep::assertSleptTimes(2);
     }
 
