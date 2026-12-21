@@ -51,11 +51,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Fortify;
+use Monolog\Handler\TestHandler;
+use Monolog\Logger;
 use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\Data\ActorContextData;
 use Qiick\Access\EffectivePermissionResolver;
@@ -351,11 +355,29 @@ return [
     },
 
     'assertRequestId' => static function (): void {
-        $inbound = test()->withHeaders(['X-Request-Id' => 'conformance-request-123'])->getJson('/up');
-        $generated = test()->getJson('/up');
+        $logger = Log::getLogger();
+        expect($logger)->toBeInstanceOf(Logger::class);
+        $handler = new TestHandler;
+        $logger->pushHandler($handler);
+        Route::get('/__test/conformance/request-id', static function () {
+            Log::info('Conformance correlation');
 
-        expect($inbound->headers->get('X-Request-Id'))->toBe('conformance-request-123')
-            ->and($generated->headers->get('X-Request-Id'))->not->toBeEmpty();
+            return response()->noContent();
+        });
+
+        try {
+            test()->getJson('/__test/conformance/request-id', ['X-Request-Id' => 'conformance-request-123'])
+                ->assertNoContent()->assertHeader('X-Request-Id', 'conformance-request-123');
+            $generated = test()->getJson('/up')->assertOk()->headers->get('X-Request-Id');
+            $replaced = test()->getJson('/api/does-not-exist', ['X-Request-Id' => 'bad id'])
+                ->assertNotFound()->headers->get('X-Request-Id');
+
+            expect($handler->getRecords()[0]->extra['request_id'] ?? null)->toBe('conformance-request-123')
+                ->and($generated)->toBeString()->toBeUuid()
+                ->and($replaced)->toBeString()->toBeUuid()->not->toBe($generated);
+        } finally {
+            $logger->popHandler();
+        }
     },
 
     'assertIdempotency' => static function (): void {
