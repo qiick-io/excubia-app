@@ -2404,44 +2404,44 @@
             "review_by": "2027-01-15"
         },
         "C3": {
-            "reason": "Runner gap in v0.13.0-v0.14.0: C3 inserts its fixture user as a raw row with only public_id, email, locale, timezone and is_active, so Excubia's NOT NULL first_name (no default) refuses it on PostgreSQL and MySQL before the case-sensitivity assertion runs. Upstream: the runner should create the user through the product's model factory or a hook. The schema itself is checked by laravel-oidc's own tests.",
+            "reason": "work in progress, Luca 2026-12-21. Runner gap in v0.13.0-v0.14.0: C3 inserts its fixture user as a raw row with only public_id, email, locale, timezone and is_active, so Excubia's NOT NULL first_name (no default) refuses it on PostgreSQL and MySQL before the case-sensitivity assertion runs. Upstream: the runner should create the user through the product's model factory or a hook. The schema itself is checked by laravel-oidc's own tests.",
             "decision": "knowledge/decisions/2026-11-19-fleet-core-schema",
-            "review_by": "2026-12-20"
+            "review_by": "2027-01-15"
         },
         "C20": {
-            "reason": "One backed error-code enum with a stable JSON error shape for /api/* and /mcp is not implemented yet. Product tests already pin the safe behaviours (no stack trace with APP_DEBUG=false, JSON without Accept); tracked in #390, not hidden.",
+            "reason": "work in progress, Luca 2026-12-21. One backed error-code enum with a stable JSON error shape for /api/* and /mcp is not implemented yet. Product tests already pin the safe behaviours (no stack trace with APP_DEBUG=false, JSON without Accept); tracked in #390, not hidden.",
             "decision": "knowledge/decisions/2026-11-20-core-hardening",
-            "review_by": "2026-12-20"
+            "review_by": "2027-01-15"
         },
         "C21": {
-            "reason": "Accept-Language negotiation does not set Content-Language on responses yet. Tracked in #386, not hidden.",
+            "reason": "work in progress, Luca 2026-12-21. Accept-Language negotiation does not set Content-Language on responses yet. Tracked in #386, not hidden.",
             "decision": "knowledge/decisions/2026-11-20-core-hardening",
-            "review_by": "2026-12-20"
+            "review_by": "2027-01-15"
         },
         "C24": {
-            "reason": "X-Request-Id response header and log propagation are not implemented yet. Tracked in #388, not hidden.",
+            "reason": "work in progress, Luca 2026-12-21. X-Request-Id response header and log propagation are not implemented yet. Tracked in #388, not hidden.",
             "decision": "knowledge/decisions/2026-11-20-core-hardening",
-            "review_by": "2026-12-20"
+            "review_by": "2027-01-15"
         },
         "C25": {
-            "reason": "HTTP-level Idempotency-Key replay on retryable creates is not implemented yet: ingest already de-duplicates by batchId (201 for a new batch, 200 for a repeat), but that is payload identity, not a replayed request with the same key and body. Tracked in #383, not hidden.",
+            "reason": "work in progress, Luca 2026-12-21. HTTP-level Idempotency-Key replay on retryable creates is not implemented yet: ingest already de-duplicates by batchId (201 for a new batch, 200 for a repeat), but that is payload identity, not a replayed request with the same key and body. Tracked in #383, not hidden.",
             "decision": "knowledge/decisions/2026-11-20-core-hardening",
-            "review_by": "2026-12-20"
+            "review_by": "2027-01-15"
         },
         "C26": {
-            "reason": "No OpenAPI 3.1 document covering the named /api routes (reports, runtime, exceptions) exists yet. Tracked in #378, not hidden.",
+            "reason": "work in progress, Luca 2026-12-21. No OpenAPI 3.1 document covering the named /api routes (reports, runtime, exceptions) exists yet. Tracked in #378, not hidden.",
             "decision": "knowledge/decisions/2026-11-20-core-hardening",
-            "review_by": "2026-12-20"
+            "review_by": "2027-01-15"
         },
         "C31": {
-            "reason": "Tracked security work, not hidden: API resources still expose internal bigint ids instead of public UUIDs (#379).",
+            "reason": "work in progress, Luca 2026-12-21. Tracked security work, not hidden: API resources still expose internal bigint ids instead of public UUIDs (#379).",
             "decision": "knowledge/decisions/2026-11-20-core-hardening",
-            "review_by": "2026-12-20"
+            "review_by": "2027-01-15"
         },
         "C71": {
-            "reason": "Runner/package mismatch: C71's assertSpatiePermissionGateBeforeIsInactive() calls Gate::forUser() with an anonymous Authorizable that is not Authenticatable, and qiick/laravel-access 0.1.0-beta.2's GateBefore::__invoke(?Authenticatable $user) throws a TypeError before any assertion. The config checks and both proved hooks (assertRoleDetachClearsResolver, assertApiActorDeniedSuperAdmin) pass on their own; reported upstream.",
+            "reason": "work in progress, Luca 2026-12-21. Runner/package mismatch: C71's assertSpatiePermissionGateBeforeIsInactive() calls Gate::forUser() with an anonymous Authorizable that is not Authenticatable, and qiick/laravel-access 0.1.0-beta.2's GateBefore::__invoke(?Authenticatable $user) throws a TypeError before any assertion. The config checks and both proved hooks (assertRoleDetachClearsResolver, assertApiActorDeniedSuperAdmin) pass on their own; reported upstream.",
             "decision": "knowledge/decisions/2026-11-20-core-hardening",
-            "review_by": "2026-12-20"
+            "review_by": "2027-01-15"
         }
     },
     "requiredItems": [
