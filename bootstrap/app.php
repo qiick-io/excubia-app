@@ -7,6 +7,7 @@ use App\Http\Middleware\EnforceAbsoluteSessionLifetimeMiddleware;
 use App\Http\Middleware\EnsureUserIsActiveMiddleware;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\NormalizeMachineErrorsMiddleware;
 use App\Http\Middleware\PreventSensitiveResponseCachingMiddleware;
 use App\Http\Middleware\RecordIngestRejectionMiddleware;
 use App\Http\Middleware\SetResponseLanguageMiddleware;
@@ -45,7 +46,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Apply the cache policy even to errors rendered outside the web group.
-        $middleware->prepend(PreventSensitiveResponseCachingMiddleware::class);
+        $middleware->prepend([PreventSensitiveResponseCachingMiddleware::class, NormalizeMachineErrorsMiddleware::class]);
 
         // Pushed reports are stored as sent, so their strings are neither trimmed nor nulled.
         // Permanent-delete confirmation must keep surrounding whitespace for a literal match.
@@ -103,7 +104,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
             'webhook_url',
         ]);
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->is('mcp') || $request->expectsJson(),
+            fn (Request $request) => $request->is('api', 'api/*', 'mcp') || $request->expectsJson(),
         );
         // Role writes route through ExclusiveSuperAdmin::write(); a refusal (a race past the form
         // checks, or a promotion by an actor who may not manage super-admins) is a form error.
