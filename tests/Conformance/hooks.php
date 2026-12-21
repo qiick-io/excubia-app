@@ -40,6 +40,7 @@ use App\Models\Project;
 use App\Models\Role as SpatieRole;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Notifications\AccountConfirmationChangedNotification;
 use App\Services\AlertWebhookService;
 use App\Services\EffectivePermissionResolverService;
 use App\Services\SettingsRepositoryService;
@@ -816,4 +817,11 @@ return [
             return $this->profileRules();
         }
     })->exposedProfileRules()['timezone'],
+
+    // C86: rendered HTML of a real transactional mail, so the header logo check sees the product layout.
+    'transactionalMailHtml' => static function (): string {
+        $recipient = User::factory()->create();
+
+        return (new AccountConfirmationChangedNotification)->toMail($recipient)->render()->toHtml();
+    },
 ];
