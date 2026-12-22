@@ -11,14 +11,12 @@ use Illuminate\Validation\Rule;
 /**
  * Validates an exceptions push of excubia-core (`docs/push-schema.json`
  * `$defs.exceptionsEnvelope`, payload `docs/exception-schema.json`, protocol version 1). The
- * core masks every group before it leaves the project; the app stores it as received. The
+ * core masks every group before it leaves the project. The
  * token was checked by AuthenticateProjectTokenMiddleware.
  */
 class StorePushedExceptionsRequest extends IngestRequest
 {
     use BuildsPerIndexRulesTrait;
-
-    private const TIMESTAMP = 'regex:/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/';
 
     /**
      * The group rules are built per index of the pushed groups (BuildsPerIndexRulesTrait, #238).
@@ -27,6 +25,8 @@ class StorePushedExceptionsRequest extends IngestRequest
      */
     public function rules(): array
     {
+        $timestamps = $this->telemetryTimestampRules();
+
         return $this->perIndexRules([
             'protocolVersion' => ['required', 'integer', Rule::in(StorePushedReportRequest::PROTOCOL_VERSIONS)],
             'type' => ['required', 'in:exceptions'],
@@ -52,8 +52,8 @@ class StorePushedExceptionsRequest extends IngestRequest
             'exceptions.groups.*.context.name' => ['present', 'string', 'max:255'],
             'exceptions.groups.*.environment' => ['required', 'string', 'max:64'],
             'exceptions.groups.*.count' => ['required', 'integer', 'min:1', 'max:'.StorePushedRuntimeRequest::MAX_COUNTER],
-            'exceptions.groups.*.firstSeen' => ['required', 'string', self::TIMESTAMP],
-            'exceptions.groups.*.lastSeen' => ['required', 'string', self::TIMESTAMP],
+            'exceptions.groups.*.firstSeen' => $timestamps,
+            'exceptions.groups.*.lastSeen' => $timestamps,
         ]);
     }
 

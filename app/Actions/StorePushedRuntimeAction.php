@@ -57,15 +57,21 @@ class StorePushedRuntimeAction
         $skipped = 0;
         $minutes = [];
         $series = [];
+        $latestBucket = Date::now('UTC')->startOfMinute()->format('Y-m-d\TH:i:s\Z');
 
         // Build identities and merge incoming duplicates before opening the transaction.
-        foreach ($aggregates as $aggregate) {
+        foreach ($aggregates as $index => $aggregate) {
             $type = $this->storedType($aggregate);
 
             if ($type === null) {
                 $skipped++;
 
                 continue;
+            }
+
+            // The same bounded bucket feeds the raw rows, rollups, scheduled runs and AI usage.
+            if ($aggregate['bucket'] > $latestBucket) {
+                $aggregates[$index]['bucket'] = $aggregate['bucket'] = $latestBucket;
             }
 
             [$key, $entry, $minutes[]] = $this->entry($project, $type, $aggregate, $release);

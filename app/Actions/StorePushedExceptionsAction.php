@@ -39,9 +39,11 @@ class StorePushedExceptionsAction
      */
     public function execute(Project $project, string $batchId, array $groups, ?string $release = null): bool
     {
-        return $this->storeOnce($project, 'exceptions', $batchId, function () use ($project, $groups, $release): void {
+        $receivedAt = CarbonImmutable::now('UTC');
+
+        return $this->storeOnce($project, 'exceptions', $batchId, function () use ($project, $groups, $release, $receivedAt): void {
             foreach ($groups as $group) {
-                $this->add($project, $group, $release);
+                $this->add($project, $group, $release, $receivedAt);
             }
         });
     }
@@ -49,10 +51,10 @@ class StorePushedExceptionsAction
     /**
      * @param  array<string, mixed>  $group
      */
-    private function add(Project $project, array $group, ?string $release): void
+    private function add(Project $project, array $group, ?string $release, CarbonImmutable $receivedAt): void
     {
-        $firstSeen = CarbonImmutable::parse((string) $group['firstSeen'])->utc();
-        $lastSeen = CarbonImmutable::parse((string) $group['lastSeen'])->utc();
+        $firstSeen = CarbonImmutable::parse((string) $group['firstSeen'])->utc()->min($receivedAt);
+        $lastSeen = CarbonImmutable::parse((string) $group['lastSeen'])->utc()->min($receivedAt);
         $context = (array) $group['context'];
         // A kind this app does not know (#169) is stored as unknown, so a newer core never loses the group.
         $kind = in_array($context['kind'], ExceptionGroup::CONTEXT_KINDS, true) ? (string) $context['kind'] : 'unknown';

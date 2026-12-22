@@ -34,3 +34,10 @@ it('purges activity rows past their floor, keeping the security logs twice as lo
 
     expect(Activity::query()->whereIn('description', ['recent', 'old', 'old login', 'ancient login'])->orderBy('id')->pluck('description')->all())->toBe(['recent', 'old login']);
 });
+
+it('schedules alert and digest commands on one server', function (string $command) {
+    $events = collect(app(Schedule::class)->events());
+    $scheduled = $events->sole(fn ($event): bool => str_contains((string) $event->command, $command));
+
+    expect($scheduled->onOneServer)->toBeTrue();
+})->with(['excubia:alert-stale', 'excubia:alert-eol', 'excubia:send-digests']);
