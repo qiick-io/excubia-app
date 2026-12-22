@@ -2,6 +2,7 @@ import { Head, router } from '@inertiajs/react';
 import { Download, ScrollText } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from '@/lib/toast';
 import { DataTable } from '@/components/admin/data-table';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
@@ -9,6 +10,7 @@ import { PageLayout } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
 import AppLayout from '@/layouts/app-layout';
+import { identityFetch } from '@/lib/identity-confirmation';
 import { listPerPageQuery } from '@/lib/list-per-page';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
@@ -271,8 +273,14 @@ export default function AdminActivityLogsIndex({
     const isListEmpty = (activityLogs.data ?? []).length === 0;
     const isFirstUse = isListEmpty && !hasActiveFilters;
 
-    const exportUrl = (format: 'csv' | 'json'): string =>
-        activityLogsRoutes.export.url({
+    const [isExporting, setIsExporting] = useState(false);
+
+    const downloadActivity = async (format: 'csv' | 'json'): Promise<void> => {
+        if (isExporting) {
+            return;
+        }
+
+        const url = activityLogsRoutes.export.url({
             query: {
                 format,
                 search: search || undefined,
@@ -284,22 +292,60 @@ export default function AdminActivityLogsIndex({
             },
         });
 
+        setIsExporting(true);
+        try {
+            const response = await identityFetch(url, {
+                headers: { Accept: 'application/json' },
+            });
+            const attachment = response.headers.get('Content-Disposition');
+            if (!response.ok || !attachment) {
+                toast.error(t('activityLog.exportFailed'));
+
+                return;
+            }
+
+            const fileUrl = URL.createObjectURL(await response.blob());
+            const link = document.createElement('a');
+            link.href = fileUrl;
+            link.download =
+                attachment.match(
+                    /filename="?(activity-logs-[0-9-]+\.(?:csv|json))"?/i,
+                )?.[1] ?? `activity-logs.${format}`;
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(fileUrl), 0);
+        } catch (error) {
+            if (
+                !(error instanceof DOMException && error.name === 'AbortError')
+            ) {
+                toast.error(t('activityLog.exportFailed'));
+            }
+        } finally {
+            setIsExporting(false);
+        }
+    };
+
     return (
         <AppLayout
             breadcrumbs={breadcrumbs}
             headerActions={
                 <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" asChild>
-                        <a href={exportUrl('csv')}>
-                            <Download className="mr-1 size-4" />
-                            {t('activityLog.exportCsv')}
-                        </a>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        aria-disabled={isExporting}
+                        onClick={() => void downloadActivity('csv')}
+                    >
+                        <Download aria-hidden="true" />
+                        {t('activityLog.exportCsv')}
                     </Button>
-                    <Button type="button" variant="outline" asChild>
-                        <a href={exportUrl('json')}>
-                            <Download className="mr-1 size-4" />
-                            {t('activityLog.exportJson')}
-                        </a>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        aria-disabled={isExporting}
+                        onClick={() => void downloadActivity('json')}
+                    >
+                        <Download aria-hidden="true" />
+                        {t('activityLog.exportJson')}
                     </Button>
                 </div>
             }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Models\ProjectGroup;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
@@ -138,6 +139,36 @@ it('keeps users above the actor out of reach, so nobody strips or takes over a s
 
     expect($admin->fresh()->hasRole(RoleEnum::Admin->value))->toBeTrue()
         ->and(User::query()->whereKey($admin->id)->exists())->toBeTrue();
+});
+
+it('reserves management of accounts with scoped project access for admins', function () {
+    $manager = userManager();
+    $target = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $group = UserGroup::query()->create(['name' => 'Project readers']);
+    $scope = ProjectGroup::query()->create(['name' => 'Restricted projects']);
+    mutateTestGroupAssignment($group->users(), 'sync', [$target->id]);
+
+    expect($manager->can('update', $target))->toBeTrue();
+    syncTestGroupProjectGrants($group, [$scope->id]);
+
+    expect($manager->can('update', $target))->toBeFalse()
+        ->and($manager->can('delete', $target))->toBeFalse()
+        ->and(assignTestRole(User::factory()->create(), RoleEnum::Admin->value)->can('update', $target))->toBeTrue();
+});
+
+it('returns a validation error when a non-admin changes a scoped group membership', function () {
+    $manager = groupManager();
+    $member = User::factory()->create();
+    $group = UserGroup::query()->create(['name' => 'Project readers']);
+    $scope = ProjectGroup::query()->create(['name' => 'Restricted projects']);
+    syncTestGroupProjectGrants($group, [$scope->id]);
+
+    $this->actingAs($manager)->putJson(route('groups.update', $group), [
+        'name' => $group->name,
+        'roles' => [],
+        'users' => [$member->id],
+    ])->assertUnprocessable()->assertJsonValidationErrors('users');
+    expect($group->users()->exists())->toBeFalse();
 });
 
 it('stops a can-edit-groups holder from escalating through a group', function () {

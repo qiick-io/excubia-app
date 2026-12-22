@@ -49,6 +49,16 @@ export function IdentityConfirmation() {
     const reason = prompt?.challenge.purpose;
     function describeAction() {
         switch (reason) {
+            case 'projects.destroy':
+                return t('stepUp.deleteProjectDescription', {
+                    name: prompt?.challenge.typed_name,
+                });
+            case 'project.update':
+                return t('stepUp.updateProjectSettingsDescription');
+            case 'ai-settings.update':
+                return t('stepUp.updateAiSettingsDescription');
+            case 'activity-logs.export':
+                return t('stepUp.exportActivityDescription');
             case 'profile.destroy':
                 return t('settings.deleteAccount.warningDescription');
             case 'profile.update':

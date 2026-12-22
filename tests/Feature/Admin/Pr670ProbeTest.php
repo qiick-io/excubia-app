@@ -16,6 +16,8 @@ use App\Models\UserGroup;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\DB;
 
+require_once __DIR__.'/../../Support/IdentityConfirmation.php';
+
 beforeEach(function () {
     $this->confirmOrdinarySensitiveRequests();
     $this->withoutVite();
@@ -54,10 +56,10 @@ it('A1: exports only the public properties the index shows (no reserved attribut
         'api_key_created_by' => 7, 'oauth_client_id' => 'client-9', 'actor_kind' => 'api_key',
     ])]);
 
-    $this->actingAs($admin);
+    signInForConfirmation($this, $admin);
     $index = collect($this->get(route('activity-logs.index'))->viewData('page')['props']['activityLogs']['data'])
         ->firstWhere('public_id', $logged->public_id);
-    $row = collect(json_decode($this->get(route('activity-logs.export', ['format' => 'json']))->streamedContent(), true))
+    $row = collect(json_decode($this->getJson(route('activity-logs.export', ['format' => 'json']))->streamedContent(), true))
         ->firstWhere('public_id', $logged->public_id);
 
     expect($index['properties']['meta'])->not->toHaveKey('api_key_id')
@@ -70,7 +72,9 @@ it('A2: writes the export audit row before streaming (even if the body is never 
     $admin = p670Admin();
     activity()->causedBy($admin)->log('source');
 
-    $this->actingAs($admin)->get(route('activity-logs.export', ['format' => 'csv']))->assertOk();
+    signInForConfirmation($this, $admin);
+
+    $this->getJson(route('activity-logs.export', ['format' => 'csv']))->assertOk();
 
     expect(Activity::query()->where('event', ActivityEventEnum::ActivityExported->value)->exists())->toBeTrue();
 });
@@ -78,7 +82,7 @@ it('A2: writes the export audit row before streaming (even if the body is never 
 it('A3: refuses the export to a user without can-show-activity-logs', function () {
     $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
 
-    $this->actingAs($reader)->get(route('activity-logs.export'))->assertForbidden();
+    $this->actingAs($reader)->getJson(route('activity-logs.export'))->assertForbidden();
     expect(Activity::query()->where('event', ActivityEventEnum::ActivityExported->value)->exists())->toBeFalse();
 });
 
@@ -86,8 +90,8 @@ it('A4: neutralises formula prefixes in every CSV cell, including leading-space 
     $admin = p670Admin();
     activity()->causedBy($admin)->event('login')->log(' =HYPERLINK("http://evil","x")');
 
-    $this->actingAs($admin);
-    $csv = $this->get(route('activity-logs.export', ['format' => 'csv']))->streamedContent();
+    signInForConfirmation($this, $admin);
+    $csv = $this->getJson(route('activity-logs.export', ['format' => 'csv']))->streamedContent();
 
     expect($csv)->not->toContain(',=HYPERLINK')->and($csv)->not->toMatch('/(^|,)"?\s+=HYPERLINK/m');
 });

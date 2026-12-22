@@ -340,3 +340,21 @@ it('does not let a user continue or read another user\'s assistant conversation'
 
     expect(Conversation::query()->whereKey($this->conversation->id)->exists())->toBeTrue();
 });
+
+it('keeps audit entries for restricted child records within the project perimeter', function () {
+    $activityRole = Role::query()->create(['name' => 'project-auditor']);
+    $activityRole->givePermissionTo(['can-show-projects', 'can-show-activity-logs']);
+    $viewer = assignTestRole(User::factory()->create(), $activityRole->name);
+
+    foreach (['finding', 'exceptionGroup'] as $subject) {
+        activity()->causedBy($viewer)->performedOn($this->children[$subject])->event('assigned')->log('Restricted assignment');
+    }
+    $visibleException = $this->children['exceptionGroup']->replicate(['public_id']);
+    $visibleException->project_id = $this->visible->id;
+    $visibleException->save();
+    activity()->causedBy($viewer)->performedOn($visibleException)->event('assigned')->log('Visible assignment');
+
+    $this->actingAs($viewer)->get(route('activity-logs.index', ['event' => 'assigned']))
+        ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('activityLogs.data', 1)->where('activityLogs.data.0.description', 'Visible assignment'));
+});

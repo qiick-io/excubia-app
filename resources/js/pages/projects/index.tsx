@@ -3,6 +3,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { FolderKanban, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from '@/lib/toast';
 import { DataTable } from '@/components/admin/data-table';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
@@ -71,7 +72,7 @@ function isProjectSortField(value: string): value is ProjectSortField {
 }
 
 type PendingAction = {
-    kind: Exclude<ProjectRowAction, 'edit'>;
+    kind: Exclude<ProjectRowAction, 'edit' | 'delete'>;
     project: ProjectRow;
 };
 
@@ -189,13 +190,7 @@ export default function ProjectsIndex({
         setConfirmError(null);
         setConfirming(true);
 
-        if (pending.kind === 'delete') {
-            // Client already required an exact typed match; send that expected name.
-            router.delete(projectsRoutes.destroy.url(pending.project.id), {
-                data: { confirmation: pending.project.name },
-                ...options,
-            });
-        } else if (pending.kind === 'rotate') {
+        if (pending.kind === 'rotate') {
             router.post(
                 projectsRoutes.token.rotate.url(pending.project.id),
                 {},
@@ -448,6 +443,28 @@ export default function ProjectsIndex({
                     onAction={(action) => {
                         if (action === 'edit') {
                             openDrawer(row.original);
+                        } else if (action === 'delete') {
+                            const projectId = row.original.id;
+                            // The menu item will be removed. Give the shared dialog a stable opener.
+                            window.requestAnimationFrame(() => {
+                                document
+                                    .getElementById(
+                                        `project-${projectId}-actions`,
+                                    )
+                                    ?.focus();
+                                router.delete(
+                                    projectsRoutes.destroy.url(projectId),
+                                    {
+                                        onError: (errors) =>
+                                            toast.error(
+                                                Object.values(errors)[0] ??
+                                                    t(
+                                                        'projects.confirm.actionFailed',
+                                                    ),
+                                            ),
+                                    },
+                                );
+                            });
                         } else {
                             setPending({ kind: action, project: row.original });
                         }
@@ -570,11 +587,6 @@ export default function ProjectsIndex({
                 confirmLabel={t(
                     `projects.confirm.${pending?.kind ?? 'delete'}Confirm`,
                 )}
-                typedConfirmation={
-                    pending?.kind === 'delete'
-                        ? pending.project.name
-                        : undefined
-                }
                 returnFocusTargetSelector={
                     pending
                         ? `#project-${pending.project.id}-actions`

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Activity;
+use App\Models\ExceptionGroup;
+use App\Models\Finding;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -92,11 +94,15 @@ class ActivityLogService
         }
 
         $visibleProjects = Project::query()->visibleTo($viewer);
-        $visibleProjectIds = match ($query->getModel()->getConnection()->getDriverName()) {
-            'mysql', 'mariadb' => $visibleProjects->selectRaw('CAST(id AS CHAR)'),
-            default => $visibleProjects->selectRaw('CAST(id AS TEXT)'),
+        $visibleProjectIds = (clone $visibleProjects)->select('id');
+        $cast = match ($query->getModel()->getConnection()->getDriverName()) {
+            'mysql', 'mariadb' => 'CAST(id AS CHAR)',
+            default => 'CAST(id AS TEXT)',
         };
         $projectType = (new Project)->getMorphClass();
+        $exceptionType = (new ExceptionGroup)->getMorphClass();
+        $findingType = (new Finding)->getMorphClass();
+        $projectSubjects = $visibleProjects->selectRaw($cast);
         $deletionSubjects = Activity::query()->from('activity_log as deletion')
             ->join('deleted_project_activity_viewers as snapshot', 'snapshot.activity_id', '=', 'deletion.id')
             ->where('deletion.organisation_id', $organisationId)->where('deletion.event', 'deleted')
@@ -105,9 +111,14 @@ class ActivityLogService
 
         $query->where('organisation_id', $organisationId)
             ->where(fn (Builder $visible) => $visible->whereNull('subject_type')
-                ->orWhere('subject_type', '!=', $projectType)
-                ->orWhereIn('subject_id', $visibleProjectIds)
-                ->orWhereIn('subject_id', $deletionSubjects))
+                ->orWhereNotIn('subject_type', [$projectType, $exceptionType, $findingType])
+                ->orWhere(fn (Builder $projects) => $projects->where('subject_type', $projectType)
+                    ->where(fn (Builder $subjects) => $subjects->whereIn('subject_id', $projectSubjects)
+                        ->orWhereIn('subject_id', $deletionSubjects)))
+                ->orWhere(fn (Builder $exceptions) => $exceptions->where('subject_type', $exceptionType)
+                    ->whereIn('subject_id', ExceptionGroup::query()->whereIn('project_id', $visibleProjectIds)->selectRaw($cast)))
+                ->orWhere(fn (Builder $findings) => $findings->where('subject_type', $findingType)
+                    ->whereIn('subject_id', Finding::query()->whereIn('project_id', $visibleProjectIds)->selectRaw($cast))))
             ->with(['causer' => fn (MorphTo $relation) => $relation->constrain([
                 User::class => fn (Builder $users) => $users->whereIn('id', User::query()->inOrganisation($organisationId)->select('id')),
             ])]);

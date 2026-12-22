@@ -416,10 +416,10 @@ it('edits the AI price table with can-manage-alerts and restores nothing it was 
 it('saves the AI alert rules in Settings → Integrations', function () {
     $channels = ['channels' => array_fill_keys(['webhook', 'slack', 'telegram'], ['minimum_severity' => 'high', 'event_types' => ['ai.budget_exceeded']])];
 
-    $this->actingAs(aiUser(RoleEnum::Admin))->put(route('project.integrations.update'), [...$channels, 'alert_ai_spend_spike_percent' => 50])->assertSessionHasErrors('alert_ai_spend_spike_percent');
-    $this->actingAs(aiUser(RoleEnum::Admin))->put(route('project.integrations.update'), [...$channels, 'alert_ai_spend_spike_percent' => 300, 'alert_ai_error_rate_above' => 10])->assertSessionHasNoErrors();
+    $this->actingAs(aiUser(RoleEnum::SuperAdmin))->put(route('project.integrations.update'), [...$channels, 'alert_ai_spend_spike_percent' => 50])->assertSessionHasErrors('alert_ai_spend_spike_percent');
+    $this->actingAs(aiUser(RoleEnum::SuperAdmin))->put(route('project.integrations.update'), [...$channels, 'alert_ai_spend_spike_percent' => 300, 'alert_ai_error_rate_above' => 10])->assertSessionHasNoErrors();
 
-    $this->actingAs(aiUser(RoleEnum::Admin))->get(route('project.integrations.edit'))->assertInertia(fn (Assert $page) => $page
+    $this->actingAs(aiUser(RoleEnum::SuperAdmin))->get(route('project.integrations.edit'))->assertInertia(fn (Assert $page) => $page
         ->where('project.alert_ai_spend_spike_percent', 300)
         ->where('project.alert_ai_error_rate_above', 10));
 });

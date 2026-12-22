@@ -24,6 +24,14 @@ class DestroyProjectRequest extends FormRequest
             && (bool) $this->user()?->can('delete', $project);
     }
 
+    /** The step-up dialog supplies the name. Existing callers may still send it in the form. */
+    protected function prepareForValidation(): void
+    {
+        if (! $this->has('confirmation')) {
+            $this->merge(['confirmation' => $this->input('typed_name')]);
+        }
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */

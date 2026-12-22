@@ -9,6 +9,7 @@ use App\Models\Organisation;
 use App\Models\ProjectGroup;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Services\EffectivePermissionResolverService;
 use App\Services\SuperAdminGuardService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -110,6 +111,13 @@ class SaveUserGroupAction
         $roleModels = Role::query()->whereIn('name', $roles)->orderBy('name')->get(['id', 'name']);
         $currentMembers = $group->users()->get()->keyBy('id');
         $isProvisioning = $actor === null || app(EffectivePermissionResolver::class)->isActorSuperAdmin($actor);
+        $newMemberIds = array_diff($userIds, $currentMembers->keys()->all());
+
+        if ($newMemberIds !== [] && $actor !== null && ! app(EffectivePermissionResolverService::class)->isAdmin($actor)
+            && $group->projectGroups()->exists()) {
+            throw ValidationException::withMessages(['users' => __('Only admins add members to a group that grants project access.')]);
+        }
+
         $roleIds = array_values(array_map(intval(...), $roleModels->modelKeys()));
         $this->groups->syncRoles($group, $roleIds, $isProvisioning);
 
@@ -118,7 +126,7 @@ class SaveUserGroupAction
         }
 
         foreach (User::query()->inOrganisation($group->organisation_id ?? $actor->organisation_id ?? Organisation::DEFAULT_ID)
-            ->whereKey(array_diff($userIds, $currentMembers->keys()->all()))->get() as $member) {
+            ->whereKey($newMemberIds)->get() as $member) {
             $this->groups->addMember($group, $member, isProvisioning: $isProvisioning);
         }
 

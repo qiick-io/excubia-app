@@ -126,7 +126,7 @@ class ActivityLogResource extends JsonResource
      */
     private function subjectLabel(Model $subject): string
     {
-        $name = $subject->getAttribute('name');
+        $name = $subject->hasAttribute('name') ? $subject->getAttribute('name') : null;
 
         if (is_string($name) && trim($name) !== '') {
             return trim($name);

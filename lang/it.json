@@ -1,4 +1,5 @@
 {
+    "Only admins add members to a group that grants project access.": "Solo gli amministratori possono aggiungere membri a un gruppo che concede accesso ai progetti.",
     "Browser sessions signed out. Connected app revocation has been queued.": "Sessioni del browser disconnesse. La revoca delle app connesse è in coda.",
     "Other browser sessions signed out. Some connected apps could not be fully revoked.": "Altre sessioni del browser disconnesse. Impossibile completare la revoca di alcune app connesse.",
     "Confirm your sign-in": "Conferma l’accesso",

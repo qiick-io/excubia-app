@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Enums\RoleEnum;
 use App\Http\Middleware\RequireIdentityConfirmationMiddleware;
+use App\Http\Middleware\RequireRecentIdentityMiddleware;
+use App\Models\Project;
 use App\Models\User;
 use App\Services\StepUp\StepUpActionService;
 use Database\Seeders\PermissionSeeder;
@@ -147,7 +149,7 @@ it('claims a saved code only once and returns a replacement proof rather than a 
 
 it('mounts confirmation on every audited named route', function () {
     $routes = Route::getRoutes();
-    $writes = ['projects.update', 'project-groups.update', 'project-groups.destroy', 'users.*', 'groups.*', 'roles.*', 'permissions.*', 'api-keys.*', 'browser-sessions.*', 'connected-apps.*', 'project.security.*', 'projects.token.*', 'mcp-oauth.admin.grants.*'];
+    $writes = ['projects.update', 'projects.destroy', 'project.update', 'ai-settings.update', 'project-groups.update', 'project-groups.destroy', 'users.*', 'groups.*', 'roles.*', 'permissions.*', 'api-keys.*', 'browser-sessions.*', 'connected-apps.*', 'project.security.*', 'projects.token.*', 'mcp-oauth.admin.grants.*'];
     $sensitive = [
         'profile.update', 'profile.destroy', 'user-password.update', 'passkey.store', 'passkey.destroy', 'two-factor.*',
         'passport.authorizations.approve', 'projects.store', 'project.integrations.update', 'project.integrations.mcp-oauth.*',
@@ -160,9 +162,39 @@ it('mounts confirmation on every audited named route', function () {
             || (Str::is($writes, $route->getName()) && array_intersect(['POST', 'PUT', 'PATCH', 'DELETE'], $route->methods()) !== [])))
         ->map(fn ($route) => $route->getName())->values()->all();
 
+    expect($routes->getByName('activity-logs.export')?->middleware())->toContain(RequireRecentIdentityMiddleware::class);
     expect(StepUpActionService::PROTECTED)->toEqualCanonicalizing($expected);
     foreach ($expected as $name) {
         expect($routes->getByName($name)?->middleware())->toContain(RequireIdentityConfirmationMiddleware::class);
+    }
+});
+
+it('confirms the exact project name before deleting it', function () {
+    $this->seed(PermissionSeeder::class);
+    $actor = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    signInForConfirmation($this, $actor);
+    $project = Project::factory()->create(['name' => 'Internal tools']);
+    $url = route('projects.destroy', $project);
+
+    $context = $this->deleteJson($url)->assertStatus(423)
+        ->assertJsonPath('typed_name', $project->name)->json('context');
+    expect(Project::query()->whereKey($project->id)->exists())->toBeTrue();
+    $proof = identityProof($this, $context, credentials: ['password' => 'password', 'typed_name' => $project->name])['proof'];
+    $this->delete($url, headers: [
+        RequireIdentityConfirmationMiddleware::PROOF => $proof,
+        'X-Identity-Confirmation-Name' => rawurlencode($project->name),
+    ])->assertRedirect();
+    expect(Project::query()->whereKey($project->id)->exists())->toBeFalse();
+});
+
+it('requires action-specific proof for instance settings and recent proof for the export', function () {
+    $this->seed(PermissionSeeder::class);
+    signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    identityProof($this, 'recent');
+
+    $this->getJson(route('activity-logs.export'))->assertOk();
+    foreach (['project.update', 'ai-settings.update'] as $name) {
+        $this->putJson(route($name))->assertStatus(423)->assertJsonPath('purpose', $name);
     }
 });
 

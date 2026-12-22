@@ -108,14 +108,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->whereUuid('grantId')->name('connected-apps.destroy');
     McpOAuthAdminRoutes::registerGrantOversight('can:manage-mcp-oauth-grants');
 
-    // Alert channels and default severities (#22), behind `can-manage-alerts` (SettingPolicy).
-    Route::middleware('can:manageAlerts,'.Setting::class)->group(function () {
+    // Instance-wide integrations require authority over project settings.
+    Route::middleware('can:update,'.Setting::class)->group(function () {
         Route::get('settings/project/integrations', [ProjectIntegrationsSettingsController::class, 'edit'])->name('project.integrations.edit');
         Route::put('settings/project/integrations/mcp-oauth', McpOAuthSettingsController::class)
-            ->middleware('can:update,'.Setting::class)
             ->name('project.integrations.mcp-oauth.update');
         Route::put('settings/project/integrations/mcp-oauth/cimd', [McpOAuthSettingsController::class, 'updateCimd'])
-            ->middleware('can:update,'.Setting::class)
             ->name('project.integrations.mcp-oauth.cimd.update');
         Route::put('settings/project/integrations', [ProjectIntegrationsSettingsController::class, 'update'])->name('project.integrations.update');
         Route::post('settings/project/integrations/test/{channel}', [ProjectIntegrationsSettingsController::class, 'sendTest'])
@@ -128,6 +126,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('settings/project/integrations/webhook-enable', [ProjectIntegrationsSettingsController::class, 'enableWebhook'])
             ->name('project.integrations.webhook-enable');
 
+    });
+
+    Route::middleware('can:manageAlerts,'.Setting::class)->group(function () {
         // AI price table (#129), which the AI budgets and alerts use: a sub-page of Settings → AI (#331).
         Route::get('settings/ai/prices', [AiPricesSettingsController::class, 'edit'])->name('ai-prices.edit');
         Route::put('settings/ai/prices', [AiPricesSettingsController::class, 'update'])->name('ai-prices.update');

@@ -188,8 +188,10 @@ it('rejects project delete when the typed name is missing, wrong, whitespace-pad
     $project = Project::factory()->create(['name' => 'Shop Front']);
     $admin = projectActor();
 
-    $this->actingAs($admin)->delete(route('projects.destroy', $project))
-        ->assertSessionHasErrors('confirmation');
+    $this->confirmOrdinarySensitiveRequests(false);
+    $this->actingAs($admin)->deleteJson(route('projects.destroy', $project))
+        ->assertStatus(423)->assertJsonPath('typed_name', $project->name);
+    $this->confirmOrdinarySensitiveRequests();
     expect(Project::query()->whereKey($project->id)->exists())->toBeTrue();
 
     $this->actingAs($admin)

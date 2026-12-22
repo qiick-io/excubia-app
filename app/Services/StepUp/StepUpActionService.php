@@ -27,7 +27,7 @@ final class StepUpActionService
 {
     /** @var list<string> */
     public const array RECENT = [
-        'security.edit', 'profile.export', 'browser-sessions.index', 'browser-sessions.confirm',
+        'security.edit', 'profile.export', 'activity-logs.export', 'browser-sessions.index', 'browser-sessions.confirm',
         'passkey.registration-options',
     ];
 
@@ -43,7 +43,8 @@ final class StepUpActionService
         'roles.store', 'roles.update', 'roles.destroy', 'permissions.sync',
         'passport.authorizations.approve', 'mcp-oauth.admin.grants.destroy', 'connected-apps.destroy',
         'project.integrations.mcp-oauth.update', 'project.integrations.mcp-oauth.cimd.update',
-        'project.security.update', 'projects.store', 'projects.update', 'projects.token.rotate', 'projects.token.revoke',
+        'project.security.update', 'project.update', 'ai-settings.update',
+        'projects.store', 'projects.update', 'projects.destroy', 'projects.token.rotate', 'projects.token.revoke',
         'project-groups.update', 'project-groups.destroy',
         'project.integrations.update', 'project.integrations.webhook-secret', 'project.integrations.webhook-enable',
     ];
@@ -112,6 +113,8 @@ final class StepUpActionService
             $parameters[$key] = $value instanceof Model ? $this->boundState($value) : $value;
         }
 
+        $project = $request->route('project');
+
         return new StepUpActionData(
             purpose: $name,
             fingerprint: hash_hmac('sha256', serialize([
@@ -122,7 +125,11 @@ final class StepUpActionService
             ]), Crypt::getKey()),
             requirement: $requirement,
             requiresSingleUse: true,
-            typedName: $name === 'profile.destroy' ? $user->name : null,
+            typedName: match (true) {
+                $name === 'profile.destroy' => $user->name,
+                $name === 'projects.destroy' && $project instanceof Project => $project->name,
+                default => null,
+            },
             continuation: route('identity-confirmation.complete', absolute: false),
         );
     }

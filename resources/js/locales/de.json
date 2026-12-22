@@ -883,6 +883,7 @@
         "ipAddress": "IP",
         "emptyFirstTitle": "Noch keine Aktivität",
         "emptyFirstDescription": "Aktionen erscheinen hier, wenn Personen die App nutzen. Exporte enthalten bis zu {{limit}} der neuesten passenden Zeilen.",
+        "exportFailed": "Das Aktivitätsprotokoll konnte nicht heruntergeladen werden.",
         "exportCsv": "CSV exportieren",
         "exportJson": "JSON exportieren"
     },
@@ -2949,6 +2950,10 @@
         }
     },
     "stepUp": {
+        "deleteProjectDescription": "{{name}} samt Berichten und Telemetriedaten dauerhaft löschen.",
+        "updateProjectSettingsDescription": "Die Instanzeinstellungen speichern. Kürzere Aufbewahrungsfristen löschen ältere Daten bei der nächsten Bereinigung.",
+        "updateAiSettingsDescription": "Die KI-Modelleinstellungen ändern. Wenn der Assistent aktiviert wird, kann er Fragen und Werkzeugergebnisse an den konfigurierten Anbieter senden.",
+        "exportActivityDescription": "Das gefilterte Aktivitätsprotokoll einschließlich der E-Mail-Adressen der beteiligten Personen herunterladen.",
         "changeEmailDescription": "Bestätige die Änderung der E-Mail-Adresse deines Kontos.",
         "changePasswordDescription": "Bestätige die Änderung deines lokalen Passworts.",
         "removePasskeyDescription": "Bestätige, dass dieser Passkey aus deinem Konto entfernt werden soll.",

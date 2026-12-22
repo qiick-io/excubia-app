@@ -814,6 +814,7 @@
         "empty": "No activity found for the selected filters.",
         "emptyFirstTitle": "No activity yet",
         "emptyFirstDescription": "Actions appear here as people use the app. Exports include up to {{limit}} of the newest matching rows.",
+        "exportFailed": "The activity log could not be downloaded.",
         "exportCsv": "Export CSV",
         "exportJson": "Export JSON",
         "system": "System",
@@ -2949,6 +2950,10 @@
         }
     },
     "stepUp": {
+        "deleteProjectDescription": "Permanently delete {{name}}, including its reports and telemetry.",
+        "updateProjectSettingsDescription": "Save the instance settings. Shorter retention periods remove older data at the next scheduled cleanup.",
+        "updateAiSettingsDescription": "Change AI model settings. Enabling the assistant lets it send questions and tool results to the configured provider.",
+        "exportActivityDescription": "Download the filtered activity log, including actor email addresses.",
         "changeEmailDescription": "Confirm to change the email address on your account.",
         "changePasswordDescription": "Confirm to change your local password.",
         "removePasskeyDescription": "Confirm to remove this passkey from your account.",

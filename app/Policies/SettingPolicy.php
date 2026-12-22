@@ -9,8 +9,8 @@ use App\Models\User;
 use App\Services\EffectivePermissionResolverService;
 
 /**
- * Application settings are edited with `can-manage-project-settings`; the alert channels and
- * default severities of Settings → Integrations with `can-manage-alerts` (#22). Settings → AI opens
+ * Application settings, including instance-wide integrations, are edited with
+ * `can-manage-project-settings`. Settings → AI opens
  * with either: its assistant tools are project settings, its AI price table (#129, #331) feeds the
  * AI budget alerts.
  */

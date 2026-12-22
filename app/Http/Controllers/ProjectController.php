@@ -108,7 +108,7 @@ class ProjectController extends Controller
 
     public function destroy(DestroyProjectRequest $request, Project $project, DeleteProjectAction $deleteProject): RedirectResponse
     {
-        $deleteProject->execute($project);
+        $deleteProject->execute($project, $request->string('confirmation')->toString());
 
         InertiaFlashToast::flash('success', __('Project deleted.'));
 

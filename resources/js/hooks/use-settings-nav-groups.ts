@@ -38,7 +38,7 @@ export function useSettingsNavLinks(): ComponentProps<
     const { can } = useCan();
     const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
     const canManageInstance = can(PermissionEnum.CanManageProjectSettings);
-    const canManageIntegrations = can(PermissionEnum.CanManageAlerts);
+    const canManageAiPrices = can(PermissionEnum.CanManageAlerts);
 
     const link = (href: string, icon: ElementType) => ({
         href,
@@ -81,8 +81,6 @@ export function useSettingsNavLinks(): ComponentProps<
                 editPerformance.url(),
                 settingsNavigationIcons.performance,
             ),
-        }),
-        ...(canManageIntegrations && {
             integrations: link(
                 integrations.edit.url(),
                 settingsNavigationIcons.integrations,
@@ -103,7 +101,7 @@ export function useSettingsNavLinks(): ComponentProps<
         ...(can(PermissionEnum.CanShowSystem) && {
             system: link(system.index.url(), settingsNavigationIcons.system),
         }),
-        ...((canManageInstance || canManageIntegrations) && {
+        ...((canManageInstance || canManageAiPrices) && {
             models: {
                 href: aiSettings.edit.url(),
                 icon: settingsNavigationIcons.models,

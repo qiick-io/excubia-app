@@ -368,7 +368,11 @@ it('rejects invalid and out-of-window timestamps before storing telemetry', func
     ]);
     expect(RuntimeAggregate::query()->exists())->toBeFalse()
         ->and(ExceptionGroup::query()->exists())->toBeFalse();
-})->with(['invalid calendar date' => '2026-02-29T10:00:00Z', 'outside the clock allowance' => '2026-11-06T12:01:00Z']);
+})->with([
+    'invalid leap day' => '2026-02-29T10:00:00Z',
+    'invalid month' => '2026-13-05T10:00:00Z',
+    'outside the clock allowance' => '2026-11-06T12:01:00Z',
+]);
 
 it('clamps allowed collector clock skew to the server time', function () {
     [, $token] = telemetryProject();

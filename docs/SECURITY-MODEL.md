@@ -130,6 +130,12 @@ Settings → Browser sessions shows active sign-ins for the current account. To 
 
 Ending sessions from Settings records the acting account and the number of revoked sessions in the `auth` activity log.
 
+#### Sensitive project and audit actions
+
+Deleting a project requires identity confirmation and its exact name. Changing general instance settings, including data retention, or changing the AI model settings requires confirmation for that submission. Exporting the activity log requires a confirmation from the past five minutes.
+
+Only admins may manage accounts that belong to a group with project grants or add members to those groups. Activity listing and export apply project visibility to finding and exception entries.
+
 ### 6. Alerts, digest and outbound requests
 
 - **Settings** (Settings → Integrations, `can-manage-project-settings`): the webhook signing secret, the Slack incoming-webhook URL and the Telegram bot token are encrypted with `APP_KEY`. The settings page shows an issued signing secret once so the operator can configure the receiver. Later visits show presence flags for these credentials. The activity log records the update without secret values. The alert webhook destination URL and Telegram chat id are shown.

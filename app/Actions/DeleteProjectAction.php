@@ -11,6 +11,8 @@ use App\Models\User;
 use App\Services\AlertDispatcherService;
 use App\Services\ProjectPerimeterService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Deletes a project; its push token stops working with it. `project.deleted` (#22) is raised
@@ -25,13 +27,21 @@ class DeleteProjectAction
         private ProjectPerimeterService $perimeter,
     ) {}
 
-    public function execute(Project $project): void
+    public function execute(Project $project, ?string $confirmation = null): void
     {
-        DB::transaction(function () use ($project): void {
+        DB::transaction(function () use ($project, $confirmation): void {
             $project = Project::query()->useWritePdo()->lockForUpdate()->find($project->id);
 
             if ($project === null) {
                 return;
+            }
+
+            if ($confirmation !== null) {
+                Gate::authorize('delete', $project);
+
+                if ($confirmation !== $project->name) {
+                    throw ValidationException::withMessages(['confirmation' => __('The typed name does not match.')]);
+                }
             }
 
             $viewerIds = User::query()->inOrganisation($project->organisation_id)->where('is_active', true)
@@ -43,9 +53,9 @@ class DeleteProjectAction
             $this->grants->execute($project->organisation_id, 'project', $project->public_id);
             $project->delete();
             $this->storeActivityViewers($project, $viewerIds);
-        });
 
-        $this->saveLogo->deleteFile($project);
+            DB::afterCommit(fn () => $this->saveLogo->deleteFile($project));
+        });
     }
 
     /** @param array<int, int> $viewerIds */
