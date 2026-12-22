@@ -6,9 +6,12 @@ namespace App\Services;
 
 use App\Enums\ActivityEventEnum;
 use App\Models\Activity;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\NullStore;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Qiick\Audit\Audit;
-use Symfony\Component\Console\Output\BufferedOutput;
+use Throwable;
 
 /**
  * Activity log retention (Settings → General) over qiick/laravel-audit, which owns the purge, the
@@ -18,6 +21,8 @@ class ActivityRetentionService
 {
     /** The longest age qiick/laravel-audit accepts. */
     public const int MAXIMUM_AGE_DAYS = 365000;
+
+    private const int LOCK_CHECK_SECONDS = 5;
 
     /** The commands that delete activity: AppServiceProvider applies the saved policy to each. */
     public const array PURGE_COMMANDS = ['audit:prune', 'activitylog:clean'];
@@ -88,17 +93,27 @@ class ActivityRetentionService
     }
 
     /**
-     * The result of `audit:check`: whether the purge can run (cache locks, floors, table).
+     * Takes and releases a lock in the default cache store, which the purge cannot run without.
+     * Nothing else is checked: `audit:check` also scans the activity table, so it stays a deploy check.
      *
-     * @return array{isReady: bool, message: string}
+     * @return array{store: string, isAvailable: bool}
      */
-    public function readiness(): array
+    public function purgeLock(): array
     {
-        $output = new BufferedOutput;
+        return ['store' => config()->string('cache.default'), 'isAvailable' => $this->canTakeSharedLock()];
+    }
 
-        return [
-            'isReady' => Artisan::call('audit:check', [], $output) === 0,
-            'message' => trim($output->fetch()),
-        ];
+    private function canTakeSharedLock(): bool
+    {
+        // shortcut: a failover store backed by one of these is not detected, audit:check refuses it at deploy.
+        if (Cache::getStore() instanceof ArrayStore || Cache::getStore() instanceof NullStore) {
+            return false;
+        }
+
+        try {
+            return Cache::lock('excubia:activity-purge-check:'.Str::uuid(), self::LOCK_CHECK_SECONDS)->get(static fn (): bool => true) === true;
+        } catch (Throwable) {
+            return false;
+        }
     }
 }

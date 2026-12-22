@@ -220,6 +220,9 @@ it('keeps one head per chain when several incomplete seals share a chain_key', f
 });
 
 it('runs the reseal step from excubia:upgrade', function (): void {
+    // audit:check requires a cache store with shared locks, as in production.
+    config(['cache.default' => 'database']);
+
     $this->artisan(UpgradeCommand::class, [
         '--force' => true,
         '--no-migrate' => true,

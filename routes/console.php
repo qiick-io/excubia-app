@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\ReconcileAlertWebhookHistoryAction;
 use App\Actions\RecordActivityPurgeAction;
+use App\Data\ActivityPurgeResultData;
 use App\Jobs\RecordQueueHeartbeatJob;
 use App\Services\SelfMonitoringService;
 use Illuminate\Foundation\Inspiring;
@@ -19,7 +20,7 @@ Artisan::command('inspire', function () {
 // (AppServiceProvider applies it when the command starts); nothing else deletes activity. Scheduled
 // here, with the package's own schedule off (config/audit.php), to record the result of each run.
 $activityPurge = Schedule::command('audit:prune')->dailyAt('03:00')->timezone('UTC')->withoutOverlapping()->onOneServer();
-$activityPurge->thenWithOutput(fn (Stringable $output) => app(RecordActivityPurgeAction::class)->execute($activityPurge->exitCode === 0, $output->toString()));
+$activityPurge->thenWithOutput(fn (Stringable $output) => app(RecordActivityPurgeAction::class)->execute($activityPurge->exitCode === 0, ActivityPurgeResultData::fromCommandOutput($output->toString())));
 
 // Keeps the newest reports of each project (setting "Reports kept per project").
 Schedule::command('excubia:prune-reports')->daily()->withoutOverlapping()->onOneServer();

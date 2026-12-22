@@ -1181,7 +1181,7 @@
                 }
             },
             "settings/general": {
-                "reason": "Excubia General includes monitoring retention and stale-check settings. Reporting URLs are operator configuration, and the settings form allows an explicit Save.",
+                "reason": "Excubia General includes monitoring retention, activity log retention and stale-check settings. Reporting URLs are operator configuration, and the settings form allows an explicit Save.",
                 "decision": "https://github.com/qiick-io/excubia-app/issues/697",
                 "review_by": "2027-01-31",
                 "changes": {
@@ -1192,7 +1192,8 @@
                             "General",
                             "Reporting URLs",
                             "Checks",
-                            "Data retention"
+                            "Data retention",
+                            "Activity log retention"
                         ]
                     },
                     "/fields": {
@@ -1413,6 +1414,51 @@
                                         "key": null
                                     }
                                 ]
+                            },
+                            {
+                                "label": "Latest entries kept per log",
+                                "kind": "number",
+                                "hasRequiredMarker": false,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "10000",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "The newest entries of each log stay even past the maximum age. Enter 0 to apply the maximum age to every entry.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Maximum age (days)",
+                                "kind": "number",
+                                "hasRequiredMarker": false,
+                                "isRequired": true,
+                                "isReadOnly": false,
+                                "value": "365",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Older entries are deleted. At least 365 days.",
+                                        "key": null
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Maximum entries",
+                                "kind": "number",
+                                "hasRequiredMarker": false,
+                                "isRequired": false,
+                                "isReadOnly": false,
+                                "value": "",
+                                "placeholder": null,
+                                "descriptions": [
+                                    {
+                                        "text": "Optional. Above this total, the purge deletes the oldest entries that no other rule protects. Leave empty for no limit.",
+                                        "key": null
+                                    }
+                                ]
                             }
                         ]
                     },
@@ -1438,6 +1484,18 @@
                             {
                                 "text": "Exception groups not seen for this many days are deleted.",
                                 "key": null
+                            },
+                            {
+                                "text": "The newest entries of each log stay even past the maximum age. Enter 0 to apply the maximum age to every entry.",
+                                "key": null
+                            },
+                            {
+                                "text": "Older entries are deleted. At least 365 days.",
+                                "key": null
+                            },
+                            {
+                                "text": "Optional. Above this total, the purge deletes the oldest entries that no other rule protects. Leave empty for no limit.",
+                                "key": null
                             }
                         ]
                     },
@@ -1454,15 +1512,35 @@
                             "Stale projects and feature flags",
                             "Hours without a report before a project counts as stale.",
                             "Days a Laravel Pennant feature must be checked with always the same value before the Runtime tab lists it as a stale flag. Judged over the runtime data kept, when that is shorter.",
-                            "How long Excubia keeps reports, telemetry and the activity log. Older data is deleted daily.",
+                            "How long Excubia keeps reports and telemetry. Older data is deleted daily.",
                             "How many reports to keep for each project; older ones are removed.",
                             "Request, query, job and HTTP aggregates older than this are deleted.",
-                            "Exception groups not seen for this many days are deleted."
+                            "Exception groups not seen for this many days are deleted.",
+                            "How long Excubia keeps activity log entries. The purge runs daily at 03:00 UTC.",
+                            "The newest entries of each log stay even past the maximum age. Enter 0 to apply the maximum age to every entry.",
+                            "Older entries are deleted. At least 365 days.",
+                            "Optional. Above this total, the purge deletes the oldest entries that no other rule protects. Leave empty for no limit.",
+                            "Only the lock is checked here. To check the configuration and the activity log table, run php artisan audit:check."
                         ]
                     },
                     "/footerActions/0/isDisabled": {
                         "expected": true,
                         "actual": false
+                    },
+                    "/details": {
+                        "expected": [],
+                        "actual": [
+                            [
+                                "Security minimum",
+                                "Entries in the security logs (auth, security, access, api-keys) are kept for at least 730 days, whatever the settings above.",
+                                "Legal holds",
+                                "Entries under a legal hold stay until the hold ends. Records of user erasures are never deleted.",
+                                "Last purge",
+                                "No purge recorded yet.",
+                                "Purge lock",
+                                "Available. The “database” cache store granted a lock when this page loaded. Only the lock is checked here. To check the configuration and the activity log table, run php artisan audit:check."
+                            ]
+                        ]
                     }
                 }
             },

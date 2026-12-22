@@ -9,11 +9,7 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useDateFormat } from '@/lib/date-format';
-import type {
-    ActivityRetention,
-    ActivityRetentionReadiness,
-    ProjectSettingsForm,
-} from '@/types';
+import type { ActivityRetention, ProjectSettingsForm } from '@/types';
 
 /** The longest age qiick/laravel-audit accepts (ActivityRetentionService). */
 const MAXIMUM_AGE_DAYS = 365000;
@@ -26,24 +22,21 @@ type RetentionField =
 type Props = {
     settings: Pick<ProjectSettingsForm, RetentionField>;
     retention: ActivityRetention;
-    /** Loaded after the page; undefined until then. */
-    readiness?: ActivityRetentionReadiness;
     errors: Partial<Record<RetentionField, string>>;
 };
 
 /**
  * Activity log retention fields of the General settings form, with the limits no setting can
- * change, the last purge and the `audit:check` result.
+ * change, the last purge and whether the purge can take its lock.
  */
 export function ActivityRetentionSection({
     settings,
     retention,
-    readiness,
     errors,
 }: Props) {
     const { t } = useTranslation();
     const dates = useDateFormat();
-    const { lastPurge } = retention;
+    const { lastPurge, purgeLock } = retention;
 
     const fields = [
         {
@@ -89,16 +82,6 @@ export function ActivityRetentionSection({
             date,
             deleted: lastPurge.deletedRows ?? '—',
         });
-    };
-
-    const readinessText = (): string => {
-        if (readiness === undefined) {
-            return t('settings.activityRetention.readinessChecking');
-        }
-
-        return readiness.isReady
-            ? t('settings.activityRetention.readinessReady')
-            : t('settings.activityRetention.readinessFailed');
     };
 
     return (
@@ -176,17 +159,19 @@ export function ActivityRetentionSection({
                 </div>
                 <div className="grid gap-1">
                     <dt className="text-muted-foreground">
-                        {t('settings.activityRetention.readiness')}
+                        {t('settings.activityRetention.purgeLock')}
                     </dt>
-                    <dd data-test="activity-retention-readiness">
-                        <div role="status">
-                            {readinessText()}
-                            {readiness?.isReady === false && (
-                                <p className="font-mono break-words">
-                                    {readiness.message}
-                                </p>
-                            )}
-                        </div>
+                    <dd data-test="activity-retention-purge-lock">
+                        {purgeLock.isAvailable
+                            ? t(
+                                  'settings.activityRetention.purgeLockAvailable',
+                                  { store: purgeLock.store },
+                              )
+                            : t(
+                                  'settings.activityRetention.purgeLockUnavailable',
+                                  { store: purgeLock.store },
+                              )}
+                        <p>{t('settings.activityRetention.purgeLockScope')}</p>
                     </dd>
                 </div>
             </dl>

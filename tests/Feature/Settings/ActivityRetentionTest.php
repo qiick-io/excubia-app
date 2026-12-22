@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Actions\RecordActivityPurgeAction;
+use App\Data\ActivityPurgeResultData;
 use App\Enums\RoleEnum;
 use App\Models\Activity;
 use App\Models\User;
+use App\Services\ActivityRetentionService;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Console\Scheduling\Schedule;
@@ -13,6 +15,7 @@ use Illuminate\Foundation\Testing\WithConsoleEvents;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
 
 uses(WithConsoleEvents::class);
@@ -124,7 +127,7 @@ it('passes the maximum entries to the purge', function (): void {
     $this->artisan('audit:prune', ['--dry-run' => true])->expectsOutputToContain('(cap 1)')->assertSuccessful();
 });
 
-it('shows the limits, the last purge and the readiness', function (): void {
+it('shows the limits, the last purge and whether the purge can take its lock', function (): void {
     $manager = retentionManager();
 
     $this->actingAs($manager)->get(route('project.edit'))->assertInertia(fn (Assert $page) => $page
@@ -133,14 +136,15 @@ it('shows the limits, the last purge and the readiness', function (): void {
             'securityMinimumAgeDays' => 730,
             'securityLogNames' => ['auth', 'security', 'access', 'api-keys'],
             'lastPurge' => null,
-        ])
-        ->missing('activityRetentionReadiness')
-        ->loadDeferredProps(fn (Assert $deferred) => $deferred->where('activityRetentionReadiness.isReady', true)));
+            'purgeLock' => ['store' => 'database', 'isAvailable' => true],
+        ]));
+    // The check leaves no lock behind.
+    expect(DB::table('cache_locks')->count())->toBe(0);
 
     app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0]);
     agedActivity('expired', 400);
     Artisan::call('audit:prune');
-    app(RecordActivityPurgeAction::class)->execute(true, Artisan::output());
+    app(RecordActivityPurgeAction::class)->execute(true, ActivityPurgeResultData::fromCommandOutput(Artisan::output()));
 
     $this->get(route('project.edit'))->assertInertia(fn (Assert $page) => $page
         ->where('activityRetention.lastPurge.isSuccessful', true)
@@ -148,14 +152,18 @@ it('shows the limits, the last purge and the readiness', function (): void {
         ->where('activityRetention.lastPurge.isOverLimit', false));
 
     config(['cache.default' => 'array']);
-    app(RecordActivityPurgeAction::class)->execute(false, 'The array cache store holds locks only within one process.');
+    app(RecordActivityPurgeAction::class)->execute(false, ActivityPurgeResultData::fromCommandOutput('The array cache store holds locks only within one process.'));
 
     $this->get(route('project.edit'))->assertInertia(fn (Assert $page) => $page
         ->where('activityRetention.lastPurge.isSuccessful', false)
         ->where('activityRetention.lastPurge.deletedRows', null)
-        ->loadDeferredProps(fn (Assert $deferred) => $deferred
-            ->where('activityRetentionReadiness.isReady', false)
-            ->where('activityRetentionReadiness.message', fn (string $message): bool => str_contains($message, 'CACHE_STORE'))));
+        ->where('activityRetention.purgeLock', ['store' => 'array', 'isAvailable' => false]));
+});
+
+it('reports the lock as unavailable when the cache backend fails', function (): void {
+    Schema::drop('cache_locks');
+
+    expect(app(ActivityRetentionService::class)->purgeLock())->toBe(['store' => 'database', 'isAvailable' => false]);
 });
 
 it('schedules one daily purge, on one server, and records its result', function (): void {

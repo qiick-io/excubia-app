@@ -261,12 +261,12 @@
             "lastPurge": "Last purge",
             "lastPurgeNone": "No purge recorded yet.",
             "lastPurgeSucceeded": "{{date}}. Entries deleted: {{deleted}}.",
-            "lastPurgeFailed": "{{date}}. The purge failed. Check the readiness below and the application log.",
+            "lastPurgeFailed": "{{date}}. The purge failed. Check the purge lock below and the application log.",
             "lastPurgeOverLimit": "The log is still above the maximum entries, because the remaining entries are protected.",
-            "readiness": "Readiness",
-            "readinessChecking": "Checking…",
-            "readinessReady": "Ready to purge.",
-            "readinessFailed": "Not ready. The purge cannot run until this is fixed:"
+            "purgeLock": "Purge lock",
+            "purgeLockAvailable": "Available. The “{{store}}” cache store granted a lock when this page loaded.",
+            "purgeLockUnavailable": "Unavailable. The “{{store}}” cache store did not grant a shared lock, so the purge cannot run. Set CACHE_STORE to database or redis.",
+            "purgeLockScope": "Only the lock is checked here. To check the configuration and the activity log table, run php artisan audit:check."
         },
         "layout": {
             "description": "Manage your account and settings."

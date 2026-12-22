@@ -308,7 +308,7 @@ The defaults suit most installs. Set a maximum number of entries only when the d
 
 No setting shortens these limits: every entry is kept for 365 days, entries in the `auth`, `security`, `access` and `api-keys` logs for 730 days, entries under a legal hold (`retain_until`) until it ends, and records of user erasures forever. The log can therefore stay above the maximum number of entries; the section says so after such a purge.
 
-The section also shows the result of the last scheduled purge and of `php artisan audit:check`. `php artisan audit:prune --dry-run` prints what the saved policy would delete.
+The section also shows the result of the last scheduled purge and whether the cache store grants the lock the purge needs. It checks nothing else: `php artisan audit:check` verifies the configuration and the activity log table, and runs at every upgrade. `php artisan audit:prune --dry-run` prints what the saved policy would delete.
 
 The purge requires a cache store with shared locks. Keep `CACHE_STORE=database` (the default) or use `redis`, with the same backend and `CACHE_PREFIX` on every server. With `array` or `null` the purge does not run, and `audit:check` stops `excubia:upgrade` and the Docker start.
 

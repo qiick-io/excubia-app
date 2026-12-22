@@ -34,9 +34,10 @@ class ProjectSettingsController extends Controller
                 'stale_after_hours', 'pennant_stale_after_days', 'reports_kept_per_project', 'runtime_retention_days', 'exceptions_retention_days',
                 'activity_keep_latest', 'activity_retention_days', 'activity_max_rows',
             ]),
-            'activityRetention' => $activityRetention->floors() + ['lastPurge' => $activityRetention->lastPurge()],
-            // audit:check scans the activity table, so it never delays the page.
-            'activityRetentionReadiness' => Inertia::defer(fn (): array => $activityRetention->readiness()),
+            'activityRetention' => $activityRetention->floors() + [
+                'lastPurge' => $activityRetention->lastPurge(),
+                'purgeLock' => $activityRetention->purgeLock(),
+            ],
         ]);
     }
 

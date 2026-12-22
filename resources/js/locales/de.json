@@ -261,12 +261,12 @@
             "lastPurge": "Letzte Bereinigung",
             "lastPurgeNone": "Noch keine Bereinigung aufgezeichnet.",
             "lastPurgeSucceeded": "{{date}}. Gelöschte Einträge: {{deleted}}.",
-            "lastPurgeFailed": "{{date}}. Die Bereinigung ist fehlgeschlagen. Prüfe den Status unten und das Anwendungsprotokoll.",
+            "lastPurgeFailed": "{{date}}. Die Bereinigung ist fehlgeschlagen. Prüfe die Sperre unten und das Anwendungsprotokoll.",
             "lastPurgeOverLimit": "Das Protokoll liegt weiterhin über der Höchstzahl, weil die übrigen Einträge geschützt sind.",
-            "readiness": "Status",
-            "readinessChecking": "Wird geprüft…",
-            "readinessReady": "Bereit zur Bereinigung.",
-            "readinessFailed": "Nicht bereit. Die Bereinigung kann erst laufen, wenn dies behoben ist:"
+            "purgeLock": "Sperre der Bereinigung",
+            "purgeLockAvailable": "Verfügbar. Der Cache-Store „{{store}}“ hat beim Laden dieser Seite eine Sperre gewährt.",
+            "purgeLockUnavailable": "Nicht verfügbar. Der Cache-Store „{{store}}“ hat keine gemeinsame Sperre gewährt, daher kann die Bereinigung nicht laufen. Setze CACHE_STORE auf database oder redis.",
+            "purgeLockScope": "Hier wird nur die Sperre geprüft. Um die Konfiguration und die Tabelle des Aktivitätsprotokolls zu prüfen, führe php artisan audit:check aus."
         },
         "layout": {
             "description": "Verwalten Sie Ihr Konto und Ihre Einstellungen."

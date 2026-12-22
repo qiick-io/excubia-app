@@ -132,6 +132,11 @@ it('preserves the shared rendered UI contract', function (string $scenario, stri
         'settings/general', 'settings/navigation' => ['project.edit', 'General'],
         'settings/localization' => ['project.localization.edit', 'Localization'],
     };
+    if ($scenario === 'settings/general') {
+        // The page shows whether the cache store grants the lock of the activity purge.
+        config(['cache.default' => 'database']);
+    }
+
     $page = $visitScreen($route)->waitForText($readyText);
     $root = 'main';
     $navigation = null;

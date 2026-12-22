@@ -4,25 +4,24 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Data\ActivityPurgeResultData;
 use App\Enums\ActivityEventEnum;
 
 /**
  * Writes the outcome of a scheduled `audit:prune` to the activity log, where Settings → General
- * reads the last one. The command prints its counts and has no event for them.
+ * reads the last one.
  */
 class RecordActivityPurgeAction
 {
-    public function execute(bool $isSuccessful, string $output): void
+    public function execute(bool $isSuccessful, ActivityPurgeResultData $result): void
     {
-        $hasCounts = preg_match('/Purged (\d+) general rows and (\d+) security rows/', $output, $counts) === 1;
-
         activity()
             ->useLog('default')
             ->event(ActivityEventEnum::ActivityPurged->value)
             ->withProperties([
                 'is_successful' => $isSuccessful,
-                'deleted_rows' => $hasCounts ? (int) $counts[1] + (int) $counts[2] : null,
-                'is_over_limit' => str_contains($output, 'above its cap'),
+                'deleted_rows' => $result->deletedRows,
+                'is_over_limit' => $result->isOverLimit,
             ])
             ->log('Activity log purged');
     }

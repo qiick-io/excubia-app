@@ -21,7 +21,6 @@ import SettingsLayout from '@/layouts/settings/layout';
 import { edit as editProject } from '@/routes/project';
 import type {
     ActivityRetention,
-    ActivityRetentionReadiness,
     BreadcrumbItem,
     ProjectSettingsForm,
 } from '@/types';
@@ -61,7 +60,6 @@ type Props = {
     project: GeneralProjectSettings;
     organisationName: string;
     activityRetention: ActivityRetention;
-    activityRetentionReadiness?: ActivityRetentionReadiness;
 };
 
 /** Number fields of the Checks section, with their bounds (UpdateProjectSettingsRequest). */
@@ -137,7 +135,6 @@ export default function ProjectSettingsPage({
     project,
     organisationName,
     activityRetention,
-    activityRetentionReadiness,
 }: Props) {
     const { t } = useTranslation();
     const [form, setForm] = useState(() =>
@@ -534,7 +531,6 @@ export default function ProjectSettingsPage({
                             <ActivityRetentionSection
                                 settings={project}
                                 retention={activityRetention}
-                                readiness={activityRetentionReadiness}
                                 errors={errors}
                             />
 
