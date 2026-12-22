@@ -74,7 +74,8 @@ class ResourceAccessGovernanceService implements ResourceGrantGovernanceContract
 
         if ($actor === null && app()->runningInConsole() && in_array($operation, [
             'provision-create', 'provision-principal-activation', 'provision-role-sync',
-            'provision-group-membership', 'provision-group-role-sync', 'group-member-removal', 'group-delete', 'revoke',
+            'provision-group-membership', 'provision-group-role-sync', 'provision-group-member-removal',
+            'provision-group-delete', 'revoke',
             'bypass-maintenance', 'bypass-migration', 'bypass-erasure', 'prune',
         ], true)) {
             return null;

@@ -1,5 +1,15 @@
 # Upgrading Excubia
 
+## Qiick package release candidates of 2026-12-22
+
+Follow the [normal deploy procedure](docs/runbooks/deploy.md#deploy-or-upgrade) to run the package checks, rebuild any deployment caches and restart long-lived workers. The packages use the existing schema.
+
+- **Audit.** Unset a blank `AUDIT_CHAIN_KEY` to use the Laravel key, or retain your existing valid dedicated key. Review custom audit settings against the [package upgrade guide](https://github.com/qiick-io/laravel-audit/blob/v1.0.0-rc.5/UPGRADING.md#from-100-rc4-to-100-rc5) before booting the new release. After upgrading, clear affected cache entries and remove affected queued payloads that contain audit models serialised by older versions. Requeue the work from its source records where needed.
+- **Access and OIDC.** Keep `ACCESS_STEP_UP_OIDC_MFA_ACR` empty or map issuer URLs to non-empty lists of assurance strings. When rotating `APP_KEY`, retain the old keys in `APP_PREVIOUS_KEYS` so existing step-up state and live TOTP replay claims remain recognisable. Restart workers with the same key configuration. If OIDC auto-linking is enabled, verify matching local email addresses, resolve case-insensitive duplicates and confirm that the provider supplies verified addresses and returns a Bearer token type.
+- **Webhook delivery.** Let in-flight attempts finish and restart delivery workers together. Review custom numeric limits and destinations against the [outbound upgrade guide](https://github.com/qiick-io/laravel-outbound/blob/v1.0.0-rc.4/UPGRADING.md#to-100-rc4).
+- **API keys.** Check any configured wildcard origin restrictions against the [updated Public Suffix List](https://github.com/qiick-io/laravel-api-keys/blob/v1.0.0-rc.4/CHANGELOG.md#100-rc4---2026-12-22). Keys with a wildcard over a newly listed suffix fail closed.
+- **MCP OAuth.** If external cron runs Passport retention, use `passport:purge --expired --hours=720` for the default refresh token lifetime. Increase the window to at least 24 hours per day of the longest refresh token lifetime still in use.
+
 ## Qiick package release candidates of 2026-12-21
 
 This update from the 17 December package RCs needs no database reset, new migration, or password reset. Follow the [normal deploy procedure](docs/runbooks/deploy.md#deploy-or-upgrade) to run the package checks, rebuild any config and route caches used in production, and restart long-lived workers.
