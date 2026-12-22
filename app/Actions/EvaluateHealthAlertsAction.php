@@ -47,7 +47,9 @@ class EvaluateHealthAlertsAction
                 $this->evaluateCheck($project, $check);
             }
 
-            foreach ($this->health->staleServers($checks) as $server => $lastSampleAt) {
+            foreach ($this->health->staleServers($checks) as $serverKey => $lastSampleAt) {
+                $server = (string) $serverKey;
+
                 // This silence is alerted when an alert came at least STALE_MINUTES after its
                 // last sample: a sample of the minute before an older alert starts a new one.
                 $isAlerted = AlertLog::query()
