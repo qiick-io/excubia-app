@@ -3,18 +3,23 @@
 declare(strict_types=1);
 
 use App\Actions\ReconcileAlertWebhookHistoryAction;
+use App\Actions\RecordActivityPurgeAction;
 use App\Jobs\RecordQueueHeartbeatJob;
 use App\Services\SelfMonitoringService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Stringable;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// The activity log is purged by qiick/laravel-audit's own daily `audit:purge` (365 days, 730 for
-// the security logs: the maintainer's retention decision of 2026-11-23); nothing else deletes it.
+// Activity log retention: qiick/laravel-audit's purge with the policy of Settings → General
+// (AppServiceProvider applies it when the command starts); nothing else deletes activity. Scheduled
+// here, with the package's own schedule off (config/audit.php), to record the result of each run.
+$activityPurge = Schedule::command('audit:prune')->dailyAt('03:00')->timezone('UTC')->withoutOverlapping()->onOneServer();
+$activityPurge->thenWithOutput(fn (Stringable $output) => app(RecordActivityPurgeAction::class)->execute($activityPurge->exitCode === 0, $output->toString()));
 
 // Keeps the newest reports of each project (setting "Reports kept per project").
 Schedule::command('excubia:prune-reports')->daily()->withoutOverlapping()->onOneServer();

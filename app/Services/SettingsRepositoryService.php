@@ -19,6 +19,7 @@ use App\Services\Mcp\McpOAuthSettingsService;
 use Illuminate\Validation\Rules\Password;
 use Qiick\Access\Enums\PasswordPolicyEnum;
 use Qiick\Access\Passwords\PasswordPolicyService;
+use Qiick\Audit\Audit;
 use Qiick\Settings\Contracts\SettingsContract;
 use Qiick\Settings\UndecryptableSettingException;
 
@@ -119,6 +120,9 @@ class SettingsRepositoryService
         'pennant_stale_after_days' => 'int',
         'runtime_retention_days' => 'int',
         'exceptions_retention_days' => 'int',
+        'activity_keep_latest' => 'int',
+        'activity_retention_days' => 'int',
+        'activity_max_rows' => 'int',
         'oidc_enabled' => 'bool',
         'oidc_issuer' => 'string',
         'oidc_client_id' => 'string',
@@ -203,6 +207,10 @@ class SettingsRepositoryService
             'pennant_stale_after_days' => config('excubia.pennant_stale_after_days'),
             'runtime_retention_days' => config('excubia.runtime_retention_days'),
             'exceptions_retention_days' => config('excubia.exceptions_retention_days'),
+            // qiick/laravel-audit's own defaults, as literals: the purge overwrites its config.
+            'activity_keep_latest' => 10000,
+            'activity_retention_days' => 365,
+            'activity_max_rows' => null,
             'oidc_enabled' => false,
             'oidc_issuer' => null,
             'oidc_client_id' => null,
@@ -613,6 +621,24 @@ class SettingsRepositoryService
     public function exceptionsRetentionDays(): int
     {
         return $this->integer('exceptions_retention_days', 1, 3650);
+    }
+
+    /** Newest activity entries of each log kept past the maximum age; 0 keeps none (Activity log retention). */
+    public function activityKeepLatest(): int
+    {
+        return $this->integer('activity_keep_latest', 0, PHP_INT_MAX);
+    }
+
+    /** Days activity is kept, never below the general floor of qiick/laravel-audit. */
+    public function activityRetentionDays(): int
+    {
+        return $this->integer('activity_retention_days', Audit::retentionPolicy()->minimumAgeDays, ActivityRetentionService::MAXIMUM_AGE_DAYS);
+    }
+
+    /** Most activity entries kept in total, or null for no limit. */
+    public function activityMaxRows(): ?int
+    {
+        return $this->all()['activity_max_rows'] === null ? null : $this->integer('activity_max_rows', 1, PHP_INT_MAX);
     }
 
     public function isOidcEnabled(): bool

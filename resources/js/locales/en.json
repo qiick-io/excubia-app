@@ -245,6 +245,29 @@
         }
     },
     "settings": {
+        "activityRetention": {
+            "title": "Activity log retention",
+            "description": "How long Excubia keeps activity log entries. The purge runs daily at 03:00 UTC.",
+            "keepLatest": "Latest entries kept per log",
+            "keepLatestHint": "The newest entries of each log stay even past the maximum age. Enter 0 to apply the maximum age to every entry.",
+            "maximumAge": "Maximum age (days)",
+            "maximumAgeHint": "Older entries are deleted. At least {{days}} days.",
+            "maximumEntries": "Maximum entries",
+            "maximumEntriesHint": "Optional. Above this total, the purge deletes the oldest entries that no other rule protects. Leave empty for no limit.",
+            "securityMinimum": "Security minimum",
+            "securityMinimumText": "Entries in the security logs ({{logs}}) are kept for at least {{days}} days, whatever the settings above.",
+            "legalHolds": "Legal holds",
+            "legalHoldsText": "Entries under a legal hold stay until the hold ends. Records of user erasures are never deleted.",
+            "lastPurge": "Last purge",
+            "lastPurgeNone": "No purge recorded yet.",
+            "lastPurgeSucceeded": "{{date}}. Entries deleted: {{deleted}}.",
+            "lastPurgeFailed": "{{date}}. The purge failed. Check the readiness below and the application log.",
+            "lastPurgeOverLimit": "The log is still above the maximum entries, because the remaining entries are protected.",
+            "readiness": "Readiness",
+            "readinessChecking": "Checking…",
+            "readinessReady": "Ready to purge.",
+            "readinessFailed": "Not ready. The purge cannot run until this is fixed:"
+        },
         "layout": {
             "description": "Manage your account and settings."
         },
@@ -438,7 +461,7 @@
             "reportIssueUrl": "Report issue URL",
             "reportErrorUrl": "Report error URL",
             "retentionTitle": "Data retention",
-            "retentionDescription": "How long Excubia keeps reports, telemetry and the activity log. Older data is deleted daily.",
+            "retentionDescription": "How long Excubia keeps reports and telemetry. Older data is deleted daily.",
             "runtimeRetentionDays": "Runtime data (days)",
             "runtimeRetentionDaysHint": "Request, query, job and HTTP aggregates older than this are deleted.",
             "exceptionsRetentionDays": "Exceptions (days)",
@@ -838,6 +861,7 @@
             "logout": "Logout",
             "failed": "Failed login",
             "activity_exported": "Activity exported",
+            "activity_purged": "Activity log purged",
             "oauth_refresh_token_reused": "OAuth refresh token reuse detected",
             "oauth_step_up": "OAuth identity confirmation",
             "two_factor_changed": "Two-factor authentication changed",

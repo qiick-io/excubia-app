@@ -64,7 +64,7 @@ The [OWASP ASVS 5.0 Level 2 assessment](asvs.md) is the product security checkli
 | Alert history                                                    | the longer of the two retentions above                                    | —                                                                          |
 | Ended alert mutes                                                | deleted daily                                                             | —                                                                          |
 | Ingest rejection counters                                        | 2 days                                                                    | —                                                                          |
-| Activity log (incl. IP and user agent, failed login identifiers) | `activitylog.clean_after_days`                                            | Settings → activity retention                                              |
+| Activity log (incl. IP and user agent, failed login identifiers) | 365 days (security logs 730), and always the newest 10,000 per log        | Settings → General → Activity log retention                                |
 | Assistant conversations                                          | until the user deletes them, or the user is deleted                       | —                                                                          |
 | Sessions, failed jobs, cache                                     | Laravel defaults (`SESSION_LIFETIME`, `queue:prune-failed` not scheduled) | —                                                                          |
 

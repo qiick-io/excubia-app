@@ -245,6 +245,29 @@
         }
     },
     "settings": {
+        "activityRetention": {
+            "title": "Aufbewahrung des Aktivitätsprotokolls",
+            "description": "Wie lange Excubia Einträge des Aktivitätsprotokolls aufbewahrt. Die Bereinigung läuft täglich um 03:00 Uhr UTC.",
+            "keepLatest": "Neueste Einträge je Protokoll",
+            "keepLatestHint": "Die neuesten Einträge jedes Protokolls bleiben auch über das Höchstalter hinaus erhalten. Mit 0 gilt das Höchstalter für alle Einträge.",
+            "maximumAge": "Höchstalter (Tage)",
+            "maximumAgeHint": "Ältere Einträge werden gelöscht. Mindestens {{days}} Tage.",
+            "maximumEntries": "Höchstzahl der Einträge",
+            "maximumEntriesHint": "Optional. Über dieser Gesamtzahl löscht die Bereinigung die ältesten Einträge, die keine andere Regel schützt. Leer lassen für keine Begrenzung.",
+            "securityMinimum": "Sicherheitsminimum",
+            "securityMinimumText": "Einträge der Sicherheitsprotokolle ({{logs}}) werden mindestens {{days}} Tage aufbewahrt, unabhängig von den Einstellungen oben.",
+            "legalHolds": "Aufbewahrungspflichten",
+            "legalHoldsText": "Einträge mit einer rechtlichen Sperre bleiben bis zu deren Ende erhalten. Nachweise über gelöschte Benutzer werden nie gelöscht.",
+            "lastPurge": "Letzte Bereinigung",
+            "lastPurgeNone": "Noch keine Bereinigung aufgezeichnet.",
+            "lastPurgeSucceeded": "{{date}}. Gelöschte Einträge: {{deleted}}.",
+            "lastPurgeFailed": "{{date}}. Die Bereinigung ist fehlgeschlagen. Prüfe den Status unten und das Anwendungsprotokoll.",
+            "lastPurgeOverLimit": "Das Protokoll liegt weiterhin über der Höchstzahl, weil die übrigen Einträge geschützt sind.",
+            "readiness": "Status",
+            "readinessChecking": "Wird geprüft…",
+            "readinessReady": "Bereit zur Bereinigung.",
+            "readinessFailed": "Nicht bereit. Die Bereinigung kann erst laufen, wenn dies behoben ist:"
+        },
         "layout": {
             "description": "Verwalten Sie Ihr Konto und Ihre Einstellungen."
         },
@@ -390,7 +413,7 @@
             "reportIssueUrl": "URL für Problem melden",
             "reportErrorUrl": "URL für Fehler melden",
             "retentionTitle": "Datenaufbewahrung",
-            "retentionDescription": "Wie lange Excubia Berichte, Telemetrie und das Aktivitätsprotokoll aufbewahrt. Ältere Daten werden täglich gelöscht.",
+            "retentionDescription": "Wie lange Excubia Berichte und Telemetrie aufbewahrt. Ältere Daten werden täglich gelöscht.",
             "runtimeRetentionDays": "Laufzeitdaten (Tage)",
             "runtimeRetentionDaysHint": "Ältere Aggregate von Anfragen, Abfragen, Jobs und HTTP werden gelöscht.",
             "exceptionsRetentionDays": "Exceptions (Tage)",
@@ -869,6 +892,7 @@
             "finding_resurfaced": "Befund erneut aufgetreten",
             "project_groups_synced": "Projektgruppen synchronisiert",
             "activity_exported": "Aktivität exportiert",
+            "activity_purged": "Aktivitätsprotokoll bereinigt",
             "oauth_refresh_token_reused": "Wiederverwendung eines OAuth-Aktualisierungstokens erkannt",
             "oauth_step_up": "OAuth-Identitätsbestätigung",
             "two_factor_changed": "Zwei-Faktor-Authentifizierung geändert"

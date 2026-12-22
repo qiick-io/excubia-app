@@ -9,6 +9,12 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ## [Unreleased]
 
+### Added
+
+- **Activity log retention settings.** Settings → General sets the newest entries kept per log, the maximum age and an optional maximum number of entries. It also shows the fixed security and legal limits, the result of the last purge and whether the purge can run. `qiick/laravel-audit` is pinned to a `develop` commit until 1.0.0-rc.6 is tagged.
+
+    **Upgrade.** No migration. The purge requires a cache store with shared locks (`CACHE_STORE=database`, the default, or `redis`) and by default keeps the newest 10,000 entries of each log past the maximum age. See [UPGRADING](UPGRADING.md#activity-log-retention-settings).
+
 ### Security
 
 - Adopt the 22 December qiick release candidates with fixes for GHSA-qj3x-j89x-fcwg, GHSA-72jm-hh6w-4m54, GHSA-8x9w-22g5-6xwx and GHSA-m87h-48h8-j552. See the [upgrade notes](UPGRADING.md#qiick-package-release-candidates-of-2026-12-22) for the audit cache and queue cleanup.

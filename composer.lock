@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1c1767791abf3adbfb3ee449a1f5b4df",
+    "content-hash": "5172b52f5d4391235074d5e6593429e3",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -5317,16 +5317,16 @@
         },
         {
             "name": "qiick/laravel-audit",
-            "version": "v1.0.0-rc.5",
+            "version": "dev-develop",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-audit.git",
-                "reference": "a23afbf665ac6390d73c986e60da39c4d3b86fbc"
+                "reference": "1239f90f5de18e4e291b3f7b434ff0b1d0ac424f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-audit/zipball/a23afbf665ac6390d73c986e60da39c4d3b86fbc",
-                "reference": "a23afbf665ac6390d73c986e60da39c4d3b86fbc",
+                "url": "https://api.github.com/repos/qiick-io/laravel-audit/zipball/1239f90f5de18e4e291b3f7b434ff0b1d0ac424f",
+                "reference": "1239f90f5de18e4e291b3f7b434ff0b1d0ac424f",
                 "shasum": ""
             },
             "require": {
@@ -5354,6 +5354,7 @@
                 "qiick/laravel-access": "Fills actor_kind from its ActorResolverContract.",
                 "qiick/laravel-settings": "Its writes are recorded in the settings log through SettingsChangeRecorderContract."
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -5391,8 +5392,8 @@
                 "issues": "https://github.com/qiick-io/laravel-audit/issues",
                 "source": "https://github.com/qiick-io/laravel-audit"
             },
-            "time": "2026-12-22T18:03:49+00:00",
-            "published-time": "2026-12-22T18:04:23+00:00"
+            "time": "2026-12-22T20:38:13+00:00",
+            "published-time": "2026-12-22T20:38:18+00:00"
         },
         {
             "name": "qiick/laravel-http-basics",
@@ -15823,6 +15824,12 @@
             "version": "dev-develop",
             "alias": "0.1.0-beta",
             "alias_normalized": "0.1.0.0-beta"
+        },
+        {
+            "package": "qiick/laravel-audit",
+            "version": "dev-develop",
+            "alias": "1.0.0-rc.6",
+            "alias_normalized": "1.0.0.0-RC6"
         }
     ],
     "minimum-stability": "stable",
@@ -15832,7 +15839,7 @@
         "qiick/laravel-access": 5,
         "qiick/laravel-ai-conversations": 20,
         "qiick/laravel-api-keys": 5,
-        "qiick/laravel-audit": 5,
+        "qiick/laravel-audit": 20,
         "qiick/laravel-http-basics": 5,
         "qiick/laravel-mcp-oauth": 5,
         "qiick/laravel-oidc": 5,

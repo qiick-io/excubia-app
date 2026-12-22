@@ -287,17 +287,17 @@ For inherited evidence, the owner column names the Composer package and the evid
 
 ## V14 Data Protection
 
-| Requirement   | Status  | Evidence                                                                                                                                                                                               | Owner package |
-| ------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
-| v5.0.0-14.1.1 | Partial | `docs/SECURITY-MODEL.md` inventory lists credentials, operational data and third-party data flows. Formal protection classifications remain open.                                                      |               |
-| v5.0.0-14.1.2 | Partial | `docs/SECURITY-MODEL.md` documents existing protections. Define consistent requirements for each protection level.                                                                                     |               |
-| v5.0.0-14.2.1 | Partial | `docs/API.md` and `docs/mcp.md` place keys in request headers. Verify all browser routes that carry transient account secrets.                                                                         |               |
-| v5.0.0-14.2.2 | Partial | `config/cache.php` defines server stores and `docs/self-hosting.md` defines the proxy boundary. Review sensitive caches and their retention across both.                                               |               |
-| v5.0.0-14.2.3 | Partial | `tests/Feature/Assistant/AssistantToolsTest.php` verifies a tool-output allowlist. Review operator-configured external processors and runtime exposure across channels.                                |               |
-| v5.0.0-14.2.4 | Partial | `tests/Feature/Settings/DataRetentionTest.php` and `tests/Feature/Mcp/McpServerTest.php` prove selected retention and access controls. Verify all controls against the protection policy once defined. |               |
-| v5.0.0-14.3.1 | Partial | `tests/Feature/Auth/AuthenticationTest.php` proves server logout, and the browser receives new navigation state. Verify records remaining in DOM, client caches and page history.                      |               |
-| v5.0.0-14.3.2 | Met     | `app/Http/Middleware/PreventSensitiveResponseCachingMiddleware.php` sets `Cache-Control: no-store, private`. `SecurityHeadersTest` and `FilesDiskTest` verify responses and asset caching.             |               |
-| v5.0.0-14.3.3 | Partial | `app/Http/Middleware/HandleAppearance.php` and `docs/SECURITY-MODEL.md` describe session and display preferences. A full browser-storage inventory remains open.                                       |               |
+| Requirement   | Status  | Evidence                                                                                                                                                                                                   | Owner package |
+| ------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| v5.0.0-14.1.1 | Partial | `docs/SECURITY-MODEL.md` inventory lists credentials, operational data and third-party data flows. Formal protection classifications remain open.                                                          |               |
+| v5.0.0-14.1.2 | Partial | `docs/SECURITY-MODEL.md` documents existing protections. Define consistent requirements for each protection level.                                                                                         |               |
+| v5.0.0-14.2.1 | Partial | `docs/API.md` and `docs/mcp.md` place keys in request headers. Verify all browser routes that carry transient account secrets.                                                                             |               |
+| v5.0.0-14.2.2 | Partial | `config/cache.php` defines server stores and `docs/self-hosting.md` defines the proxy boundary. Review sensitive caches and their retention across both.                                                   |               |
+| v5.0.0-14.2.3 | Partial | `tests/Feature/Assistant/AssistantToolsTest.php` verifies a tool-output allowlist. Review operator-configured external processors and runtime exposure across channels.                                    |               |
+| v5.0.0-14.2.4 | Partial | `tests/Feature/Settings/ActivityRetentionTest.php` and `tests/Feature/Mcp/McpServerTest.php` prove selected retention and access controls. Verify all controls against the protection policy once defined. |               |
+| v5.0.0-14.3.1 | Partial | `tests/Feature/Auth/AuthenticationTest.php` proves server logout, and the browser receives new navigation state. Verify records remaining in DOM, client caches and page history.                          |               |
+| v5.0.0-14.3.2 | Met     | `app/Http/Middleware/PreventSensitiveResponseCachingMiddleware.php` sets `Cache-Control: no-store, private`. `SecurityHeadersTest` and `FilesDiskTest` verify responses and asset caching.                 |               |
+| v5.0.0-14.3.3 | Partial | `app/Http/Middleware/HandleAppearance.php` and `docs/SECURITY-MODEL.md` describe session and display preferences. A full browser-storage inventory remains open.                                           |               |
 
 ## V15 Secure Coding and Architecture
 

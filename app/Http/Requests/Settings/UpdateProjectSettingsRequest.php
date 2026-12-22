@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Http\Requests\Settings;
 
 use App\Http\Requests\Settings\Concerns\AuthorizesProjectSettingsTrait;
+use App\Services\ActivityRetentionService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Qiick\Audit\Audit;
 
 /**
- * Validates the General settings page: application name, bug report link and Checks.
+ * Validates the General settings page: application name, bug report link, Checks, Data
+ * retention and Activity log retention.
  *
  * Canonical install name key is `app_name` (fleet shared shape). Clients that still
  * send Externa's `name` are accepted: it is copied onto `app_name` when `app_name`
@@ -61,6 +64,11 @@ class UpdateProjectSettingsRequest extends FormRequest
             $rules[$key] = ['nullable', 'url:http,https', 'max:2048'];
         }
 
+        // qiick/laravel-audit's bounds; it adds the longer floor of the security logs itself.
+        $rules['activity_keep_latest'] = ['required', 'integer', 'min:0'];
+        $rules['activity_retention_days'] = ['required', 'integer', 'between:'.Audit::retentionPolicy()->minimumAgeDays.','.ActivityRetentionService::MAXIMUM_AGE_DAYS];
+        $rules['activity_max_rows'] = ['nullable', 'integer', 'min:1'];
+
         foreach (self::NUMBER_KEYS as $key => [$min, $max]) {
             $rules[$key] = ['required', 'integer', "between:{$min},{$max}"];
         }
@@ -81,7 +89,9 @@ class UpdateProjectSettingsRequest extends FormRequest
             $values[$key] = $this->string($key)->trim()->toString() ?: null;
         }
 
-        foreach (array_keys(self::NUMBER_KEYS) as $key) {
+        $values['activity_max_rows'] = $this->filled('activity_max_rows') ? $this->integer('activity_max_rows') : null;
+
+        foreach ([...array_keys(self::NUMBER_KEYS), 'activity_keep_latest', 'activity_retention_days'] as $key) {
             $values[$key] = $this->integer($key);
         }
 

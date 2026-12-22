@@ -12,5 +12,8 @@ declare(strict_types=1);
  * the keyed chain.
  */
 return [
-
+    'prune' => [
+        // routes/console.php schedules `audit:prune` instead, to record the result of each run.
+        'schedule' => false,
+    ],
 ];

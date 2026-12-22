@@ -23,6 +23,7 @@ use App\Policies\SystemHealthPolicy;
 use App\Policies\UserGroupPolicy;
 use App\Services\AccessResponderService;
 use App\Services\ActiveUsersService;
+use App\Services\ActivityRetentionService;
 use App\Services\ApiKeyAuthorizerService;
 use App\Services\ApiKeyDiagnosticReporterService;
 use App\Services\ApiKeyErasureRepositoryService;
@@ -55,6 +56,7 @@ use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
@@ -304,6 +306,12 @@ class AppServiceProvider extends ServiceProvider
         $this->configureAuthorization();
         $this->registerAuthActivityListeners();
         $this->registerAlertWebhookListeners();
+        // Scheduled or by hand, a purge deletes activity with the policy of Settings → General.
+        Event::listen(CommandStarting::class, function (CommandStarting $event): void {
+            if (in_array($event->command, ActivityRetentionService::PURGE_COMMANDS, true)) {
+                app(ActivityRetentionService::class)->applyPolicy();
+            }
+        });
         $this->configureApiKeyGuard();
         $this->configureRateLimiting();
         $this->configureTrustedProxies();

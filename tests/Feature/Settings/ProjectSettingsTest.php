@@ -46,6 +46,9 @@ function generalSettingsPayload(array $overrides = []): array
         'pennant_stale_after_days' => 45,
         'runtime_retention_days' => 7,
         'exceptions_retention_days' => 30,
+        'activity_keep_latest' => 500,
+        'activity_retention_days' => 400,
+        'activity_max_rows' => 20000,
         ...$overrides,
     ];
 }
@@ -112,7 +115,6 @@ it('shows defaults from config until a value is saved', function () {
         'excubia.pennant_stale_after_days' => 30,
         'excubia.runtime_retention_days' => 14,
         'excubia.exceptions_retention_days' => 90,
-        'activitylog.clean_after_days' => 365,
     ]);
     $manager = projectSettingsManager();
 
@@ -127,8 +129,9 @@ it('shows defaults from config until a value is saved', function () {
             ->where('project.pennant_stale_after_days', 30)
             ->where('project.runtime_retention_days', 14)
             ->where('project.exceptions_retention_days', 90)
-            // The activity log keeps qiick/laravel-audit's fixed floors: no setting.
-            ->missing('project.activity_retention_days'));
+            ->where('project.activity_keep_latest', 10000)
+            ->where('project.activity_retention_days', 365)
+            ->where('project.activity_max_rows', null));
 
     $this->actingAs($manager)->get(route('project.security.edit'))
         ->assertInertia(fn (Assert $page) => $page

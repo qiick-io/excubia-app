@@ -250,6 +250,29 @@
         }
     },
     "settings": {
+        "activityRetention": {
+            "title": "Conservazione del registro attività",
+            "description": "Per quanto tempo Excubia conserva le voci del registro attività. La pulizia viene eseguita ogni giorno alle 03:00 UTC.",
+            "keepLatest": "Ultime voci conservate per registro",
+            "keepLatestHint": "Le voci più recenti di ogni registro restano anche oltre l'età massima. Inserisci 0 per applicare l'età massima a tutte le voci.",
+            "maximumAge": "Età massima (giorni)",
+            "maximumAgeHint": "Le voci più vecchie vengono eliminate. Almeno {{days}} giorni.",
+            "maximumEntries": "Numero massimo di voci",
+            "maximumEntriesHint": "Facoltativo. Oltre questo totale, la pulizia elimina le voci più vecchie che nessun'altra regola protegge. Lascia vuoto per nessun limite.",
+            "securityMinimum": "Minimo di sicurezza",
+            "securityMinimumText": "Le voci dei registri di sicurezza ({{logs}}) sono conservate per almeno {{days}} giorni, qualunque sia l'impostazione sopra.",
+            "legalHolds": "Blocchi legali",
+            "legalHoldsText": "Le voci soggette a un blocco legale restano fino alla fine del blocco. Le registrazioni delle cancellazioni di utenti non vengono mai eliminate.",
+            "lastPurge": "Ultima pulizia",
+            "lastPurgeNone": "Nessuna pulizia registrata.",
+            "lastPurgeSucceeded": "{{date}}. Voci eliminate: {{deleted}}.",
+            "lastPurgeFailed": "{{date}}. La pulizia non è riuscita. Controlla lo stato qui sotto e il log dell'applicazione.",
+            "lastPurgeOverLimit": "Il registro supera ancora il numero massimo di voci, perché le voci rimaste sono protette.",
+            "readiness": "Stato",
+            "readinessChecking": "Verifica in corso…",
+            "readinessReady": "Pronto per la pulizia.",
+            "readinessFailed": "Non pronto. La pulizia non può essere eseguita finché non risolvi questo problema:"
+        },
         "layout": {
             "description": "Gestisci il tuo account e le impostazioni."
         },
@@ -395,7 +418,7 @@
             "reportIssueUrl": "URL segnalazione problema",
             "reportErrorUrl": "URL segnalazione errore",
             "retentionTitle": "Conservazione dei dati",
-            "retentionDescription": "Per quanto tempo Excubia conserva report, telemetria e registro attività. I dati più vecchi vengono eliminati ogni giorno.",
+            "retentionDescription": "Per quanto tempo Excubia conserva report e telemetria. I dati più vecchi vengono eliminati ogni giorno.",
             "runtimeRetentionDays": "Dati di runtime (giorni)",
             "runtimeRetentionDaysHint": "Gli aggregati di richieste, query, job e HTTP più vecchi vengono eliminati.",
             "exceptionsRetentionDays": "Eccezioni (giorni)",
@@ -874,6 +897,7 @@
             "finding_resurfaced": "Problema ricomparso",
             "project_groups_synced": "Gruppi di progetti sincronizzati",
             "activity_exported": "Attività esportata",
+            "activity_purged": "Registro attività ripulito",
             "oauth_refresh_token_reused": "Rilevato il riutilizzo di un token di aggiornamento OAuth",
             "oauth_step_up": "Conferma dell’identità OAuth",
             "two_factor_changed": "Autenticazione a due fattori modificata"
