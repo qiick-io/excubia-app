@@ -42,6 +42,11 @@
         "resources/js/components/external-link.tsx": ["exports"],
         "resources/js/components/form-footer-actions.tsx": ["types"],
         "resources/js/components/instance-health-card.tsx": ["types"],
-        "resources/js/components/step-up-dialog.tsx": ["exports", "types"]
+        "resources/js/components/step-up-dialog.tsx": ["exports", "types"],
+        "resources/js/components/step-up-dialog-parts.tsx": ["exports"],
+        "resources/js/components/step-up-dialog-support.ts": [
+            "exports",
+            "types"
+        ]
     }
 }

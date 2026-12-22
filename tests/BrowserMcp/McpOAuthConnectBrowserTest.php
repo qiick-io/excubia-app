@@ -122,7 +122,7 @@ it('connects a CIMD client and lists tools as the first owner', function (bool $
             ->press('Connect')->waitForText('Confirm it’s you');
 
         if ($hasPasskey) {
-            $page->press('Passkey');
+            $page->click('[role="alertdialog"] button[type="submit"]');
         } else {
             confirmBrowserIdentity($page, value: MCP_CONNECT_PASSWORD);
         }
