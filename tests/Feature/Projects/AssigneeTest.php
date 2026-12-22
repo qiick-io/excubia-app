@@ -166,7 +166,7 @@ it('only assigns to active users who can see the project, including through a pr
 it('keeps the assignee permission query budget stable as the candidate list grows', function () {
     $project = Project::factory()->create();
     $assignees = app(ProjectAssigneeService::class);
-    $countQueries = function (int $candidateCount) use ($project, $assignees): int {
+    $countGrantQueries = function (int $candidateCount) use ($project, $assignees): int {
         app(EffectivePermissionResolver::class)->flush();
         DB::flushQueryLog();
         DB::enableQueryLog();
@@ -174,7 +174,14 @@ it('keeps the assignee permission query budget stable as the candidate list grow
         try {
             expect($assignees->optionsFor($project))->toHaveCount($candidateCount);
 
-            return count(DB::getQueryLog());
+            // Count resolver reads by their first FROM table. Visibility and its
+            // committed-epoch checks have their own per-candidate grant reads.
+            return count(array_filter(DB::getQueryLog(), static function (array $entry): bool {
+                preg_match('/\bfrom\s+["`]?(\w+)["`]?(?:\s+as\s+["`]?(\w+))?/i', $entry['query'], $matches);
+
+                return in_array($matches[1] ?? null, ['roles', 'permissions', 'user_group_user'], true)
+                    && ! in_array($matches[2] ?? null, ['access_roles', 'access_membership'], true);
+            }));
         } finally {
             DB::disableQueryLog();
             DB::flushQueryLog();
@@ -184,14 +191,14 @@ it('keeps the assignee permission query budget stable as the candidate list grow
     foreach (User::factory()->count(5)->create() as $candidate) {
         assignTestRole($candidate, RoleEnum::Reader->value);
     }
-    $smallListQueries = $countQueries(5);
+    $smallListQueries = $countGrantQueries(5);
 
     foreach (User::factory()->count(45)->create() as $candidate) {
         assignTestRole($candidate, RoleEnum::Reader->value);
     }
 
-    // The policy still checks membership and the project perimeter for each candidate.
-    expect($countQueries(50) - $smallListQueries)->toBeLessThanOrEqual(45 * 6);
+    expect($smallListQueries)->toBeGreaterThan(0)
+        ->and($countGrantQueries(50))->toBe($smallListQueries);
 });
 
 it('needs the permission of the item, a visible project and an item of the project', function () {

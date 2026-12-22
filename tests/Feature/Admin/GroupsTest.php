@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\SaveUserGroupAction;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Models\Role;
@@ -76,6 +77,23 @@ it('lets a user gain and lose a permission through a group', function () {
     ])->assertRedirect(route('groups.index'));
 
     expect($member->fresh()->can(PermissionEnum::CanShowProjects->value))->toBeFalse();
+});
+
+it('allows a trusted console write to remove an organisation group member without an actor', function () {
+    groupMember(RoleEnum::SuperAdmin);
+    $removed = groupMember();
+    $remaining = groupMember();
+    $group = groupWithRoles('viewers', [RoleEnum::Reader->value], [$removed, $remaining]);
+
+    expect($removed->can(PermissionEnum::CanShowProjects->value))->toBeTrue();
+
+    app(SaveUserGroupAction::class)->execute(
+        null, $group, 'viewers', null, [RoleEnum::Reader->value], [$remaining->id],
+    );
+
+    expect($group->users()->pluck('users.id')->all())->toBe([$remaining->id])
+        ->and($removed->can(PermissionEnum::CanShowProjects->value))->toBeFalse()
+        ->and($remaining->can(PermissionEnum::CanShowProjects->value))->toBeTrue();
 });
 
 it('makes group members super-admins through a group role', function () {
