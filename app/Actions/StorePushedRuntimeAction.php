@@ -13,6 +13,7 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Date;
+use Throwable;
 
 /**
  * Stores a runtime batch pushed by a project (#48, #111). Aggregates are additive, as
@@ -97,9 +98,13 @@ class StorePushedRuntimeAction
             return false;
         }
 
-        // Health samples (#115) move the project's live status and may alert, once committed.
+        // Evaluate alerts after commit so a failure cannot reject an already stored batch.
         if (in_array(RuntimeTypeEnum::Health->value, array_column($aggregates, 'type'), true)) {
-            $this->healthAlerts->execute($project);
+            try {
+                $this->healthAlerts->execute($project);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
         }
 
         return true;

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\EvaluateHealthAlertsAction;
 use App\Actions\RotateProjectTokenAction;
 use App\Actions\SyncFindingLifecycleAction;
 use App\Enums\RoleEnum;
@@ -19,6 +20,7 @@ use Database\Seeders\PermissionSeeder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -391,6 +393,36 @@ it('alerts a server that stopped sending once per silence, and recovers without 
     $this->artisan('excubia:evaluate-schedules')->assertSuccessful();
 
     expect(healthAlerts()->where('event', 'health.stale')->orderBy('id')->pluck('subject')->all())->toBe(['web-2', 'web-1', 'web-2']);
+});
+
+it('uses a string subject for a stale numeric server', function (bool $isScheduled) {
+    [$project, $headers] = healthProject();
+    pushHealth($headers, [healthEntry('2026-11-07T10:00:00Z', 'pass', ['server' => '503', 'checkId' => '200'])]);
+
+    Date::setTestNow('2026-11-07 10:06:00');
+
+    if ($isScheduled) {
+        $this->artisan('excubia:evaluate-schedules')->assertSuccessful();
+    } else {
+        pushHealth($headers, [healthEntry('2026-11-07T10:06:00Z', 'pass')]);
+    }
+
+    $stale = healthAlerts()->where('event', 'health.stale')->sole();
+    expect($stale->subject)->toBe('503');
+    $this->artisan('excubia:evaluate-schedules')->assertSuccessful();
+    expect(healthAlerts()->where('event', 'health.stale')->count())->toBe(1);
+})->with(['scheduled evaluation' => [true], 'runtime ingestion' => [false]]);
+
+it('reports health alert evaluation errors without rejecting a stored runtime batch', function () {
+    [$project, $headers] = healthProject();
+    Exceptions::fake();
+    $failure = new TypeError('Health alert evaluation failed');
+    $this->mock(EvaluateHealthAlertsAction::class)->shouldReceive('execute')->once()->andThrow($failure);
+
+    pushHealth($headers, [healthEntry('2026-11-07T10:00:00Z', 'pass', ['server' => '503'])]);
+
+    expect($project->runtimeAggregates()->sole()->dimensions['server'])->toBe('503');
+    Exceptions::assertReported(fn (TypeError $exception): bool => $exception === $failure);
 });
 
 it('never recovers when every server went silent', function () {

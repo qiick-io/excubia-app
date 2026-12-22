@@ -170,7 +170,7 @@ class HealthStatusService
      * server that stopped sending, not one check turned off.
      *
      * @param  list<HealthCheck>  $checks  from checks()
-     * @return array<string, string> server → its latest sample (ISO 8601 UTC)
+     * @return array<array-key, string> server → its latest sample (ISO 8601 UTC). PHP stores numeric server names as integer keys.
      */
     public function staleServers(array $checks): array
     {
