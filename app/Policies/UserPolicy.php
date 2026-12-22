@@ -12,9 +12,9 @@ use App\Services\SuperAdminGuardService;
 
 /**
  * Users are managed with `can-*-users`, but only users whose roles the actor could grant
- * (RoleGrantService, #151): nobody edits, resets or deletes a more powerful account, so only a
- * super-admin manages super-admins. Nobody may delete themselves, and the last active
- * super-admin cannot be deleted.
+ * (RoleGrantService, #151). Managing a user with scoped project access also requires admin
+ * authority, including when a group can restore that access from trash. Only a super-admin
+ * manages super-admins. Nobody may delete themselves, and the last active super-admin cannot be deleted.
  */
 class UserPolicy
 {
@@ -71,6 +71,8 @@ class UserPolicy
 
         return User::query()->visibleTo($actor)->whereKey($target->id)
             ->whereDoesntHave('principal', fn ($principal) => $principal->where('organisation_id', '!=', $actor->organisation_id))
-            ->exists() && $this->roleGrants->isAtOrBelow($actor, $target);
+            ->exists()
+            && $this->roleGrants->isAtOrBelow($actor, $target)
+            && ($this->permissions->isAdmin($actor) || ! $target->groups()->withTrashed()->whereHas('projectGroups')->exists());
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Services\ProjectPerimeterService;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -43,6 +44,16 @@ class ProjectGroup extends Model
     public function projects(): BelongsToMany
     {
         return $this->belongsToMany(Project::class, 'project_group_project')->withTimestamps();
+    }
+
+    /** Whether retiring this scope would revoke project grants. */
+    public function hasAccessGrants(): bool
+    {
+        return $this->getConnection()->table('resource_grants')
+            ->where('organisation_id', $this->organisation_id)
+            ->where('resource_type', ProjectPerimeterService::PROJECT)
+            ->where('scope_kind', 'project-group')->where('scope_public_id', $this->public_id)
+            ->whereNull('revoked_at')->exists();
     }
 
     public function resolveRouteBinding($value, $field = null): ?Model

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\EffectivePermissionResolverService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Qiick\Access\SuperAdminMutex;
 
 /**
@@ -74,16 +75,18 @@ class SaveProjectGroupAction
             return;
         }
 
-        if (DB::table('resource_grants')->where('organisation_id', $projectGroup->organisation_id)
-            ->where('scope_kind', 'project-group')->where('scope_public_id', $projectGroup->public_id)
-            ->whereNull('revoked_at')->exists()) {
+        if ($projectGroup->hasAccessGrants()) {
             throw new AuthorizationException;
         }
     }
 
-    public function delete(ProjectGroup $projectGroup): void
+    public function delete(ProjectGroup $projectGroup, User $actor): void
     {
-        DB::transaction(function () use ($projectGroup): void {
+        DB::transaction(function () use ($projectGroup, $actor): void {
+            // Authorize while grant writes are locked so a new grant cannot slip in before deletion.
+            SuperAdminMutex::acquire(DB::connection(), shouldAdvance: false);
+            Gate::forUser($actor)->authorize('delete', $projectGroup);
+
             $this->grants->execute($projectGroup->organisation_id, 'project-group', $projectGroup->public_id);
             $projectGroup->delete();
         });

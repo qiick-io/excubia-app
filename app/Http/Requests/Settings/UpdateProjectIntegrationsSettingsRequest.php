@@ -30,7 +30,7 @@ class UpdateProjectIntegrationsSettingsRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return (bool) $this->user()?->can('manageAlerts', Setting::class);
+        return (bool) $this->user()?->can('update', Setting::class);
     }
 
     /**

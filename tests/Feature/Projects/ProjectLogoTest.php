@@ -175,6 +175,8 @@ it('validates the logo type, size and extension', function (UploadedFile $upload
 })->with([
     'GIF' => fn () => UploadedFile::fake()->image('logo.gif', 32, 32),
     'PDF' => fn () => UploadedFile::fake()->create('logo.pdf', 10, 'application/pdf'),
+    'over the maximum width' => fn () => UploadedFile::fake()->image('logo.png', 4097, 1),
+    'over the maximum height' => fn () => UploadedFile::fake()->image('logo.png', 1, 4097),
     'over 256 KB' => fn () => UploadedFile::fake()->image('logo.png', 32, 32)->size(300),
     'SVG' => fn () => UploadedFile::fake()->createWithContent('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>'),
     'PNG with SVG extension' => fn () => UploadedFile::fake()->create('logo.svg', 1, 'image/png'),

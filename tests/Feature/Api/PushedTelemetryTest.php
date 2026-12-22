@@ -350,3 +350,47 @@ it('refuses unbounded counters and never overflows a stored count', function () 
 
     expect($project->exceptionGroups()->sole()->count)->toBe(ExceptionGroup::MAX_COUNT);
 });
+
+it('rejects invalid and out-of-window timestamps before storing telemetry', function (string $timestamp) {
+    [, $token] = telemetryProject();
+    $headers = ['Authorization' => "Bearer {$token}"];
+    $runtime = runtimeEnvelope();
+    $runtime['runtime']['aggregates'][0]['bucket'] = $timestamp;
+
+    $this->postJson(route('api.runtime.store'), $runtime, $headers)
+        ->assertUnprocessable()->assertJsonValidationErrors('runtime.aggregates.0.bucket');
+
+    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([
+        exceptionGroupPayload(['firstSeen' => $timestamp, 'lastSeen' => $timestamp]),
+    ]), $headers)->assertUnprocessable()->assertJsonValidationErrors([
+        'exceptions.groups.0.firstSeen',
+        'exceptions.groups.0.lastSeen',
+    ]);
+    expect(RuntimeAggregate::query()->exists())->toBeFalse()
+        ->and(ExceptionGroup::query()->exists())->toBeFalse();
+})->with([
+    'invalid leap day' => '2026-02-29T10:00:00Z',
+    'invalid month' => '2026-13-05T10:00:00Z',
+    'outside the clock allowance' => '2026-11-06T12:01:00Z',
+]);
+
+it('preserves distinct runtime minutes within the clock allowance and clamps exception timestamps', function () {
+    [, $token] = telemetryProject();
+    $headers = ['Authorization' => "Bearer {$token}"];
+    $aggregate = runtimeEnvelope()['runtime']['aggregates'][0];
+
+    $this->postJson(route('api.runtime.store'), runtimeEnvelope([
+        [...$aggregate, 'bucket' => '2026-11-05T12:04:00Z'],
+        [...$aggregate, 'bucket' => '2026-11-05T12:05:00Z'],
+    ]), $headers)->assertCreated();
+    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([
+        exceptionGroupPayload(['firstSeen' => '2026-11-05T12:04:00Z', 'lastSeen' => '2026-11-05T12:05:00Z']),
+    ]), $headers)->assertCreated();
+
+    $group = ExceptionGroup::query()->sole();
+    expect(RuntimeAggregate::query()->where('type', 'request')->orderBy('bucket')
+        ->get()->map(fn (RuntimeAggregate $aggregate) => $aggregate->bucket->toIso8601ZuluString())->all())
+        ->toBe(['2026-11-05T12:04:00Z', '2026-11-05T12:05:00Z'])
+        ->and($group->first_seen_at->toIso8601ZuluString())->toBe('2026-11-05T12:00:00Z')
+        ->and($group->last_seen_at->toIso8601ZuluString())->toBe('2026-11-05T12:00:00Z');
+});

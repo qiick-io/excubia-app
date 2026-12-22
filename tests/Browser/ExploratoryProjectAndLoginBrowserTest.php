@@ -9,6 +9,7 @@ use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 
 require_once __DIR__.'/BrowserSeedHelpers.php';
+require_once __DIR__.'/BrowserIdentityConfirmation.php';
 
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
@@ -55,7 +56,7 @@ it('shows a truncated long project name and reveals the full name on both lists'
 })->with(['light', 'dark']);
 
 it('keeps the pin and management targets tappable with all project actions available', function (string $mode): void {
-    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = Project::factory()->create(['name' => 'Billing API']);
     app(RotateProjectTokenAction::class)->execute($project);
 
@@ -77,32 +78,34 @@ it('keeps the pin and management targets tappable with all project actions avail
         ->assertSeeIn('[role="menu"]', 'New push token')
         ->assertSeeIn('[role="menu"]', 'Revoke push token')
         ->click('[role="menuitem"]:has-text("Delete")')
-        ->assertSeeIn('[role="alertdialog"]', 'Delete project “Billing API”?')
-        ->press('Cancel')
-        ->assertScript('() => document.activeElement?.getAttribute("aria-label")', 'Actions for Billing API');
+        ->waitForText('Confirm it’s you')
+        ->assertSeeIn('[role="alertdialog"]', 'Permanently delete Billing API')
+        ->click('[role="alertdialog"] button:text-is("Cancel")')
+        ->assertVisible('button[aria-label="Actions for Billing API"]:focus');
 })->with(['light', 'dark']);
 
-it('keeps the project delete dialog open with an error when the typed name goes stale', function (string $mode): void {
-    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+it('asks for fresh confirmation if the project is renamed while the dialog is open', function (string $mode): void {
+    signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
     $project = Project::factory()->create(['name' => 'Billing API']);
+    $typedName = '[role="alertdialog"] input[autocomplete="off"]';
 
     $page = visitA11y(route('projects.index', absolute: false), $mode)
         ->click('button[aria-label="Actions for Billing API"]')
         ->click('[role="menuitem"]:has-text("Delete")')
-        ->assertSeeIn('[role="alertdialog"]', 'Delete project “Billing API”?')
-        ->fill('[data-test="confirm-destructive-typed"]', 'Billing API');
+        ->waitForText('Confirm it’s you')
+        ->assertSeeIn('[role="alertdialog"]', 'Permanently delete Billing API')
+        ->fill($typedName, 'Billing API');
 
     $project->update(['name' => 'Billing API Renamed']);
 
-    $page->click('[data-test="confirm-destructive"]')
-        ->assertVisible('[data-test="confirm-destructive-error"]')
-        ->assertSeeIn('[role="alertdialog"]', 'The typed name does not match.')
-        ->press('Cancel')
-        ->assertMissing('[role="alertdialog"]')
-        ->click('button[aria-label="Actions for Billing API Renamed"]')
-        ->click('[role="menuitem"]:has-text("Delete")')
-        ->assertSeeIn('[role="alertdialog"]', 'Delete project “Billing API Renamed”?')
-        ->assertValue('[data-test="confirm-destructive-typed"]', '');
+    confirmBrowserIdentity($page)
+        ->waitForText('Permanently delete Billing API Renamed')
+        ->assertSeeIn('[role="alertdialog"]', 'Confirm it’s you')
+        ->assertValue($typedName, '');
+    expect($project->fresh()?->name)->toBe('Billing API Renamed');
+
+    $page->click('[role="alertdialog"] button:text-is("Cancel")')->assertMissing('[role="alertdialog"]');
+    expect(Project::query()->whereKey($project->id)->exists())->toBeTrue();
 })->with(['light', 'dark']);
 
 it('opens and closes the new project drawer from the create deep link', function (string $mode): void {

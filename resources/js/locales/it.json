@@ -888,6 +888,7 @@
         "ipAddress": "IP",
         "emptyFirstTitle": "Nessuna attività ancora",
         "emptyFirstDescription": "Le azioni compaiono qui mentre le persone usano l’app. Le esportazioni includono fino a {{limit}} delle righe più recenti corrispondenti.",
+        "exportFailed": "Non è stato possibile scaricare il registro attività.",
         "exportCsv": "Esporta CSV",
         "exportJson": "Esporta JSON"
     },
@@ -3027,6 +3028,10 @@
         }
     },
     "stepUp": {
+        "deleteProjectDescription": "Elimina definitivamente {{name}}, inclusi i rapporti e i dati di telemetria.",
+        "updateProjectSettingsDescription": "Salva le impostazioni dell’istanza. I periodi di conservazione più brevi eliminano i dati più vecchi alla prossima pulizia programmata.",
+        "updateAiSettingsDescription": "Modifica le impostazioni dei modelli IA. Se attivi l’assistente, può inviare domande e risultati degli strumenti al fornitore configurato.",
+        "exportActivityDescription": "Scarica il registro attività filtrato, inclusi gli indirizzi email di chi ha eseguito le azioni.",
         "changeEmailDescription": "Conferma per cambiare l’indirizzo email del tuo account.",
         "changePasswordDescription": "Conferma per cambiare la password locale.",
         "removePasskeyDescription": "Conferma per rimuovere questa passkey dal tuo account.",

@@ -10,6 +10,7 @@ use App\Http\Requests\ProjectGroupRequest;
 use App\Http\Resources\ProjectGroupResource;
 use App\Models\ProjectGroup;
 use App\Models\User;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -66,11 +67,9 @@ class ProjectGroupController extends Controller
         return to_route('project-groups.index');
     }
 
-    public function destroy(ProjectGroup $projectGroup, SaveProjectGroupAction $groups): RedirectResponse
+    public function destroy(ProjectGroup $projectGroup, SaveProjectGroupAction $groups, #[CurrentUser] User $actor): RedirectResponse
     {
-        Gate::authorize('delete', $projectGroup);
-
-        $groups->delete($projectGroup);
+        $groups->delete($projectGroup, $actor);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Project group deleted.')]);
 

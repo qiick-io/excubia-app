@@ -36,10 +36,10 @@ Schedule::command('excubia:system-report')->daily();
 Schedule::command('excubia:system-telemetry')->everyMinute()->when(fn (): bool => app(SelfMonitoringService::class)->isEnabled());
 
 // Alerts (#22): one project.stale per project that stopped reporting.
-Schedule::command('excubia:alert-stale')->hourly();
+Schedule::command('excubia:alert-stale')->hourly()->onOneServer();
 
 // End-of-life alerts (#157): thresholds crossed by the calendar, not by a new report.
-Schedule::command('excubia:alert-eol')->daily();
+Schedule::command('excubia:alert-eol')->daily()->onOneServer();
 
 // Schedule monitoring (#110): late, missed and failed scheduled tasks of the projects; and the
 // health alerts (#143) that need a clock: servers that stopped sending health samples.
@@ -50,7 +50,7 @@ Schedule::command('excubia:evaluate-schedules')->everyMinute()->withoutOverlappi
 Schedule::command('excubia:evaluate-runtime-alerts')->everyFifteenMinutes()->withoutOverlapping();
 
 // Weekly email digest (#114) for the users who turned it on.
-Schedule::command('excubia:send-digests')->weeklyOn(1, '08:00');
+Schedule::command('excubia:send-digests')->weeklyOn(1, '08:00')->onOneServer();
 
 // Alert webhook (qiick/laravel-outbound): the first attempt is queued when the alert is stored;
 // this run sends retries once a minute (no sub-minute task, so a scale-to-zero host can sleep).

@@ -168,7 +168,7 @@ function groupColumns({
                     );
                 }
 
-                return row.original.can_update ? (
+                return row.original.can_delete ? (
                     <DataTableRowActions label={t('groups.columns.actions')}>
                         <HeaderIconButton
                             type="button"

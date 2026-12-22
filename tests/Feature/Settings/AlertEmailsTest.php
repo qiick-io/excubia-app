@@ -76,20 +76,23 @@ function staleAlert(Project $project): void
     app(AlertDispatcherService::class)->dispatch(AlertEventEnum::ProjectStale, $project, 'no report since yesterday');
 }
 
-it('gives can-manage-alerts to admins and super-admins, and gates Integrations with it', function () {
+it('requires project settings permission for instance integrations', function () {
     expect(emailUser(RoleEnum::Admin)->can(PermissionEnum::CanManageAlerts->value))->toBeTrue()
         ->and(emailUser(RoleEnum::Reader)->can(PermissionEnum::CanManageAlerts->value))->toBeFalse();
 
-    $this->actingAs(emailUser(RoleEnum::Admin))->get(route('project.integrations.edit'))->assertOk();
+    $this->actingAs(emailUser(RoleEnum::Admin))->get(route('project.integrations.edit'))->assertForbidden();
     $this->actingAs(emailUser(RoleEnum::Reader))->get(route('project.integrations.edit'))->assertForbidden();
 
-    // The permission alone opens Integrations, not the other project settings.
     Role::create(['name' => 'alert-keeper'])->givePermissionTo([PermissionEnum::CanShowProjects->value, PermissionEnum::CanManageAlerts->value]);
     $keeper = assignTestRole(User::factory()->create(), 'alert-keeper');
+    $this->actingAs($keeper)->get(route('project.integrations.edit'))->assertForbidden();
+    $this->putJson(route('project.integrations.update'))->assertForbidden();
+    $this->get(route('project.edit'))->assertForbidden();
 
-    $this->actingAs($keeper)->get(route('project.integrations.edit'))->assertOk();
-    $this->actingAs($keeper)->get(route('project.edit'))->assertForbidden();
-    $this->actingAs($keeper)->put(route('project.integrations.update'), [])->assertSessionHasErrors('channels.webhook.minimum_severity');
+    Role::create(['name' => 'settings-manager'])->givePermissionTo(PermissionEnum::CanManageProjectSettings->value);
+    $this->actingAs(assignTestRole(User::factory()->create(), 'settings-manager'))
+        ->get(route('project.integrations.edit'))->assertOk();
+    $this->put(route('project.integrations.update'), [])->assertSessionHasErrors('channels.webhook.minimum_severity');
 });
 
 it('needs can-manage-alerts, not the right to edit the project, to mute and add maintenance windows', function () {
@@ -119,7 +122,7 @@ it('needs can-manage-alerts, not the right to edit the project, to mute and add 
 
 it('saves the per-channel filters and the default severities, and applies them', function () {
     Queue::fake();
-    $admin = emailUser(RoleEnum::Admin);
+    $admin = emailUser(RoleEnum::SuperAdmin);
     [$shop, $blog] = [Project::factory()->create(['name' => 'Shop']), Project::factory()->create(['name' => 'Blog'])];
 
     $this->actingAs($admin)->put(route('project.integrations.update'), [

@@ -31,6 +31,7 @@ use App\Http\Controllers\UserGroupController;
 use App\Http\Controllers\UserGroupTrashController;
 use App\Http\Controllers\UserPasswordResetController;
 use App\Http\Middleware\BindUserGroupWriteTeamMiddleware;
+use App\Models\Activity;
 use App\Models\Project;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Http\RedirectResponse;
@@ -129,6 +130,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
     Route::get('activity-logs/export', [ActivityLogController::class, 'export'])
+        ->can('viewAny', Activity::class)
         ->middleware('throttle:10,1')
         ->name('activity-logs.export');
 

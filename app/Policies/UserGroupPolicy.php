@@ -6,10 +6,12 @@ namespace App\Policies;
 
 use App\Enums\PermissionEnum;
 use App\Models\User;
+use App\Models\UserGroup;
+use App\Services\EffectivePermissionResolverService;
 use App\Services\RoleGrantService;
 use Illuminate\Contracts\Auth\Authenticatable;
 use LogicException;
-use Qiick\Access\Groups\UserGroup;
+use Qiick\Access\Groups\UserGroup as AccessUserGroup;
 use Qiick\Access\Groups\UserGroupPolicy as AccessUserGroupPolicy;
 
 /**
@@ -31,9 +33,22 @@ class UserGroupPolicy extends AccessUserGroupPolicy
         };
     }
 
-    protected function allowsProductRules(Authenticatable $actor, string $ability, ?UserGroup $group): bool
+    protected function allowsProductRules(Authenticatable $actor, string $ability, ?AccessUserGroup $group): bool
     {
-        return $actor instanceof User && ($group === null || in_array($ability, ['viewAny', 'view'], true)
-            || app(RoleGrantService::class)->canGrantRoles($actor, array_values($group->roles()->pluck('name')->all())));
+        if (! $actor instanceof User) {
+            return false;
+        }
+
+        if ($group === null || in_array($ability, ['viewAny', 'view'], true)) {
+            return true;
+        }
+
+        // Releasing the group's members from this protection also requires project authority.
+        if (in_array($ability, ['delete', 'forceDelete'], true) && $group instanceof UserGroup
+            && ! app(EffectivePermissionResolverService::class)->isAdmin($actor) && $group->projectGroups()->exists()) {
+            return false;
+        }
+
+        return app(RoleGrantService::class)->canGrantRoles($actor, array_values($group->roles()->pluck('name')->all()));
     }
 }

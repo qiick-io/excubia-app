@@ -138,6 +138,7 @@ class StorePushedRuntimeRequest extends IngestRequest
             $rules['runtime.aggregates.*.type'] = ['required', 'string'];
         }
 
+        $bucketRules = [...$this->telemetryTimestampRules(), 'regex:/:00Z$/'];
         foreach ((array) $aggregates as $index => $aggregate) {
             $type = is_array($aggregate) && is_string($aggregate['type'] ?? null) ? RuntimeTypeEnum::tryFrom($aggregate['type']) : null;
 
@@ -145,6 +146,7 @@ class StorePushedRuntimeRequest extends IngestRequest
                 continue;
             }
 
+            $rules["runtime.aggregates.{$index}.bucket"] = $bucketRules;
             foreach ($this->aggregateRules($type, $aggregate) as $field => $fieldRules) {
                 $rules["runtime.aggregates.{$index}.{$field}"] = $fieldRules;
             }
@@ -179,7 +181,6 @@ class StorePushedRuntimeRequest extends IngestRequest
     private function aggregateRules(RuntimeTypeEnum $type, array $aggregate): array
     {
         $rules = [
-            'bucket' => ['required', 'string', 'regex:/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z$/'],
             'sampleRate' => ['required', 'numeric', 'gt:0', 'max:1'],
             'count' => ['required', 'integer', 'min:1'],
             'errorCount' => ['required', 'integer', 'min:0'],

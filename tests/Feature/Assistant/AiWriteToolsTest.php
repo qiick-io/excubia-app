@@ -42,6 +42,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  * the activity entries. The provider is faked; nothing leaves the test.
  */
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
     Http::preventStrayRequests();
     Queue::fake();

@@ -29,25 +29,24 @@ class SyncUserGroupMembershipsAction
      * @param  list<int>  $groupIds  wanted memberships within the assignable set
      * @param  list<int>  $assignableGroupIds  group ids the actor may add or remove
      *
-     * @throws ValidationException when a remove would leave the assignable set (defensive;
-     *                             unmanageable ids are never removed)
+     * @throws ValidationException when a requested new membership is outside the live assignable set
      */
     public function execute(User $user, array $groupIds, array $assignableGroupIds, bool $isProvisioning = false): void
     {
         $assignable = collect($assignableGroupIds)->map(intval(...))->unique()->values();
         $requested = collect($groupIds)->map(intval(...))->unique()->values();
         $current = $user->groups()->pluck('user_groups.id')->map(intval(...));
+        if ($requested->diff($assignable)->diff($current)->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'group_ids' => __('You cannot assign this user to a group you cannot manage.'),
+            ]);
+        }
+
         $unmanageable = $current->diff($assignable)->values();
         $wantedAssignable = $requested->intersect($assignable)->values();
         $effectiveWanted = $wantedAssignable->merge($unmanageable)->unique()->values();
 
         foreach ($current->diff($effectiveWanted) as $groupId) {
-            if (! $assignable->contains((int) $groupId)) {
-                throw ValidationException::withMessages([
-                    'group_ids' => __('You cannot remove this user from a group you cannot manage.'),
-                ]);
-            }
-
             $group = UserGroup::query()->find($groupId);
 
             if ($group instanceof UserGroup) {

@@ -6,6 +6,7 @@ namespace App\Actions;
 
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Services\EffectivePermissionResolverService;
 use App\Services\SuperAdminGuardService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -36,7 +37,14 @@ class RestoreUserGroupAction
             $this->superAdminGuard->guardRoleWrite(
                 $actor,
                 fn (): array => $this->superAdminGuard->lockGroupMemberIds($group),
-                fn () => $this->groups->restore($group),
+                function () use ($actor, $group): void {
+                    if ($actor !== null && ! app(EffectivePermissionResolverService::class)->isAdmin($actor)
+                        && $group->projectGroups()->exists()) {
+                        throw ValidationException::withMessages(['group' => __('Only admins restore groups that grant project access.')]);
+                    }
+
+                    $this->groups->restore($group);
+                },
                 $actor === null ? null : fn () => Gate::forUser($actor)->authorize('restore', $group),
                 'group',
             );

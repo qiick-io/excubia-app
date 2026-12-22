@@ -7,6 +7,7 @@ namespace App\Http\Requests\Concerns;
 use App\Rules\BrandingImageRule;
 use App\Rules\ScannedUploadRule;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\Rule;
 
 /**
  * The optional project logo of the project form (#287): raster images up to 256 KB.
@@ -14,6 +15,9 @@ use Illuminate\Http\UploadedFile;
 trait ValidatesProjectLogoTrait
 {
     public const int LOGO_MAX_KILOBYTES = 256;
+
+    // Check both sides from the raster header before scanning or decoding the full image.
+    private const int LOGO_MAX_DIMENSION = 4096;
 
     /**
      * @return array<string, list<mixed>>
@@ -27,6 +31,7 @@ trait ValidatesProjectLogoTrait
                 'file',
                 'max:'.self::LOGO_MAX_KILOBYTES,
                 new BrandingImageRule,
+                Rule::dimensions()->maxWidth(self::LOGO_MAX_DIMENSION)->maxHeight(self::LOGO_MAX_DIMENSION),
                 new ScannedUploadRule,
             ],
         ];

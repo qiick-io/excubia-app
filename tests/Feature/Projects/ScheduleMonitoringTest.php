@@ -159,9 +159,9 @@ function scheduledProject(string $now, array $runs = [], ?string $heartbeatUntil
     $project = Project::factory()->create(['name' => 'Shop', 'slug' => 'shop']);
     $token = app(RotateProjectTokenAction::class)->execute($project);
     pushSchedule($project, $token, $schedule ?? defaultSchedule(), $isInMaintenanceMode)->assertCreated();
+    Date::setTestNow($now);
     pushRuns($token, [...heartbeats('2026-11-05 08:00:00', $heartbeatUntil ?? Date::parse($now)->subMinutes(2)->toDateTimeString(), $sampleRate), ...$runs])->assertCreated();
 
-    Date::setTestNow($now);
     test()->artisan('excubia:evaluate-schedules')->assertSuccessful();
 
     return [$project, $token];
@@ -246,8 +246,8 @@ it('is late past the grace without alerting, then missed with one alert', functi
     expect(taskStatus($project, 'artisan reports:send'))->toBe('late')
         ->and(scheduleAlerts())->toBe([]);
 
-    pushRuns(app(RotateProjectTokenAction::class)->execute($project), heartbeats('2026-11-05 09:09:00', '2026-11-05 10:05:00'))->assertCreated();
     Date::setTestNow('2026-11-05 10:03:00');
+    pushRuns(app(RotateProjectTokenAction::class)->execute($project), heartbeats('2026-11-05 09:09:00', '2026-11-05 10:03:00'))->assertCreated();
     $this->artisan('excubia:evaluate-schedules')->assertSuccessful();
     Date::setTestNow('2026-11-05 10:04:00');
     $this->artisan('excubia:evaluate-schedules')->assertSuccessful();
@@ -290,8 +290,8 @@ it('expects no runs of a task limited to another environment', function () {
     ]);
     $token = app(RotateProjectTokenAction::class)->execute($project);
     pushSchedule($project, $token, $schedule)->assertCreated();
-    pushRuns($token, heartbeats('2026-11-05 08:00:00', '2026-11-05 10:03:00'))->assertCreated();
     Date::setTestNow('2026-11-05 10:05:00');
+    pushRuns($token, heartbeats('2026-11-05 08:00:00', '2026-11-05 10:03:00'))->assertCreated();
     $this->artisan('excubia:evaluate-schedules')->assertSuccessful();
 
     expect(taskStatus($project, 'artisan billing:charge'))->toBe('not_expected')
@@ -308,8 +308,8 @@ it('reads the reported environment over the one of the exception groups (core #2
     ]);
     $token = app(RotateProjectTokenAction::class)->execute($project);
     pushSchedule($project, $token, $schedule, environment: 'production')->assertCreated();
-    pushRuns($token, heartbeats('2026-11-05 08:00:00', '2026-11-05 10:03:00'))->assertCreated();
     Date::setTestNow('2026-11-05 10:05:00');
+    pushRuns($token, heartbeats('2026-11-05 08:00:00', '2026-11-05 10:03:00'))->assertCreated();
     $this->artisan('excubia:evaluate-schedules')->assertSuccessful();
 
     // The staging exception would have made it not expected; the app says production.

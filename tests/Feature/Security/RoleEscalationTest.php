@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Models\ProjectGroup;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
@@ -138,6 +139,111 @@ it('keeps users above the actor out of reach, so nobody strips or takes over a s
 
     expect($admin->fresh()->hasRole(RoleEnum::Admin->value))->toBeTrue()
         ->and(User::query()->whereKey($admin->id)->exists())->toBeTrue();
+});
+
+it('protects credentials for accounts in live and trashed project-scoped groups', function (bool $isTrashed) {
+    $manager = userManager();
+    $target = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $group = UserGroup::query()->create(['name' => 'Project readers']);
+    $scope = ProjectGroup::query()->create(['name' => 'Restricted projects']);
+    mutateTestGroupAssignment($group->users(), 'sync', [$target->id]);
+
+    expect($manager->can('update', $target))->toBeTrue();
+    syncTestGroupProjectGrants($group, [$scope->id]);
+    if ($isTrashed) {
+        mutateTestGroupLifecycle($group, 'delete');
+    }
+
+    $originalEmail = $target->email;
+    $originalPassword = $target->password;
+    $credentials = [
+        ...escalationUserPayload($target, [RoleEnum::Reader->value]),
+        'email' => 'changed@example.test',
+        'password' => 'new-example-passphrase',
+    ];
+    $this->actingAs($manager)->putJson(route('users.update', $target), $credentials)->assertForbidden();
+    $this->postJson(route('users.password-reset', $target))->assertForbidden();
+
+    expect($target->fresh()->email)->toBe($originalEmail)
+        ->and($target->fresh()->password)->toBe($originalPassword)
+        ->and($manager->can('delete', $target))->toBeFalse()
+        ->and(assignTestRole(User::factory()->create(), RoleEnum::Admin->value)->can('update', $target))->toBeTrue();
+})->with(['live group' => false, 'trashed group' => true]);
+
+it('returns a validation error when a non-admin changes a scoped group membership', function () {
+    $manager = groupManager();
+    $member = User::factory()->create();
+    $group = UserGroup::query()->create(['name' => 'Project readers']);
+    $scope = ProjectGroup::query()->create(['name' => 'Restricted projects']);
+    syncTestGroupProjectGrants($group, [$scope->id]);
+
+    $this->actingAs($manager)->putJson(route('groups.update', $group), [
+        'name' => $group->name,
+        'roles' => [],
+        'users' => [$member->id],
+    ])->assertUnprocessable()->assertJsonValidationErrors('users');
+    expect($group->users()->exists())->toBeFalse();
+});
+
+it('validates scoped group assignments on user creation and update and excludes them from the picker', function () {
+    $manager = userManager();
+    Role::findByName('user-manager')->givePermissionTo([
+        PermissionEnum::CanShowGroups->value, PermissionEnum::CanEditGroups->value,
+    ]);
+    $target = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $group = UserGroup::query()->create(['name' => 'Project readers']);
+    $scope = ProjectGroup::query()->create(['name' => 'Restricted projects']);
+    syncTestGroupProjectGrants($group, [$scope->id]);
+    $ordinary = UserGroup::query()->create(['name' => 'Ordinary group']);
+
+    $draft = [...escalationUserPayload($target, [RoleEnum::Reader->value]), 'group_ids' => [$group->id]];
+    $this->actingAs($manager)->putJson(route('users.update', $target), $draft)
+        ->assertUnprocessable()->assertJsonValidationErrors('group_ids.0');
+    $this->postJson(route('users.store'), [...$draft, 'email' => 'new@example.test', 'password' => 'new-example-passphrase'])
+        ->assertUnprocessable()->assertJsonValidationErrors('group_ids.0');
+    $this->get(route('users.index'))->assertInertia(fn (Assert $page) => $page
+        ->where('groups', [['id' => $ordinary->id, 'name' => $ordinary->name]]));
+    expect($group->users()->exists())->toBeFalse()
+        ->and(User::query()->where('email', 'new@example.test')->exists())->toBeFalse();
+});
+
+it('refuses to remove members or delete groups that grant project access without admin authority', function () {
+    $manager = groupManager();
+    $member = User::factory()->create();
+    $group = UserGroup::query()->create(['name' => 'Project readers']);
+    $scope = ProjectGroup::query()->create(['name' => 'Restricted projects']);
+    syncTestGroupProjectGrants($group, [$scope->id]);
+    mutateTestGroupAssignment($group->users(), 'sync', [$member->id]);
+
+    $this->actingAs($manager)->putJson(route('groups.update', $group), [
+        'name' => $group->name,
+        'roles' => [],
+        'users' => [],
+    ])->assertUnprocessable()->assertJsonValidationErrors('users');
+    $this->deleteJson(route('groups.destroy', $group))->assertForbidden();
+    $this->get(route('groups.index'))->assertInertia(fn (Assert $page) => $page
+        ->where('groups.data.0.can_delete', false));
+    expect($group->fresh()->trashed())->toBeFalse()
+        ->and($group->users()->whereKey($member->id)->exists())->toBeTrue();
+});
+
+it('validates restoration of a scoped group against admin authority', function () {
+    $manager = groupManager();
+    $group = UserGroup::query()->create(['name' => 'Project readers']);
+    $scope = ProjectGroup::query()->create(['name' => 'Restricted projects']);
+    syncTestGroupProjectGrants($group, [$scope->id]);
+    mutateTestGroupLifecycle($group, 'delete');
+
+    $url = route('groups.restore', $group->public_id);
+    $this->actingAs($manager)->postJson($url)
+        ->assertUnprocessable()->assertJsonValidationErrors('group');
+    expect($group->fresh()->trashed())->toBeTrue();
+    $this->get(route('groups.index', ['trashed' => 1]))->assertInertia(fn (Assert $page) => $page
+        ->where('groups.data.0.can_restore', false));
+
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Admin->value))
+        ->post($url)->assertRedirect()->assertSessionHasNoErrors();
+    expect($group->fresh()->trashed())->toBeFalse();
 });
 
 it('stops a can-edit-groups holder from escalating through a group', function () {

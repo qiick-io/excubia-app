@@ -35,6 +35,8 @@ class ActivityLogResource extends JsonResource
         'api_key_prefix',
         'api_key_created_by',
         'oauth_client_id',
+        // Keep the visibility boundary without adding it to the displayed changes.
+        'project_public_id',
     ];
 
     /**
@@ -126,7 +128,7 @@ class ActivityLogResource extends JsonResource
      */
     private function subjectLabel(Model $subject): string
     {
-        $name = $subject->getAttribute('name');
+        $name = $subject->hasAttribute('name') ? $subject->getAttribute('name') : null;
 
         if (is_string($name) && trim($name) !== '') {
             return trim($name);

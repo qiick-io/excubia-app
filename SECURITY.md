@@ -17,6 +17,8 @@ The threat model, data flows, retention and who can see what are in [`docs/SECUR
 
 Please do not open a public issue. Use GitHub's private vulnerability reporting ("Report a vulnerability" on the Security tab of `qiick-io/excubia-app`). We aim to acknowledge reports within 72 hours.
 
+While Excubia has no public release and all instances are operated by the maintainer, fixes use a normal pull request to `develop` and are deployed promptly after merge. Keep reproduction details in the private report. Once Excubia has a public release or external operators, prepare vulnerability fixes in the temporary private fork attached to the GitHub security advisory and request a CVE through that advisory.
+
 Excubia App has no telemetry. Unsolicited telemetry is treated as critical. The [security model](docs/SECURITY-MODEL.md) describes outbound requests, including dependency checks and the [password breach lookup](docs/privacy.md#local-passwords).
 
 The optional AI assistant is off by default (an administrator turns it on in Settings → AI → Models). When you turn it on, its read-only tools send data to the AI provider in `config/ai.php` (Ollama on the same network by default):

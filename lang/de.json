@@ -1,4 +1,7 @@
 {
+    "Only admins change membership in groups that grant project access.": "Nur Administratoren können Mitgliedschaften in Gruppen mit Projektzugriff ändern.",
+    "Only admins restore groups that grant project access.": "Nur Administratoren können Gruppen mit Projektzugriff wiederherstellen.",
+    "You cannot assign this user to a group you cannot manage.": "Du kannst diese Person nur Gruppen zuweisen, die du verwalten darfst.",
     "Browser sessions signed out. Connected app revocation has been queued.": "Browsersitzungen wurden beendet. Der Widerruf verbundener Apps wurde zur Warteschlange hinzugefügt.",
     "Other browser sessions signed out. Some connected apps could not be fully revoked.": "Andere Browsersitzungen wurden beendet. Einige verbundene Apps konnten nicht vollständig widerrufen werden.",
     "Confirm your sign-in": "Anmeldung bestätigen",
