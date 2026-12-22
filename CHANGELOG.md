@@ -17,6 +17,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Fixed
 
+- Sidebar unread badges sit on the same centre line as the nav label (#829).
 - Runtime and exception ingest reject invalid dates and collector clocks more than 24 hours ahead. Valid runtime buckets retain their original minutes. Exception timestamps within the allowance are clamped to server time.
 - Stale-project alerts, end-of-life alerts and weekly digests run on one scheduler replica per interval when replicas share the scheduler cache.
 
