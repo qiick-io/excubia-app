@@ -11,6 +11,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Security
 
+- Adopt the 22 December qiick release candidates with fixes for GHSA-qj3x-j89x-fcwg, GHSA-72jm-hh6w-4m54, GHSA-8x9w-22g5-6xwx and GHSA-m87h-48h8-j552. See the [upgrade notes](UPGRADING.md#qiick-package-release-candidates-of-2026-12-22) for the audit cache and queue cleanup.
 - Require administrator authority to manage users with scoped project access and to change membership in, delete, or restore project-scoped user groups. Only admins can delete project groups that carry access grants. Apply the project visibility rules to finding and exception activity.
 - Require identity confirmation for project deletion, general instance settings, and AI model and tool settings. Activity exports require a recent confirmation.
 - Restrict instance-wide integrations to project settings managers and validate raster logo dimensions before decoding.
@@ -25,6 +26,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
+- Batch-load permissions for project assignee options while retaining each candidate's project visibility check (#486).
 - **Qiick package release candidates of 2026-12-21** (#811). Password sign-in pads rejected attempts. API key notices use one queued job per notice, and webhook retries exhaust when the receiver asks for a delay above the retry cap. Settings archives preserve large JSON integers.
 
     **Upgrade.** No database reset or migration required. MCP clients must re-authorize once when their existing authorization code or refresh token is rejected. Drain webhook deliveries before replacing workers. See [UPGRADING](UPGRADING.md#qiick-package-release-candidates-of-2026-12-21).

@@ -26,6 +26,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
+use Qiick\Access\EffectivePermissionResolver;
 use Spatie\Activitylog\Models\Activity;
 
 /*
@@ -216,13 +217,16 @@ it('marks a snapshot that no longer decrypts and never retries it', function () 
 });
 
 it('keeps one open case per user', function () {
-    $user = erasableUser();
+    $user = assignTestRole(erasableUser(), RoleEnum::Reader->value);
+    $permissions = app(EffectivePermissionResolver::class);
+    expect($permissions->permissionsFor($user))->not->toBeEmpty();
 
     $first = DB::transaction(fn () => app(ErasureOrchestratorService::class)->begin($user));
     $second = DB::transaction(fn () => app(ErasureOrchestratorService::class)->begin($user));
 
     expect($second->id)->toBe($first->id)
-        ->and(ErasureRequest::query()->count())->toBe(1);
+        ->and(ErasureRequest::query()->count())->toBe(1)
+        ->and($permissions->permissionsFor($user))->toBe([]);
 });
 
 it('replaces the person\'s values in the activity log, and keeps the rows', function () {

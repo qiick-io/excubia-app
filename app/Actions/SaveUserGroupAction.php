@@ -131,7 +131,7 @@ class SaveUserGroupAction
         $this->groups->syncRoles($group, $roleIds, $isProvisioning);
 
         foreach ($removedMembers as $member) {
-            $this->groups->removeMember($group, $member);
+            $this->groups->removeMember($group, $member, isProvisioning: $actor === null);
         }
 
         foreach (User::query()->inOrganisation($group->organisation_id ?? $actor->organisation_id ?? Organisation::DEFAULT_ID)

@@ -18,7 +18,9 @@ use App\Services\ProjectAssigneeService;
 use App\Services\ReportAlertsService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
+use Qiick\Access\EffectivePermissionResolver;
 
 /**
  * Who is on an exception group or a finding (#254): assign and unassign from the drawers, only
@@ -159,6 +161,37 @@ it('only assigns to active users who can see the project, including through a pr
         ->assertSessionHasNoErrors();
 
     expect($group->fresh()->assigned_user_id)->toBe($scoped->id);
+});
+
+it('keeps the assignee permission query budget stable as the candidate list grows', function () {
+    $project = Project::factory()->create();
+    $assignees = app(ProjectAssigneeService::class);
+    $countQueries = function (int $candidateCount) use ($project, $assignees): int {
+        app(EffectivePermissionResolver::class)->flush();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            expect($assignees->optionsFor($project))->toHaveCount($candidateCount);
+
+            return count(DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+    };
+
+    foreach (User::factory()->count(5)->create() as $candidate) {
+        assignTestRole($candidate, RoleEnum::Reader->value);
+    }
+    $smallListQueries = $countQueries(5);
+
+    foreach (User::factory()->count(45)->create() as $candidate) {
+        assignTestRole($candidate, RoleEnum::Reader->value);
+    }
+
+    // The policy still checks membership and the project perimeter for each candidate.
+    expect($countQueries(50) - $smallListQueries)->toBeLessThanOrEqual(45 * 6);
 });
 
 it('needs the permission of the item, a visible project and an item of the project', function () {

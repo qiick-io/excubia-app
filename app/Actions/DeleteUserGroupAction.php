@@ -10,8 +10,11 @@ use App\Services\SuperAdminGuardService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use LogicException;
+use Qiick\Access\Data\ActorContextData;
+use Qiick\Access\Enums\ActorKindEnum;
 use Qiick\Access\ExclusiveSuperAdminException;
 use Qiick\Access\Groups\WriteResourceGroupAction;
+use Qiick\Access\Laravel\AccessContext;
 
 /**
  * Deletes a group; members lose its roles, never the last super-admin. The delete runs through
@@ -33,11 +36,18 @@ class DeleteUserGroupAction
      */
     public function execute(?User $actor, UserGroup $group): void
     {
+        $context = app(AccessContext::class);
+        $isExplicitActor = $actor !== null && $context->get() === null;
+
+        if ($isExplicitActor) {
+            $context->push(new ActorContextData(ActorKindEnum::WebSession, $actor));
+        }
+
         try {
             $this->superAdminGuard->guardRoleWrite(
                 $actor,
                 fn (): array => $this->superAdminGuard->lockGroupMemberIds($group),
-                fn () => $this->groups->delete($group),
+                fn () => $this->groups->delete($group, isProvisioning: $actor === null),
                 $actor === null ? null : fn () => Gate::forUser($actor)->authorize('delete', $group),
                 'group',
             );
@@ -47,6 +57,10 @@ class DeleteUserGroupAction
             }
 
             throw ValidationException::withMessages(['group' => __('The last active super-admin must stay an active super-admin.')]);
+        } finally {
+            if ($isExplicitActor) {
+                $context->pop();
+            }
         }
     }
 }

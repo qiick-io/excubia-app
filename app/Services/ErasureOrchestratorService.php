@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use LogicException;
 use Qiick\Access\Contracts\PrincipalDirectoryContract;
+use Qiick\Access\EffectivePermissionResolver;
 use Qiick\AiConversations\Erasure\AiConversationsEraser;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
 use Qiick\Audit\Erasure\AuditEraser;
@@ -129,6 +130,7 @@ class ErasureOrchestratorService
 
         // From here on no login path accepts the user, and no key of their principal works.
         $user->forceFill(['is_active' => false, 'password' => Str::random(64), 'remember_token' => null])->saveQuietly();
+        app(EffectivePermissionResolver::class)->forget($user);
         DB::table('sessions')->where('user_id', $user->id)->delete();
         DB::table('browser_sessions')->where('user_id', $user->id)->delete();
         $this->principals->markErased($principal);
