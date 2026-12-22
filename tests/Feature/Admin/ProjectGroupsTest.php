@@ -12,6 +12,7 @@ use App\Models\Project;
 use App\Models\ProjectGroup;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\UserGroup;
 use Database\Seeders\PermissionSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -92,6 +93,28 @@ it('creates, updates and deletes a project group with its projects', function ()
 
     expect(ProjectGroup::query()->count())->toBe(0)
         ->and(Project::query()->count())->toBe(3);
+});
+
+it('reserves deletion of project groups that grant access for admins', function () {
+    $manager = projectGroupManager();
+    $project = Project::factory()->create(['visibility' => ProjectVisibilityEnum::Admins]);
+    $granted = projectGroupWith('Assigned', [$project]);
+    $ungranted = projectGroupWith('Unassigned', []);
+    $userGroup = UserGroup::query()->create(['name' => 'Project readers']);
+    syncTestGroupProjectGrants($userGroup, [$granted->id]);
+
+    $this->actingAs($manager)->get(route('project-groups.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('projectGroups.data.0.can_delete', false)
+            ->where('projectGroups.data.1.can_delete', true));
+    $this->deleteJson(route('project-groups.destroy', $granted))->assertForbidden();
+    expect($userGroup->projectGroups()->whereKey($granted->id)->exists())->toBeTrue();
+    $this->delete(route('project-groups.destroy', $ungranted))->assertRedirect(route('project-groups.index'));
+    expect(ProjectGroup::query()->whereKey($ungranted->id)->exists())->toBeFalse();
+
+    $this->actingAs(projectGroupActor(RoleEnum::Admin))
+        ->delete(route('project-groups.destroy', $granted))->assertRedirect(route('project-groups.index'));
+    expect(ProjectGroup::query()->whereKey($granted->id)->exists())->toBeFalse();
 });
 
 it('validates the name and accepts only projects the actor can see', function () {

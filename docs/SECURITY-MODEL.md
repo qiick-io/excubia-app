@@ -134,7 +134,7 @@ Ending sessions from Settings records the acting account and the number of revok
 
 Deleting a project requires identity confirmation and its exact name. Changing general instance settings, including data retention, or changing AI model or tool settings requires confirmation for that submission. Exporting the activity log requires a confirmation from the past five minutes.
 
-Only admins may manage accounts that belong to a group with project grants or change membership in, delete, or restore those groups. Activity listing and export apply project visibility to finding and exception entries. New assignment and exception-status events retain the project reference after the item is pruned.
+Only admins may manage accounts that belong to a user group with project grants or change membership in, delete, or restore those user groups. Deleting a project group that backs any of those grants also requires admin authority. Activity listing and export apply project visibility to finding and exception entries. New assignment and exception-status events retain the project reference after the item is pruned.
 
 ### 6. Alerts, digest and outbound requests
 

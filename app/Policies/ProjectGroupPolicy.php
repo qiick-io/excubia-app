@@ -12,6 +12,7 @@ use App\Services\EffectivePermissionResolverService;
 /**
  * Project groups (#252) are managed with `can-*-project-groups`. A group grants no access by
  * itself: the projects it lists are still filtered by Project::visibleTo() wherever they show.
+ * Retiring a scope that carries project grants requires admin authority.
  */
 class ProjectGroupPolicy
 {
@@ -34,6 +35,7 @@ class ProjectGroupPolicy
 
     public function delete(User $actor, ProjectGroup $projectGroup): bool
     {
-        return $this->permissions->hasPermission($actor, PermissionEnum::CanDeleteProjectGroups->value);
+        return $this->permissions->hasPermission($actor, PermissionEnum::CanDeleteProjectGroups->value)
+            && ($this->permissions->isAdmin($actor) || ! $projectGroup->hasAccessGrants());
     }
 }

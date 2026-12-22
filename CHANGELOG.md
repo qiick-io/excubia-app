@@ -11,7 +11,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Security
 
-- Require administrator authority to manage users with scoped project access and to change membership in, delete, or restore project-scoped groups. Apply the project visibility rules to finding and exception activity.
+- Require administrator authority to manage users with scoped project access and to change membership in, delete, or restore project-scoped user groups. Only admins can delete project groups that carry access grants. Apply the project visibility rules to finding and exception activity.
 - Require identity confirmation for project deletion, general instance settings, and AI model and tool settings. Activity exports require a recent confirmation.
 - Restrict instance-wide integrations to project settings managers and validate raster logo dimensions before decoding.
 
