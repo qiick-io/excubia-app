@@ -112,16 +112,25 @@ class SaveUserGroupAction
         $currentMembers = $group->users()->get()->keyBy('id');
         $isProvisioning = $actor === null || app(EffectivePermissionResolver::class)->isActorSuperAdmin($actor);
         $newMemberIds = array_diff($userIds, $currentMembers->keys()->all());
+        $removedMembers = $currentMembers->except($userIds);
 
-        if ($newMemberIds !== [] && $actor !== null && ! app(EffectivePermissionResolverService::class)->isAdmin($actor)
-            && $group->projectGroups()->exists()) {
-            throw ValidationException::withMessages(['users' => __('Only admins add members to a group that grants project access.')]);
+        if ($actor !== null && ! app(EffectivePermissionResolverService::class)->isAdmin($actor)) {
+            // The grant may have changed since request validation, before we locked the group.
+            $currentScope = $group->projectGroups()->pluck('project_groups.id')->map(intval(...))->all();
+
+            if (array_diff($currentScope, $projectGroupIds) !== [] || array_diff($projectGroupIds, $currentScope) !== []) {
+                throw ValidationException::withMessages(['project_groups' => __('Only admins change which projects a group sees.')]);
+            }
+
+            if ($currentScope !== [] && ($newMemberIds !== [] || $removedMembers->isNotEmpty())) {
+                throw ValidationException::withMessages(['users' => __('Only admins change membership in groups that grant project access.')]);
+            }
         }
 
         $roleIds = array_values(array_map(intval(...), $roleModels->modelKeys()));
         $this->groups->syncRoles($group, $roleIds, $isProvisioning);
 
-        foreach ($currentMembers->except($userIds) as $member) {
+        foreach ($removedMembers as $member) {
             $this->groups->removeMember($group, $member);
         }
 

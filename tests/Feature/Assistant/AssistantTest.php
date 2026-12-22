@@ -17,6 +17,7 @@ use Laravel\Ai\Models\Conversation;
  * makes a network call or a paid request.
  */
 beforeEach(function () {
+    $this->confirmOrdinarySensitiveRequests();
     $this->seed(PermissionSeeder::class);
     Http::preventStrayRequests();
 });

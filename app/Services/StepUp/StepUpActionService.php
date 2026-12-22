@@ -43,7 +43,7 @@ final class StepUpActionService
         'roles.store', 'roles.update', 'roles.destroy', 'permissions.sync',
         'passport.authorizations.approve', 'mcp-oauth.admin.grants.destroy', 'connected-apps.destroy',
         'project.integrations.mcp-oauth.update', 'project.integrations.mcp-oauth.cimd.update',
-        'project.security.update', 'project.update', 'ai-settings.update',
+        'project.security.update', 'project.update', 'ai-settings.update', 'ai-tools.update',
         'projects.store', 'projects.update', 'projects.destroy', 'projects.token.rotate', 'projects.token.revoke',
         'project-groups.update', 'project-groups.destroy',
         'project.integrations.update', 'project.integrations.webhook-secret', 'project.integrations.webhook-enable',

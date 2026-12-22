@@ -374,19 +374,23 @@ it('rejects invalid and out-of-window timestamps before storing telemetry', func
     'outside the clock allowance' => '2026-11-06T12:01:00Z',
 ]);
 
-it('clamps allowed collector clock skew to the server time', function () {
+it('preserves distinct runtime minutes within the clock allowance and clamps exception timestamps', function () {
     [, $token] = telemetryProject();
     $headers = ['Authorization' => "Bearer {$token}"];
-    $runtime = runtimeEnvelope();
-    $runtime['runtime']['aggregates'][0]['bucket'] = '2026-11-05T12:05:00Z';
+    $aggregate = runtimeEnvelope()['runtime']['aggregates'][0];
 
-    $this->postJson(route('api.runtime.store'), $runtime, $headers)->assertCreated();
+    $this->postJson(route('api.runtime.store'), runtimeEnvelope([
+        [...$aggregate, 'bucket' => '2026-11-05T12:04:00Z'],
+        [...$aggregate, 'bucket' => '2026-11-05T12:05:00Z'],
+    ]), $headers)->assertCreated();
     $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([
         exceptionGroupPayload(['firstSeen' => '2026-11-05T12:04:00Z', 'lastSeen' => '2026-11-05T12:05:00Z']),
     ]), $headers)->assertCreated();
 
     $group = ExceptionGroup::query()->sole();
-    expect(RuntimeAggregate::query()->where('type', 'request')->max('bucket'))->toBe('2026-11-05 12:00:00')
+    expect(RuntimeAggregate::query()->where('type', 'request')->orderBy('bucket')
+        ->get()->map(fn (RuntimeAggregate $aggregate) => $aggregate->bucket->toIso8601ZuluString())->all())
+        ->toBe(['2026-11-05T12:04:00Z', '2026-11-05T12:05:00Z'])
         ->and($group->first_seen_at->toIso8601ZuluString())->toBe('2026-11-05T12:00:00Z')
         ->and($group->last_seen_at->toIso8601ZuluString())->toBe('2026-11-05T12:00:00Z');
 });

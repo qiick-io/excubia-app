@@ -35,7 +35,10 @@ class AssignProjectItemAction
                 ->performedOn($item)
                 ->causedBy($actor)
                 ->event($assigneeId === null ? 'unassigned' : 'assigned')
-                ->withProperties(['assigned_user_id' => $assignee?->public_id])
+                ->withProperties([
+                    'assigned_user_id' => $assignee?->public_id,
+                    'project_public_id' => $item->project()->value('public_id'),
+                ])
                 ->log($assigneeId === null ? 'Unassigned' : 'Assigned');
 
             if ($item instanceof Finding) {

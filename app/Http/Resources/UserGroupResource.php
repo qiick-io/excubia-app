@@ -30,7 +30,7 @@ class UserGroupResource extends JsonResource
         /** @var UserGroup $group */
         $group = $this->resource;
         $actor = $request->user();
-        $canUpdate = $this->canUpdate($group);
+        $canUpdate = $this->allows($group, 'update');
 
         return [
             'id' => $group->id,
@@ -52,7 +52,11 @@ class UserGroupResource extends JsonResource
                 ->values()
                 ->all(), []),
             'can_update' => $canUpdate && ! $group->trashed(),
-            'can_restore' => $group->trashed() && Gate::allows('restore', $group),
+            'can_delete' => ! $group->trashed() && $this->allows($group, 'delete'),
+            'can_restore' => $group->trashed() && Gate::allows('restore', $group)
+                && $actor instanceof User
+                && (app(EffectivePermissionResolverService::class)->isAdmin($actor)
+                    || $group->loadMissing('projectGroups')->projectGroups->isEmpty()),
             'can_force_delete' => $group->trashed() && Gate::allows('forceDelete', $group),
             // Members cannot change the roles of their own group, unless super-admin (#151).
             'can_change_roles' => $canUpdate && ! $group->trashed() && $actor instanceof User
@@ -63,10 +67,10 @@ class UserGroupResource extends JsonResource
         ];
     }
 
-    private function canUpdate(UserGroup $group): bool
+    private function allows(UserGroup $group, string $ability): bool
     {
         if (! $group->is_instance) {
-            return Gate::allows('update', $group);
+            return Gate::allows($ability, $group);
         }
 
         $teams = app(TeamContextContract::class);
@@ -74,7 +78,7 @@ class UserGroupResource extends JsonResource
         $teams->switchTo(null);
 
         try {
-            return Gate::allows('update', $group);
+            return Gate::allows($ability, $group);
         } finally {
             $teams->switchTo($previousTeam);
         }

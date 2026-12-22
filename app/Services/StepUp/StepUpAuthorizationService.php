@@ -64,7 +64,7 @@ final readonly class StepUpAuthorizationService
             'project-groups.update' => ['update', ProjectGroup::query()->find($targets['project_group'] ?? 0)],
             'project-groups.destroy' => ['delete', ProjectGroup::query()->find($targets['project_group'] ?? 0)],
             'projects.token.rotate', 'projects.token.revoke' => ['manageToken', Project::query()->find($targets['project'] ?? 0)],
-            'project.update', 'project.security.update', 'ai-settings.update',
+            'project.update', 'project.security.update', 'ai-settings.update', 'ai-tools.update',
             'project.integrations.mcp-oauth.update', 'project.integrations.mcp-oauth.cimd.update',
             'project.integrations.update', 'project.integrations.webhook-secret', 'project.integrations.webhook-enable' => ['update', Setting::class],
             'api-keys.rotate' => ['update', ApiKey::query()->find($targets['apiKey'] ?? 0)],

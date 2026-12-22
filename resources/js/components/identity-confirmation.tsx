@@ -57,6 +57,8 @@ export function IdentityConfirmation() {
                 return t('stepUp.updateProjectSettingsDescription');
             case 'ai-settings.update':
                 return t('stepUp.updateAiSettingsDescription');
+            case 'ai-tools.update':
+                return t('settings.ai.toolsDescription');
             case 'activity-logs.export':
                 return t('stepUp.exportActivityDescription');
             case 'profile.destroy':

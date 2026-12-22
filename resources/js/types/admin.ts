@@ -68,6 +68,7 @@ export type AdminGroupRow = {
     roles: AdminRoleRef[];
     users?: AdminUserRef[];
     can_update: boolean;
+    can_delete: boolean;
     can_restore?: boolean;
     can_force_delete?: boolean;
     /** False on a group you belong to unless you are a super-admin (#151). */

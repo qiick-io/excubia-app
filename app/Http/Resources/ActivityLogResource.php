@@ -35,6 +35,8 @@ class ActivityLogResource extends JsonResource
         'api_key_prefix',
         'api_key_created_by',
         'oauth_client_id',
+        // Keep the visibility boundary without adding it to the displayed changes.
+        'project_public_id',
     ];
 
     /**

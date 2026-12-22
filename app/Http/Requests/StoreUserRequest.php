@@ -130,7 +130,8 @@ class StoreUserRequest extends FormRequest
         }
 
         $boundary = $actor->organisation_id;
-        $isSuperAdmin = app(EffectivePermissionResolverService::class)->isActorSuperAdmin($actor);
+        $permissions = app(EffectivePermissionResolverService::class);
+        $isSuperAdmin = $permissions->isActorSuperAdmin($actor);
 
         return array_values(UserGroup::query()
             ->where(function ($groups) use ($boundary, $isSuperAdmin): void {
@@ -140,6 +141,7 @@ class StoreUserRequest extends FormRequest
                     $groups->orWhere(fn ($instance) => $instance->whereNull('organisation_id')->where('is_instance', true));
                 }
             })
+            ->when(! $permissions->isAdmin($actor), fn ($groups) => $groups->whereDoesntHave('projectGroups'))
             ->orderBy('name')
             ->get()
             ->filter(fn (UserGroup $group): bool => Gate::forUser($actor)->allows('update', $group))

@@ -149,7 +149,7 @@ it('claims a saved code only once and returns a replacement proof rather than a 
 
 it('mounts confirmation on every audited named route', function () {
     $routes = Route::getRoutes();
-    $writes = ['projects.update', 'projects.destroy', 'project.update', 'ai-settings.update', 'project-groups.update', 'project-groups.destroy', 'users.*', 'groups.*', 'roles.*', 'permissions.*', 'api-keys.*', 'browser-sessions.*', 'connected-apps.*', 'project.security.*', 'projects.token.*', 'mcp-oauth.admin.grants.*'];
+    $writes = ['projects.update', 'projects.destroy', 'project.update', 'ai-settings.update', 'ai-tools.update', 'project-groups.update', 'project-groups.destroy', 'users.*', 'groups.*', 'roles.*', 'permissions.*', 'api-keys.*', 'browser-sessions.*', 'connected-apps.*', 'project.security.*', 'projects.token.*', 'mcp-oauth.admin.grants.*'];
     $sensitive = [
         'profile.update', 'profile.destroy', 'user-password.update', 'passkey.store', 'passkey.destroy', 'two-factor.*',
         'passport.authorizations.approve', 'projects.store', 'project.integrations.update', 'project.integrations.mcp-oauth.*',
@@ -189,13 +189,19 @@ it('confirms the exact project name before deleting it', function () {
 
 it('requires action-specific proof for instance settings and recent proof for the export', function () {
     $this->seed(PermissionSeeder::class);
+    $this->freezeSecond();
     signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    $this->getJson(route('activity-logs.export'))->assertStatus(423);
     identityProof($this, 'recent');
 
-    $this->getJson(route('activity-logs.export'))->assertOk();
-    foreach (['project.update', 'ai-settings.update'] as $name) {
+    foreach (['project.update', 'ai-settings.update', 'ai-tools.update'] as $name) {
         $this->putJson(route($name))->assertStatus(423)->assertJsonPath('purpose', $name);
     }
+
+    $this->travel(299)->seconds();
+    $this->getJson(route('activity-logs.export'))->assertOk();
+    $this->travel(1)->seconds();
+    $this->getJson(route('activity-logs.export'))->assertStatus(423)->assertJsonPath('context', 'recent');
 });
 
 it('requires a strong method when a passkey-holding admin edits their own account or another account’s credentials', function (bool $editsSelf, string $field) {

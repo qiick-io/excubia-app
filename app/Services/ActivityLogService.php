@@ -95,13 +95,15 @@ class ActivityLogService
 
         $visibleProjects = Project::query()->visibleTo($viewer);
         $visibleProjectIds = (clone $visibleProjects)->select('id');
-        $cast = match ($query->getModel()->getConnection()->getDriverName()) {
-            'mysql', 'mariadb' => 'CAST(id AS CHAR)',
-            default => 'CAST(id AS TEXT)',
+        $castType = match ($query->getModel()->getConnection()->getDriverName()) {
+            'mysql', 'mariadb' => 'CHAR',
+            default => 'TEXT',
         };
+        $cast = "CAST(id AS {$castType})";
         $projectType = (new Project)->getMorphClass();
         $exceptionType = (new ExceptionGroup)->getMorphClass();
         $findingType = (new Finding)->getMorphClass();
+        $visibleProjectPublicIds = (clone $visibleProjects)->selectRaw("CAST(public_id AS {$castType})");
         $projectSubjects = $visibleProjects->selectRaw($cast);
         $deletionSubjects = Activity::query()->from('activity_log as deletion')
             ->join('deleted_project_activity_viewers as snapshot', 'snapshot.activity_id', '=', 'deletion.id')
@@ -115,6 +117,9 @@ class ActivityLogService
                 ->orWhere(fn (Builder $projects) => $projects->where('subject_type', $projectType)
                     ->where(fn (Builder $subjects) => $subjects->whereIn('subject_id', $projectSubjects)
                         ->orWhereIn('subject_id', $deletionSubjects)))
+                // New events retain their project boundary after the item is pruned.
+                ->orWhere(fn (Builder $items) => $items->whereIn('subject_type', [$exceptionType, $findingType])
+                    ->whereIn('properties->project_public_id', $visibleProjectPublicIds))
                 ->orWhere(fn (Builder $exceptions) => $exceptions->where('subject_type', $exceptionType)
                     ->whereIn('subject_id', ExceptionGroup::query()->whereIn('project_id', $visibleProjectIds)->selectRaw($cast)))
                 ->orWhere(fn (Builder $findings) => $findings->where('subject_type', $findingType)

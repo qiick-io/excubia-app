@@ -48,7 +48,10 @@ class UpdateExceptionStatusAction
                 ->performedOn($group)
                 ->causedBy($actor)
                 ->event('status_changed')
-                ->withProperties(['status' => $status->value])
+                ->withProperties([
+                    'status' => $status->value,
+                    'project_public_id' => $group->project()->value('public_id'),
+                ])
                 ->log('Status changed');
         }
 

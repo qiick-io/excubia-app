@@ -11,13 +11,13 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Security
 
-- Require administrator authority to manage users with scoped project access and to add members to project-scoped groups. Apply the project visibility rules to finding and exception activity.
-- Require identity confirmation for project deletion, general instance settings, and AI model settings. Activity exports require a recent confirmation.
+- Require administrator authority to manage users with scoped project access and to change membership in, delete, or restore project-scoped groups. Apply the project visibility rules to finding and exception activity.
+- Require identity confirmation for project deletion, general instance settings, and AI model and tool settings. Activity exports require a recent confirmation.
 - Restrict instance-wide integrations to project settings managers and validate raster logo dimensions before decoding.
 
 ### Fixed
 
-- Runtime and exception ingest reject invalid dates and collector clocks more than 24 hours ahead. Smaller clock differences are clamped to the server time.
+- Runtime and exception ingest reject invalid dates and collector clocks more than 24 hours ahead. Valid runtime buckets retain their original minutes. Exception timestamps within the allowance are clamped to server time.
 - Stale-project alerts, end-of-life alerts and weekly digests run on one scheduler replica per interval when replicas share the scheduler cache.
 
 - **`queue:work` stays up through a MySQL restart** (#818). With a database cache or queue, the daemon no longer exits when MySQL drops while it reads the restart key or maintenance state, including server shutdown (1053). It keeps the last readable restart signal, waits while maintenance status is unreadable, backs off, checks SIGTERM and `queue:restart` immediately before every reservation and after every restart-key lookup, resets the failure count after a healthy poll, and exits after eight failed iterations so the supervisor can replace the process. Schema errors still surface. Delivery stays at-least-once. No migration or configuration change.

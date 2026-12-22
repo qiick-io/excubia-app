@@ -2,14 +2,18 @@
 
 declare(strict_types=1);
 
+use App\Actions\AssignProjectItemAction;
 use App\Actions\RotateProjectTokenAction;
 use App\Actions\StorePushedReportAction;
+use App\Actions\UpdateExceptionStatusAction;
+use App\Enums\ExceptionStatusEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\ProjectVisibilityEnum;
 use App\Enums\RoleEnum;
 use App\Http\Controllers\FleetController;
 use App\Http\Controllers\ProjectReportController;
 use App\Jobs\DeliverAlertJob;
+use App\Models\Activity;
 use App\Models\AlertLog;
 use App\Models\AlertMute;
 use App\Models\ApiKey;
@@ -357,4 +361,42 @@ it('keeps audit entries for restricted child records within the project perimete
     $this->actingAs($viewer)->get(route('activity-logs.index', ['event' => 'assigned']))
         ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->has('activityLogs.data', 1)->where('activityLogs.data.0.description', 'Visible assignment'));
+});
+
+it('keeps new activity about pruned items within the original project perimeter', function () {
+    $activityRole = Role::query()->create(['name' => 'project-auditor']);
+    $activityRole->givePermissionTo([PermissionEnum::CanShowProjects->value, PermissionEnum::CanShowActivityLogs->value]);
+    $viewer = assignTestRole(User::factory()->create(), $activityRole->name);
+
+    $visibleEntries = [];
+    foreach ([$this->children['finding'], $this->children['exceptionGroup']] as $hiddenItem) {
+        $visibleItem = $hiddenItem->replicate(['public_id']);
+        $visibleItem->project_id = $this->visible->id;
+        $visibleItem->save();
+
+        foreach ([$hiddenItem, $visibleItem] as $item) {
+            app(AssignProjectItemAction::class)->execute($item, $this->admin, $this->admin);
+
+            if ($item instanceof ExceptionGroup) {
+                app(UpdateExceptionStatusAction::class)->execute($item, ExceptionStatusEnum::Resolved, $this->admin);
+            }
+
+            if ($item === $visibleItem) {
+                array_push($visibleEntries, ...Activity::query()
+                    ->where('subject_type', $item->getMorphClass())
+                    ->where('subject_id', (string) $item->id)
+                    ->whereIn('event', ['assigned', 'status_changed'])
+                    ->pluck('public_id')->all());
+            }
+
+            $item->delete();
+        }
+    }
+
+    expect($visibleEntries)->toHaveCount(3);
+    $response = $this->actingAs($viewer)->get(route('activity-logs.index'))->assertOk();
+    $entries = collect($response->viewData('page')['props']['activityLogs']['data'])
+        ->whereIn('event', ['assigned', 'status_changed'])->pluck('public_id')->all();
+
+    expect($entries)->toEqualCanonicalizing($visibleEntries);
 });
