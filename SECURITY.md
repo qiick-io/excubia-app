@@ -4,12 +4,12 @@
 
 | Version                            | Supported                                                            |
 | ---------------------------------- | -------------------------------------------------------------------- |
-| 1.x (latest minor)                 | Yes: security fixes ship as a patch release of the latest 1.x minor  |
+| Latest `0.1.0` pre-release         | Yes: until 1.0.0, the latest pre-release only                        |
+| Older `0.1.0` pre-releases         | No: upgrade to the latest pre-release                                |
+| 1.x (latest minor, from 1.0.0)     | Yes: security fixes ship as a patch release of the latest 1.x minor  |
 | 1.x (older minors)                 | No: upgrade to the latest 1.x minor (no breaking changes within 1.x) |
-| 1.0.0 betas and release candidates | Until 1.0.0 is released, the latest pre-release only                 |
-| 0.x and earlier                    | No                                                                   |
 
-Run the latest release of the 1.x line: the Docker image tag and `composer.json` carry the version, and Settings → System shows it.
+Run the latest pre-release until 1.0.0 ships: the Docker image tag and `composer.json` carry the version, and Settings → System shows it.
 
 The threat model, data flows, retention and who can see what are in [`docs/SECURITY-MODEL.md`](docs/SECURITY-MODEL.md).
 

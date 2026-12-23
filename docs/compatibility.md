@@ -12,14 +12,14 @@ Each monitored project installs [`qiick/excubia-core`](https://github.com/qiick-
 Install the core with the constraint the first-run wizard shows:
 
 ```bash
-composer require qiick/excubia-core:^1.0@beta
+composer require qiick/excubia-core:^1.0@rc
 ```
 
 ## App versions
 
 | Excubia App            | Accepts excubia-core       | Recommended       | Tested in CI                                             |
 | ---------------------- | -------------------------- | ----------------- | -------------------------------------------------------- |
-| 1.0.0-beta (`develop`) | 1.0.0-beta.1 and later 1.x | latest 1.0.0-beta | `^1.0@beta` and `dev-develop` (end-to-end contract test) |
+| develop (pre-1.0) | 1.0.0-beta.1 and later 1.x | latest 1.x pre-release | `^1.0@beta` and `dev-develop` (end-to-end contract test) |
 
 ## Features and the core version they need
 
@@ -50,4 +50,4 @@ composer require qiick/excubia-core:^1.0@beta
 | Search (Scout) card (laravel/scout, queued indexing with `scout.queue`)                         | 1.0.0-beta.4 (`scout`)                             | `runtime.scout.enabled`                                                |
 | Feature flags (Pennant) card and stale flags (laravel/pennant)                                  | 1.0.0-beta.4 (`pennant`)                           | `runtime.pennant.enabled`                                              |
 
-With an older core the app shows nothing for a feature it does not send yet. The app itself runs on excubia-core 1.0.0-rc.1 (self-monitoring of the system project).
+With an older core the app shows nothing for a feature it does not send yet. The app itself runs on the excubia-core constraint in `composer.json` (self-monitoring of the system project).

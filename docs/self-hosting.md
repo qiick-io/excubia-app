@@ -1,6 +1,6 @@
 # Self-hosting Excubia App
 
-Excubia App is in **beta** (`1.0.0-beta`). The ingest API and the excubia-core contracts are frozen for 1.0, and until 1.0.0 only fixes and additive changes land. Expect rough edges, read the [changelog](../CHANGELOG.md) before each upgrade and keep backups.
+Excubia App is in **beta**. The ingest API and the excubia-core contracts are frozen for 1.0, and until 1.0.0 only fixes and additive changes land. Expect rough edges, read the [changelog](../CHANGELOG.md) before each upgrade and keep backups.
 
 - [Requirements](#requirements)
 - [Install with Docker](#install-with-docker)
@@ -273,7 +273,7 @@ Add the cron entry and a queue worker as in [Scheduler and queue](#scheduler-and
 Open the one-time setup link: `php artisan excubia:setup-link` prints it on the server. It works once and expires after an hour; a new one replaces the previous. Without it `/setup` only explains how to get one, so nobody who finds a fresh install first can claim its super-admin account. The first owner is created **only** through that browser link (proof of identity stays with the person who opens it).
 
 1. **Owner.** Create the first account on `/setup`. It becomes super-admin and is logged in. There is no public sign-up. Once any account exists, GET `/setup` always shows the closed page, and `excubia:create-user` can add later users when mail is not configured.
-2. **First project.** Under **Projects**, create the first Laravel app to watch. The create flow shows the push token **once** on that operator surface (keep it there). Copy **Ask your AI** for the non-secret steps: `composer require qiick/excubia-core:^1.0@beta`, `EXCUBIA_APP_URL`, scheduler line, optional `excubia.json`, and how to verify. Paste `EXCUBIA_APP_TOKEN` into the monitored project's `.env` yourself. Run `php artisan excubia:push` once in that project and confirm the report on the project page — no Settings visit required.
+2. **First project.** Under **Projects**, create the first Laravel app to watch. The create flow shows the push token **once** on that operator surface (keep it there). Copy **Ask your AI** for the non-secret steps: `composer require qiick/excubia-core:^1.0@rc`, `EXCUBIA_APP_URL`, scheduler line, optional `excubia.json`, and how to verify. Paste `EXCUBIA_APP_TOKEN` into the monitored project's `.env` yourself. Run `php artisan excubia:push` once in that project and confirm the report on the project page — no Settings visit required.
 
 `php artisan db:seed` creates the initial super-admin **only in `local` and `testing`**, and only when `INITIAL_SUPER_ADMIN_PASSWORD` is set, is not `password` (any case) and passes the password policy. Outside those environments it skips and points at `excubia:setup-link`. It never rewrites an existing account. `excubia:create-user` refuses a fresh instance (no users yet) with the same setup-link instruction, and applies the same password checks for later accounts. The install paths (`excubia:install`, `excubia:upgrade`, the Docker entrypoint) seed only the permissions and the system project.
 

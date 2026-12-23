@@ -9,6 +9,10 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ## [Unreleased]
 
+### Changed
+
+- The README and install docs no longer print a stale app version. Core install commands use `qiick/excubia-core:^1.0@rc` until core `1.0.0`. `SECURITY.md` supports the published `0.1.0` pre-release line. Packagist does not publish `qiick/excubia-app` yet.
+
 ### Added
 
 - **Activity log retention settings.** Settings → General sets the newest entries kept per log, the maximum age and an optional maximum number of entries. It also shows the fixed security and legal limits, the result of the last purge and whether the purge can run. Each daily run is limited to 20,000 entries and about 30 seconds, and the next one continues. Requires `qiick/laravel-audit` 1.0.0-rc.7.
