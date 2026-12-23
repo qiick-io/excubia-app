@@ -99,13 +99,50 @@ it('shows the latest report and its upgrade plan on the overview', function () {
             ->component('projects/show')
             ->where('project.slug', 'shop')
             ->where('project.latest_report.id', $latest->public_id)
-            ->where('report.checks.0.name', 'Composer audit')
-            ->where('report.checks.0.findings.0.subject', 'guzzlehttp/guzzle')
-            ->where('report.checks.0.findings.0.fixHint', 'composer update guzzlehttp/guzzle')
-            ->where('report.checks.0.findings.0.evidenceUrl', 'https://example.test/a')
-            ->where('report.upgradePlan.0.message', 'composer update guzzlehttp/guzzle')
+            ->where('issues.0.checkName', 'Composer audit')
+            ->where('issues.0.subject', 'guzzlehttp/guzzle')
+            ->where('issues.0.fixHint', 'composer update guzzlehttp/guzzle')
+            ->where('issues.0.evidenceUrl', 'https://example.test/a')
+            ->where('upgradePlan', [])
             ->missing('reports')
             ->missing('historyChart'));
+
+    $this->get(route('projects.view', ['shop', 'plan']))
+        ->assertInertia(fn (Assert $page) => $page->where('upgradePlan.0.message', 'composer update guzzlehttp/guzzle'));
+});
+
+it('sends each tab only the parts of the report it shows', function (string $view, array $filled) {
+    $project = Project::factory()->create(['slug' => 'shop']);
+    $report = pushedReport($project, '2026-11-05 08:00:00', SeverityEnum::High, ['high_count' => 1]);
+    app(SyncFindingLifecycleAction::class)->execute($project, $report);
+
+    $props = $this->actingAs(reportReader())->get(route('projects.view', ['shop', $view]))->assertOk()->inertiaProps();
+    $large = ['issues', 'findingFixes', 'health', 'upgradePlan', 'findingInbox'];
+
+    expect(array_values(array_filter($large, fn (string $prop): bool => ! in_array($props[$prop], [null, []], true))))->toBe($filled)
+        ->and($props)->not->toHaveKey('report');
+})->with([
+    'alerts' => ['alerts', []],
+    'runtime' => ['runtime', []],
+    'exceptions' => ['exceptions', []],
+    'history' => ['history', []],
+    'plan' => ['plan', ['upgradePlan']],
+    'licenses' => ['licenses', ['health']],
+    'findings' => ['findings', ['findingFixes', 'findingInbox']],
+]);
+
+it('sends the overview a fix only for the findings it lists on their own', function () {
+    $project = Project::factory()->create(['slug' => 'shop']);
+    $finding = fn (string $subject, string $message): array => ['checkId' => 'composer-audit', 'severity' => 'high', 'status' => 'fail', 'subject' => $subject, 'message' => $message, 'fixHint' => '', 'evidenceUrl' => null];
+    $report = pushedReport($project, '2026-11-05 08:00:00', SeverityEnum::High, ['high_count' => 1]);
+    $report->update(['report' => ['checks' => [['checkId' => 'composer-audit', 'name' => 'Composer audit', 'status' => 'fail', 'findings' => [
+        $finding('grouped/one', 'Same'), $finding('grouped/two', 'Same'),
+        ...array_map(fn (int $number): array => $finding("single/{$number}", "Message {$number}"), range(1, 20)),
+    ]]]]]);
+
+    $fixes = $this->actingAs(reportReader())->get(route('projects.show', 'shop'))->inertiaProps('findingFixes');
+
+    expect(array_keys((array) $fixes))->toBe(array_map(fn (int $number): string => "composer-audit|single/{$number}|", range(1, 7)));
 });
 
 it('counts active lifecycle findings even when their check is absent from the latest report', function (): void {
@@ -137,7 +174,7 @@ it('counts active lifecycle findings even when their check is absent from the la
         ->assertInertia(fn (Assert $page) => $page->where('overview.kpis.findings.open', 2));
     $this->get(route('projects.view', [$project->slug, 'findings', 'status' => 'open']))
         ->assertInertia(function (Assert $page): void {
-            $open = collect($page->toArray()['props']['findings'])->where('lifecycle.status', 'open');
+            $open = collect($page->toArray()['props']['findingInbox']['findings']['data'])->where('lifecycle.status', 'open');
 
             expect($open->pluck('subject')->sort()->values()->all())->toBe(['expired', 'guzzlehttp/guzzle']);
         });
@@ -217,7 +254,7 @@ it('shows an empty project page before the first report', function () {
 
     $this->actingAs(reportReader())->get(route('projects.show', 'new'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('report', null)
+            ->where('issues', [])
             ->where('project.latest_report', null)
             ->missing('reports'));
 
