@@ -14,10 +14,13 @@ use App\Models\User;
 use App\Services\ActivityRetentionService;
 use App\Services\PersonalDataExportService;
 use App\Services\SettingsRepositoryService;
+use Carbon\CarbonInterface;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Auth\Events\Failed;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
@@ -259,6 +262,7 @@ it('exports Excubia\'s own records: the person\'s in full, the ones they acted o
         'id' => (string) Str::uuid(), 'conversation_id' => $conversationId, 'participant_type' => $user->getMorphClass(), 'participant_id' => $user->id, 'agent' => 'assistant',
         'role' => $role, 'content' => $content, 'attachments' => '[]', 'steps' => '[]', 'usage' => '{}', 'meta' => '{}', 'status' => 'done', 'created_at' => $now, 'updated_at' => $now,
     ])->values()->all());
+    $this->travel(1)->seconds();
     activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'EXPORT-ME@example.test'])->log('Failed login attempt');
     activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => $other->email])->log('Failed login attempt');
 
@@ -292,6 +296,8 @@ it('leaves out failed sign-ins from before the account existed', function (): vo
     $this->freezeSecond();
     $attempt();
     app(DeleteUserAction::class)->execute(exportSubject());
+    $tombstone = User::onlyTrashed()->sole();
+    expect($tombstone->email_set_at)->toBeNull()->and($tombstone->username_set_at)->toBeNull();
 
     $this->travel(1)->days();
     $attempt();
@@ -303,10 +309,8 @@ it('leaves out failed sign-ins from before the account existed', function (): vo
 
     $failedSignIns = collect(app(PersonalDataExportService::class)->export($user, 'cli')['packages']['excubia']['activity_log']['rows'])->where('event', 'failed');
 
-    expect($failedSignIns)->toHaveCount(4)
-        ->and($failedSignIns->pluck('at')->unique()->values()->all())->toBe([
-            $user->created_at?->toRfc3339String(), $user->created_at?->addHour()->toRfc3339String(),
-        ]);
+    // The second of the creation stays out: an attempt in it can be earlier.
+    expect($failedSignIns->pluck('at')->all())->toBe(array_fill(0, 2, $user->created_at?->addHour()->toRfc3339String()));
 });
 
 it('leaves out failed sign-ins from before the account got its current email or username', function (): void {
@@ -353,19 +357,15 @@ function exportedFailures(User $user): int
     return collect(app(PersonalDataExportService::class)->export($user->refresh(), 'cli')['packages']['excubia']['activity_log']['rows'])->where('event', 'failed')->count();
 }
 
-it('tells attempts in the second of the change apart by their order, and leaves them out once that is unknown', function (bool $isNewAccount): void {
-    $this->freezeSecond();
+it('leaves out attempts in the second the account got the value', function (bool $isNewAccount): void {
     $user = $isNewAccount ? null : exportSubject();
+    $this->travel(1)->hours();
+    $this->freezeSecond();
     failOnFreedIdentifiers();
     $user === null
         ? $user = User::factory()->create(['email' => 'freed@example.test', 'username' => 'freed-name'])
         : $user->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
     failOnFreedIdentifiers();
-
-    expect(exportedFailures($user))->toBe(2);
-
-    // What the purge does after a year. Failed sign-ins stay for two.
-    DB::table('activity_log')->whereIn('event', ['created', 'updated'])->delete();
     expect(exportedFailures($user))->toBe(0);
 
     $this->travel(1)->seconds();
@@ -434,28 +434,73 @@ it('starts existing accounts at the migration, whatever their activity says', fu
     expect(exportedFailures($user))->toBe(2);
 });
 
-it('dates accounts the previous release creates, and follows its changes while their entry exists', function (): void {
+/** Whether the database clock, in UTC, gave both dates just now. PostgreSQL rounds to the second. */
+function wasJustDated(User $user, CarbonInterface $since): bool
+{
+    return collect([$user->email_set_at, $user->username_set_at])
+        ->every(fn (?CarbonInterface $setAt): bool => $setAt !== null && $setAt->betweenIncluded($since, $since->copy()->addSeconds(5)));
+}
+
+it('dates accounts and changes the previous release writes', function (): void {
     $columns = array_diff_key((array) DB::table('users')->find(User::factory()->create()->id), array_flip(['id', 'email_set_at', 'username_set_at']));
     // The test transaction is older than this, and must not give the date.
     sleep(2);
     $insertedAt = now()->startOfSecond();
     $id = DB::table('users')->insertGetId([...$columns, 'public_id' => (string) Str::uuid7(), 'email' => 'previous@example.test', 'username' => 'previous-release']);
     $user = User::query()->findOrFail($id);
+    expect(wasJustDated($user, $insertedAt))->toBeTrue();
 
-    // The database clock, in UTC. PostgreSQL rounds to the second.
-    foreach ([$user->email_set_at, $user->username_set_at] as $setAt) {
-        expect($setAt?->betweenIncluded($insertedAt, $insertedAt->addSeconds(5)))->toBeTrue();
+    // An account that had its values for a while, and attempts on the ones it takes over.
+    $aWhileAgo = now('UTC')->subDays(10)->startOfSecond();
+    DB::table('users')->where('id', $id)->update(['created_at' => $aWhileAgo, 'email_set_at' => $aWhileAgo, 'username_set_at' => $aWhileAgo]);
+    $this->travel(-5)->days();
+    failOnFreedIdentifiers();
+    $this->travelBack();
+
+    DB::table('users')->where('id', $id)->update(['first_name' => 'Renamed']);
+    expect($user->refresh()->email_set_at?->equalTo($aWhileAgo))->toBeTrue()
+        ->and($user->username_set_at?->equalTo($aWhileAgo))->toBeTrue();
+
+    // No activity entry: the date alone must hold once the entry of the change is purged.
+    $changedAt = now()->startOfSecond();
+    DB::table('users')->where('id', $id)->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+    expect(wasJustDated($user->refresh(), $changedAt))->toBeTrue()
+        ->and(exportedFailures($user))->toBe(0);
+
+    $this->travel(1)->minutes();
+    failOnFreedIdentifiers();
+    expect(exportedFailures($user))->toBe(2);
+
+    DB::table('users')->where('id', $id)->update(['username' => null]);
+    expect($user->refresh()->username_set_at)->toBeNull();
+});
+
+it('lists nothing for existing accounts when the database refuses the triggers', function (): void {
+    $user = exportSubject();
+    DB::table('users')->update(['email_set_at' => null, 'username_set_at' => null]);
+    $isRefusing = true;
+    DB::connection()->beforeExecuting(function (string $query) use (&$isRefusing): void {
+        if ($isRefusing && preg_match('/create trigger users_date_/', $query) === 1) {
+            $refusal = new PDOException('You do not have the SUPER privilege and binary logging is enabled.');
+            $refusal->errorInfo = ['HY000', 1419, $refusal->getMessage()];
+
+            throw new QueryException('default', $query, [], $refusal);
+        }
+    });
+    Log::spy();
+    RefreshDatabaseState::$migrated = false;
+
+    try {
+        (require database_path('migrations/2026_12_23_080000_add_identifier_dates_to_users.php'))->up();
+    } finally {
+        $isRefusing = false;
     }
 
-    $dates = $user->only(['email_set_at', 'username_set_at']);
-    $this->travel(1)->days();
-    failOnFreedIdentifiers();
-    $this->travel(1)->days();
-    $user->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
-    DB::table('users')->where('id', $id)->update($dates);
-    failOnFreedIdentifiers();
-
-    expect(exportedFailures($user))->toBe(2);
+    Log::shouldHaveReceived('warning')->once();
+    $this->travel(1)->seconds();
+    activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'export-me'])->log('Failed login attempt');
+    expect($user->refresh()->email_set_at)->toBeNull()
+        ->and(exportedFailures($user))->toBe(0);
 });
 
 it('fails closed: an exporter error yields no document and no audit entry', function () {

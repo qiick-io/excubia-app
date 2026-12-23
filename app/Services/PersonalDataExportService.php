@@ -214,10 +214,10 @@ class PersonalDataExportService
 
         foreach (['email', 'username'] as $field) {
             $value = $user->getAttribute($field);
-            $boundary = $this->identifierBoundary($user, $field);
+            $since = $this->identifierSince($user, $field);
 
-            if (is_string($value) && $boundary !== null) {
-                $identifiers[] = ['value' => mb_strtolower($value), 'boundary' => $boundary];
+            if (is_string($value) && $since !== null) {
+                $identifiers[] = ['value' => mb_strtolower($value), 'since' => $since];
             }
         }
 
@@ -228,12 +228,12 @@ class PersonalDataExportService
         $rows = [];
 
         foreach (DB::table('activity_log')->where('log_name', 'auth')->where('event', 'failed')->whereNull('causer_id')
-            ->where('created_at', '>=', min(array_map(static fn (array $identifier): string => $identifier['boundary'][0], $identifiers)))
+            ->where('created_at', '>', min(array_column($identifiers, 'since')))
             ->select(['id', 'properties', 'created_at'])->lazyById() as $activity) {
             $typed = json_decode((string) $activity->properties, true)['identifier'] ?? null;
 
             $isTheirs = is_string($typed) && array_any($identifiers, static fn (array $identifier): bool => mb_strtolower($typed) === $identifier['value']
-                && [$activity->created_at, (int) $activity->id] > $identifier['boundary']);
+                && $activity->created_at > $identifier['since']);
 
             if ($isTheirs) {
                 $rows[] = ['event' => 'failed', 'at' => $this->instant($activity->created_at)];
@@ -244,14 +244,13 @@ class PersonalDataExportService
     }
 
     /**
-     * The point after which attempts on the current email or username concern this person: a stored
-     * time and an activity ID, because times have whole seconds. The entry of the change gives the
-     * order within its second. Without it, for example after a purge, that whole second is left out.
+     * The stored time after which attempts on the current email or username concern this person.
+     * Times have whole seconds, so attempts in that second itself stay out: some can be earlier.
      *
      * @param  'email'|'username'  $field
-     * @return array{string, int}|null null when it is unknown since when the account has the value
+     * @return string|null null when it is unknown since when the account has the value
      */
-    private function identifierBoundary(User $user, string $field): ?array
+    private function identifierSince(User $user, string $field): ?string
     {
         $setAt = $user->getRawOriginal("{$field}_set_at");
 
@@ -259,17 +258,12 @@ class PersonalDataExportService
             return null;
         }
 
-        $since = max($setAt, (string) $user->getRawOriginal('created_at'));
-
-        $entry = DB::table('activity_log')->whereIn('event', ['created', 'updated'])
+        $lastEntryAt = DB::table('activity_log')->whereIn('event', ['created', 'updated'])
             ->where('subject_type', $user->getMorphClass())->where('subject_id', (string) $user->id)
             ->whereNotNull("attribute_changes->attributes->{$field}")
-            ->orderByDesc('created_at')->orderByDesc('id')->first(['id', 'created_at']);
+            ->max('created_at');
 
-        // The entry follows the change, and also covers a change by a release without the column.
-        return $entry !== null && $entry->created_at >= $since
-            ? [(string) $entry->created_at, (int) $entry->id]
-            : [$since, PHP_INT_MAX];
+        return max($setAt, (string) $user->getRawOriginal('created_at'), (string) $lastEntryAt);
     }
 
     /**
