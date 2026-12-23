@@ -66,7 +66,7 @@ See the [ASVS 5.0 Level 2 security assessment](docs/asvs.md) and [WCAG 2.2 AA ve
 2. In the Laravel project to watch, install the core package (1.0.0-beta.1 or later, the first version with `excubia push`):
 
     ```bash
-    composer require qiick/excubia-core:^1.0@beta
+    composer require qiick/excubia-core:^1.0@rc
     ```
 
 3. Add the two lines from the token dialog to the project's `.env`:
