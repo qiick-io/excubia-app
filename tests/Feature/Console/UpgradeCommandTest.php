@@ -28,6 +28,8 @@ use Spatie\Permission\Models\Permission;
  * Process::fake (git sync, cache-worker) must allow those steps themselves.
  */
 beforeEach(function (): void {
+    // audit:check requires a cache store with shared locks, as in production.
+    config(['cache.default' => 'database']);
     Process::preventStrayProcesses();
     Process::fake(function (PendingProcess $process) {
         $joined = implode(' ', is_array($process->command) ? $process->command : [$process->command]);
@@ -62,8 +64,6 @@ it('refuses production without --force', function () {
 
 it('runs on production with --force', function () {
     $this->app['env'] = 'production';
-    // Production uses a shared cache; outbound:check refuses the array store outside tests.
-    config(['cache.default' => 'database']);
 
     $this->artisan(UpgradeCommand::class, [
         '--force' => true,

@@ -44,6 +44,8 @@ function consentPasskeyStorageState(): array
 }
 
 it('exchanges the code issued to a fresh owner after browser consent', function (bool $hasPasskey): void {
+    // audit:check requires a cache store with shared locks, as in production.
+    config(['cache.default' => 'database']);
     // RefreshDatabase already ran migrate:fresh. This child only clears configuration.
     Process::fake();
     $this->artisan('excubia:upgrade', ['--force' => true])->assertSuccessful();

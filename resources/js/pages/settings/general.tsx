@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ProjectSettingsController from '@/actions/App/Http/Controllers/Settings/ProjectSettingsController';
 import Heading from '@/components/heading';
+import { ActivityRetentionSection } from '@/components/settings/activity-retention-section';
 import { SettingsFormActions } from '@/components/settings-form-actions';
 import {
     Field,
@@ -18,7 +19,11 @@ import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { edit as editProject } from '@/routes/project';
-import type { BreadcrumbItem, ProjectSettingsForm } from '@/types';
+import type {
+    ActivityRetention,
+    BreadcrumbItem,
+    ProjectSettingsForm,
+} from '@/types';
 import { edit as editProfile } from '@/routes/profile';
 
 type GeneralProjectSettings = Pick<
@@ -34,6 +39,9 @@ type GeneralProjectSettings = Pick<
     | 'reports_kept_per_project'
     | 'runtime_retention_days'
     | 'exceptions_retention_days'
+    | 'activity_keep_latest'
+    | 'activity_retention_days'
+    | 'activity_max_rows'
 >;
 
 type NumberField = {
@@ -51,6 +59,7 @@ type NumberField = {
 type Props = {
     project: GeneralProjectSettings;
     organisationName: string;
+    activityRetention: ActivityRetention;
 };
 
 /** Number fields of the Checks section, with their bounds (UpdateProjectSettingsRequest). */
@@ -119,12 +128,13 @@ function buildFormState(
 }
 
 /**
- * General project settings, as in externa-core (identity, reporting links), plus Checks and
- * Data retention.
+ * General project settings, as in externa-core (identity, reporting links), plus Checks,
+ * Data retention and Activity log retention.
  */
 export default function ProjectSettingsPage({
     project,
     organisationName,
+    activityRetention,
 }: Props) {
     const { t } = useTranslation();
     const [form, setForm] = useState(() =>
@@ -515,6 +525,14 @@ export default function ProjectSettingsPage({
                                     )}
                                 </FieldGroup>
                             </div>
+
+                            <Separator />
+
+                            <ActivityRetentionSection
+                                settings={project}
+                                retention={activityRetention}
+                                errors={errors}
+                            />
 
                             <SettingsFormActions
                                 processing={processing}

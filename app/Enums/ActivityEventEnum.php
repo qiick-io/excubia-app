@@ -33,6 +33,8 @@ enum ActivityEventEnum: string
     case PersonalDataExported = 'personal_data_exported';
     // Activity log JSON/CSV download (#669): who exported, filters, format and row count.
     case ActivityExported = 'activity_exported';
+    // One entry per scheduled activity log purge: the outcome and the row counts.
+    case ActivityPurged = 'activity_purged';
     case WebhookSecretCreated = 'webhook_secret_created';
     case WebhookSecretRotated = 'webhook_secret_rotated';
     // Writes that silence alerts (#431), filterable in the activity log.
