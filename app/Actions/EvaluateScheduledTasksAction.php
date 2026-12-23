@@ -16,10 +16,12 @@ use App\Services\ReportFindingsService;
 use App\Services\ScheduledTaskEvaluationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Evaluates the schedule of one project (#110) and stores each task's status, due times and last
- * run. When `excubia:heartbeat` (every minute) is late or missed too, the other tasks that are
+ * run. Runs after a runtime batch with scheduled tasks and every background interval; the project
+ * row is locked first, so two runs at once cannot both send an alert. When `excubia:heartbeat` is late or missed too, the other tasks that are
  * late or missed are `scheduler_down`: one `schedule.scheduler_down` alert instead of one per
  * task. Alerts (#22): `schedule.missed` and `schedule.failed` once per problem until the task is
  * fine again; never for a low-confidence status (sampled runs, unknown environment).
@@ -36,6 +38,14 @@ class EvaluateScheduledTasksAction
     ) {}
 
     public function execute(Project $project): void
+    {
+        DB::transaction(function () use ($project): void {
+            Project::query()->whereKey($project->id)->lockForUpdate()->first();
+            $this->evaluate($project);
+        });
+    }
+
+    private function evaluate(Project $project): void
     {
         $tasks = ScheduledTask::query()->where('project_id', $project->id)->orderBy('position')->get();
 

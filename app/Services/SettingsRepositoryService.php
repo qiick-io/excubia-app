@@ -333,6 +333,10 @@ class SettingsRepositoryService
         }
 
         $this->settings->set($values);
+
+        if (array_key_exists('self_monitoring', $values)) {
+            app(SelfMonitoringService::class)->forgetBootState();
+        }
     }
 
     /**

@@ -45,10 +45,10 @@ class SystemHealthService
     /** Where the sidebar's build ID links to (#425). */
     private const UPSTREAM_COMMIT_URL = 'https://github.com/qiick-io/excubia-app/commit/';
 
-    /** A heartbeat older than this means the scheduler or the queue worker stopped. */
-    private const HEARTBEAT_MINUTES = 5;
+    /** A heartbeat this many minutes older than its interval means the scheduler or the queue worker stopped. */
+    private const HEARTBEAT_GRACE_MINUTES = 4;
 
-    /** Runtime is pushed every minute; older than this is stale. */
+    /** Runtime older than two push intervals is stale, but never before this many minutes. */
     private const RUNTIME_STALE_MINUTES = 15;
 
     private const ALERT_FAILURES_SHOWN = 10;
@@ -156,8 +156,8 @@ class SystemHealthService
     }
 
     /**
-     * The last run of excubia-core's `excubia:heartbeat`, which the core schedules every minute
-     * on this app too.
+     * The last run of excubia-core's `excubia:heartbeat`, which
+     * routes/console.php runs every background interval.
      *
      * ponytail: reads the core's cache key; ask the core for a public accessor if it moves.
      *
@@ -211,7 +211,7 @@ class SystemHealthService
 
     /**
      * The last report, runtime and exceptions push of each enabled project. Reports are stale
-     * after the "Stale after" setting, runtime after RUNTIME_STALE_MINUTES; exceptions are only
+     * after the "Stale after" setting, runtime after two push intervals; exceptions are only
      * pushed when there are some, so they are never stale.
      *
      * @return array{status: Status, hint: string, staleAfterHours: int, projects: list<array{name: string, slug: string, reportAt: string|null, isReportStale: bool, runtimeAt: string|null, isRuntimeStale: bool, exceptionsAt: string|null}>}
@@ -223,7 +223,7 @@ class SystemHealthService
             ->groupBy(['project_id', 'type'])
             ->get()
             ->mapWithKeys(fn (object $row): array => [$row->project_id.'|'.$row->type => CarbonImmutable::parse((string) $row->received_at)]);
-        $runtimeCutoff = Date::now()->subMinutes(self::RUNTIME_STALE_MINUTES);
+        $runtimeCutoff = Date::now()->subMinutes(max(self::RUNTIME_STALE_MINUTES, 2 * config()->integer('excubia.push_interval_minutes', 15)));
 
         $projects = array_values(Project::query()->visibleTo($viewer)->where('is_enabled', true)->orderBy('name')->get()
             ->map(function (Project $project) use ($batches, $runtimeCutoff): array {
@@ -402,6 +402,12 @@ class SystemHealthService
 
     private function isFresh(?CarbonImmutable $time): bool
     {
-        return $time !== null && $time->gte(Date::now()->subMinutes(self::HEARTBEAT_MINUTES));
+        return $time !== null && $time->gte(Date::now()->subMinutes(self::heartbeatStaleMinutes()));
+    }
+
+    /** Minutes without a scheduler or queue heartbeat after which it counts as stopped. */
+    public static function heartbeatStaleMinutes(): int
+    {
+        return config()->integer('excubia.background_interval_minutes', 15) + self::HEARTBEAT_GRACE_MINUTES;
     }
 }

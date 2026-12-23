@@ -38,6 +38,31 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Background work
+    |--------------------------------------------------------------------------
+    |
+    | Minutes between two runs of the frequent scheduled tasks (1 to 30, a
+    | divisor of 60). Between runs no task queries the database, so one that
+    | suspends when idle can sleep.
+    |
+    | `push_interval_minutes` is the longest interval at which a monitored
+    | project pushes runtime (`schedule.pushRuntimeMinutes` in its
+    | excubia.json): silence and missed tasks are judged from it.
+    |
+    | `queue_runner`: `worker` for a permanent `queue:work` process, or
+    | `scheduler` to work the queue in short runs, after the scheduled tasks
+    | and after each web request that queued a job.
+    |
+    */
+
+    'background_interval_minutes' => max(1, min(30, (int) (env('EXCUBIA_BACKGROUND_INTERVAL_MINUTES') ?: 15))),
+
+    'push_interval_minutes' => max(1, min(30, (int) (env('EXCUBIA_PUSH_INTERVAL_MINUTES') ?: 15))),
+
+    'queue_runner' => env('EXCUBIA_QUEUE_RUNNER', 'worker'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Push endpoints
     |--------------------------------------------------------------------------
     |

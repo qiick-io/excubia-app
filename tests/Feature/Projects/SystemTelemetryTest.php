@@ -30,7 +30,7 @@ beforeEach(function () {
     $this->storage = sys_get_temp_dir().'/excubia-self-'.uniqid();
     File::makeDirectory($this->storage, recursive: true);
     app()->useStoragePath($this->storage);
-    config(['excubia.self_monitoring_types' => 'requests']);
+    config(['excubia.self_monitoring_types' => 'requests', 'cache.stores.file' => ['driver' => 'array']]);
 });
 
 afterEach(function () {
