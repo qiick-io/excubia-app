@@ -22,7 +22,7 @@ Which excubia-core version each feature needs: [compatibility.md](./compatibilit
 
 - **HTTPS.** `excubia push` refuses plain HTTP except to localhost, so the app needs a public HTTPS URL that the monitored projects can reach.
 - **A database.** SQLite is the default and enough for most installs. MySQL 8 and PostgreSQL work too and run the full test suite in CI; MariaDB works through the MySQL driver.
-- **A scheduler and a queue worker.** Docker runs both for you; on a server, a cron entry and a daemon.
+- **A scheduler and a queue worker.** Docker runs both for you; on a server, a cron entry and a daemon. The scheduler can also [work the queue](#background-work-on-a-database-that-sleeps) without a daemon.
 
 ## Install with Docker
 
@@ -284,17 +284,37 @@ Open the one-time setup link: `php artisan excubia:setup-link` prints it on the 
 The app runs scheduled tasks:
 
 - `excubia:system-report` checks this install and stores the report on the system project (daily);
-- `excubia:system-telemetry` stores this install's own runtime and exceptions on the system project (every minute);
+- `excubia:system-telemetry` stores this install's own runtime and exceptions on the system project (every 15 minutes);
 - `excubia:prune-reports` keeps the newest reports of each project (30 by default, in **Settings → Project**);
 - `excubia:resume-erasures` finishes user erasures that stopped after the person was locked out (hourly; `--dry-run` lists them; see [docs/privacy.md](./privacy.md#erasure));
-- `excubia:evaluate-schedules` flags late, missed and failed scheduled tasks of the projects (every minute);
+- `excubia:evaluate-schedules` flags late, missed and failed scheduled tasks of the projects (every 15 minutes, and when a project's runtime arrives);
 - `excubia:downsample-runtime` folds the runtime minutes older than 48 hours into hourly rows (`EXCUBIA_RUNTIME_MINUTE_HOURS`, hourly; after an upgrade its first run folds the whole backlog);
 - `excubia:prune-telemetry` keeps 14 days of runtime aggregates, their hourly rollups and scheduled-task runs, and exception groups seen in the last 90 days (`EXCUBIA_RUNTIME_RETENTION_DAYS`, `EXCUBIA_EXCEPTIONS_RETENTION_DAYS`), the alert history for the longer of the two, and the pushed batch ids for 14 days;
 - `excubia:evaluate-runtime-alerts` runs the optional runtime alert rules of **Settings → Integrations** (every 15 minutes);
 - `excubia:alert-stale` alerts on projects that stopped reporting (hourly);
 - `excubia:send-digests` mails the weekly digest to the users who turned it on in **Settings → Profile** (Mondays at 08:00; needs a mailer);
 - the activity log purge (`audit:prune`) trims the activity log with the policy of **Settings → General** (daily at 03:00 UTC; see [Activity log retention](#activity-log-retention));
-- `excubia:heartbeat` (scheduled by excubia-core) and a small queued heartbeat job tell the **System** page that the scheduler and the queue worker run (every minute).
+- `excubia:heartbeat` (scheduled by excubia-core) and a small queued heartbeat job tell the **System** page that the scheduler and the queue worker run (every 15 minutes).
+
+### Background work on a database that sleeps
+
+Some hosts suspend an idle database and bill only the hours it is awake. Excubia leaves it idle between two runs of its frequent tasks: a minute without a due task, a health probe (`/up`, `/health/live`) and an unknown URL query nothing. `/health/ready` does query it.
+
+| Variable                              | Default  | Meaning                                                                                                                                                                                                                                                                           |
+| ------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EXCUBIA_BACKGROUND_INTERVAL_MINUTES` | `15`     | Minutes between runs of the tasks above that say "every 15 minutes", of alert webhook retries and of the MCP revocation retries. 1 to 30, a divisor of 60.                                                                                                                        |
+| `EXCUBIA_PUSH_INTERVAL_MINUTES`       | `15`     | The longest interval at which your projects push runtime (`schedule.pushRuntimeMinutes` in their `excubia.json`). A server is silent 4 minutes after it, a scheduled task without a run is judged 1 minute after it.                                                              |
+| `EXCUBIA_QUEUE_RUNNER`                | `worker` | `worker`: you keep a `queue:work` process running. It polls the database every few seconds, so the database never sleeps. `scheduler`: no such process. The scheduler works the queue after its tasks, and a web request that queued a job starts a short run after its response. |
+
+With the defaults and projects on excubia-core 1.0.0-rc.4 or later:
+
+- an exception, a failed task or a failing check alerts when its push arrives, up to 15 minutes later. A failing check alerts at its first failing sample; with a push interval of 5 minutes or less it takes two in a row;
+- silence takes longer to notice: 15 to 30 minutes for a server that stopped, up to 35 for a task that never ran;
+- with `scheduler`, a failed alert delivery is retried at the next run instead of seconds later. A run stops when the queue is empty, or after the job in progress at four minutes.
+
+For alerts within minutes set both intervals to `1`, and `schedule.pushRuntimeMinutes` to `1` in the projects.
+
+An open dashboard, an MCP client and every push also wake the database. Projects push at the same minutes as the tasks run, so they share one wake-up. The database stays awake if anything else uses the same server.
 
 ### Activity log retention
 
@@ -328,11 +348,11 @@ Outside Docker, run the scheduler with a cron entry:
 * * * * * cd /path/to/excubia-app && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-or keep `php artisan schedule:work` running. **Refresh now** on the system project queues its report, so run a queue worker (`php artisan queue:work`) or set `QUEUE_CONNECTION=sync`. Failed jobs show under **Settings → Jobs**.
+or keep `php artisan schedule:work` running. **Refresh now** on the system project queues its report, so run a queue worker (`php artisan queue:work`), or set `EXCUBIA_QUEUE_RUNNER=scheduler` or `QUEUE_CONNECTION=sync`. Failed jobs show under **Settings → Jobs**.
 
 ## Alerts
 
-Alerts go out through the queue, so the queue worker is required for them (Docker runs it).
+Alerts go out through the queue, so the queue worker is required for them (Docker runs it), or `EXCUBIA_QUEUE_RUNNER=scheduler`.
 
 - **Settings → Integrations** (the `can-manage-project-settings` permission, super-admin by default) configures the signed webhook, Slack and Telegram. Each channel has its own minimum severity, events and, optionally, projects (none checked: every project), and a **Send test** button. The same page sets the default severity of every event that does not take one from a finding.
 - **Email:** every user who can see projects turns alert emails on in **Settings → Profile**, with their own minimum severity, events and projects, and can send a test mail to themselves. A mail goes only to active, verified users who can see the project, in their language, through the `MAIL_*` settings.
@@ -394,7 +414,7 @@ Rotate the `whsec_…` secret in Settings → Integrations. The previous and new
 
 How many projects one instance takes, measured with the ingest load test (#195). Each test project pushes what excubia-core sends with runtime monitoring on: one runtime batch a minute with about 55 series (a busy app: 10 routes, 4 jobs, cache, logs, server, health, `ai`, `octane`, `reverb`, auth, Pennant, Scout…), an exceptions batch in most minutes (1 to 3 groups) and a full report every hour. An app with less traffic sends fewer series and costs less, in proportion.
 
-All projects push at second 0 of the minute (their schedulers fire together), and excubia-core gives up on a push after 5 seconds without an answer. It keeps the batch and retries on its next run, so nothing is lost, but the next minute then carries twice the load. The limit is therefore the **burst**: how long after second 0 the last push of the minute is answered.
+The test pushes every minute, as projects did before excubia-core 1.0.0-rc.4; they now push every 15 minutes, with 15 minutes of data in one push. All projects push at second 0 of the minute (their schedulers fire together), and excubia-core gives up on a push after 5 seconds without an answer. It keeps the batch and retries on its next run, so nothing is lost, but the next minute then carries twice the load. The limit is therefore the **burst**: how long after second 0 the last push of the minute is answered.
 
 Measured on one machine (Apple M1 Pro, 10 cores, shared with the database and the load generator), 8 PHP workers, real time (one minute every 60 s), 2 minutes per size:
 
@@ -669,7 +689,7 @@ EXCUBIA_SELF_MONITORING_TYPES=requests,slowQueries,jobs,scheduler,outgoingHttp,q
 
 `all` turns on every available type. The setting lives in `.env`, not in the shipped `resources/excubia/self-monitoring.json`, so `git pull`, `excubia:upgrade --sync-upstream` and a new Docker image keep it; run `php artisan config:clear` (or `optimize`) after a change when the config is cached. **Settings → System → [Self-monitoring](#self-monitoring)** shows which types are on.
 
-Every minute `excubia:system-telemetry` also takes this machine's `server` sample (CPU, memory, disk) and, at most once a minute, the `health` samples of the core's local checks (database, cache, storage, disk, queue, scheduler, Redis), as `excubia:push-runtime` does in a monitored project, so the system project has a **Servers** row and the **Live health** card. The server is named by `EXCUBIA_SERVER_NAME`, else a hashed id.
+Every 15 minutes (`EXCUBIA_BACKGROUND_INTERVAL_MINUTES`) `excubia:system-telemetry` also takes this machine's `server` sample (CPU, memory, disk) and, at most once a minute, the `health` samples of the core's local checks (database, cache, storage, disk, queue, scheduler, Redis), as `excubia:push-runtime` does in a monitored project, so the system project has a **Servers** row and the **Live health** card. The server is named by `EXCUBIA_SERVER_NAME`, else a hashed id.
 
 ## Version and build ID
 
@@ -691,15 +711,15 @@ The version itself is the `version` of `composer.json`, set by the release.
 
 ### Scheduler heartbeat
 
-The scheduler runs `excubia:heartbeat` every minute. No run in the last 5 minutes means the scheduler stopped: check the cron entry or `php artisan schedule:work` (Docker: the `scheduler` service, `docker compose ps`). See [Scheduler and queue](#scheduler-and-queue).
+The scheduler runs `excubia:heartbeat` every `EXCUBIA_BACKGROUND_INTERVAL_MINUTES` (15). No run in that interval plus 4 minutes means the scheduler stopped: check the cron entry or `php artisan schedule:work` (Docker: the `scheduler` service, `docker compose ps`). See [Scheduler and queue](#scheduler-and-queue).
 
 ### Queue worker
 
-The scheduler queues a heartbeat job every minute; a worker that runs it is alive. No run in the last 5 minutes while the scheduler runs means no worker: start `php artisan queue:work` (Docker: the `queue` service) or set `QUEUE_CONNECTION=sync`. The status is unknown while the scheduler is down. After a deploy, `php artisan queue:restart`. Pending jobs are the default queue's backlog; failed jobs are retried or deleted under **Settings → Jobs**.
+The scheduler queues a heartbeat job every `EXCUBIA_BACKGROUND_INTERVAL_MINUTES` (15); a worker that runs it is alive. No run in that interval plus 4 minutes while the scheduler runs means no worker: start `php artisan queue:work` (Docker: the `queue` service), or set `EXCUBIA_QUEUE_RUNNER=scheduler` or `QUEUE_CONNECTION=sync`. The status is unknown while the scheduler is down. After a deploy, `php artisan queue:restart`. Pending jobs are the default queue's backlog; failed jobs are retried or deleted under **Settings → Jobs**.
 
 ### Pushes per project
 
-The last report, runtime and exceptions push of each enabled project. A report older than **Stale after** (**Settings → Project**) or runtime older than 15 minutes is highlighted. In the project, check that its scheduler runs `excubia:push` (daily) and, for runtime, `excubia:push-runtime` (scheduled by excubia-core), and that `EXCUBIA_APP_URL` and `EXCUBIA_APP_TOKEN` are set. Exceptions are only pushed when there are some.
+The last report, runtime and exceptions push of each enabled project. A report older than **Stale after** (**Settings → Project**) or runtime older than two push intervals (`EXCUBIA_PUSH_INTERVAL_MINUTES`, so 30 minutes) is highlighted. In the project, check that its scheduler runs `excubia:push` (daily) and, for runtime, `excubia:push-runtime` (scheduled by excubia-core), and that `EXCUBIA_APP_URL` and `EXCUBIA_APP_TOKEN` are set. Exceptions are only pushed when there are some.
 
 ### Ingest rejections
 

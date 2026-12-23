@@ -26,6 +26,21 @@ After an idle period, check `/health/ready`, submit a report, and verify that th
 
 A `queue:work` daemon whose cache or queue is on MySQL keeps polling through a short disconnect. If maintenance status is unreadable it waits before reserving work, keeps the last readable restart signal, and backs off. After eight failed iterations it exits with an error so the supervisor can replace the process. Schema errors still surface. Delivery is at-least-once: a job reserved when MySQL drops is not acknowledged until it finishes, so `retry_after` can make another worker run it again. A SIGTERM that arrives while `getNextJob` is reading the queue-pause cache can still reserve one job; that matches stock Laravel, which checks `shouldQuit` after the job. Keep the worker `--timeout` below `DB_QUEUE_RETRY_AFTER` (defaults: timeout 60 seconds, retry_after 90). On Laravel Cloud, configure a Custom worker with `php artisan queue:work database --sleep=3 --tries=3 --timeout=60`. For a disposable beta database reset, stop the queue workers and the scheduler first, then start them again after upgrade and `/health/ready`.
 
+### Laravel Cloud at low cost
+
+The database is billed while it is awake. To let it sleep, in this order:
+
+1. Deploy a release with `EXCUBIA_BACKGROUND_INTERVAL_MINUTES` (default 15), with `EXCUBIA_QUEUE_RUNNER=scheduler` set in the environment.
+2. Remove the `queue:work` background process, then redeploy. While both run, nothing is lost: each job is reserved by one of them.
+3. Keep **Scheduler** on. Run `php artisan schedule:list`: no task may be more frequent than every 15 minutes.
+4. Point the startup and readiness [health checks](https://laravel.com/cloud/docs/health-checks) at `/up`, never at `/health/ready`: that one queries the database.
+5. Set the MySQL cluster's idle timeout to 1 minute. It sleeps only when every application on the cluster is quiet: one that queries it every minute keeps it awake for all.
+6. Optionally turn on [Scale to zero](https://laravel.com/cloud/docs/compute#scale-to-zero) for the App cluster, with a sleep timeout well below 15 minutes and longer than the longest job. Cloud wakes the app for the scheduled tasks it read from `schedule:list` at deploy, so redeploy after changing an interval. Local files do not survive a new instance: Excubia's own runtime data recorded since the last interval can be lost, the data projects push is not.
+7. Upgrade excubia-core in the monitored projects: before 1.0.0-rc.4 they push every minute and wake the database each time.
+8. After the deploy, open the system project and choose **Refresh now**: its stored schedule still lists the old frequencies, and would alert `schedule.scheduler_down` until the daily report replaces it.
+
+To go back, start the `queue:work` process, then set `EXCUBIA_QUEUE_RUNNER=worker`.
+
 ## Rollback
 
 - **Code only** (the new release broke something, its migrations were expand-only, F21): put the previous release back, `composer install --no-dev`, `php artisan optimize:clear`, `php artisan queue:restart`. The schema stays; the previous release works with it. Visitor details that an activity log purge has already removed stay gone: they need the backup taken before that purge.

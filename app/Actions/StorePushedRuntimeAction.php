@@ -27,7 +27,9 @@ use Throwable;
  * `operation`, a log `level`, an `outcome`…) are stored as any other dimension. A repeated `batchId` stores nothing and returns false. The same
  * transaction adds the entries to their hourly rollups (#137), which the dashboard totals read,
  * and the `ai` entries to the daily AI usage (#129).
- * After a new batch with `health` samples (#115) the health alerts are evaluated.
+ * After a new batch with `health` samples (#115) the health alerts are evaluated, and after one
+ * with scheduled tasks (#110) the project's schedule, so a failure does not wait for the next
+ * `excubia:evaluate-schedules`.
  *
  * The entries are merged in PHP first, then the series the batch touches are read in one query
  * (and locked by key when found) and the new ones written in one insert per chunk (#195): one read and one write per entry
@@ -44,6 +46,7 @@ class StorePushedRuntimeAction
         private StoreScheduledTaskRunsAction $scheduledTaskRuns,
         private StoreRuntimeRollupsAction $rollups,
         private EvaluateHealthAlertsAction $healthAlerts,
+        private EvaluateScheduledTasksAction $scheduledTasks,
         private StoreAiUsageDaysAction $aiUsageDays,
     ) {}
 
@@ -99,9 +102,15 @@ class StorePushedRuntimeAction
         }
 
         // Evaluate alerts after commit so a failure cannot reject an already stored batch.
-        if (in_array(RuntimeTypeEnum::Health->value, array_column($aggregates, 'type'), true)) {
+        $types = array_column($aggregates, 'type');
+
+        foreach ([[RuntimeTypeEnum::Health, $this->healthAlerts], [RuntimeTypeEnum::ScheduledTask, $this->scheduledTasks]] as [$type, $evaluation]) {
+            if (! in_array($type->value, $types, true)) {
+                continue;
+            }
+
             try {
-                $this->healthAlerts->execute($project);
+                $evaluation->execute($project);
             } catch (Throwable $exception) {
                 report($exception);
             }

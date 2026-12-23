@@ -8,6 +8,7 @@ use App\Models\HealthReport;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\ProjectPerimeterService;
+use App\Services\SelfMonitoringService;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Support\Facades\Date;
@@ -47,7 +48,9 @@ class RunSystemReportAction
             return null;
         }
 
-        $configuration = (new ExcubiaConfigurationLoader)->load(null, base_path());
+        // The shipped file has the heartbeat and queue thresholds that fit this app's own schedule.
+        $ownPath = base_path('excubia.json');
+        $configuration = (new ExcubiaConfigurationLoader)->load(is_file($ownPath) ? $ownPath : base_path(SelfMonitoringService::CONFIG_PATH), base_path());
         $result = (new HealthCheckRunnerService($this->httpClient, new DateTimeImmutable('now', new DateTimeZone('UTC'))))
             ->run(base_path(), $configuration, null, null, false, false, (new LaravelPostureService)->collect(app()));
 
