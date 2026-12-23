@@ -116,6 +116,8 @@ it('opens the projects in a group from the row and keeps group editing in its me
         ->assertPathIs($children)
         ->assertSee('Billing API')
         ->assertDontSeeIn('tbody', 'Unrelated project')
+        ->assertSeeIn('nav[aria-label="Breadcrumb"] a[href="'.$children.'"]', 'Client services')
+        ->assertSeeIn('nav[aria-label="Breadcrumb"] [aria-current="page"]', 'Projects')
         ->click('nav[aria-label="Breadcrumb"] a[href="'.$index.'"]')
         ->keys('tbody button[aria-label="More actions"]', 'Enter')
         ->keys('[role="menuitem"]:has-text("Edit")', 'Enter')
@@ -243,3 +245,13 @@ it('opens a user from the keyboard: the row takes focus and Enter opens it', fun
         ->assertValue('#user_first_name', 'Ada')
         ->assertNoJavaScriptErrors();
 });
+
+it('starts the mail settings trail at a linked Settings crumb', function (string $mode): void {
+    $this->actingAs(assignTestRole(User::factory()->create(['locale' => 'en']), RoleEnum::SuperAdmin->value));
+
+    $pending = visit(route('mail-settings.edit', absolute: false));
+    $page = $mode === 'dark' ? $pending->inDarkMode() : $pending->inLightMode();
+    $page->assertSeeIn('nav[aria-label="Breadcrumb"] li:first-child a[href="'.route('profile.edit', absolute: false).'"]', 'Settings')
+        ->assertSeeIn('nav[aria-label="Breadcrumb"] [aria-current="page"]', 'Mail')
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);

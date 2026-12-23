@@ -6,6 +6,7 @@ import Heading from '@/components/heading';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import mailSettings from '@/routes/mail-settings';
+import { edit as editProfile } from '@/routes/profile';
 
 /**
  * Instance → Mail: SMTP and sender come from the install `.env` today.
@@ -24,7 +25,12 @@ export default function MailSettingsPage({
     const title = t('settingsNavigation.items.mail');
 
     return (
-        <AppLayout breadcrumbs={[{ title, href: mailSettings.edit() }]}>
+        <AppLayout
+            breadcrumbs={[
+                { title: t('settingsNavigation.title'), href: editProfile() },
+                { title, href: mailSettings.edit() },
+            ]}
+        >
             <SettingsLayout>
                 <Head title={title} />
                 <h1 className="sr-only">{title}</h1>
