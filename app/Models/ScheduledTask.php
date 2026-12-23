@@ -43,7 +43,7 @@ use Illuminate\Support\Carbon;
 #[Fillable(['project_id', 'task_id', 'task', 'expression', 'timezone', 'is_without_overlapping', 'is_on_one_server', 'can_run_in_maintenance_mode', 'environments', 'late_after_minutes', 'position'])]
 class ScheduledTask extends Model
 {
-    /** The task excubia-core schedules every minute: the "scheduler alive" signal. */
+    /** The task excubia-core always schedules: the "scheduler alive" signal. */
     public const HEARTBEAT_TASK = 'artisan excubia:heartbeat';
 
     /**

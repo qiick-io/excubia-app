@@ -23,8 +23,6 @@ class InstanceHealthService
 
     private const CACHE_SECONDS = 30;
 
-    private const SCHEDULER_LATE_MINUTES = 5;
-
     private const DISK_WARNING_PERCENT = 90;
 
     private const DISK_FAILING_PERCENT = 95;
@@ -134,7 +132,7 @@ class InstanceHealthService
         }
 
         $lastRunAt = CarbonImmutable::createFromTimestamp($timestamp);
-        $isLate = $lastRunAt->lt(Date::now()->subMinutes(self::SCHEDULER_LATE_MINUTES));
+        $isLate = $lastRunAt->lt(Date::now()->subMinutes(SystemHealthService::heartbeatStaleMinutes()));
 
         return [
             'status' => $isLate ? 'warning' : 'ok',

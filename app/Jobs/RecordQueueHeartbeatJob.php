@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 
 /**
- * Queued by the scheduler every minute (#117): a worker running it stores the time, so the
+ * Queued by the scheduler every background interval (#117): a worker running it stores the time, so the
  * System page can tell the queue worker is alive. With the `sync` connection it runs inline.
  */
 class RecordQueueHeartbeatJob implements ShouldQueue

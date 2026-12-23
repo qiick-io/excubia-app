@@ -23,13 +23,13 @@ import {
 import type { LiveHealthCheck } from '@/types';
 import { relativeTime } from '@/lib/report-format';
 
-/** How often the overview reloads the live health (#115): samples arrive once a minute. */
-const LIVE_HEALTH_POLL_MS = 60_000;
+/** How often the overview reloads the live health (#115): samples arrive with each runtime push. */
+const LIVE_HEALTH_POLL_MS = 5 * 60_000;
 
 /**
  * Live health (#115): the minute-level samples of the core `health` runtime type, per check
  * (failing first) with each server's latest reading and when it last sent one. Reloads only
- * its own prop every minute while the overview is open.
+ * its own prop every five minutes while the overview is open.
  */
 export function LiveHealthCard({ checks }: { checks: LiveHealthCheck[] }) {
     const { t, i18n } = useTranslation();

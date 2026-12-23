@@ -18,13 +18,28 @@ Commands in order, and what success looks like after each one (fleet convention 
 
 On Docker Compose the `app` entrypoint migrates, seeds permissions, runs the package checks and then `php artisan optimize` itself — that `optimize` is the pipeline cache step above, not part of `excubia:upgrade`.
 
-### Shared Laravel Cloud MySQL
+### Laravel Cloud MySQL
 
-The 1 GB Flex cluster supports 102 backend connections shared by both applications. Budget for web replicas, queue workers, the scheduler, and deploy commands together. Check the cluster's connection, CPU, and memory graphs before increasing concurrency. The proxy can multiplex eligible reads, while writes and transactions consume backend connections. [Laravel Cloud MySQL sizing and metrics](https://laravel.com/cloud/docs/resources/databases/laravel-mysql#connection-limits)
+A 1 GB Flex cluster supports 102 backend connections. Budget for web replicas, queue workers, the scheduler, and deploy commands together. Check the cluster's connection, CPU, and memory graphs before increasing concurrency. The proxy can multiplex eligible reads, while writes and transactions consume backend connections. [Laravel Cloud MySQL sizing and metrics](https://laravel.com/cloud/docs/resources/databases/laravel-mysql#connection-limits)
 
 After an idle period, check `/health/ready`, submit a report, and verify that the queue heartbeat advances and the scheduler runs. The first request can take longer while the proxy wakes the database. Laravel reconnects an expired idle connection on the next query or at the start of a transaction. If a connection drops during ingestion, retry the same batch ID so the database's unique key handles an ambiguous commit. [Laravel Cloud MySQL scale to zero](https://laravel.com/cloud/docs/resources/databases/laravel-mysql#scale-to-zero)
 
 A `queue:work` daemon whose cache or queue is on MySQL keeps polling through a short disconnect. If maintenance status is unreadable it waits before reserving work, keeps the last readable restart signal, and backs off. After eight failed iterations it exits with an error so the supervisor can replace the process. Schema errors still surface. Delivery is at-least-once: a job reserved when MySQL drops is not acknowledged until it finishes, so `retry_after` can make another worker run it again. A SIGTERM that arrives while `getNextJob` is reading the queue-pause cache can still reserve one job; that matches stock Laravel, which checks `shouldQuit` after the job. A job class `$timeout` wins over the worker `--timeout` (60 seconds by default): the system report may run for 300 seconds. `retry_after` defaults to 360. If you set `DB_QUEUE_RETRY_AFTER`, `REDIS_QUEUE_RETRY_AFTER` or `BEANSTALKD_QUEUE_RETRY_AFTER`, keep it above 300, the longest job timeout, and above the worker timeout. On Laravel Cloud, configure a Custom worker with `php artisan queue:work database --sleep=3 --tries=3 --timeout=60`. For a disposable beta database reset, stop the queue workers and the scheduler first, then start them again after upgrade and `/health/ready`.
+
+### Laravel Cloud at low cost
+
+The database is billed while it is awake. To let it sleep, in this order:
+
+1. Deploy a release with `EXCUBIA_BACKGROUND_INTERVAL_MINUTES` (default 15), with `EXCUBIA_QUEUE_RUNNER=scheduler` set in the environment.
+2. Remove the `queue:work` background process, then redeploy. While both run, nothing is lost: each job is reserved by one of them.
+3. Keep **Scheduler** on. Run `php artisan schedule:list`: no task may be more frequent than every 15 minutes.
+4. Point the startup and readiness [health checks](https://laravel.com/cloud/docs/health-checks) at `/up`, never at `/health/ready`: that one queries the database.
+5. Set the MySQL cluster's idle timeout to 1 minute. Any query wakes it, so an application that shares the cluster must be quiet too.
+6. Optionally turn on [Scale to zero](https://laravel.com/cloud/docs/compute#scale-to-zero) for the App cluster, with a sleep timeout well below 15 minutes and longer than the longest job. Cloud wakes the app for the scheduled tasks it read from `schedule:list` at deploy, so redeploy after changing an interval. Local files do not survive a new instance: Excubia's own runtime data recorded since the last interval can be lost, the data projects push is not.
+7. Upgrade excubia-core in the monitored projects: before 1.0.0-rc.4 they push every minute while their own scheduler runs, and each push wakes this database.
+8. After the deploy, open the system project and choose **Refresh now**: its stored schedule still lists the old frequencies, and would alert `schedule.scheduler_down` until the daily report replaces it.
+
+To go back, start the `queue:work` process, then set `EXCUBIA_QUEUE_RUNNER=worker`.
 
 ## Rollback
 

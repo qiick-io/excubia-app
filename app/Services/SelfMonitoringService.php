@@ -8,6 +8,8 @@ use App\Enums\RuntimeTypeEnum;
 use DateTimeImmutable;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Date;
 use Qiick\Excubia\Configuration\ExcubiaConfigurationLoader;
 use Qiick\Excubia\Contracts\DiskSpaceContract;
 use Qiick\Excubia\Contracts\HttpClientContract;
@@ -59,9 +61,50 @@ class SelfMonitoringService
      */
     public const DEFAULT_SAMPLE_RATES = ['cache' => 0.1];
 
+    /** On local disk: see isEnabledAtBoot(). */
+    private const BOOT_CACHE_KEY = 'excubia:self-monitoring-at-boot';
+
     public function isEnabled(): bool
     {
         return app(SettingsRepositoryService::class)->isSelfMonitoringEnabled();
+    }
+
+    /**
+     * isEnabled() for register(), which runs on every boot: each health probe, 404 and minute of
+     * `schedule:run`. Read from the database there, it alone would keep a database that suspends
+     * when idle awake. So the answer is kept on local disk until the next background interval
+     * starts, when the scheduled tasks wake the database anyway. Another server follows a changed
+     * switch from then on.
+     */
+    private function isEnabledAtBoot(): bool
+    {
+        $intervalSeconds = config()->integer('excubia.background_interval_minutes', 15) * 60;
+
+        try {
+            $known = Cache::store('file')->get(self::BOOT_CACHE_KEY);
+        } catch (Throwable) {
+            $known = null;
+        }
+
+        if (is_bool($known)) {
+            return $known;
+        }
+
+        $isEnabled = $this->isEnabled();
+
+        try {
+            Cache::store('file')->put(self::BOOT_CACHE_KEY, $isEnabled, $intervalSeconds - Date::now()->getTimestamp() % $intervalSeconds);
+        } catch (Throwable) {
+            // An unwritable cache directory costs a query per boot, never the boot.
+        }
+
+        return $isEnabled;
+    }
+
+    /** Makes this server read the switch again on its next boot. */
+    public function forgetBootState(): void
+    {
+        rescue(fn () => Cache::store('file')->forget(self::BOOT_CACHE_KEY));
     }
 
     /**
@@ -148,7 +191,7 @@ class SelfMonitoringService
     public function register(Application $application): void
     {
         try {
-            $isEnabled = $this->isEnabled();
+            $isEnabled = $this->isEnabledAtBoot();
         } catch (QueryException) {
             // Before the first migration (install, `artisan migrate`) there is no settings table yet.
             return;

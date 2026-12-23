@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 
 /**
  * Stores this app's own runtime and exceptions on the system project (#84). Scheduled every
- * minute while self-monitoring is on.
+ * background interval while self-monitoring is on.
  */
 class SystemTelemetryCommand extends Command
 {
