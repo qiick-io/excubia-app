@@ -13,8 +13,10 @@ use Database\Seeders\PermissionSeeder;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -22,6 +24,7 @@ use Laravel\Passkeys\Passkeys;
 use Qiick\Oidc\Contracts\SsoSettingsContract;
 use Qiick\Oidc\Factories\OidcOutboundStackFactory;
 use Qiick\Oidc\Models\UserIdentity;
+use Qiick\Oidc\Services\RpInitiatedLogoutService;
 use Qiick\Oidc\Testing\FakeIdentityProvider;
 use Qiick\Outbound\Testing\FakeHostResolver;
 use Tests\TestCase;
@@ -550,6 +553,28 @@ it('ends the Excubia session when the IdP logs the user out through the back cha
     // EnsureOidcSessionIsActiveMiddleware before auth (beta.2+), so no app workaround.
     $this->get(route('dashboard'))->assertRedirect(route('login'));
     $this->assertGuest();
+});
+
+it('asks the IdP to return from a logout through the state check to the login page', function () {
+    Log::spy();
+    $identityProvider = FakeIdentityProvider::fake();
+    enableOidc();
+    linkIdentity(User::factory()->create(), 'sub-abc');
+    signInThroughSso($this, $identityProvider, ['sub' => 'sub-abc'])->assertRedirect('/dashboard');
+
+    $endSessionUrl = (string) app(RpInitiatedLogoutService::class)->endSessionUrl(session()->driver());
+    parse_str((string) parse_url($endSessionUrl, PHP_URL_QUERY), $parameters);
+    $stateCookie = Cookie::queued('oidc_logout_state', null, '/auth/oidc');
+
+    expect($parameters['post_logout_redirect_uri'] ?? null)->toBe(url('/auth/oidc/logged-out'))
+        ->and($parameters['state'] ?? '')->not->toBe('')
+        ->and($stateCookie)->not->toBeNull();
+
+    $this->withCookie('oidc_logout_state', (string) $stateCookie?->getValue())
+        ->get(route('oidc.logged-out', ['state' => $parameters['state']]))
+        ->assertRedirect(route('login'));
+
+    Log::shouldNotHaveReceived('warning', fn (string $message): bool => str_contains($message, 'post-logout return'));
 });
 
 it('keeps the session when the IdP logs out another of its sessions', function () {
