@@ -493,6 +493,8 @@ class ErasureOrchestratorService
             'username' => 'deleted_'.str_replace('-', '', $userPublicId),
             'is_active' => false,
             'email_verified_at' => null,
+            'email_set_at' => null,
+            'username_set_at' => null,
             'last_login_at' => null,
             'last_login_ip' => null,
             'remember_token' => null,

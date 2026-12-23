@@ -28,6 +28,7 @@ A `queue:work` daemon whose cache or queue is on MySQL keeps polling through a s
 ## Rollback
 
 - **Code only** (the new release broke something, its migrations were expand-only, F21): put the previous release back, `composer install --no-dev`, `php artisan optimize:clear`, `php artisan queue:restart`. The schema stays; the previous release works with it.
+- **Emails and usernames:** a release without `users.email_set_at` and `users.username_set_at` does not update these dates. While one runs after the migration, during the first rollout or a rollback, avoid changing an email or username. Otherwise, once the activity entry of the change is purged, that person's data export can list failed sign-ins of an earlier holder. New accounts are safe: the database fills in the dates.
 - **Code and data** (a migration damaged data, or the release contracted a column): put the app in maintenance mode (`php artisan down`), restore the backup taken in step 1 (`backup.md`), put the previous release back, `php artisan up`.
 
 Write down what happened in `incident.md`.
