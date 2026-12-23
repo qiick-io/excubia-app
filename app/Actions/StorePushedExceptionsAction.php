@@ -53,8 +53,9 @@ class StorePushedExceptionsAction
      */
     private function add(Project $project, array $group, ?string $release, CarbonImmutable $receivedAt): void
     {
-        $firstSeen = CarbonImmutable::parse((string) $group['firstSeen'])->utc()->min($receivedAt);
         $lastSeen = CarbonImmutable::parse((string) $group['lastSeen'])->utc()->min($receivedAt);
+        // A server whose clock moved back can report a first time after the last one.
+        $firstSeen = CarbonImmutable::parse((string) $group['firstSeen'])->utc()->min($lastSeen);
         $context = (array) $group['context'];
         // A kind this app does not know (#169) is stored as unknown, so a newer core never loses the group.
         $kind = in_array($context['kind'], ExceptionGroup::CONTEXT_KINDS, true) ? (string) $context['kind'] : 'unknown';

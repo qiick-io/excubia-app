@@ -10,6 +10,7 @@ use App\Models\UserGroup;
 use Database\Seeders\PermissionSeeder;
 
 require_once __DIR__.'/BrowserSeedHelpers.php';
+require_once __DIR__.'/BrowserIdentityConfirmation.php';
 
 /**
  * The admin lists on the registry DataTable (app-ui #28): header sorting is done by the server
@@ -165,6 +166,32 @@ it('treats the new user password meter as advice without composition warnings', 
         ->assertDontSee('Keep going to meet project password policy.')
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
+
+it('shows form errors before the identity confirmation and returns to the submit button when it is cancelled', function () {
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+    signInForConfirmation($this, $admin);
+    $submit = 'button:text-is("Create user")';
+
+    $page = visit(route('users.index', absolute: false))
+        ->click('New user')
+        ->fill('#user_first_name', 'Ada')
+        ->fill('#user_email', $admin->email)
+        ->fill('#user_password', 'chestnut-moon-flowers')
+        ->click('[id$="-role-reader"]')
+        ->click($submit)
+        ->waitForText('The email has already been taken.')
+        ->assertDontSee('Confirm it’s you')
+        ->fill('#user_email', 'ada@example.test')
+        ->click($submit)
+        ->waitForText('Confirm it’s you');
+    $page->page()->locator(':focus')->press('Escape');
+
+    $page->assertVisible($submit.':focus')
+        ->assertValue('#user_email', 'ada@example.test')
+        ->click($submit)->waitForText('Confirm it’s you');
+    confirmBrowserIdentity($page)->waitForText('ada@example.test')->assertNoJavaScriptErrors();
+    expect(User::query()->where('email', 'ada@example.test')->exists())->toBeTrue();
+});
 
 it('expands an activity log row with its details', function () {
     $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);

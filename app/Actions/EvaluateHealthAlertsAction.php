@@ -16,12 +16,12 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Sends `health.failed` and `health.recovered` (#115) after a runtime batch with health samples,
- * and every minute from excubia:evaluate-schedules, as HealthStatusService::transition() says
+ * and every background interval from excubia:evaluate-schedules, as HealthStatusService::transition() says
  * for the servers that are not stale. The check's last health alert in the history is its state
  * (suppressed alerts count too, so a mute or a maintenance window does not re-alert later), and
  * the subject is the check id, so "mute this issue" mutes one check. While a check fails, a new
  * set of failing fingerprints alerts `health.failed` again (#143). A server silent on every
- * check for STALE_MINUTES alerts `health.stale` once per silence, its name as the subject. The
+ * check for HealthStatusService::staleMinutes() alerts `health.stale` once per silence, its name as the subject. The
  * project row is locked first, so two servers pushing at once cannot both send the same alert.
  *
  * ponytail: a re-alert follows the latest reading, without the debounce of the first failure;
@@ -50,13 +50,13 @@ class EvaluateHealthAlertsAction
             foreach ($this->health->staleServers($checks) as $serverKey => $lastSampleAt) {
                 $server = (string) $serverKey;
 
-                // This silence is alerted when an alert came at least STALE_MINUTES after its
+                // This silence is alerted when an alert came at least staleMinutes() after its
                 // last sample: a sample of the minute before an older alert starts a new one.
                 $isAlerted = AlertLog::query()
                     ->where('project_id', $project->id)
                     ->where('event', AlertEventEnum::HealthStale->value)
                     ->where('subject', $server)
-                    ->where('created_at', '>=', CarbonImmutable::parse($lastSampleAt)->addMinutes(HealthStatusService::STALE_MINUTES))
+                    ->where('created_at', '>=', CarbonImmutable::parse($lastSampleAt)->addMinutes(HealthStatusService::staleMinutes()))
                     ->exists();
 
                 if (! $isAlerted) {
@@ -83,7 +83,7 @@ class EvaluateHealthAlertsAction
         $isFailing = $last?->event === AlertEventEnum::HealthFailed->value;
         $servers = array_values(array_filter($check['servers'], fn (array $server): bool => ! $server['isStale']));
         $fingerprints = $this->health->failingFingerprints($servers);
-        $event = $this->health->transition(array_column($servers, 'readings'), $isFailing);
+        $event = $this->health->transition(array_column($servers, 'readings'), $isFailing, HealthStatusService::failingReadings());
 
         if ($event === null && $isFailing && $fingerprints !== [] && $fingerprints !== ($last->fingerprints ?? [])) {
             $event = AlertEventEnum::HealthFailed;

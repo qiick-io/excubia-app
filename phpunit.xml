@@ -43,6 +43,9 @@
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>
+        <!-- Minute-level data, as the fixtures write it; ScheduleIntervalsTest covers the defaults. -->
+        <env name="EXCUBIA_BACKGROUND_INTERVAL_MINUTES" value="1"/>
+        <env name="EXCUBIA_PUSH_INTERVAL_MINUTES" value="1"/>
         <env name="EXCUBIA_UPLOAD_SCANNER" value="off" force="true"/>
         <server name="EXCUBIA_UPLOAD_SCANNER" value="off"/>
         <env name="AI_DEFAULT_PROVIDER" value="ollama"/>

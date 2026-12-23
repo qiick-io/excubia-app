@@ -25,15 +25,14 @@ use Throwable;
  * due and a repeated one is due twice. A six-field expression (seconds first) runs more often
  * than once a minute; runs arrive per minute, so its seconds field is dropped.
  *
- * Data reaches the app with a delay (`excubia:push-runtime` runs every minute, the batch covers
- * the minutes before), so due times are judged up to `PUSH_DELAY_MINUTES` before now.
+ * Data reaches the app with a delay (one push interval, `excubia.push_interval_minutes`, and the
+ * minute the push takes), so a due time without a run is judged only once it
+ * is that long ago. A run that did arrive is judged at once.
  */
 class ScheduledTaskEvaluationService
 {
-    public const PUSH_DELAY_MINUTES = 2;
-
-    /** Due times looked back per evaluation: enough for an every-minute task with an hour of grace. */
-    private const MAX_DUE_TIMES = 62;
+    /** Due times looked back per evaluation: enough for an every-minute task with an hour of grace and the longest push interval. */
+    private const MAX_DUE_TIMES = 93;
 
     /**
      * @param  iterable<ScheduledTaskRun>  $runs  the task's runs since `earliestDueTime()` at least
@@ -93,8 +92,8 @@ class ScheduledTaskEvaluationService
     }
 
     /**
-     * The due times up to the horizon, newest first: as many as it takes to reach one whose grace
-     * is over (`lateAfterMinutes` + 2 for an every-minute task, at most MAX_DUE_TIMES), never before the task appeared
+     * The due times up to now, newest first: as many as it takes to reach one whose grace is
+     * over (the push delay + `lateAfterMinutes` + 2 for an every-minute task, at most MAX_DUE_TIMES), never before the task appeared
      * or the app had run data.
      *
      * @return list<CarbonImmutable> UTC
@@ -115,10 +114,10 @@ class ScheduledTaskEvaluationService
         }
 
         $dueTimes = [];
-        $cursor = $this->horizon($context)->setTimezone($timezone);
+        $cursor = $context->now->utc()->startOfMinute()->setTimezone($timezone);
         $isCurrentAllowed = true;
         // ponytail: at most MAX_DUE_TIMES back; a frequent task with a longer grace stays pending.
-        $wanted = min($task->late_after_minutes + 2, self::MAX_DUE_TIMES);
+        $wanted = min($this->pushDelayMinutes() + $task->late_after_minutes + 2, self::MAX_DUE_TIMES);
         // A DST gap removes at most one due time a day, so a few spare attempts are enough.
         $attempts = $wanted + 3;
 
@@ -175,7 +174,12 @@ class ScheduledTaskEvaluationService
 
     private function horizon(ScheduleContextData $context): CarbonImmutable
     {
-        return $context->now->utc()->startOfMinute()->subMinutes(self::PUSH_DELAY_MINUTES);
+        return $context->now->utc()->startOfMinute()->subMinutes($this->pushDelayMinutes());
+    }
+
+    private function pushDelayMinutes(): int
+    {
+        return config()->integer('excubia.push_interval_minutes', 15) + 1;
     }
 
     /**

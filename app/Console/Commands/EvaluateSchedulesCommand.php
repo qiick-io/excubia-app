@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Date;
  * missed, failed or skipped runs, and alerts for missed and failed ones. Then the health alerts
  * of every enabled project with health samples in the window (#143): a server that went silent
  * sends no batch, so `health.stale` and the recovery that ignores it need this clock. Scheduled
- * every minute.
+ * every background interval.
  */
 class EvaluateSchedulesCommand extends Command
 {
