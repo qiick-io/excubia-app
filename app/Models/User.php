@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Notifications\ResetPasswordNotification;
 use App\Services\EffectivePermissionResolverService;
+use App\Services\UserIdentifierDatesService;
 use App\Traits\NormalisesUserEmailTrait;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -82,10 +83,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected static function booted(): void
     {
         // Saved with the value itself: somebody else may have used the same email or username before.
+        // None when the database cannot date later changes: it would go stale.
         static::saving(function (User $user): void {
             foreach (['email', 'username'] as $field) {
                 if (! $user->exists || $user->isDirty($field)) {
-                    $user->setAttribute("{$field}_set_at", $user->getAttribute($field) === null ? null : now());
+                    $user->setAttribute("{$field}_set_at", $user->getAttribute($field) !== null && app(UserIdentifierDatesService::class)->isKept() ? now() : null);
                 }
             }
         });

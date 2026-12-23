@@ -210,6 +210,10 @@ class PersonalDataExportService
      */
     private function failedSignIns(User $user): array
     {
+        if (! app(UserIdentifierDatesService::class)->isKept()) {
+            return [];
+        }
+
         $identifiers = [];
 
         foreach (['email', 'username'] as $field) {

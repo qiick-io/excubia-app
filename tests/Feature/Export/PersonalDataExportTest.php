@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\ActivityRetentionService;
 use App\Services\PersonalDataExportService;
 use App\Services\SettingsRepositoryService;
+use App\Services\UserIdentifierDatesService;
 use Carbon\CarbonInterface;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Auth\Events\Failed;
@@ -21,6 +22,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
@@ -475,38 +477,51 @@ it('dates accounts and changes the previous release writes', function (): void {
     expect($user->refresh()->username_set_at)->toBeNull();
 });
 
-it('dates no account and lists nothing when the database refuses the triggers', function (): void {
-    $user = exportSubject();
-    $isRefusing = true;
-    DB::connection()->beforeExecuting(function (string $query) use (&$isRefusing): void {
-        if ($isRefusing && preg_match('/create trigger users_date_/', $query) === 1) {
-            $refusal = new PDOException('You do not have the SUPER privilege and binary logging is enabled.');
-            $refusal->errorInfo = ['HY000', 1419, $refusal->getMessage()];
-
+it('dates nothing and lists nothing while the database refuses the triggers, until an upgrade can create them', function (): void {
+    $refusal = null;
+    DB::connection()->beforeExecuting(function (string $query) use (&$refusal): void {
+        if ($refusal !== null && preg_match('/create trigger users_date_/', $query) === 1) {
             throw new QueryException('default', $query, [], $refusal);
         }
     });
+    $refusal = new PDOException('You do not have the SUPER privilege and binary logging is enabled.');
+    $refusal->errorInfo = ['HY000', 1419, $refusal->getMessage()];
     Log::spy();
     RefreshDatabaseState::$migrated = false;
     $migration = require database_path('migrations/2026_12_23_080000_add_identifier_dates_to_users.php');
-
-    try {
-        $migration->down();
-        $migration->up();
-    } finally {
-        $isRefusing = false;
-    }
-
+    $migration->down();
+    config(['cache.default' => 'database']);
+    Process::fake();
+    // With --no-migrate the columns are still missing: nothing to install yet.
+    $this->artisan('excubia:upgrade', ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
+        ->doesntExpectOutputToContain('TRIGGER privilege')->assertSuccessful();
+    expect(app(UserIdentifierDatesService::class)->isKept())->toBeFalse();
+    $migration->up();
     Log::shouldHaveReceived('warning')->once();
-    $this->travel(1)->seconds();
-    activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'export-me'])->log('Failed login attempt');
-    expect($user->refresh()->email_set_at)->toBeNull()
-        ->and(exportedFailures($user))->toBe(0);
 
-    // Nor does an account the previous release creates get a date that its next change would leave behind.
-    $columns = array_diff_key((array) DB::table('users')->find($user->id), array_flip(['id', 'email_set_at', 'username_set_at']));
-    $id = DB::table('users')->insertGetId([...$columns, 'public_id' => (string) Str::uuid7(), 'email' => 'previous@example.test', 'username' => 'previous-release']);
-    expect(User::query()->findOrFail($id)->email_set_at)->toBeNull();
+    // This release writes both values, the previous one changes them, and the entries are purged.
+    $user = exportSubject();
+    $user->update(['email' => 'mine@example.test', 'username' => 'mine']);
+    expect($user->refresh()->email_set_at)->toBeNull()->and($user->username_set_at)->toBeNull();
+    failOnFreedIdentifiers();
+    DB::table('users')->where('id', $user->id)->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+    DB::table('activity_log')->whereIn('event', ['created', 'updated'])->delete();
+    // Not even a date left from elsewhere counts without the triggers.
+    DB::table('users')->update(['email_set_at' => now('UTC')->subDays(2), 'username_set_at' => now('UTC')->subDays(2)]);
+    expect(exportedFailures($user))->toBe(0);
+
+    $this->artisan('excubia:upgrade', ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
+        ->expectsOutputToContain('Grant it the TRIGGER privilege')->assertSuccessful();
+    expect(exportedFailures($user))->toBe(0);
+
+    // Once the privilege is granted, the next upgrade starts every account.
+    $refusal = null;
+    $this->artisan('excubia:upgrade', ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
+        ->doesntExpectOutputToContain('TRIGGER privilege')->assertSuccessful();
+    expect(exportedFailures($user))->toBe(0);
+    $this->travel(2)->seconds();
+    failOnFreedIdentifiers();
+    expect(exportedFailures($user))->toBe(2);
 });
 
 it('fails closed: an exporter error yields no document and no audit entry', function () {

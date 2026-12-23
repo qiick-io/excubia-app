@@ -137,7 +137,8 @@ Left out, and why:
 
 Failed sign-ins are matched by the email or username that was typed, only since the account got that
 value: earlier ones may be about a previous holder. Accounts from before the upgrade that added
-`email_set_at` and `username_set_at` start at that upgrade.
+`email_set_at` and `username_set_at` start at that upgrade. The database keeps these dates with triggers. When its user may not create
+them, the export leaves out all failed sign-ins, and `excubia:upgrade` names the missing privilege.
 
 An export fails as a whole when any part of it fails: a partial document is never handed out.
 
