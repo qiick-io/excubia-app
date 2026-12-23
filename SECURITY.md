@@ -2,12 +2,12 @@
 
 ## Supported versions
 
-| Version                            | Supported                                                            |
-| ---------------------------------- | -------------------------------------------------------------------- |
-| Latest `0.1.0` pre-release         | Yes: until 1.0.0, the latest pre-release only                        |
-| Older `0.1.0` pre-releases         | No: upgrade to the latest pre-release                                |
-| 1.x (latest minor, from 1.0.0)     | Yes: security fixes ship as a patch release of the latest 1.x minor  |
-| 1.x (older minors)                 | No: upgrade to the latest 1.x minor (no breaking changes within 1.x) |
+| Version                        | Supported                                                            |
+| ------------------------------ | -------------------------------------------------------------------- |
+| Latest `0.1.0` pre-release     | Yes: until 1.0.0, the latest pre-release only                        |
+| Older `0.1.0` pre-releases     | No: upgrade to the latest pre-release                                |
+| 1.x (latest minor, from 1.0.0) | Yes: security fixes ship as a patch release of the latest 1.x minor  |
+| 1.x (older minors)             | No: upgrade to the latest 1.x minor (no breaking changes within 1.x) |
 
 Run the latest pre-release until 1.0.0 ships: the Docker image tag and `composer.json` carry the version, and Settings → System shows it.
 

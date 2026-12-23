@@ -133,6 +133,12 @@ export default function ProjectsIndex({
                               projectGroup.id,
                           ),
                       },
+                      {
+                          title: t('projects.title'),
+                          href: projectGroupsRoutes.projects.index.url(
+                              projectGroup.id,
+                          ),
+                      },
                   ]
                 : [
                       {

@@ -17,8 +17,8 @@ composer require qiick/excubia-core:^1.0@beta
 
 ## App versions
 
-| Excubia App            | Accepts excubia-core       | Recommended       | Tested in CI                                             |
-| ---------------------- | -------------------------- | ----------------- | -------------------------------------------------------- |
+| Excubia App       | Accepts excubia-core       | Recommended            | Tested in CI                                             |
+| ----------------- | -------------------------- | ---------------------- | -------------------------------------------------------- |
 | develop (pre-1.0) | 1.0.0-beta.1 and later 1.x | latest 1.x pre-release | `^1.0@beta` and `dev-develop` (end-to-end contract test) |
 
 ## Features and the core version they need
