@@ -18,6 +18,15 @@ return [
     'home' => '/dashboard',
 
     /*
+     * Where `/auth/oidc/logged-out` sends the browser once the IdP has ended its session.
+     */
+    'logout' => [
+
+        'redirect_to' => '/login',
+
+    ],
+
+    /*
      * `oidc.routes.enabled` stays true even while SSO is off: the three routes then answer 404
      * through OidcSettingsRepositoryService::isEnabled(). Each callback makes token and userinfo
      * calls to the IdP, so redirect and callback keep the throttle they had before (#154).

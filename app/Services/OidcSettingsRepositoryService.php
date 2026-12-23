@@ -47,7 +47,8 @@ class OidcSettingsRepositoryService implements ProviderConfigurationRepositoryCo
             clientSecret: $this->settings->oidcClientSecret(),
             redirectUri: route('oidc.callback'),
             scopes: ['openid', 'profile', 'email'],
-            postLogoutRedirectUri: route('login'),
+            // The package route checks the logout `state`, then goes to `oidc.logout.redirect_to`.
+            postLogoutRedirectUri: route('oidc.logged-out'),
             maxAge: Config::integer('session.absolute_lifetime') * 60,
         );
     }
