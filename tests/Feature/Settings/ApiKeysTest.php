@@ -525,6 +525,11 @@ it('refuses key management over API-key auth', function () {
         ->and($apiKey->fresh()->revoked_at)->toBeNull();
 });
 
+it('returns not found for malformed API key route IDs before authentication', function (): void {
+    $this->postJson(route('api-keys.rotate', ['apiKey' => 'invalid-key-id']))->assertNotFound();
+    $this->deleteJson(route('api-keys.destroy', ['apiKey' => 'invalid-key-id']))->assertNotFound();
+});
+
 it('rotates a key: previous secret works in the grace window and not after', function () {
     Date::setTestNow('2026-11-17 12:00:00');
     $user = apiKeyOwner();
