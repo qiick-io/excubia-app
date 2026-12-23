@@ -13,7 +13,7 @@ declare(strict_types=1);
  */
 return [
     'prune' => [
-        // routes/console.php schedules `audit:prune` instead, to record the result of each run.
+        // routes/console.php schedules the purge instead, to record the result of each run.
         'schedule' => false,
     ],
 ];

@@ -6,10 +6,7 @@ namespace App\Services;
 
 use App\Enums\ActivityEventEnum;
 use App\Models\Activity;
-use Illuminate\Cache\ArrayStore;
-use Illuminate\Cache\NullStore;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Str;
 use Qiick\Audit\Audit;
 use Throwable;
 
@@ -22,36 +19,27 @@ class ActivityRetentionService
     /** The longest age qiick/laravel-audit accepts. */
     public const int MAXIMUM_AGE_DAYS = 365000;
 
-    private const int LOCK_CHECK_SECONDS = 5;
+    private const string READINESS_CACHE_KEY = 'excubia:activity-retention-readiness';
 
-    /** The commands that delete activity: AppServiceProvider applies the saved policy to each. */
+    private const int READINESS_CACHE_SECONDS = 60;
+
+    /** The commands that delete activity by hand: AppServiceProvider applies the saved policy to each. */
     public const array PURGE_COMMANDS = ['audit:prune', 'activitylog:clean'];
 
     public function __construct(private readonly SettingsRepositoryService $settings) {}
 
     /**
-     * Puts the saved policy in the config the package reads. The maximum age goes on each log that
-     * has rows, never on `audit.retention_days`: raising that floor makes audit:verify report the
-     * gaps of earlier purges as chain breaks.
+     * Puts the saved policy in the config the package reads. The maximum age never goes on
+     * `audit.retention_days`: raising that floor makes audit:verify report the gaps of earlier
+     * purges as chain breaks.
      */
     public function applyPolicy(): void
     {
-        $maximumAgeDays = $this->settings->activityRetentionDays();
-        $logs = [];
-
-        foreach (Activity::query()->toBase()->distinct()->pluck('log_name') as $logName) {
-            $logName = strtolower(trim((string) $logName));
-
-            if ($logName !== '') {
-                $logs[$logName] = ['max_age_days' => max($maximumAgeDays, Audit::retentionPolicy($logName)->minimumAgeDays)];
-            }
-        }
-
-        config(['audit.retention' => [
-            'keep_latest' => $this->settings->activityKeepLatest(),
-            'max_rows' => $this->settings->activityMaxRows(),
-            'logs' => $logs,
-        ]]);
+        config([
+            'audit.retention.keep_latest' => $this->settings->activityKeepLatest(),
+            'audit.retention.max_age_days' => $this->settings->activityRetentionDays(),
+            'audit.retention.max_rows' => $this->settings->activityMaxRows(),
+        ]);
     }
 
     /**
@@ -70,9 +58,9 @@ class ActivityRetentionService
     }
 
     /**
-     * The last scheduled purge, from the entry RecordActivityPurgeAction wrote; null before the first.
+     * The last scheduled purge, from the entry PurgeActivityLogAction wrote; null before the first.
      *
-     * @return array{at: string|null, isSuccessful: bool, deletedRows: int|null, isOverLimit: bool}|null
+     * @return array{at: string|null, isSuccessful: bool, deletedRows: int|null, hasRemainingWork: bool, isOverLimit: bool}|null
      */
     public function lastPurge(): ?array
     {
@@ -88,32 +76,33 @@ class ActivityRetentionService
             'at' => $activity->created_at?->toIso8601String(),
             'isSuccessful' => $activity->properties?->get('is_successful') === true,
             'deletedRows' => is_int($deletedRows) ? $deletedRows : null,
+            'hasRemainingWork' => $activity->properties?->get('has_remaining_work') === true,
             'isOverLimit' => $activity->properties?->get('is_over_limit') === true,
         ];
     }
 
     /**
-     * Takes and releases a lock in the default cache store, which the purge cannot run without.
-     * Nothing else is checked: `audit:check` also scans the activity table, so it stays a deploy check.
+     * Whether the purge can run with the saved policy, checked at most once a minute. The package
+     * skips the scan of the stored hashes here, `audit:check` runs it at deploy.
      *
-     * @return array{store: string, isAvailable: bool}
+     * @return array{isReady: bool, problems: list<string>}
      */
-    public function purgeLock(): array
+    public function readiness(): array
     {
-        return ['store' => config()->string('cache.default'), 'isAvailable' => $this->canTakeSharedLock()];
+        try {
+            return Cache::remember(self::READINESS_CACHE_KEY, self::READINESS_CACHE_SECONDS, fn (): array => $this->checkReadiness());
+        } catch (Throwable) {
+            // The cache store is part of what is checked: when it fails, the check says so.
+            return $this->checkReadiness();
+        }
     }
 
-    private function canTakeSharedLock(): bool
+    /** @return array{isReady: bool, problems: list<string>} */
+    private function checkReadiness(): array
     {
-        // shortcut: a failover store backed by one of these is not detected, audit:check refuses it at deploy.
-        if (Cache::getStore() instanceof ArrayStore || Cache::getStore() instanceof NullStore) {
-            return false;
-        }
+        $this->applyPolicy();
+        $readiness = Audit::readiness();
 
-        try {
-            return Cache::lock('excubia:activity-purge-check:'.Str::uuid(), self::LOCK_CHECK_SECONDS)->get(static fn (): bool => true) === true;
-        } catch (Throwable) {
-            return false;
-        }
+        return ['isReady' => $readiness->isReady, 'problems' => $readiness->problems];
     }
 }

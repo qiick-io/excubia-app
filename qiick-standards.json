@@ -1520,7 +1520,7 @@
                             "The newest entries of each log stay even past the maximum age. Enter 0 to apply the maximum age to every entry.",
                             "Older entries are deleted. At least 365 days.",
                             "Optional. Above this total, the purge deletes the oldest entries that no other rule protects. Leave empty for no limit.",
-                            "Only the lock is checked here. To check the configuration and the activity log table, run php artisan audit:check."
+                            "Checks the retention settings, the signing key, the structure of the activity log table and the cache lock, at most once a minute. To check the stored entries, run php artisan audit:check and php artisan audit:verify."
                         ]
                     },
                     "/footerActions/0/isDisabled": {
@@ -1537,8 +1537,8 @@
                                 "Entries under a legal hold stay until the hold ends. Records of user erasures are never deleted.",
                                 "Last purge",
                                 "No purge recorded yet.",
-                                "Purge lock",
-                                "Available. The “database” cache store granted a lock when this page loaded. Only the lock is checked here. To check the configuration and the activity log table, run php artisan audit:check."
+                                "Readiness",
+                                "Ready to purge. Checks the retention settings, the signing key, the structure of the activity log table and the cache lock, at most once a minute. To check the stored entries, run php artisan audit:check and php artisan audit:verify."
                             ]
                         ]
                     }

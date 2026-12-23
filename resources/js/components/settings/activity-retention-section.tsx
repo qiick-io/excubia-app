@@ -27,7 +27,7 @@ type Props = {
 
 /**
  * Activity log retention fields of the General settings form, with the limits no setting can
- * change, the last purge and whether the purge can take its lock.
+ * change, the last purge and whether the purge can run.
  */
 export function ActivityRetentionSection({
     settings,
@@ -36,7 +36,7 @@ export function ActivityRetentionSection({
 }: Props) {
     const { t } = useTranslation();
     const dates = useDateFormat();
-    const { lastPurge, purgeLock } = retention;
+    const { lastPurge, readiness } = retention;
 
     const fields = [
         {
@@ -148,30 +148,37 @@ export function ActivityRetentionSection({
                     </dt>
                     <dd data-test="activity-retention-last-purge">
                         {lastPurgeText()}
-                        {lastPurge?.isOverLimit && (
+                        {lastPurge?.hasRemainingWork && (
                             <p>
                                 {t(
-                                    'settings.activityRetention.lastPurgeOverLimit',
+                                    'settings.activityRetention.lastPurgeRemaining',
                                 )}
                             </p>
                         )}
+                        {lastPurge?.isOverLimit &&
+                            !lastPurge.hasRemainingWork && (
+                                <p>
+                                    {t(
+                                        'settings.activityRetention.lastPurgeOverLimit',
+                                    )}
+                                </p>
+                            )}
                     </dd>
                 </div>
                 <div className="grid gap-1">
                     <dt className="text-muted-foreground">
-                        {t('settings.activityRetention.purgeLock')}
+                        {t('settings.activityRetention.readiness')}
                     </dt>
-                    <dd data-test="activity-retention-purge-lock">
-                        {purgeLock.isAvailable
-                            ? t(
-                                  'settings.activityRetention.purgeLockAvailable',
-                                  { store: purgeLock.store },
-                              )
-                            : t(
-                                  'settings.activityRetention.purgeLockUnavailable',
-                                  { store: purgeLock.store },
-                              )}
-                        <p>{t('settings.activityRetention.purgeLockScope')}</p>
+                    <dd data-test="activity-retention-readiness">
+                        {readiness.isReady
+                            ? t('settings.activityRetention.readinessReady')
+                            : t('settings.activityRetention.readinessFailed')}
+                        {readiness.problems.map((problem) => (
+                            <p key={problem} className="font-mono break-words">
+                                {problem}
+                            </p>
+                        ))}
+                        <p>{t('settings.activityRetention.readinessScope')}</p>
                     </dd>
                 </div>
             </dl>

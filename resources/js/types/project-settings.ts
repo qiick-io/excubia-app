@@ -62,8 +62,9 @@ export type ActivityRetention = {
         at: string | null;
         isSuccessful: boolean;
         deletedRows: number | null;
+        hasRemainingWork: boolean;
         isOverLimit: boolean;
     } | null;
-    /** Whether the default cache store granted a lock just now. */
-    purgeLock: { store: string; isAvailable: boolean };
+    /** Whether the purge can run, checked at most once a minute. */
+    readiness: { isReady: boolean; problems: string[] };
 };

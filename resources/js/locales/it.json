@@ -266,12 +266,13 @@
             "lastPurge": "Ultima pulizia",
             "lastPurgeNone": "Nessuna pulizia registrata.",
             "lastPurgeSucceeded": "{{date}}. Voci eliminate: {{deleted}}.",
-            "lastPurgeFailed": "{{date}}. La pulizia non è riuscita. Controlla il lock qui sotto e il log dell'applicazione.",
+            "lastPurgeFailed": "{{date}}. La pulizia non è riuscita. Controlla lo stato qui sotto e il log dell'applicazione.",
+            "lastPurgeRemaining": "La pulizia ha raggiunto il limite di una singola esecuzione. Continua con la prossima esecuzione giornaliera.",
             "lastPurgeOverLimit": "Il registro supera ancora il numero massimo di voci, perché le voci rimaste sono protette.",
-            "purgeLock": "Lock della pulizia",
-            "purgeLockAvailable": "Disponibile. Il cache store “{{store}}” ha concesso un lock al caricamento di questa pagina.",
-            "purgeLockUnavailable": "Non disponibile. Il cache store “{{store}}” non ha concesso un lock condiviso, quindi la pulizia non può essere eseguita. Imposta CACHE_STORE su database o redis.",
-            "purgeLockScope": "Qui viene verificato solo il lock. Per verificare la configurazione e la tabella del registro attività, esegui php artisan audit:check."
+            "readiness": "Stato",
+            "readinessReady": "Pronto per la pulizia.",
+            "readinessFailed": "Non pronto. Correggi questo problema per consentire la pulizia:",
+            "readinessScope": "Verifica le impostazioni di conservazione, la chiave di firma, la struttura della tabella del registro attività e il lock della cache, al massimo una volta al minuto. Per verificare le voci salvate, esegui php artisan audit:check e php artisan audit:verify."
         },
         "layout": {
             "description": "Gestisci il tuo account e le impostazioni."

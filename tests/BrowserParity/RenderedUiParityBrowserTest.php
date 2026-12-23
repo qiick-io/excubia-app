@@ -133,7 +133,7 @@ it('preserves the shared rendered UI contract', function (string $scenario, stri
         'settings/localization' => ['project.localization.edit', 'Localization'],
     };
     if ($scenario === 'settings/general') {
-        // The page shows whether the cache store grants the lock of the activity purge.
+        // The page shows whether the activity purge can run, which requires shared cache locks.
         config(['cache.default' => 'database']);
     }
 

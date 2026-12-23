@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Actions\RecordActivityPurgeAction;
-use App\Data\ActivityPurgeResultData;
+use App\Actions\PurgeActivityLogAction;
 use App\Enums\RoleEnum;
 use App\Models\Activity;
 use App\Models\User;
@@ -12,7 +11,6 @@ use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\WithConsoleEvents;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -100,6 +98,7 @@ it('refuses a user without can-manage-project-settings', function (): void {
 it('purges with the saved policy: maximum age, newest entries, security floor and legal holds', function (): void {
     Date::setTestNow('2026-12-22 12:00:00');
     app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 1, 'activity_retention_days' => 500]);
+    $lastSeededId = Activity::query()->max('id');
 
     foreach (['default', 'auth'] as $logName) {
         agedActivity("{$logName} newest", 1, $logName);
@@ -108,13 +107,18 @@ it('purges with the saved policy: maximum age, newest entries, security floor an
         agedActivity("{$logName} 800 days", 800, $logName);
     }
     agedActivity('only entry of its log', 900, 'ai');
+    // Rows from before log names, and a log without any other row.
+    agedActivity('unnamed newest', 1, 'unnamed');
+    agedActivity('unnamed 450 days', 450, 'unnamed');
+    agedActivity('unnamed 600 days', 600, 'unnamed');
+    DB::table('activity_log')->where('log_name', 'unnamed')->update(['log_name' => null]);
     agedActivity('held', 900);
     DB::table('activity_log')->where('description', 'held')->update(['retain_until' => now()->addYear()]);
 
-    $this->artisan('audit:prune')->expectsOutputToContain('Purged 2 general rows and 1 security rows.')->assertSuccessful();
+    $this->artisan('audit:prune')->expectsOutputToContain('Purged 3 general rows and 1 security rows.')->assertSuccessful();
 
-    expect(Activity::query()->whereIn('log_name', ['default', 'auth', 'ai'])->where('description', '!=', 'created')->orderBy('id')->pluck('description')->all())->toBe([
-        'default newest', 'default 450 days', 'auth newest', 'auth 450 days', 'auth 600 days', 'only entry of its log', 'held',
+    expect(Activity::query()->where('id', '>', $lastSeededId)->orderBy('id')->pluck('description')->all())->toBe([
+        'default newest', 'default 450 days', 'auth newest', 'auth 450 days', 'auth 600 days', 'only entry of its log', 'unnamed newest', 'unnamed 450 days', 'held',
     ]);
 });
 
@@ -127,7 +131,7 @@ it('passes the maximum entries to the purge', function (): void {
     $this->artisan('audit:prune', ['--dry-run' => true])->expectsOutputToContain('(cap 1)')->assertSuccessful();
 });
 
-it('shows the limits, the last purge and whether the purge can take its lock', function (): void {
+it('shows the limits, the last purge and whether the purge can run', function (): void {
     $manager = retentionManager();
 
     $this->actingAs($manager)->get(route('project.edit'))->assertInertia(fn (Assert $page) => $page
@@ -136,47 +140,68 @@ it('shows the limits, the last purge and whether the purge can take its lock', f
             'securityMinimumAgeDays' => 730,
             'securityLogNames' => ['auth', 'security', 'access', 'api-keys'],
             'lastPurge' => null,
-            'purgeLock' => ['store' => 'database', 'isAvailable' => true],
+            'readiness' => ['isReady' => true, 'problems' => []],
         ]));
-    // The check leaves no lock behind.
-    expect(DB::table('cache_locks')->count())->toBe(0);
 
     app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0]);
     agedActivity('expired', 400);
-    Artisan::call('audit:prune');
-    app(RecordActivityPurgeAction::class)->execute(true, ActivityPurgeResultData::fromCommandOutput(Artisan::output()));
+    app(PurgeActivityLogAction::class)->execute();
 
     $this->get(route('project.edit'))->assertInertia(fn (Assert $page) => $page
         ->where('activityRetention.lastPurge.isSuccessful', true)
         ->where('activityRetention.lastPurge.deletedRows', 1)
+        ->where('activityRetention.lastPurge.hasRemainingWork', false)
         ->where('activityRetention.lastPurge.isOverLimit', false));
 
     config(['cache.default' => 'array']);
-    app(RecordActivityPurgeAction::class)->execute(false, ActivityPurgeResultData::fromCommandOutput('The array cache store holds locks only within one process.'));
+    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(InvalidArgumentException::class);
 
     $this->get(route('project.edit'))->assertInertia(fn (Assert $page) => $page
         ->where('activityRetention.lastPurge.isSuccessful', false)
         ->where('activityRetention.lastPurge.deletedRows', null)
-        ->where('activityRetention.purgeLock', ['store' => 'array', 'isAvailable' => false]));
+        ->where('activityRetention.readiness.isReady', false)
+        ->where('activityRetention.readiness.problems.0', fn (string $problem): bool => str_contains($problem, 'CACHE_STORE')));
 });
 
-it('reports the lock as unavailable when the cache backend fails', function (): void {
+it('checks the readiness at most once a minute, and still answers when the cache backend fails', function (): void {
+    $retention = app(ActivityRetentionService::class);
+    expect($retention->readiness()['isReady'])->toBeTrue();
+
     Schema::drop('cache_locks');
+    expect($retention->readiness()['isReady'])->toBeTrue();
 
-    expect(app(ActivityRetentionService::class)->purgeLock())->toBe(['store' => 'database', 'isAvailable' => false]);
+    $this->travel(61)->seconds();
+    expect($retention->readiness()['isReady'])->toBeFalse();
+
+    Schema::drop('cache');
+    expect($retention->readiness()['isReady'])->toBeFalse();
 });
 
-it('schedules one daily purge, on one server, and records its result', function (): void {
+it('limits each run and lets the next one continue', function (): void {
+    config(['audit.prune.max_rows_per_run' => 2]);
+    app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0]);
+    foreach (['a', 'b', 'c'] as $description) {
+        agedActivity($description, 400);
+    }
+
+    $retention = app(ActivityRetentionService::class);
+    app(PurgeActivityLogAction::class)->execute();
+    expect($retention->lastPurge())->toMatchArray(['deletedRows' => 2, 'hasRemainingWork' => true]);
+
+    app(PurgeActivityLogAction::class)->execute();
+    expect($retention->lastPurge())->toMatchArray(['deletedRows' => 1, 'hasRemainingWork' => false]);
+});
+
+it('schedules one daily purge on one server', function (): void {
     $purge = collect(app(Schedule::class)->events())
-        ->sole(fn ($event): bool => str_contains((string) $event->command, 'audit:prune'));
+        ->sole(fn ($event): bool => str_contains($event->command.$event->description, 'audit:prune'));
 
     expect($purge->expression)->toBe('0 3 * * *')
         ->and($purge->timezone)->toBe('UTC')
         ->and($purge->onOneServer)->toBeTrue()
         ->and($purge->withoutOverlapping)->toBeTrue();
 
-    $purge->exitCode = 1;
-    $purge->callAfterCallbacks(app());
+    $purge->run(app());
 
-    expect(Activity::query()->where('event', 'activity_purged')->sole()->properties['is_successful'])->toBeFalse();
+    expect(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['isSuccessful' => true, 'deletedRows' => 0]);
 });

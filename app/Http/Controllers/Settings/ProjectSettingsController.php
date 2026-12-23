@@ -36,7 +36,7 @@ class ProjectSettingsController extends Controller
             ]),
             'activityRetention' => $activityRetention->floors() + [
                 'lastPurge' => $activityRetention->lastPurge(),
-                'purgeLock' => $activityRetention->purgeLock(),
+                'readiness' => $activityRetention->readiness(),
             ],
         ]);
     }

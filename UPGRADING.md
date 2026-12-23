@@ -6,6 +6,7 @@ No migration, database reset or manual step with the default `CACHE_STORE=databa
 
 - **Cache store.** The activity log purge now requires a cache store with shared locks: `database` or `redis`, with the same backend and `CACHE_PREFIX` on every server. With `array`, `null` or a `failover` store that contains one of them, `php artisan audit:check` fails, which stops `excubia:upgrade` and the Docker start.
 - **More entries are kept.** The purge now keeps the newest 10,000 entries of each log even past 365 days (730 for the security logs). To delete by age only, as before, set **Latest entries kept per log** to 0 in **Settings → General → Activity log retention**.
+- **Bounded runs.** Each daily purge deletes at most 20,000 entries and stops after about 30 seconds. The next run continues.
 - **Rollback.** Deploy the previous version. The saved settings are ignored and the purge returns to age only.
 
 ## Qiick package release candidates of 2026-12-22

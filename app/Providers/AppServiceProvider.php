@@ -306,7 +306,7 @@ class AppServiceProvider extends ServiceProvider
         $this->configureAuthorization();
         $this->registerAuthActivityListeners();
         $this->registerAlertWebhookListeners();
-        // Scheduled or by hand, a purge deletes activity with the policy of Settings → General.
+        // A purge run by hand uses the policy of Settings → General, like the scheduled one.
         Event::listen(CommandStarting::class, function (CommandStarting $event): void {
             if (in_array($event->command, ActivityRetentionService::PURGE_COMMANDS, true)) {
                 app(ActivityRetentionService::class)->applyPolicy();
