@@ -159,6 +159,19 @@ it('keeps the prefix on rotation and stamps the rotation', function () {
         ->and($apiKey->token_version)->toBe(2);
 });
 
+it('resets the expiry notice on rotation only when the expiry changes', function (bool $hasExpiry) {
+    $owner = adoptedKeyOwner();
+    $apiKey = ApiKey::factory()->for($owner, 'owner')->create(['expires_at' => $hasExpiry ? now()->addDays(5) : null]);
+    $notice = ['expiry_notified_at' => now(), 'expiry_notice_claimed_at' => now(), 'expiry_notice_claim_token' => 'claim'];
+    DB::table('api_keys')->where('id', $apiKey->id)->update($notice);
+
+    app(RotateApiKeyAction::class)->execute($apiKey->refresh(), $owner);
+
+    foreach (array_keys($notice) as $column) {
+        expect(DB::table('api_keys')->where('id', $apiKey->id)->value($column) === null)->toBe(! $hasExpiry);
+    }
+})->with(['kept expiry' => true, 'new expiry' => false]);
+
 it('records who revoked a key and why', function () {
     $owner = adoptedKeyOwner();
     adoptedPlainKey($owner);
