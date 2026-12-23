@@ -142,9 +142,9 @@ class ActivityPurgeLimitService
         try {
             $this->setSession($connection, $originalSettings);
         } catch (Throwable $failure) {
-            // A session that keeps the short limits must not serve other work.
-            report($failure);
+            // A session that keeps the short limits must not serve other work: the next statement reconnects.
             $connection->disconnect();
+            rescue(fn () => report($failure), report: false);
         }
     }
 
