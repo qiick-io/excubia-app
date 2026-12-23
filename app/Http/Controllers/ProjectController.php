@@ -96,7 +96,8 @@ class ProjectController extends Controller
         $updateProject->execute(
             $project,
             $request->string('name')->trim()->toString(),
-            $request->boolean('is_enabled'),
+            // A request without the field keeps the state, never turns the project off.
+            $request->boolean('is_enabled', $project->is_enabled),
             $request->enum('visibility', ProjectVisibilityEnum::class),
         );
         $saveLogo->execute($project, $request->logoUpload(), $request->boolean('remove_logo'));

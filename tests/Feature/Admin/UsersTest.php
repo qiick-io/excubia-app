@@ -514,3 +514,9 @@ it('answers 422, not 500, when a name used for the password words is not a strin
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['last_name', 'email']);
 });
+
+it('stores a name without the characters that reverse how it reads', function () {
+    $user = User::factory()->create(['first_name' => "\u{202E}eliT", 'last_name' => "\u{2066}live\u{2069} עברית"]);
+
+    expect($user->fresh()->name)->toBe('eliT live עברית');
+});
