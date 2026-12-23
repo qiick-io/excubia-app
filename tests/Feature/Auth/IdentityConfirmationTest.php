@@ -194,8 +194,12 @@ it('requires action-specific proof for instance settings and recent proof for th
     $this->getJson(route('activity-logs.export'))->assertStatus(423);
     identityProof($this, 'recent');
 
-    foreach (['project.update', 'ai-settings.update', 'ai-tools.update'] as $name) {
-        $this->putJson(route($name))->assertStatus(423)->assertJsonPath('purpose', $name);
+    $settings = [
+        'activity_keep_latest' => 1000, 'activity_retention_days' => 365, 'stale_after_hours' => 24, 'pennant_stale_after_days' => 30,
+        'reports_kept_per_project' => 30, 'runtime_retention_days' => 14, 'exceptions_retention_days' => 90,
+    ];
+    foreach (['project.update' => $settings, 'ai-settings.update' => ['isEnabled' => true], 'ai-tools.update' => ['tools' => []]] as $name => $draft) {
+        $this->putJson(route($name), $draft)->assertStatus(423)->assertJsonPath('purpose', $name);
     }
 
     $this->travel(299)->seconds();
@@ -212,7 +216,11 @@ it('requires a strong method when a passkey-holding admin edits their own accoun
     signInForConfirmation($this, $actor);
 
     $url = route('users.update', $target);
-    $context = $this->putJson($url, [$field => $field === 'email' ? 'changed@example.test' : 'different-long-password'])
+    $draft = [
+        'first_name' => $target->first_name, 'last_name' => $target->last_name, 'email' => $target->email, 'timezone' => 'UTC',
+        'roles' => $target->getRoleNames()->all(), 'is_active' => true,
+    ];
+    $context = $this->putJson($url, [...$draft, $field => $field === 'email' ? 'changed@example.test' : 'different-long-password'])
         ->assertStatus(423)->json('context');
     $this->postJson(route('access.step-up.begin'), ['context' => $context])->assertOk()->assertExactJson(['methods' => ['passkey']]);
     $this->postJson(route('access.step-up.begin'), ['context' => $context, 'method' => 'password'])->assertForbidden();

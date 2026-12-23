@@ -55,6 +55,35 @@ function accessProof(TestCase $test, string $method, string $url, array $draft):
     return [ACCESS_PROOF => identityProof($test, $context)['proof']];
 }
 
+it('refuses a user form with errors before asking for a confirmation', function () {
+    accessAdmin($this);
+    $taken = User::factory()->create();
+    $role = Role::query()->where('name', RoleEnum::Reader->value)->sole();
+    // As the drawer sends it: role ids, which the form request resolves to names.
+    $draft = [
+        'first_name' => 'New', 'last_name' => 'Person', 'email' => $taken->email, 'timezone' => 'UTC',
+        'password' => 'chestnut-moon-flowers', 'role_ids' => [$role->id], 'is_active' => true,
+    ];
+
+    $this->postJson(route('users.store'), $draft)->assertUnprocessable()->assertJsonValidationErrors('email');
+
+    // One confirmation is enough for the corrected draft, and it fits the draft as it was sent.
+    $draft['email'] = 'new.person@example.test';
+    $proof = accessProof($this, 'POST', route('users.store'), $draft);
+    expect(User::query()->where('email', $draft['email'])->exists())->toBeFalse();
+    $this->postJson(route('users.store'), $draft, $proof)->assertRedirect();
+    expect(User::query()->where('email', $draft['email'])->exists())->toBeTrue();
+});
+
+it('asks for a confirmation before it says whether the own current password or new email is right', function () {
+    $user = User::factory()->create();
+    signInForConfirmation($this, $user);
+
+    $this->putJson(route('user-password.update'), ['current_password' => 'wrong', 'password' => 'chestnut-moon-flowers', 'password_confirmation' => 'chestnut-moon-flowers'])
+        ->assertStatus(423);
+    $this->patchJson(route('profile.update'), ['email' => User::factory()->create()->email])->assertStatus(423);
+});
+
 it('asks for a proof before a project is shown to other people, bound to that project', function () {
     accessAdmin($this);
     $project = Project::factory()->create(['visibility' => ProjectVisibilityEnum::Admins]);
@@ -77,7 +106,7 @@ it('asks for a proof before a project group gains, loses or drops its projects, 
     $project = Project::factory()->create();
     $group = ProjectGroup::query()->create(['name' => 'Client A']);
     $other = ProjectGroup::query()->create(['name' => 'Client B']);
-    $draft = ['name' => 'Client A', 'projects' => [$project->id]];
+    $draft = ['name' => 'Client C', 'projects' => [$project->id]];
     $proof = accessProof($this, 'PUT', route('project-groups.update', $group), $draft);
     expect($group->projects()->count())->toBe(0);
 
@@ -126,7 +155,11 @@ it('takes the access mutex before the locks of a proof, as the access writes do'
     $target = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
 
     // A refused proof never reaches the write, which would take the mutex itself.
-    $this->putJson(route('users.update', $target), ['roles' => [RoleEnum::Reader->value]], [ACCESS_PROOF => str_repeat('a', 64)])->assertStatus(423);
+    $draft = [
+        'first_name' => $target->first_name, 'last_name' => $target->last_name, 'email' => $target->email, 'timezone' => 'UTC',
+        'roles' => [RoleEnum::Reader->value], 'is_active' => true,
+    ];
+    $this->putJson(route('users.update', $target), $draft, [ACCESS_PROOF => str_repeat('a', 64)])->assertStatus(423);
 
     // The test's own transaction still holds what the request locked: a second connection has to wait.
     config(['database.connections.second' => config('database.connections.'.DB::getDefaultConnection())]);
