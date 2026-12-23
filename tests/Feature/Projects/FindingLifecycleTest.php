@@ -112,27 +112,27 @@ it('lists open findings from unchecked checks and resolved ones on the Findings 
     Date::setTestNow('2026-11-05 12:00:00');
 
     $this->actingAs(lifecycleUser(RoleEnum::Reader))
-        ->get(route('projects.view', ['project' => 'shop', 'view' => 'findings']))
+        ->get(route('projects.view', ['project' => 'shop', 'view' => 'findings', 'status' => 'all']))
         ->assertInertia(fn (Assert $page) => $page->component('projects/show')
-            ->has('findings', 3)
-            ->where('findings.0.subject', 'a/a')
-            ->has('findings.0.category')
-            ->where('findings.0.lifecycle.status', 'open')
-            ->where('findings.0.lifecycle.firstSeenAt', '2026-11-01T08:00:00+00:00')
-            ->where('findings.0.lifecycle.lastSeenAt', '2026-11-04T08:00:00+00:00')
-            ->where('findings.1.subject', 'left-pad')
-            ->where('findings.1.lifecycle.status', 'open')
-            ->where('findings.2.subject', 'b/b')
-            ->where('findings.2.lifecycle.status', 'resolved')
-            ->where('findings.2.lifecycle.resolvedAt', '2026-11-04T08:00:00+00:00')
-            ->where('findings.2.lifecycle.history.1.event', 'resolved')
+            ->has('findingInbox.findings.data', 3)
+            ->where('findingInbox.findings.data.0.subject', 'a/a')
+            ->has('findingInbox.findings.data.0.category')
+            ->where('findingInbox.findings.data.0.lifecycle.status', 'open')
+            ->where('findingInbox.findings.data.0.lifecycle.firstSeenAt', '2026-11-01T08:00:00+00:00')
+            ->where('findingInbox.findings.data.0.lifecycle.lastSeenAt', '2026-11-04T08:00:00+00:00')
+            ->where('findingInbox.findings.data.1.subject', 'left-pad')
+            ->where('findingInbox.findings.data.1.lifecycle.status', 'open')
+            ->where('findingInbox.findings.data.2.subject', 'b/b')
+            ->where('findingInbox.findings.data.2.lifecycle.status', 'resolved')
+            ->where('findingInbox.findings.data.2.lifecycle.resolvedAt', '2026-11-04T08:00:00+00:00')
+            ->where('findingInbox.findings.data.2.lifecycle.history.1.event', 'resolved')
             ->has('findingFixes', fn (Assert $fixes) => $fixes->has('npm-audit|left-pad|')->etc())
             ->where('canDismissFindings', false));
 
     // Other tabs do not pay for the lifecycle.
     $this->actingAs(lifecycleUser(RoleEnum::Reader))
         ->get(route('projects.show', 'shop'))
-        ->assertInertia(fn (Assert $page) => $page->where('findings', []));
+        ->assertInertia(fn (Assert $page) => $page->where('findingInbox', null));
 });
 
 it('dismisses a finding with each kind, preserves its history and mutes its alerts until restored', function (FindingDismissalKindEnum $kind) {
@@ -158,19 +158,19 @@ it('dismisses a finding with each kind, preserves its history and mutes its aler
     expect(alertEvents())->toBe([]);
 
     $this->actingAs($admin)
-        ->get(route('projects.view', ['project' => 'shop', 'view' => 'findings']))
+        ->get(route('projects.view', ['project' => 'shop', 'view' => 'findings', 'status' => 'all']))
         ->assertInertia(fn (Assert $page) => $page
             ->where('canDismissFindings', true)
-            ->where('findings.0.subject', 'a/a')
-            ->where('findings.0.lifecycle.status', 'dismissed')
-            ->where('findings.0.lifecycle.reopenedCount', 1)
-            ->where('findings.0.lifecycle.dismissal.kind', $kind->value)
-            ->where('findings.0.lifecycle.dismissal.reason', 'Not reachable from user input')
-            ->where('findings.0.lifecycle.dismissal.until', '2026-12-31')
-            ->where('findings.0.lifecycle.dismissal.by', 'Ada Lovelace')
-            ->where('findings.0.lifecycle.history.1.event', 'dismissed')
-            ->where('findings.0.lifecycle.history.1.dismissalKind', $kind->value)
-            ->where('findings.0.lifecycle.history.1.by', 'Ada Lovelace'));
+            ->where('findingInbox.findings.data.0.subject', 'a/a')
+            ->where('findingInbox.findings.data.0.lifecycle.status', 'dismissed')
+            ->where('findingInbox.findings.data.0.lifecycle.reopenedCount', 1)
+            ->where('findingInbox.findings.data.0.lifecycle.dismissal.kind', $kind->value)
+            ->where('findingInbox.findings.data.0.lifecycle.dismissal.reason', 'Not reachable from user input')
+            ->where('findingInbox.findings.data.0.lifecycle.dismissal.until', '2026-12-31')
+            ->where('findingInbox.findings.data.0.lifecycle.dismissal.by', 'Ada Lovelace')
+            ->where('findingInbox.findings.data.0.lifecycle.history.1.event', 'dismissed')
+            ->where('findingInbox.findings.data.0.lifecycle.history.1.dismissalKind', $kind->value)
+            ->where('findingInbox.findings.data.0.lifecycle.history.1.by', 'Ada Lovelace'));
 
     $this->actingAs($admin)
         ->patch(route('projects.findings.update', [$project, $finding]), ['is_dismissed' => false])

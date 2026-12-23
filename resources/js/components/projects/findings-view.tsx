@@ -1,12 +1,13 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { router } from '@inertiajs/react';
 import { ExternalLink, ListChecks, Sparkles, UserCheck } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
     DataTable,
     DataTableRowActions,
     dataTableSelectColumn,
+    type DataTableSort,
 } from '@/components/admin/data-table';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
@@ -16,6 +17,7 @@ import {
     AssigneeRowActions,
     assigneeColumn,
     saveAssignee,
+    useCurrentUserId,
     type AssigneeOption,
 } from '@/components/reports/assignee-select';
 import { LifecycleBadges } from '@/components/reports/finding-lifecycle';
@@ -29,32 +31,38 @@ import { SeverityBadge } from '@/components/reports/severity-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Drawer } from '@/components/ui/drawer';
+import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
 import { useDrawerDeepLink } from '@/hooks/use-drawer-deep-link';
+import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
 import { useListShortcuts } from '@/hooks/use-list-shortcuts';
 import projectsRoutes from '@/routes/projects';
 import type { IssueRow, LifecycleRow } from '@/types';
 import { relativeTime, findingKey } from '@/lib/report-format';
 import { useDateFormat } from '@/lib/date-format';
 import { useFindingFilters } from '@/components/projects/use-finding-filters';
+import type { FindingInbox } from '@/components/projects/use-finding-filters';
 
 /**
  * The findings across reports (#18), problems first, as an admin list: search and filters
  * (lifecycle status, severity, group, check) on the left, the table in a TablePanel (app-ui
  * `docs/list-page.md`), and a detail drawer with the check's explanation, structured details,
- * lifecycle and history (`?finding=<key>` opens it). Open findings include those whose check did
- * not run in the latest report. Filtering happens in the browser: the list is small. The assignee
- * column (avatar or "Unassigned") sorts, its facet filters, and each row can be assigned from its
- * actions (#332).
+ * lifecycle and history (`?finding=<key>` opens it, also beyond the page). Open findings include
+ * those whose check did not run in the latest report. The server filters, sorts and paginates. The
+ * assignee column (avatar or "Unassigned") sorts, its facet filters, and each row can be assigned
+ * from its actions (#332).
  */
 export function FindingsView({
-    rows,
+    inbox,
+    linkedFinding,
     fixes,
     projectId,
     latestReceivedAt,
     canDismiss,
     assignees,
 }: {
-    rows: LifecycleRow[];
+    inbox: FindingInbox;
+    /** The finding `?finding=` points at, whatever the page and filters are. */
+    linkedFinding: LifecycleRow | null;
     fixes: Record<string, FindingFix>;
     projectId: string;
     latestReceivedAt: string | null;
@@ -63,38 +71,49 @@ export function FindingsView({
 }) {
     const { t, i18n } = useTranslation();
     const dates = useDateFormat();
+    const rows = inbox.findings.data;
+    const { status, direction, search: serverSearch } = inbox.filters;
+    const currentUserId = useCurrentUserId();
+    const [search, setSearch] = useState(serverSearch);
     const {
-        status,
-        currentUserId,
-        sort,
-        setSort,
-        search,
-        setSearch,
+        definitions,
+        values,
+        toParams,
         savedViews,
         activeSavedViewId,
-        findingFilters,
-        findingFilterValues,
-        applyFindingFilters,
-        clearAllFilters,
-        filtered,
         hasActiveFilters,
-    } = useFindingFilters(rows, assignees);
+    } = useFindingFilters(inbox, assignees);
+    const sort: DataTableSort | undefined =
+        direction === null ? undefined : { id: 'assignee', direction };
     const copyWithToast = useCopyWithToast();
     const [selected, setSelected] = useState<string[]>([]);
     const [openKey, setOpenKey] = useState<string | null>(null);
     // `?finding=` holds the row key, or the fingerprint the global search links with (#619).
     const openFinding =
-        rows.find(
+        [...rows, ...(linkedFinding === null ? [] : [linkedFinding])].find(
             (row) => findingKey(row) === openKey || row.fingerprint === openKey,
         ) ?? null;
     const { syncEdit, syncClosed } = useDrawerDeepLink({
         editParam: 'finding',
         onEdit: setOpenKey,
     });
+    const visitFilters = useFilterBarVisit({
+        only: ['findingInbox', 'linkedFinding', 'findingFixes'],
+        onSuccess: () => setSelected([]),
+    });
+    const visitSearch = useCallback(
+        (value: string) => visitFilters({ search: value }),
+        [visitFilters],
+    );
+    useDebouncedServerSearch(search.trim(), serverSearch, visitSearch);
+    const clearAllFilters = (): void => {
+        setSearch('');
+        visitFilters({ ...toParams({}), search: null });
+    };
 
     // Keyboard triage (#277): j / k, Enter, x, a assign to me.
     const listShortcuts = useListShortcuts({
-        rows: filtered,
+        rows,
         getRowId: findingKey,
         isEnabled: openFinding === null,
         onOpen: (row) => {
@@ -350,9 +369,10 @@ export function FindingsView({
                     <FilterBar
                         views={savedViews}
                         activeViewId={activeSavedViewId}
-                        filters={findingFilters}
-                        values={findingFilterValues}
-                        onValuesChange={applyFindingFilters}
+                        filters={definitions}
+                        values={values}
+                        onValuesChange={(next) => visitFilters(toParams(next))}
+                        onClearAll={clearAllFilters}
                         search={search}
                         onSearchChange={setSearch}
                         searchPlaceholder={t('report.searchFindings')}
@@ -394,9 +414,9 @@ export function FindingsView({
                     />
                 }
             >
-                {filtered.length === 0 && hasActiveFilters ? (
+                {rows.length === 0 && hasActiveFilters ? (
                     <FilterBarNoResults onClearAll={clearAllFilters} />
-                ) : filtered.length === 0 ? (
+                ) : rows.length === 0 ? (
                     <PageEmptyState
                         icon={ListChecks}
                         title={
@@ -413,10 +433,16 @@ export function FindingsView({
                 ) : (
                     <DataTable
                         columns={findingColumns}
-                        data={filtered}
+                        data={rows}
                         getRowId={findingKey}
+                        pagination={inbox.findings}
                         sort={sort}
-                        onSortChange={setSort}
+                        onSortChange={(next) =>
+                            visitFilters({
+                                sort: next.id,
+                                direction: next.direction,
+                            })
+                        }
                         columnPinning={{
                             left: ['select', 'subject'],
                             right: ['actions'],

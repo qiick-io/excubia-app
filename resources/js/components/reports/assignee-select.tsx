@@ -1,9 +1,7 @@
 import { usePage, router } from '@inertiajs/react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { UserCheck, UserPlus, UserRound, UserX } from 'lucide-react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { TruncatedText } from '@/components/admin/truncated-text';
@@ -20,11 +18,6 @@ import {
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Toggle } from '@/components/ui/toggle';
 import {
-    getQueryParam,
-    locationPageUrl,
-    patchLocationQuery,
-} from '@/lib/admin-query-params';
-import {
     Select,
     SelectContent,
     SelectItem,
@@ -39,14 +32,6 @@ export type AssigneeOption = { id: string; name: string };
 
 /** Select value of "nobody"; user ids are numeric strings. */
 const UNASSIGNED = 'none';
-
-/** The `?assigned=me` deep link of the dashboard's "Assigned to you" card (#254). */
-export function isAssignedToMeLinked(): boolean {
-    return (
-        typeof window !== 'undefined' &&
-        new URLSearchParams(window.location.search).get('assigned') === 'me'
-    );
-}
 
 /**
  * Saves who is on one exception group or finding (`null` unassigns), through its single assign
@@ -159,7 +144,7 @@ function withCurrentAssignee(
 
 /**
  * The assignee column of the Exceptions and Findings lists (#332): the user's avatar and name, or
- * a muted "Unassigned". Sortable by name in the browser (the lists are loaded whole); unassigned
+ * a muted "Unassigned". Sortable by name on the server; unassigned
  * rows go last when ascending.
  */
 export function assigneeColumn<Row>(
@@ -197,100 +182,6 @@ function AssigneeCell({ assignee }: { assignee: AssigneeOption | null }) {
             <UserAvatar userId={assignee.id} name={assignee.name} size="sm" />
             <TruncatedText text={assignee.name} />
         </span>
-    );
-}
-
-/**
- * The list's sort, kept in the URL like its filters (`?sort=assignee&direction=desc`). Only the
- * assignee column sorts; without a sort the rows keep the server's order.
- */
-export function useAssigneeSort(): [
-    DataTableSort | undefined,
-    (sort: DataTableSort) => void,
-] {
-    const [sort, setSortState] = useState<DataTableSort | undefined>(() => {
-        const pageUrl = locationPageUrl();
-
-        return getQueryParam(pageUrl, 'sort') === 'assignee'
-            ? {
-                  id: 'assignee',
-                  direction:
-                      getQueryParam(pageUrl, 'direction') === 'desc'
-                          ? 'desc'
-                          : 'asc',
-              }
-            : undefined;
-    });
-
-    const setSort = (next: DataTableSort): void => {
-        setSortState(next);
-        patchLocationQuery({ sort: next.id, direction: next.direction });
-    };
-
-    return [sort, setSort];
-}
-
-/** The rows in the order of `sort`, by assignee name; unassigned rows last when ascending. */
-export function sortByAssignee<Row>(
-    rows: Row[],
-    sort: DataTableSort | undefined,
-    getAssignee: (row: Row) => AssigneeOption | null,
-): Row[] {
-    if (sort?.id !== 'assignee') {
-        return rows;
-    }
-
-    const sign = sort.direction === 'desc' ? -1 : 1;
-
-    return [...rows].sort((first, second) => {
-        const firstName = getAssignee(first)?.name ?? null;
-        const secondName = getAssignee(second)?.name ?? null;
-
-        if (firstName === secondName) {
-            return 0;
-        }
-
-        if (firstName === null) {
-            return sign;
-        }
-
-        if (secondName === null) {
-            return -sign;
-        }
-
-        return sign * firstName.localeCompare(secondName);
-    });
-}
-
-/**
- * The assignee facet of the list's filter row (`?assignee=none,<uuid>`): "Unassigned" and each
- * user, several at once. Empty means everyone.
- */
-export function useAssigneeFilter(): [string[], (values: string[]) => void] {
-    const [values, setValuesState] = useState<string[]>(() =>
-        (getQueryParam(locationPageUrl(), 'assignee') ?? '')
-            .split(',')
-            .filter((value) => value !== ''),
-    );
-
-    const setValues = (next: string[]): void => {
-        setValuesState(next);
-        patchLocationQuery({
-            assignee: next.length > 0 ? next.join(',') : null,
-        });
-    };
-
-    return [values, setValues];
-}
-
-/** Whether an item passes the assignee facet. */
-export function matchesAssigneeFilter(
-    assignee: AssigneeOption | null,
-    values: string[],
-): boolean {
-    return (
-        values.length === 0 ||
-        values.includes(assignee === null ? UNASSIGNED : String(assignee.id))
     );
 }
 

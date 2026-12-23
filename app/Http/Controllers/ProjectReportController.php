@@ -13,6 +13,7 @@ use App\Enums\ExceptionStatusEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\TimeRangeEnum;
 use App\Http\Requests\ExceptionInboxQueryRequest;
+use App\Http\Requests\FindingInboxQueryRequest;
 use App\Http\Requests\ListQueryRequest;
 use App\Http\Requests\UpdateExceptionStatusRequest;
 use App\Http\Requests\UpdateFindingDismissalRequest;
@@ -25,6 +26,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Services\AiUsageService;
 use App\Services\DashboardHistoryService;
+use App\Services\FindingInboxService;
 use App\Services\FindingLifecycleService;
 use App\Services\FixSuggestionService;
 use App\Services\HealthStatusService;
@@ -42,6 +44,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -65,6 +68,9 @@ class ProjectReportController extends Controller
 
     /** The tabs with a time range picker (#113). */
     public const RANGE_VIEWS = ['runtime', 'ai', 'exceptions', 'schedule'];
+
+    /** Rows of findings in the overview's attention list, as ATTENTION_FINDINGS of overview-view.tsx. */
+    private const int OVERVIEW_FINDINGS = 8;
 
     public function show(Request $request, Project $project, ReportFindingsService $findings, FixSuggestionService $fixes, ProjectRuntimeService $runtime, ProjectTelemetryService $telemetry, TimeSeriesService $timeSeries, ReportHealthService $health, ProjectReportHistoryService $history, ?string $view = null): Response|RedirectResponse
     {
@@ -112,14 +118,34 @@ class ProjectReportController extends Controller
         $lifecycleFindings = function () use (&$lifecycleData, $view, $project): array {
             return $lifecycleData ??= $view === 'findings' ? app(FindingLifecycleService::class)->forPage($project) : [];
         };
-        // A ready command and prompt per finding that warns or fails (#78), keyed like
-        // ReportFindingsService::identity() so the page can match its rows; on the Findings tab
-        // also for the open findings the latest report did not check.
-        $findingFixes = function () use ($report, $findings, $fixes, $lifecycleFindings): object {
+        $findingInbox = $view === 'findings' ? app(FindingInboxQueryRequest::class)->inbox() : null;
+        $inboxData = null;
+        $inbox = function () use (&$inboxData, $findingInbox, $lifecycleFindings, $request, $now): ?array {
+            return $findingInbox === null ? null : $inboxData ??= app(FindingInboxService::class)->paginate($lifecycleFindings(), $findingInbox, $request->user()?->public_id, $now);
+        };
+        // `?finding=` opens a finding beyond the page or its filters, by row key or by the
+        // fingerprint the global search links with (#619).
+        $findingReference = $request->query('finding');
+        $linkedFinding = fn (): ?array => ! is_string($findingReference) ? null : array_find(
+            $lifecycleFindings(),
+            fn (array $finding): bool => in_array($findingReference, [$finding['fingerprint'], $findings->identity($finding)], true),
+        );
+        // A ready command and prompt per finding the tab shows (#78), keyed like
+        // ReportFindingsService::identity() so the page can match its rows. On the overview, the
+        // findings that stand alone in its attention list: repeated ones are one row without a fix.
+        $findingFixes = function () use ($view, $report, $findings, $fixes, $inbox, $linkedFinding): object {
+            $shown = match (true) {
+                $view === 'findings' => array_filter([...($inbox()['findings']['data'] ?? []), $linkedFinding()], fn (?array $finding): bool => $finding !== null && $finding['lifecycle']['status'] !== 'resolved'),
+                $view === null && ($latest = $report()) !== null => new Collection($findings->prioritized($latest))
+                    ->groupBy(fn (array $finding): string => $finding['checkId'].'|'.$finding['message'])
+                    ->take(self::OVERVIEW_FINDINGS)
+                    ->filter(fn (Collection $group): bool => $group->count() === 1)
+                    ->flatten(1)->all(),
+                default => [],
+            };
             $byIdentity = [];
-            $openFindings = array_filter($lifecycleFindings(), fn (array $finding): bool => $finding['lifecycle']['status'] !== 'resolved');
 
-            foreach ([...(($latest = $report()) === null ? [] : $findings->issues($latest)), ...$openFindings] as $finding) {
+            foreach ($shown as $finding) {
                 $byIdentity[$findings->identity($finding)] ??= $fixes->forFinding($finding);
             }
 
@@ -134,18 +160,21 @@ class ProjectReportController extends Controller
             // Counts and severity markers on the grouped tabs (#275), on every tab.
             'viewCounts' => fn (): array => app(ProjectViewCountsService::class)->forProject($project),
             'canRefreshReport' => fn (): bool => (bool) $request->user()?->can('refreshReport', $project),
-            'report' => fn (): ?array => $report()?->report,
+            // The report is large: each tab gets only the parts it shows.
+            'upgradePlan' => fn (): array => $view === 'plan' ? array_values((array) ($report()->report['upgradePlan'] ?? [])) : [],
             // The plan tab names the MCP tool only when an AI client can call it (#469).
             'isUpgradePlanMcpToolAvailable' => fn (): bool => $view === 'plan'
                 && (bool) config('excubia.mcp_enabled')
                 && in_array('get-upgrade-plan', app(SettingsRepositoryService::class)->aiEnabledTools(), true),
             'findingFixes' => $findingFixes,
-            // The issues in page order with their check group, and the health summary (#108, #109).
-            'issues' => fn (): array => ($latest = $report()) === null ? [] : $findings->prioritized($latest),
-            // The finding lifecycle (#18), on the Findings tab only.
-            'findings' => $lifecycleFindings,
+            // The issues in page order with their check group (#109), on the overview only.
+            'issues' => fn (): array => $view !== null || ($latest = $report()) === null ? [] : $findings->prioritized($latest),
+            // One page of the finding lifecycle (#18), on the Findings tab only.
+            'findingInbox' => $inbox,
+            'linkedFinding' => $linkedFinding,
             'canDismissFindings' => fn (): bool => (bool) $request->user()?->can(PermissionEnum::CanDismissFindings->value),
-            'health' => fn (): ?array => ($latest = $report()) === null ? null : $health->summary($latest->report),
+            // The health summary (#108), on the overview and the Licenses tab.
+            'health' => fn (): ?array => ! in_array($view, [null, 'licenses'], true) || ($latest = $report()) === null ? null : $health->summary($latest->report),
             // Minute-level status per check and server (#115), on the overview, which polls it.
             'liveHealth' => fn (): array => $view === null ? app(HealthStatusService::class)->forPage($project, $now) : [],
             'range' => $range->value(),

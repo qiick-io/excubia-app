@@ -130,13 +130,6 @@ export type ReportFinding = {
     details?: Record<string, unknown>;
 };
 
-type ReportCheck = {
-    checkId: string;
-    name: string;
-    status: CheckStatus;
-    findings: ReportFinding[];
-};
-
 /**
  * One upgrade-plan step. `kind`, `targetMajor` and `packages` are optional so
  * reports from cores before 1.0.0-rc.2 still type-check; the UI falls back to
@@ -154,15 +147,6 @@ export type UpgradePlanStep = {
         installed: string | null;
         target: string | null;
     }[];
-};
-
-/** The excubia-core JSON report, schema version 1. */
-export type HealthReportBody = {
-    schemaVersion: number;
-    generatedAt?: string;
-    excubiaVersion?: string;
-    checks: ReportCheck[];
-    upgradePlan: UpgradePlanStep[];
 };
 
 /** Group of a check id (`CheckCategoryEnum`); `other` for ids this app does not know yet. */

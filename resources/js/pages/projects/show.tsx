@@ -29,7 +29,6 @@ import type {
     BreadcrumbItem,
     ExceptionGroupRow,
     ExceptionsOverview,
-    HealthReportBody,
     IssueRow,
     LifecycleRow,
     LiveHealthCheck,
@@ -41,6 +40,7 @@ import type {
     ScheduledTaskRow,
     ScheduleTimelinePoint,
     TimeRange,
+    UpgradePlanStep,
 } from '@/types';
 import type {
     ProjectView,
@@ -52,6 +52,7 @@ import type { DashboardHistory, RuntimeOverview } from '@/types/dashboard';
 import { OverviewView } from '@/components/projects/overview/overview-view';
 import type { OverviewDeploys } from '@/components/projects/overview/overview-view';
 import { FindingsView } from '@/components/projects/findings-view';
+import type { FindingInbox } from '@/components/projects/use-finding-filters';
 import { PlanView } from '@/components/projects/plan-view';
 import { HistoryView } from '@/components/projects/history-view';
 import type {
@@ -69,13 +70,14 @@ import type { Paginated } from '@/types/admin';
 export default function ProjectShow({
     project,
     view,
-    report,
+    upgradePlan = [],
     reports,
     historyChart = [],
     overviewDeploys = { count: 0, latest: null },
     findingFixes = {},
     issues = [],
-    findings = [],
+    findingInbox = null,
+    linkedFinding = null,
     canDismissFindings = false,
     health = null,
     liveHealth = [],
@@ -128,14 +130,17 @@ export default function ProjectShow({
     canRefreshReport?: boolean;
     /** MCP serves `get-upgrade-plan` (#469), on the Plan tab only. */
     isUpgradePlanMcpToolAvailable?: boolean;
-    /** Ready command and prompt per finding, keyed by `checkId|subject|advisoryId` (#78). */
+    /** The upgrade plan of the latest report, on the Plan tab only. */
+    upgradePlan?: UpgradePlanStep[];
+    /** Ready command and prompt per finding the tab shows, keyed by `checkId|subject|advisoryId` (#78). */
     findingFixes?: Record<string, FindingFix>;
-    /** The findings that warn or fail, problems first, with their check group (#109). */
+    /** The findings that warn or fail, problems first (#109), on the overview only. */
     issues?: IssueRow[];
-    /** The finding lifecycle (#18), on the Findings tab only. */
-    findings?: LifecycleRow[];
+    /** One page of the finding lifecycle (#18), on the Findings tab only. */
+    findingInbox?: FindingInbox | null;
+    linkedFinding?: LifecycleRow | null;
     canDismissFindings?: boolean;
-    /** Health summary of the latest report (#108, #109). */
+    /** Health summary of the latest report (#108, #109), on the overview and Licenses tabs. */
     health?: ReportHealth | null;
     /** Minute-level health per check and server (#115), on the overview only. */
     liveHealth?: LiveHealthCheck[];
@@ -143,7 +148,6 @@ export default function ProjectShow({
     project: ProjectRow;
     /** The tab, from the URL (`/projects/{slug}` or `/projects/{slug}/{view}`). */
     view: ProjectView;
-    report: HealthReportBody | null;
     reports?: Paginated<HistoryReport>;
     historyChart?: HistoryChartPoint[];
     overviewDeploys?: OverviewDeploys;
@@ -198,11 +202,12 @@ export default function ProjectShow({
         >
             <Head title={project.name} />
             <ProjectTabs slug={project.slug} view={view} counts={viewCounts} />
-            {view === 'findings' ? (
+            {view === 'findings' && findingInbox !== null ? (
                 // The filter bar never disappears: it shows even before the first report, with
                 // the empty state in place of the table (#615).
                 <FindingsView
-                    rows={findings ?? []}
+                    inbox={findingInbox}
+                    linkedFinding={linkedFinding}
                     fixes={findingFixes}
                     projectId={project.id}
                     latestReceivedAt={latest?.received_at ?? null}
@@ -269,7 +274,7 @@ export default function ProjectShow({
                             ai={ai}
                             canManage={canManageAlerts}
                         />
-                    ) : report === null || latest === null ? (
+                    ) : latest === null ? (
                         <PageEmptyState
                             icon={Activity}
                             title={t('dashboard.noReports')}
@@ -283,7 +288,7 @@ export default function ProjectShow({
                         <PlanView
                             projectName={project.name}
                             latest={latest}
-                            report={report}
+                            upgradePlan={upgradePlan}
                             isMcpToolAvailable={isUpgradePlanMcpToolAvailable}
                         />
                     ) : view === 'licenses' ? (

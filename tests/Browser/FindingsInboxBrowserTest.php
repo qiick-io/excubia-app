@@ -79,3 +79,28 @@ it('classifies a dismissal from the finding drawer and filters by its kind', fun
         ->assertScript("() => document.querySelectorAll('tbody tr').length", 1)
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
+
+it('pages through the findings and searches all of them, not only the page', function () {
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+    $project = seededA11yProject();
+    $template = $project->findings()->where('check_id', 'composer-audit')->sole();
+    foreach (range(1, 30) as $number) {
+        $extra = $template->replicate(['public_id']);
+        $extra->forceFill([
+            'fingerprint' => hash('sha256', "vendor/{$number}"),
+            'finding' => [...$template->finding, 'subject' => "vendor/package-{$number}", 'details' => []],
+        ])->save();
+    }
+
+    $page = visit(route('projects.view', [$project->slug, 'findings'], false))
+        ->assertScript("() => document.querySelectorAll('tbody tr').length", 20)
+        ->click('button[aria-label="Go to page 2"]')
+        ->assertQueryStringHas('page', '2');
+
+    $page->fill('input[aria-label="Search findings…"]', 'vendor/package-1')
+        ->assertQueryStringHas('search', 'vendor/package-1')
+        ->assertQueryStringMissing('page')
+        // package-1 and package-10 to package-19.
+        ->assertScript("() => document.querySelectorAll('tbody tr').length", 11)
+        ->assertNoJavaScriptErrors();
+});

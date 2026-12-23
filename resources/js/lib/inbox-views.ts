@@ -5,9 +5,6 @@ import { locationPageUrl } from '@/lib/admin-query-params';
  * Findings tabs keep their filters in the URL, so a saved view is a link.
  */
 
-/** "New in 24h": items first seen in the last day. */
-const NEW_WINDOW_MILLISECONDS = 24 * 60 * 60 * 1000;
-
 /** The query keys an inbox list owns; a saved view replaces all of them. */
 const INBOX_FILTER_KEYS = [
     'status',
@@ -18,15 +15,11 @@ const INBOX_FILTER_KEYS = [
     'dismissal_kind',
     'search',
     'assignee',
+    'severity',
+    'category',
+    'check',
     'page',
 ];
-
-/** Whether an item first seen at `firstSeenAt` falls in the "New in 24h" window. */
-export function isFirstSeenWithinLastDay(firstSeenAt: string): boolean {
-    return (
-        Date.now() - new Date(firstSeenAt).getTime() <= NEW_WINDOW_MILLISECONDS
-    );
-}
 
 /**
  * The URL of a saved view: the current page with its time range, and only the view's own

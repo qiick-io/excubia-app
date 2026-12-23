@@ -18,11 +18,7 @@ import {
 } from '@/components/ui/card';
 import { buildUpgradePlanView, upgradePlanPrompt } from '@/lib/upgrade-plan';
 import type { UpgradePlanTimelineStep } from '@/lib/upgrade-plan';
-import type {
-    HealthReportBody,
-    HealthReportSummary,
-    UpgradePlanStep,
-} from '@/types';
+import type { HealthReportSummary, UpgradePlanStep } from '@/types';
 
 /** The MCP guide's tool list, where `get-upgrade-plan` is described. */
 const MCP_TOOLS_DOCS_URL =
@@ -43,18 +39,17 @@ const PLAN_TIMELINE_DENSITY: TimelineDensity = 'compact';
 export function PlanView({
     projectName,
     latest,
-    report,
+    upgradePlan,
     isMcpToolAvailable,
 }: {
     projectName: string;
     latest: HealthReportSummary;
-    report: HealthReportBody;
+    upgradePlan: UpgradePlanStep[];
     /** MCP is on and Settings → AI → Tools keeps `get-upgrade-plan`. */
     isMcpToolAvailable: boolean;
 }) {
     const { t } = useTranslation();
     const copyWithToast = useCopyWithToast();
-    const upgradePlan: UpgradePlanStep[] = report.upgradePlan;
     const planView = buildUpgradePlanView(upgradePlan);
 
     return (

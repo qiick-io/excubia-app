@@ -130,10 +130,10 @@ it('assigns a finding and records who assigned it to whom in its history', funct
     $this->actingAs($admin)->put(route('projects.findings.assignee', [$project, $finding]), ['assigned_user_id' => $reader->public_id]);
     $this->actingAs($admin)->get(route('projects.view', ['project' => 'shop', 'view' => 'findings']))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('findings.0.lifecycle.assignee', ['id' => $reader->public_id, 'name' => 'Grace Tester'])
-            ->where('findings.0.lifecycle.history.2.event', 'assigned')
-            ->where('findings.0.lifecycle.history.2.assignee', 'Grace Tester')
-            ->where('findings.0.lifecycle.history.2.by', 'Ada Tester'));
+            ->where('findingInbox.findings.data.0.lifecycle.assignee', ['id' => $reader->public_id, 'name' => 'Grace Tester'])
+            ->where('findingInbox.findings.data.0.lifecycle.history.2.event', 'assigned')
+            ->where('findingInbox.findings.data.0.lifecycle.history.2.assignee', 'Grace Tester')
+            ->where('findingInbox.findings.data.0.lifecycle.history.2.by', 'Ada Tester'));
 });
 
 it('only assigns to active users who can see the project, including through a project scope', function () {
