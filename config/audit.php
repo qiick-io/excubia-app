@@ -12,12 +12,6 @@ declare(strict_types=1);
  * the keyed chain.
  */
 return [
-    'retention' => [
-        // The entries that "Latest entries kept per log" keeps past their maximum age stay complete.
-        // The package default removes their IP address, user agent and sign-in identifier for good.
-        'context_keys' => [],
-    ],
-
     'prune' => [
         // routes/console.php schedules the purge instead, to record the result of each run.
         'schedule' => false,

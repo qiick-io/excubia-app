@@ -222,15 +222,29 @@ it('completes one batch when the search used up the time limit, and lets the nex
     expect($retention->lastPurge())->toMatchArray(['isSuccessful' => true, 'deletedRows' => 1, 'hasRemainingWork' => false]);
 });
 
-it('keeps the context of the newest entries past their maximum age', function (): void {
-    $context = ['ip' => '192.0.2.1', 'user_agent' => 'Browser', 'identifier' => 'typed-name'];
-    agedActivity('old sign-in', 900, 'auth');
-    DB::table('activity_log')->where('description', 'old sign-in')->update(['properties' => json_encode($context)]);
+it('removes the visitor details from kept entries past the longer of the maximum age and 730 days', function (int $maximumAgeDays, int $keptAgeDays, int $clearedAgeDays): void {
+    app(SettingsRepositoryService::class)->save(['activity_retention_days' => $maximumAgeDays]);
+    $details = ['ip' => '192.0.2.1', 'user_agent' => 'Browser', 'identifier' => 'typed-name'];
+    foreach (['default', 'auth'] as $logName) {
+        agedActivity("{$logName} kept", $keptAgeDays, $logName);
+        agedActivity("{$logName} cleared", $clearedAgeDays, $logName);
+        agedActivity("{$logName} held", $clearedAgeDays, $logName);
+        DB::table('activity_log')->where('description', "{$logName} held")->update(['retain_until' => now()->addYear()]);
+    }
+    DB::table('activity_log')->whereIn('log_name', ['default', 'auth'])->update(['properties' => json_encode([...$details, 'reason' => 'expired'])]);
 
     app(PurgeActivityLogAction::class)->execute();
 
-    expect(Activity::query()->where('description', 'old sign-in')->sole()->properties?->all())->toBe($context);
-});
+    $properties = fn (string $description): ?array => Activity::query()->where('description', $description)->sole()->properties?->all();
+    foreach (['default', 'auth'] as $logName) {
+        expect($properties("{$logName} kept"))->toBe([...$details, 'reason' => 'expired'])
+            ->and($properties("{$logName} held"))->toBe([...$details, 'reason' => 'expired'])
+            ->and($properties("{$logName} cleared"))->toBe(['reason' => 'expired']);
+    }
+})->with([
+    'the 730 days' => [365, 700, 760],
+    'a longer maximum age' => [1000, 900, 1100],
+]);
 
 it('keeps the error of the purge when neither recording nor reporting works', function (): void {
     config(['cache.default' => 'array']);

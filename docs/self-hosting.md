@@ -310,6 +310,8 @@ The defaults suit most installs. Set a maximum number of entries only when the d
 
 No setting shortens these limits: every entry is kept for 365 days, entries in the `auth`, `security`, `access` and `api-keys` logs for 730 days, entries under a legal hold (`retain_until`) until it ends, and records of user erasures forever. The log can therefore stay above the maximum number of entries; the section says so after such a purge.
 
+Entries that **Latest entries kept per log** keeps past the maximum age lose their visitor details: once an entry is older than the maximum age and 730 days, whichever is longer, the purge permanently removes its IP address, user agent and sign-in identifier. This applies to every log. The entry itself stays, and entries under a legal hold are not touched.
+
 The section also shows the result of the last scheduled purge and whether the purge can run: the retention settings, the signing key, the structure of the activity log table and the cache lock, checked at most once a minute. `php artisan audit:check` also checks the format of the stored hashes and runs at every upgrade; `php artisan audit:verify` verifies the chain.
 
 Each run deletes at most 20,000 entries and stops after about 30 seconds, so a large backlog or a stricter policy takes several days to apply. The section says when entries remain. Run `php artisan audit:prune` by hand to continue sooner: each run has the same limits.
