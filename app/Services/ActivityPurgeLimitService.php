@@ -14,7 +14,7 @@ use Throwable;
 /**
  * Bounds how long the scheduled activity log purge holds the scheduler. qiick/laravel-audit checks
  * its own time budget only after the first delete and cannot stop a blocked statement, so this
- * refuses to start statements past the budget and gives the session short database timeouts.
+ * refuses to start statements past the budget and gives them short database timeouts.
  *
  * shortcut: MySQL has no time limit for a running DELETE, only for its lock waits, and a statement
  * retried after a lost connection runs without the session limits. Move this into the package when
@@ -52,8 +52,9 @@ class ActivityPurgeLimitService
     {
         $connection = Activity::newConfiguredModel()->getConnection();
         $isRunning = true;
-        $this->stopAtDeadline($connection, $isRunning);
-        $originalSettings = $this->applySessionLimits($connection);
+        /** @var array<string, string>|null $originalSettings null while the session has its own limits */
+        $originalSettings = null;
+        $this->limitActivityStatements($connection, $isRunning, $originalSettings);
 
         try {
             return $purge();
@@ -63,56 +64,83 @@ class ActivityPurgeLimitService
                 : $failure;
         } finally {
             $isRunning = false;
-            $this->restoreSession($connection, $originalSettings);
+            $this->restoreSession($connection, $originalSettings ?? []);
         }
     }
 
-    /** Laravel cannot unregister the hook, so it stays inert once `$isRunning` is false. */
-    private function stopAtDeadline(Connection $connection, bool &$isRunning): void
+    /**
+     * Applies the deadline and the session limits to statements on the activity table only. A
+     * database cache can share this connection: a limit that failed the release of the purge lock
+     * would leave it held for 24 hours.
+     *
+     * Laravel cannot unregister the hook, so it stays inert once `$isRunning` is false.
+     *
+     * @param  array<string, string>|null  $originalSettings
+     */
+    private function limitActivityStatements(Connection $connection, bool &$isRunning, ?array &$originalSettings): void
     {
         $table = Activity::newConfiguredModel()->getTable();
         $deadline = hrtime(true) + config()->integer('audit.prune.max_seconds_per_run') * self::NANOSECONDS_PER_SECOND;
         $hasStartedDeleting = false;
 
-        $connection->beforeExecuting(function (string $query) use (&$isRunning, &$hasStartedDeleting, $table, $deadline): void {
-            // Other statements, such as the release of the purge lock in a database cache, always run.
-            if (! $isRunning || ! str_contains($query, $table)) {
+        $connection->beforeExecuting(function (string $query) use ($connection, &$isRunning, &$originalSettings, &$hasStartedDeleting, $table, $deadline): void {
+            if (! $isRunning) {
                 return;
             }
 
-            // After the first delete the package itself starts no batch past the budget.
-            $grace = $hasStartedDeleting ? self::GRACE_SECONDS * self::NANOSECONDS_PER_SECOND : 0;
+            $isActivityStatement = str_contains($query, $table);
 
-            if (hrtime(true) >= $deadline + $grace) {
-                throw new ActivityPurgeStoppedException('The activity log purge stopped at its time limit.');
+            if ($isActivityStatement) {
+                // After the first delete the package itself starts no batch past the budget.
+                $grace = $hasStartedDeleting ? self::GRACE_SECONDS * self::NANOSECONDS_PER_SECOND : 0;
+
+                if (hrtime(true) >= $deadline + $grace) {
+                    throw new ActivityPurgeStoppedException('The activity log purge stopped at its time limit.');
+                }
+
+                $hasStartedDeleting = $hasStartedDeleting || str_starts_with($query, 'delete');
             }
 
-            $hasStartedDeleting = $hasStartedDeleting || str_starts_with($query, 'delete');
+            if ($isActivityStatement === ($originalSettings !== null)) {
+                return;
+            }
+
+            // The statements that change the session run through this hook too.
+            $isRunning = false;
+
+            try {
+                if ($isActivityStatement) {
+                    $originalSettings = $this->readSession($connection);
+                    $this->setSession($connection, self::SESSION_LIMITS[$connection->getDriverName()] ?? []);
+                } else {
+                    $this->restoreSession($connection, $originalSettings ?? []);
+                    $originalSettings = null;
+                }
+            } finally {
+                $isRunning = true;
+            }
         });
     }
 
     /** @return array<string, string> the values to restore */
-    private function applySessionLimits(Connection $connection): array
+    private function readSession(Connection $connection): array
     {
         $isPostgres = $connection->getDriverName() === 'pgsql';
-        $originalSettings = [];
+        $settings = [];
 
-        foreach (self::SESSION_LIMITS[$connection->getDriverName()] ?? [] as $name => $limit) {
+        foreach (array_keys(self::SESSION_LIMITS[$connection->getDriverName()] ?? []) as $name) {
             $value = $connection->scalar($isPostgres ? "select current_setting('{$name}')" : "select @@session.{$name}", useReadPdo: false);
-            $originalSettings[$name] = is_scalar($value) ? (string) $value : '0';
-            $this->setSession($connection, $name, $limit);
+            $settings[$name] = is_scalar($value) ? (string) $value : '0';
         }
 
-        return $originalSettings;
+        return $settings;
     }
 
     /** @param array<string, string> $originalSettings */
     private function restoreSession(Connection $connection, array $originalSettings): void
     {
         try {
-            foreach ($originalSettings as $name => $value) {
-                $this->setSession($connection, $name, $value);
-            }
+            $this->setSession($connection, $originalSettings);
         } catch (Throwable $failure) {
             // A session that keeps the short limits must not serve other work.
             report($failure);
@@ -120,11 +148,14 @@ class ActivityPurgeLimitService
         }
     }
 
-    private function setSession(Connection $connection, string $name, string $value): void
+    /** @param array<string, string> $settings */
+    private function setSession(Connection $connection, array $settings): void
     {
-        $connection->statement($connection->getDriverName() === 'pgsql'
-            ? "set session {$name} = '{$value}'"
-            : "set session {$name} = {$value}");
+        foreach ($settings as $name => $value) {
+            $connection->statement($connection->getDriverName() === 'pgsql'
+                ? "set session {$name} = '{$value}'"
+                : "set session {$name} = {$value}");
+        }
     }
 
     private function isTimeout(QueryException $failure): bool

@@ -7,6 +7,7 @@ use App\Exceptions\ActivityPurgeStoppedException;
 use App\Models\Activity;
 use App\Services\ActivityRetentionService;
 use App\Services\SettingsRepositoryService;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,6 +21,9 @@ it('stops a purge that waits for a lock, restores the session and lets the next 
         'database.connections.purge' => config("database.connections.{$default}"),
         'database.connections.blocker' => config("database.connections.{$default}"),
         'cache.default' => 'database',
+        // The purge lock shares the connection of the purge, as in production with a database cache.
+        'cache.stores.database.connection' => 'purge',
+        'cache.stores.database.lock_connection' => 'purge',
     ]);
     app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0]);
     $publicId = (string) Str::uuid();
@@ -38,6 +42,12 @@ it('stops a purge that waits for a lock, restores the session and lets the next 
     };
     $readLimit = fn (): mixed => DB::connection('purge')->scalar($isPostgres ? "select current_setting('lock_timeout')" : 'select @@session.innodb_lock_wait_timeout');
     $originalLimit = $readLimit();
+    $limitsAtLockRelease = [];
+    DB::listen(function (QueryExecuted $query) use (&$limitsAtLockRelease, $readLimit): void {
+        if (preg_match('/^delete from .cache_locks. where .*owner/', $query->sql) === 1) {
+            $limitsAtLockRelease[] = $readLimit();
+        }
+    });
 
     try {
         config(['activitylog.activity_model' => $purgeActivity::class]);
@@ -48,6 +58,9 @@ it('stops a purge that waits for a lock, restores the session and lets the next 
         expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(ActivityPurgeStoppedException::class)
             ->and(microtime(true) - $startedAt)->toBeLessThan(15.0)
             ->and($readLimit())->toBe($originalLimit)
+            // A stopped purge releases its lock, without the short limits of the purge.
+            ->and($limitsAtLockRelease)->toBe([$originalLimit])
+            ->and(DB::connection('purge')->table('cache_locks')->where('key', 'like', '%retention-purge%')->exists())->toBeFalse()
             ->and((clone $row)->exists())->toBeTrue();
 
         $blocker->rollBack();
