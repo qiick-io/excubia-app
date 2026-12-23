@@ -1,6 +1,6 @@
 # Self-hosting Excubia App
 
-Excubia App is in **beta** (`1.0.0-beta`). The ingest API and the excubia-core contracts are frozen for 1.0, and until 1.0.0 only fixes and additive changes land. Expect rough edges, read the [changelog](../CHANGELOG.md) before each upgrade and keep backups.
+Excubia App is in **beta**. The ingest API and the excubia-core contracts are frozen for 1.0, and until 1.0.0 only fixes and additive changes land. Expect rough edges, read the [changelog](../CHANGELOG.md) before each upgrade and keep backups.
 
 - [Requirements](#requirements)
 - [Install with Docker](#install-with-docker)
@@ -194,14 +194,16 @@ The container then serves the web only: run the scheduler and the queue with the
 
 ## Install on a server (Composer, Forge, Ploi or by hand)
 
-Requirements: PHP 8.4 with `pdo_sqlite` (or the driver of your database), Composer 2, Node 24 and npm (to build the frontend), and a web server pointing to `public/`.
+Requirements: PHP 8.4 with `pdo_sqlite` (or the driver of your database), Composer 2, Node 26 and npm (to build the frontend), and a web server pointing to `public/`.
 
 ### With Composer (recommended)
+
+Packagist does not publish `qiick/excubia-app` yet. Until it does, clone the repository or use Docker. When Packagist has the package:
 
 ```bash
 composer create-project --no-dev qiick/excubia-app excubia
 cd excubia
-nvm use   # Node 24
+nvm use   # Node 26
 php artisan excubia:install
 ```
 
@@ -211,7 +213,7 @@ php artisan excubia:install
 2. the database: SQLite (default), PostgreSQL, MySQL or MariaDB, with host, port, name, user and password for the last three;
 3. whether to seed the permissions and the system project (yes by default).
 
-It writes `.env`, keeps a valid `APP_KEY`, migrates, seeds, links storage and builds the frontend (`--no-npm` skips the build). It refuses to run where `APP_ENV` is `production` unless you pass `--force`, and asks before overwriting an existing `.env`. Pin a release with `qiick/excubia-app:1.0.0`.
+It writes `.env`, keeps a valid `APP_KEY`, migrates, seeds, links storage and builds the frontend (`--no-npm` skips the build). It refuses to run where `APP_ENV` is `production` unless you pass `--force`, and asks before overwriting an existing `.env`. Pin a release tag if needed once Packagist publishes the package.
 
 **Scripts and CI:** every answer is an option, so `-n` installs without questions:
 

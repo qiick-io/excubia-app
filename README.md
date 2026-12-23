@@ -13,12 +13,13 @@
 PHPStan at `max` runs as an advisory check for PHP alongside the existing PHP quality gate. CodeQL covers GitHub Actions and JavaScript/TypeScript.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![GitHub release](https://img.shields.io/github/v/release/qiick-io/excubia-app?include_prereleases)](https://github.com/qiick-io/excubia-app/releases)
 
 **Excubia App** is the open-source (MIT), self-hosted Laravel dashboard of [Excubia](https://github.com/qiick-io/excubia-core), part of the [qiick](https://qiick.io) suite. It keeps the health of all your Laravel projects in one place: PHP / Laravel / Node end of life, known vulnerabilities, abandoned, outdated and stale packages, licenses, next-major blockers and the suggested upgrade order, plus opt-in runtime monitoring, exceptions, scheduled tasks and alerts.
 
 The checks run inside each project through [`qiick/excubia-core`](https://github.com/qiick-io/excubia-core), the Composer package with the `excubia` CLI and the checks engine. Each project pushes its reports to the app with its own token, so projects can live anywhere. The app stores them and shows them on one dashboard. It does not reimplement any check.
 
-> **Status: beta (`1.0.0-beta`).** Feature-complete for 1.0 and ready to try on real projects. The ingest API and the core contracts are frozen; until 1.0.0 only fixes and additive changes land. Migrations can still change between betas, so upgrade one beta at a time and keep backups ([upgrades](./docs/self-hosting.md#upgrades)). Please [report issues](https://github.com/qiick-io/excubia-app/issues).
+> **Status: beta.** Feature-complete for 1.0 and ready to try on real projects. See [CHANGELOG.md](./CHANGELOG.md). The ingest API and the core contracts are frozen; until 1.0.0 only fixes and additive changes land. Migrations can still change between betas, so upgrade one beta at a time and keep backups ([upgrades](./docs/self-hosting.md#upgrades)). Please [report issues](https://github.com/qiick-io/excubia-app/issues).
 
 ## Features
 
@@ -32,12 +33,12 @@ The checks run inside each project through [`qiick/excubia-core`](https://github
 
 ## Quick start
 
-**On a server (Composer):** create a new site from Packagist, no git clone:
+**On a server (Composer):** Packagist does not publish `qiick/excubia-app` yet. Until it does, clone the repository or use Docker below. When Packagist has the package:
 
 ```bash
 composer create-project --no-dev qiick/excubia-app my-excubia
 cd my-excubia
-nvm use   # Node 24
+nvm use   # Node 26
 php artisan excubia:install
 ```
 
@@ -65,7 +66,7 @@ See the [ASVS 5.0 Level 2 security assessment](docs/asvs.md) and [WCAG 2.2 AA ve
 2. In the Laravel project to watch, install the core package (1.0.0-beta.1 or later, the first version with `excubia push`):
 
     ```bash
-    composer require qiick/excubia-core:^1.0@beta
+    composer require qiick/excubia-core:^1.0@rc
     ```
 
 3. Add the two lines from the token dialog to the project's `.env`:
