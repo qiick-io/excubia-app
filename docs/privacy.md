@@ -135,6 +135,9 @@ Left out, and why:
 - **Internal ids** that mean nothing outside the database, except where Excubia's own pages use
   them (findings, exception groups).
 
+Failed sign-ins are matched by the email or username that was typed, only from the creation of the
+account: earlier ones may be about a previous holder of the address.
+
 An export fails as a whole when any part of it fails: a partial document is never handed out.
 
 ## Erasure

@@ -199,8 +199,10 @@ class PersonalDataExportService
             'exception_groups' => $this->store(self::OBSERVED, $this->references('exception_groups', 'assigned_user_id', $user, 'assigned', 'updated_at')),
             'alert_mutes' => $this->store(self::OBSERVED, $this->references('alert_mutes', 'user_id', $user, 'created', 'created_at')),
             // Failed sign-ins under the person's email or username: anonymous rows whose typed
-            // identifier is the only link, so only when and that it failed.
-            'activity_log' => $this->store(self::OBSERVED, DB::table('activity_log')->where('event', 'failed')->whereNull('causer_id')->orderBy('created_at')->get(['properties', 'created_at'])
+            // identifier is the only link, so only when and that it failed. Earlier attempts may be
+            // about a previous holder of the address, so none before this account existed.
+            'activity_log' => $this->store(self::OBSERVED, DB::table('activity_log')->where('event', 'failed')->whereNull('causer_id')
+                ->where('created_at', '>=', $user->created_at ?? now())->orderBy('created_at')->get(['properties', 'created_at'])
                 ->filter(function (object $activity) use ($loginIdentifiers): bool {
                     $identifier = json_decode((string) $activity->properties, true)['identifier'] ?? null;
 

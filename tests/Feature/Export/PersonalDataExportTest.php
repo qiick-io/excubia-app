@@ -279,6 +279,22 @@ it('exports Excubia\'s own records: the person\'s in full, the ones they acted o
         ->and($json)->not->toContain('CREDENTIAL');
 });
 
+it('leaves out failed sign-ins from before the account, made under an address someone else held', function () {
+    $this->travelTo(now()->startOfSecond());
+    $recordAttempt = fn () => activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'export-me@example.test'])->log('Failed login attempt');
+    $recordAttempt();
+    $this->travel(1)->seconds();
+    $user = exportSubject();
+    $recordAttempt();
+    $createdAt = now()->utc()->toRfc3339String();
+    $this->travel(1)->hours();
+    $recordAttempt();
+
+    $rows = app(PersonalDataExportService::class)->export($user, 'cli')['packages']['excubia']['activity_log']['rows'];
+
+    expect(array_column($rows, 'at'))->toBe([$createdAt, now()->utc()->toRfc3339String()]);
+});
+
 it('fails closed: an exporter error yields no document and no audit entry', function () {
     $user = exportSubject();
     // The OIDC store fails mid-document, after the earlier packages were already read.
