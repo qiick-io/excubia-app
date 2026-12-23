@@ -86,9 +86,9 @@ class ActivityPurgeLimitService
     private function limitActivityStatements(Connection $connection, int $budgetSeconds, bool &$isRunning, ?array &$originalSettings): void
     {
         // The exact quoted table, never a name that only starts with it, such as `activity_log_locks`,
-        // nor a table of a schema called like it.
+        // nor a table of a schema called like it. PostgreSQL also tells quoted names apart by case.
         $table = $connection->getQueryGrammar()->wrapTable(Activity::newConfiguredModel()->getTable());
-        $activityTarget = '/\b(?:from|into|update|join) '.preg_quote($table, '/').'(?!\.)/i';
+        $activityTarget = '/\b(?i:from|into|update|join) '.preg_quote($table, '/').'(?!\.)/';
         $deadline = hrtime(true) + $budgetSeconds * self::NANOSECONDS_PER_SECOND;
 
         $connection->beforeExecuting(function (string $query) use ($connection, &$isRunning, &$originalSettings, $activityTarget, $deadline): void {

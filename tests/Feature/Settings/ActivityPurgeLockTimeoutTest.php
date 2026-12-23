@@ -18,6 +18,11 @@ use Illuminate\Support\Facades\Schema;
  */
 it('stops a purge that waits for a lock, restores the session and lets the next run continue', function (string $lockTable): void {
     $isPostgres = DB::getDriverName() === 'pgsql';
+
+    if ($lockTable === 'ACTIVITY_LOG' && ! $isPostgres) {
+        $this->markTestSkipped('MySQL can treat table names that differ only by case as one table.');
+    }
+
     $default = DB::getDefaultConnection();
     config([
         'database.connections.purge' => config("database.connections.{$default}"),
@@ -93,7 +98,7 @@ it('stops a purge that waits for a lock, restores the session and lets the next 
         DB::purge('purge');
         DB::purge('blocker');
     }
-})->with(['cache_locks', 'activity_log_locks'])->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'SQLite has one writer and no row locks.');
+})->with(['cache_locks', 'activity_log_locks', 'ACTIVITY_LOG'])->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'SQLite has one writer and no row locks.');
 
 it('restores the session and stops limiting it when the setup fails halfway', function (): void {
     $isPostgres = DB::getDriverName() === 'pgsql';
