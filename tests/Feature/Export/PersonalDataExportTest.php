@@ -475,9 +475,8 @@ it('dates accounts and changes the previous release writes', function (): void {
     expect($user->refresh()->username_set_at)->toBeNull();
 });
 
-it('lists nothing for existing accounts when the database refuses the triggers', function (): void {
+it('dates no account and lists nothing when the database refuses the triggers', function (): void {
     $user = exportSubject();
-    DB::table('users')->update(['email_set_at' => null, 'username_set_at' => null]);
     $isRefusing = true;
     DB::connection()->beforeExecuting(function (string $query) use (&$isRefusing): void {
         if ($isRefusing && preg_match('/create trigger users_date_/', $query) === 1) {
@@ -489,9 +488,11 @@ it('lists nothing for existing accounts when the database refuses the triggers',
     });
     Log::spy();
     RefreshDatabaseState::$migrated = false;
+    $migration = require database_path('migrations/2026_12_23_080000_add_identifier_dates_to_users.php');
 
     try {
-        (require database_path('migrations/2026_12_23_080000_add_identifier_dates_to_users.php'))->up();
+        $migration->down();
+        $migration->up();
     } finally {
         $isRefusing = false;
     }
@@ -501,6 +502,11 @@ it('lists nothing for existing accounts when the database refuses the triggers',
     activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'export-me'])->log('Failed login attempt');
     expect($user->refresh()->email_set_at)->toBeNull()
         ->and(exportedFailures($user))->toBe(0);
+
+    // Nor does an account the previous release creates get a date that its next change would leave behind.
+    $columns = array_diff_key((array) DB::table('users')->find($user->id), array_flip(['id', 'email_set_at', 'username_set_at']));
+    $id = DB::table('users')->insertGetId([...$columns, 'public_id' => (string) Str::uuid7(), 'email' => 'previous@example.test', 'username' => 'previous-release']);
+    expect(User::query()->findOrFail($id)->email_set_at)->toBeNull();
 });
 
 it('fails closed: an exporter error yields no document and no audit entry', function () {

@@ -33,14 +33,15 @@ return new class extends Migration
             }
         }
 
-        $this->dateNewAccounts();
-
         if (! $this->dateChanges()) {
-            // Without a date the export lists no failed sign-ins, so a missed change shows nothing of an earlier holder.
-            Log::warning('The database user may not create triggers, so data exports list no failed sign-ins of existing accounts until their email or username changes.');
+            // A date the database cannot keep would go stale, so it gives none: the export then lists no failed
+            // sign-ins, and nothing of an earlier holder.
+            Log::warning('The database user may not create triggers, so data exports list no failed sign-ins of an account until this release sets its email or username.');
 
             return;
         }
+
+        $this->dateNewAccounts();
 
         foreach (['email', 'username'] as $field) {
             DB::table('users')->whereNull('deleted_at')->whereNotNull($field)->whereNull("{$field}_set_at")
