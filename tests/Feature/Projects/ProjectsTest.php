@@ -172,6 +172,11 @@ it('updates a project and keeps its slug', function () {
         ->name->toBe('Shop EU')
         ->slug->toBe('shop')
         ->is_enabled->toBeFalse();
+
+    // Without the field the project keeps its state.
+    $project->fresh()->update(['is_enabled' => true]);
+    $this->put(route('projects.update', $project), ['name' => 'Shop'])->assertSessionHasNoErrors();
+    expect($project->fresh()->is_enabled)->toBeTrue();
 });
 
 it('deletes a project when the typed name matches', function () {

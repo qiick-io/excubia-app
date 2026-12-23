@@ -145,6 +145,15 @@ it('rejects runtime pushes with a wrong token, an unknown protocol or invalid ag
     expect(RuntimeAggregate::query()->count())->toBe(0);
 });
 
+it('never stores a first time after the last one', function () {
+    [$project, $token] = telemetryProject();
+
+    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(['firstSeen' => '2026-11-05T11:40:00Z', 'lastSeen' => '2026-11-05T11:30:00Z'])]), ['Authorization' => "Bearer {$token}"])
+        ->assertCreated();
+
+    expect($project->exceptionGroups()->sole()->first_seen_at->toIso8601ZuluString())->toBe('2026-11-05T11:30:00Z');
+});
+
 it('stores exception groups by fingerprint and environment, additive across batches', function () {
     [$project, $token] = telemetryProject();
     $headers = ['Authorization' => "Bearer {$token}"];

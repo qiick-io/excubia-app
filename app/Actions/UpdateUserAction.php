@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Http\Requests\StoreUserRequest;
+use App\Models\ApiKey;
+use App\Models\Principal;
 use App\Models\User;
 use App\Services\ErasureOrchestratorService;
 use App\Services\SuperAdminGuardService;
@@ -15,14 +17,17 @@ use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\ExclusiveSuperAdminException;
 use Qiick\Access\Passwords\PasswordPolicyService;
+use Qiick\ApiKeys\Enums\CredentialKindEnum;
+use Qiick\McpOAuth\Enums\RevocationReasonEnum;
 
 /**
  * Updates a dashboard user. A null password keeps the current one; a new one is validated against
  * Password::defaults() and stored as an explicit Argon2id hash.
  *
- * Side effects: deactivating the user deactivates their principal as `offboarded` (their API keys
- * stop working). Reactivating restores the member principal; retired credential profiles
- * require a new issuance (qiick/laravel-access PrincipalDirectoryContract).
+ * Side effects: deactivating the user deactivates their principal as `offboarded` and revokes
+ * their API keys and connected apps. Reactivating restores the member principal only: the
+ * credentials' own principals stay retired (qiick/laravel-access PrincipalDirectoryContract),
+ * so access needs a new key or connection.
  */
 class UpdateUserAction
 {
@@ -33,6 +38,8 @@ class UpdateUserAction
         private PrincipalDirectoryContract $principals,
         private ErasureOrchestratorService $erasure,
         private PasswordPolicyService $passwordPolicy,
+        private RevokeApiKeyAction $revokeApiKey,
+        private RevokeAccountMcpOAuthGrantsAction $revokeOAuth,
     ) {}
 
     /**
@@ -63,7 +70,7 @@ class UpdateUserAction
             }
         };
 
-        return $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [$user->id], function () use ($actor, $user, $firstName, $lastName, $email, $username, $passwordHash, $roles, $isActive, $timezone, $groupIds): User {
+        $updatedUser = $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [$user->id], function () use ($actor, $user, $firstName, $lastName, $email, $username, $passwordHash, $roles, $isActive, $timezone, $groupIds): User {
             $user->forceFill([
                 'first_name' => $firstName,
                 'last_name' => $lastName,
@@ -90,14 +97,36 @@ class UpdateUserAction
                 $this->syncGroups->execute($user, $groupIds, $assignableGroupIds);
             }
 
-            // Offboarded, not admin: reactivating the user brings their principal (and keys) back.
+            // Offboarded, not admin: reactivating the user brings their principal back.
             $principal = $this->principals->forMember($user, $user->organisation_id, isProvisioning: true);
 
             if (! $isActive) {
                 $this->principals->deactivate($principal, DeactivationReasonEnum::Offboarded);
             }
 
+            $this->revokeRetiredApiKeys($user, $actor);
+
             return $user;
         }, $authorize);
+
+        if (! $isActive) {
+            $this->revokeOAuth->execute($user, RevocationReasonEnum::SessionsRevoked);
+        }
+
+        return $updatedUser;
+    }
+
+    /**
+     * A key whose own principal was retired never works again, so it must not be listed as active.
+     * Checked on every save: it also covers keys retired before deactivation revoked them.
+     */
+    private function revokeRetiredApiKeys(User $user, ?User $actor): void
+    {
+        $user->apiKeys()
+            ->whereNull('revoked_at')
+            ->where('credential_kind', '!=', CredentialKindEnum::OauthGrant->value)
+            ->whereIn('actor_principal_id', Principal::query()->whereNotNull('deactivated_at')->select('id'))
+            ->get()
+            ->each(fn (ApiKey $apiKey) => $this->revokeApiKey->execute($apiKey, $actor));
     }
 }

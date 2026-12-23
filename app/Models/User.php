@@ -272,6 +272,25 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         $this->attributes['username'] = self::normalizeUsername($value);
     }
 
+    public function setFirstNameAttribute(?string $value): void
+    {
+        $this->attributes['first_name'] = self::withoutDirectionOverrides($value);
+    }
+
+    public function setLastNameAttribute(?string $value): void
+    {
+        $this->attributes['last_name'] = self::withoutDirectionOverrides($value);
+    }
+
+    /**
+     * Bidi embeddings, overrides and isolates make a name read as another one ("evil Tile" as
+     * "eliT live") in lists and assignee pickers. Right-to-left scripts do not need them.
+     */
+    private static function withoutDirectionOverrides(?string $value): ?string
+    {
+        return $value === null ? null : preg_replace('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $value) ?? $value;
+    }
+
     /**
      * The attributes qiick/laravel-access reads for context-specific password words, for an
      * account being created or edited (PasswordPolicyService::forAccount()). The new values
