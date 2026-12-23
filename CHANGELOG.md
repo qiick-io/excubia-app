@@ -11,6 +11,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Security
 
+- Require `qiick/laravel-api-keys` 1.0.0-rc.5, which fixes GHSA-xv4f-7x24-x8gj: concurrent requests can no longer exceed a key's quota, and requests over it always receive HTTP 429. No migration. See the [upgrade notes](UPGRADING.md#qiick-package-release-candidates-of-2026-12-22).
 - Adopt the 22 December qiick release candidates with fixes for GHSA-qj3x-j89x-fcwg, GHSA-72jm-hh6w-4m54, GHSA-8x9w-22g5-6xwx and GHSA-m87h-48h8-j552. See the [upgrade notes](UPGRADING.md#qiick-package-release-candidates-of-2026-12-22) for the audit cache and queue cleanup.
 - Require administrator authority to manage users with scoped project access and to change membership in, delete, or restore project-scoped user groups. Only admins can delete project groups that carry access grants. Apply the project visibility rules to finding and exception activity.
 - Require identity confirmation for project deletion, general instance settings, and AI model and tool settings. Activity exports require a recent confirmation.
