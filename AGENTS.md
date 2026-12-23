@@ -74,6 +74,7 @@ Products use the official Laravel React starter kit (Laravel, Inertia, React, Ty
 Excubia is the optional self-hosted dashboard for `qiick/excubia-core`. The core owns all checks, parsers, data-source clients and renderers. The app uses PHP 8.4, Laravel 13, Inertia 3, React 19, Node 24, Vite+ and Pest.
 
 - Run focused tests with `php artisan test <path>` or `--filter`.
+- For a user-visible change, add a fragment `changelog.d/<pr-or-branch-slug>.md` (see [`changelog.d/README.md`](changelog.d/README.md)). Never add entries to `CHANGELOG.md`.
 - Read [docs/agents/excubia-product.md](docs/agents/excubia-product.md) before touching checks integration, migrations, tests, privacy, AI, MCP or architecture.
 - Read [docs/agents/excubia-workflow.md](docs/agents/excubia-workflow.md) before choosing an issue, working on a PR or preparing a release. The maintainer or Team Leader merges after the required checks pass.
 
