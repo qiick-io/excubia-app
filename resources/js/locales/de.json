@@ -112,6 +112,7 @@
         "buildCommit": "Build {{id}}: Commit öffnen"
     },
     "a11y": {
+        "backTo": "Zurück zu",
         "skipToContent": "Zum Inhalt springen",
         "mainNav": "Hauptnavigation",
         "breadcrumb": "Brotkrümelnavigation",
