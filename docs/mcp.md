@@ -62,7 +62,8 @@ require the respective project's management permission. The picker shows which l
 The key uses your assigned permissions within the organisation where it was issued. MCP selects
 that organisation from the verified key. To see projects over MCP, you also need `can-show-projects`
 from a role such as Reader or Admin. Revoke the key on the same page when you no longer use it.
-Deactivating or deleting your account stops all your keys at once. Creating, revoking and the first use of a key are in the
+Deactivating or deleting your account revokes all your keys and connected apps at once; if the account is activated again,
+create a new key. Creating, revoking and the first use of a key are in the
 activity log, and so is every MCP tool call (`ai` log, event "AI tool", with `surface: mcp`, the
 tool, the arguments and the outcome).
 
