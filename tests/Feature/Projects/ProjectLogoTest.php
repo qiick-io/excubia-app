@@ -84,7 +84,8 @@ it('creates a project with a logo stored as a transparent square PNG', function 
 
 it('requires a clean scan before creating a project with a logo', function (FileScanResultEnum $verdict, ?string $error) {
     $logo = UploadedFile::fake()->image('logo.png');
-    $this->mock(FileScannerContract::class)->shouldReceive('scan')->once()->with($logo)->andReturn($verdict);
+    // A clean logo is scanned before the confirmation is asked and again when the project is saved.
+    $this->mock(FileScannerContract::class)->shouldReceive('scan')->times($error === null ? 2 : 1)->with($logo)->andReturn($verdict);
 
     $response = $this->actingAs(logoActor())
         ->post(route('projects.store'), ['name' => 'Scanned Project', 'logo' => $logo])

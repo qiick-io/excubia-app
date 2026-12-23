@@ -7,10 +7,14 @@ namespace App\Http\Middleware;
 use App\Models\User;
 use App\Services\StepUp\StepUpActionService;
 use Closure;
+use Illuminate\Contracts\Container\Container;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Redirector;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Reflector;
 use Qiick\Access\Contracts\StepUpProductContract;
 use Qiick\Access\Data\StepUpConfirmationData;
 use Qiick\Access\StepUp\StepUpProtectionService;
@@ -32,6 +36,19 @@ final readonly class RequireIdentityConfirmationMiddleware
      */
     private const array ACCESS_WRITES = ['users.*', 'groups.*', 'roles.*', 'permissions.sync', 'project-groups.*', 'profile.destroy'];
 
+    /**
+     * Routes whose form is validated before the confirmation is asked. The person's own email and
+     * password changes are left out: their errors tell which addresses have an account, or whether
+     * the current password is right.
+     *
+     * @var list<string>
+     */
+    private const array VALIDATED_FIRST = [
+        'users.store', 'users.update', 'groups.store', 'groups.update', 'roles.store', 'roles.update',
+        'projects.store', 'projects.update', 'project-groups.update', 'api-keys.store',
+        'project.*', 'ai-settings.update', 'ai-tools.update',
+    ];
+
     public const string CONFIRMED_METHOD = 'identity_confirmation.verified_method';
 
     public const string APPROVED_ACTION = 'identity_confirmation.approved_action';
@@ -41,6 +58,7 @@ final readonly class RequireIdentityConfirmationMiddleware
         private StepUpActionService $actions,
         private StepUpProtectionService $protection,
         private StepUpService $stepUp,
+        private Container $container,
     ) {}
 
     /** @param Closure(Request): Response $next */
@@ -151,6 +169,7 @@ final readonly class RequireIdentityConfirmationMiddleware
 
         $action = $this->actions->resolve($request, $user, null);
         abort_if($action === null, 403);
+        $this->validateDraft($request);
 
         return response()->json([
             'code' => 'identity_confirmation_required',
@@ -158,6 +177,26 @@ final readonly class RequireIdentityConfirmationMiddleware
             'purpose' => $action->purpose,
             'typed_name' => $action->typedName,
         ], 423)->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Refuses a form with errors before asking who is there, so a corrected draft needs one
+     * confirmation. The caller already passed the action's policy.
+     */
+    private function validateDraft(Request $request): void
+    {
+        if (! $request->routeIs(self::VALIDATED_FIRST)) {
+            return;
+        }
+
+        foreach ($request->route()?->signatureParameters(['subClass' => FormRequest::class]) ?? [] as $parameter) {
+            /** @var class-string<FormRequest> $class */
+            $class = Reflector::getParameterClassName($parameter);
+            $form = $class::createFrom($request, new $class);
+            // The proof is bound to the draft as sent: what the form request normalises stays in its copy.
+            $form->setJson(clone $request->json());
+            $form->setContainer($this->container)->setRedirector($this->container->make(Redirector::class))->validateResolved();
+        }
     }
 
     /** A factor change invalidates existing confirmations: let the request the browser sends next reach Security. */
