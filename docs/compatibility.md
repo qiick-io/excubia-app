@@ -12,7 +12,7 @@ Each monitored project installs [`qiick/excubia-core`](https://github.com/qiick-
 Install the core with the constraint the first-run wizard shows:
 
 ```bash
-composer require qiick/excubia-core:^1.0@rc
+composer require qiick/excubia-core:^1.0@beta
 ```
 
 ## App versions

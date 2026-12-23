@@ -11,7 +11,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 ### Changed
 
-- The README and install docs no longer print a stale app version. Core install commands use `qiick/excubia-core:^1.0@rc` until core `1.0.0`. `SECURITY.md` supports the published `0.1.0` pre-release line. Packagist does not publish `qiick/excubia-app` yet.
+- The README and install docs no longer print a stale app version. Core install commands quote the constraint the first-run wizard shows. `SECURITY.md` supports the published `0.1.0` pre-release line. Packagist does not publish `qiick/excubia-app` yet. Install examples use Node 26.
 
 ### Added
 
