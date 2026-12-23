@@ -30,7 +30,8 @@ class PurgeActivityLogAction
             $this->retention->applyPolicy();
             $result = $this->limits->run(fn (): RetentionPurgeResultData => Audit::prune());
         } catch (Throwable $failure) {
-            $this->record(null, hasRemainingWork: $failure instanceof ActivityPurgeStoppedException);
+            // The inner rescue reports a failed record, the outer one a failed report: neither replaces $failure.
+            rescue(fn () => rescue(fn () => $this->record(null, hasRemainingWork: $failure instanceof ActivityPurgeStoppedException)), report: false);
 
             throw $failure;
         }

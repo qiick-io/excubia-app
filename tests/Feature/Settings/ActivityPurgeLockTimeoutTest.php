@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Actions\PurgeActivityLogAction;
 use App\Exceptions\ActivityPurgeStoppedException;
 use App\Models\Activity;
+use App\Services\ActivityPurgeLimitService;
 use App\Services\ActivityRetentionService;
 use App\Services\SettingsRepositoryService;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -141,6 +143,58 @@ it('restores the session and stops limiting it when the setup fails halfway', fu
             ->and($readLimits())->toBe($originalLimits);
     } finally {
         $connection->table('activity_log')->where('event', 'activity_purged')->delete();
+        DB::purge('purge');
+    }
+})->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'SQLite has no session limits.');
+
+it('drops the session and keeps the error of the purge when neither restoring nor reporting works', function (): void {
+    $isPostgres = DB::getDriverName() === 'pgsql';
+    config(['database.connections.purge' => config('database.connections.'.DB::getDefaultConnection())]);
+    $purgeActivity = new class extends Activity
+    {
+        protected $connection = 'purge';
+
+        protected $table = 'activity_log';
+    };
+    config(['activitylog.activity_model' => $purgeActivity::class]);
+    $connection = DB::connection('purge');
+    $readSession = fn (): array => $connection->getPdo()->query($isPostgres
+        ? "select pg_backend_pid(), current_setting('lock_timeout')"
+        : 'select connection_id(), @@session.innodb_lock_wait_timeout')->fetch(PDO::FETCH_NUM);
+    [$originalSession, $originalLimit] = $readSession();
+    $limitedSession = null;
+    $isRestoring = false;
+    $hasFailedToReport = false;
+    $connection->beforeExecuting(function (string $query) use (&$isRestoring): void {
+        if ($isRestoring && str_starts_with($query, 'set session')) {
+            throw new RuntimeException('Restoring failed.');
+        }
+    });
+    app(ExceptionHandler::class)->reportable(function (Throwable $failure) use (&$hasFailedToReport): void {
+        $hasFailedToReport = true;
+
+        throw new RuntimeException('Reporting failed.');
+    });
+
+    $failingPurge = function () use ($connection, $readSession, &$limitedSession, &$isRestoring): never {
+        $connection->table('activity_log')->exists();
+        $limitedSession = $readSession();
+        $isRestoring = true;
+
+        throw new LogicException('Purge failed.');
+    };
+
+    try {
+        expect(fn () => app(ActivityPurgeLimitService::class)->run($failingPurge))->toThrow(LogicException::class, 'Purge failed.')
+            ->and($hasFailedToReport)->toBeTrue()
+            ->and($limitedSession[0])->toBe($originalSession)
+            ->and($limitedSession[1])->not->toBe($originalLimit)
+            ->and($connection->getRawPdo())->toBeNull();
+
+        $connection->table('activity_log')->exists();
+        expect($readSession()[0])->not->toBe($originalSession)
+            ->and($readSession()[1])->toBe($originalLimit);
+    } finally {
         DB::purge('purge');
     }
 })->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'SQLite has no session limits.');
