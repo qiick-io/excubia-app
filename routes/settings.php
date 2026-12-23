@@ -154,9 +154,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware('throttle:10,1')
             ->name('api-keys.store');
         Route::post('settings/api-keys/{apiKey}/rotate', [ApiKeyController::class, 'rotate'])
+            ->whereUuid('apiKey')
             ->middleware('throttle:10,1')
             ->name('api-keys.rotate');
-        Route::delete('settings/api-keys/{apiKey}', [ApiKeyController::class, 'destroy'])->name('api-keys.destroy');
+        Route::delete('settings/api-keys/{apiKey}', [ApiKeyController::class, 'destroy'])
+            ->whereUuid('apiKey')
+            ->name('api-keys.destroy');
     });
 
     // Alert emails of the signed-in user (#22): their own filters and a test mail to themselves.
