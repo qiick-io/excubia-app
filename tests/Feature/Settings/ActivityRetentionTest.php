@@ -4,16 +4,18 @@ declare(strict_types=1);
 
 use App\Actions\PurgeActivityLogAction;
 use App\Enums\RoleEnum;
+use App\Exceptions\ActivityPurgeStoppedException;
 use App\Models\Activity;
 use App\Models\User;
 use App\Services\ActivityRetentionService;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\WithConsoleEvents;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
 
 uses(WithConsoleEvents::class);
@@ -164,16 +166,22 @@ it('shows the limits, the last purge and whether the purge can run', function ()
 });
 
 it('checks the readiness at most once a minute, and still answers when the cache backend fails', function (): void {
+    // A missing SQLite file fails on connection, so the transaction of this test stays usable.
+    config(['database.connections.broken' => ['driver' => 'sqlite', 'database' => '/missing/cache.sqlite']]);
+    $breakCache = function (string $setting): void {
+        config(["cache.stores.database.{$setting}" => 'broken']);
+        Cache::forgetDriver('database');
+    };
     $retention = app(ActivityRetentionService::class);
     expect($retention->readiness()['isReady'])->toBeTrue();
 
-    Schema::drop('cache_locks');
+    $breakCache('lock_connection');
     expect($retention->readiness()['isReady'])->toBeTrue();
 
     $this->travel(61)->seconds();
     expect($retention->readiness()['isReady'])->toBeFalse();
 
-    Schema::drop('cache');
+    $breakCache('connection');
     expect($retention->readiness()['isReady'])->toBeFalse();
 });
 
@@ -192,6 +200,25 @@ it('limits each run and lets the next one continue', function (): void {
     expect($retention->lastPurge())->toMatchArray(['deletedRows' => 1, 'hasRemainingWork' => false]);
 });
 
+it('starts no delete once the search for entries has used the time limit', function (): void {
+    config(['audit.prune.max_seconds_per_run' => 1]);
+    app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0]);
+    agedActivity('expired', 400);
+    $statements = [];
+    DB::listen(function (QueryExecuted $query) use (&$statements): void {
+        if (str_contains($query->sql, 'activity_log') && ! str_starts_with($query->sql, 'insert')) {
+            $statements[] = $query->sql;
+            usleep(count($statements) === 1 ? 1_100_000 : 0);
+        }
+    });
+
+    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(ActivityPurgeStoppedException::class)
+        ->and($statements)->toHaveCount(1)
+        ->and(Activity::query()->where('description', 'expired')->exists())->toBeTrue()
+        ->and(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['isSuccessful' => false, 'hasRemainingWork' => true])
+        ->and(DB::table('cache_locks')->where('key', 'like', '%retention-purge%')->exists())->toBeFalse();
+});
+
 it('schedules one daily purge on one server', function (): void {
     $purge = collect(app(Schedule::class)->events())
         ->sole(fn ($event): bool => str_contains($event->command.$event->description, 'audit:prune'));
@@ -199,7 +226,8 @@ it('schedules one daily purge on one server', function (): void {
     expect($purge->expression)->toBe('0 3 * * *')
         ->and($purge->timezone)->toBe('UTC')
         ->and($purge->onOneServer)->toBeTrue()
-        ->and($purge->withoutOverlapping)->toBeTrue();
+        ->and($purge->withoutOverlapping)->toBeTrue()
+        ->and($purge->expiresAt)->toBe(10);
 
     $purge->run(app());
 

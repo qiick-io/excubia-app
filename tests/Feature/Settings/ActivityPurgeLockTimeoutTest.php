@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Actions\PurgeActivityLogAction;
+use App\Exceptions\ActivityPurgeStoppedException;
+use App\Models\Activity;
+use App\Services\ActivityRetentionService;
+use App\Services\SettingsRepositoryService;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * A blocked purge on a real server database. The purge runs on a second connection, outside the
+ * transaction of the test: the test commits one row, locks it, and removes it at the end.
+ */
+it('stops a purge that waits for a lock, restores the session and lets the next run continue', function (): void {
+    $isPostgres = DB::getDriverName() === 'pgsql';
+    $default = DB::getDefaultConnection();
+    config([
+        'database.connections.purge' => config("database.connections.{$default}"),
+        'database.connections.blocker' => config("database.connections.{$default}"),
+        'cache.default' => 'database',
+    ]);
+    app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0]);
+    $publicId = (string) Str::uuid();
+    $blocker = DB::connection('blocker');
+    $row = $blocker->table('activity_log')->where('public_id', $publicId);
+    $blocker->table('activity_log')->insert([
+        'public_id' => $publicId, 'log_name' => 'default', 'description' => 'blocked', 'schema_version' => Activity::currentSchemaVersion(),
+        'is_erasure_record' => false, 'created_at' => now('UTC')->subDays(400), 'updated_at' => now('UTC')->subDays(400),
+    ]);
+    // Only the purge's own reads and writes move to the second connection.
+    $purgeActivity = new class extends Activity
+    {
+        protected $connection = 'purge';
+
+        protected $table = 'activity_log';
+    };
+    $readLimit = fn (): mixed => DB::connection('purge')->scalar($isPostgres ? "select current_setting('lock_timeout')" : 'select @@session.innodb_lock_wait_timeout');
+    $originalLimit = $readLimit();
+
+    try {
+        config(['activitylog.activity_model' => $purgeActivity::class]);
+        $blocker->beginTransaction();
+        (clone $row)->lockForUpdate()->first();
+        $startedAt = microtime(true);
+
+        expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(ActivityPurgeStoppedException::class)
+            ->and(microtime(true) - $startedAt)->toBeLessThan(15.0)
+            ->and($readLimit())->toBe($originalLimit)
+            ->and((clone $row)->exists())->toBeTrue();
+
+        $blocker->rollBack();
+        app(PurgeActivityLogAction::class)->execute();
+
+        expect((clone $row)->exists())->toBeFalse()
+            ->and(app(ActivityRetentionService::class)->lastPurge())->not->toBeNull();
+    } finally {
+        while ($blocker->transactionLevel() > 0) {
+            $blocker->rollBack();
+        }
+        (clone $row)->delete();
+        DB::connection('purge')->table('activity_log')->where('event', 'activity_purged')->delete();
+        DB::purge('purge');
+        DB::purge('blocker');
+    }
+})->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'SQLite has one writer and no row locks.');
