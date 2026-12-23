@@ -524,6 +524,67 @@ it('dates nothing and lists nothing while the database refuses the triggers, unt
     expect(exportedFailures($user))->toBe(2);
 });
 
+it('never moves a date back that the database wrote while every account got its start', function (): void {
+    $user = exportSubject();
+    RefreshDatabaseState::$migrated = false;
+    DB::table('users')->update(['email_set_at' => null, 'username_set_at' => null]);
+    $hasChanged = false;
+    DB::connection()->beforeExecuting(function (string $query) use ($user, &$hasChanged): void {
+        // The previous release changes both values just before the start is written.
+        if (! $hasChanged && preg_match('/^update .users. set .email_set_at. = /', $query) === 1) {
+            $hasChanged = true;
+            DB::table('users')->where('id', $user->id)->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+        }
+    });
+    $changedAt = now()->startOfSecond();
+
+    // The start is older than the change, which has the time of the database.
+    $this->travel(-1)->hours();
+    app(UserIdentifierDatesService::class)->install();
+    $this->travelBack();
+
+    expect($hasChanged)->toBeTrue()
+        ->and(wasJustDated($user->refresh(), $changedAt))->toBeTrue();
+});
+
+it('finishes an interrupted installation with the next upgrade', function (string $interruptedAt): void {
+    $user = exportSubject();
+    DB::table('users')->where('id', $user->id)->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+    DB::table('activity_log')->whereIn('event', ['created', 'updated'])->delete();
+    $longAgo = now('UTC')->subDays(10);
+    DB::table('users')->update(['created_at' => $longAgo, 'email_set_at' => $longAgo, 'username_set_at' => $longAgo]);
+    failOnFreedIdentifiers();
+    RefreshDatabaseState::$migrated = false;
+    $isInterrupted = true;
+    DB::connection()->beforeExecuting(function (string $query) use (&$isInterrupted, $interruptedAt): void {
+        if ($isInterrupted && preg_match($interruptedAt, $query) === 1) {
+            throw new RuntimeException('Interrupted.');
+        }
+    });
+    expect(fn () => app(UserIdentifierDatesService::class)->install())->toThrow(RuntimeException::class, 'Interrupted.');
+    $isInterrupted = false;
+
+    // Another process: the triggers are there, but not every account has its start.
+    app()->forgetInstance(UserIdentifierDatesService::class);
+    expect(app(UserIdentifierDatesService::class)->isKept())->toBeFalse()
+        ->and(exportedFailures($user))->toBe(0);
+
+    config(['cache.default' => 'database']);
+    Process::fake();
+    $upgradedAt = now()->startOfSecond();
+    $this->artisan('excubia:upgrade', ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])->assertSuccessful();
+
+    app()->forgetInstance(UserIdentifierDatesService::class);
+    expect(app(UserIdentifierDatesService::class)->isKept())->toBeTrue()
+        ->and(wasJustDated($user->refresh(), $upgradedAt))->toBeTrue()
+        ->and(exportedFailures($user))->toBe(0);
+})->with([
+    'before new accounts are dated' => '/users_fill_identifier_dates on|users_fill_identifier_dates after|email_set_at set default/',
+    'before the email dates' => '/^update .users. set .email_set_at. = /',
+    'before the username dates' => '/^update .users. set .username_set_at. = /',
+    'before it is recorded' => '/^insert into .user_identifier_date_installations/',
+]);
+
 it('fails closed: an exporter error yields no document and no audit entry', function () {
     $user = exportSubject();
     // The OIDC store fails mid-document, after the earlier packages were already read.

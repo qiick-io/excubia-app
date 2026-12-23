@@ -83,11 +83,15 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected static function booted(): void
     {
         // Saved with the value itself: somebody else may have used the same email or username before.
-        // None when the database cannot date later changes: it would go stale.
+        // Left to the database until it dates every change itself: a date it cannot keep would go stale.
         static::saving(function (User $user): void {
+            if (! $user->isDirty(['email', 'username']) || ! app(UserIdentifierDatesService::class)->isKept()) {
+                return;
+            }
+
             foreach (['email', 'username'] as $field) {
                 if (! $user->exists || $user->isDirty($field)) {
-                    $user->setAttribute("{$field}_set_at", $user->getAttribute($field) !== null && app(UserIdentifierDatesService::class)->isKept() ? now() : null);
+                    $user->setAttribute("{$field}_set_at", $user->getAttribute($field) === null ? null : now());
                 }
             }
         });
@@ -108,8 +112,6 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected $attributes = [
         'is_active' => true,
         'username' => null,
-        'email_set_at' => null,
-        'username_set_at' => null,
         'locale' => 'en',
         'timezone' => 'UTC',
         'has_weekly_digest' => false,

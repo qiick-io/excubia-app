@@ -24,6 +24,13 @@ return new class extends Migration
             }
         }
 
+        if (! Schema::hasTable(UserIdentifierDatesService::INSTALLATIONS_TABLE)) {
+            Schema::create(UserIdentifierDatesService::INSTALLATIONS_TABLE, static function (Blueprint $table): void {
+                $table->id();
+                $table->dateTime('completed_at');
+            });
+        }
+
         if (! app(UserIdentifierDatesService::class)->install()) {
             Log::warning(UserIdentifierDatesService::DENIED_MESSAGE);
         }
@@ -32,6 +39,7 @@ return new class extends Migration
     public function down(): void
     {
         app(UserIdentifierDatesService::class)->uninstall();
+        Schema::dropIfExists(UserIdentifierDatesService::INSTALLATIONS_TABLE);
 
         foreach (['email_set_at', 'username_set_at'] as $column) {
             Schema::table('users', static fn (Blueprint $table) => $table->dropColumn($column));

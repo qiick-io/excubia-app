@@ -216,12 +216,12 @@ class UpgradeCommand extends Command
     }
 
     /**
-     * Tries again after the migration was refused. A warning, not a failure: the export then leaves
-     * the entries out. With --no-migrate the columns can still be missing.
+     * Tries again after the migration was refused or interrupted. A warning, not a failure: the export
+     * then leaves the entries out. With --no-migrate the columns and table can still be missing.
      */
     private function keepUserIdentifierDates(UserIdentifierDatesService $dates): void
     {
-        if (Schema::hasColumn('users', 'email_set_at') && ! $dates->isKept() && ! $dates->install()) {
+        if (Schema::hasTable(UserIdentifierDatesService::INSTALLATIONS_TABLE) && ! $dates->isKept() && ! $dates->install()) {
             $this->warn(UserIdentifierDatesService::DENIED_MESSAGE);
         }
     }

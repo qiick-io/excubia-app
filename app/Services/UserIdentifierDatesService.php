@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -12,11 +13,15 @@ use Illuminate\Support\Facades\DB;
  * does not know them (during a deploy or after a rollback) are dated too. Without its triggers a
  * date can go stale, so the app then gives none and the export lists no failed sign-ins at all.
  *
- * A singleton: the triggers are looked up once per process.
+ * A completed installation is recorded last, in INSTALLATIONS_TABLE, so an interrupted one never
+ * counts and the next `excubia:upgrade` does it again. A singleton: looked up once per process.
  */
 class UserIdentifierDatesService
 {
     public const string DENIED_MESSAGE = 'The database user may not create triggers, so data exports leave out all failed sign-ins. Grant it the TRIGGER privilege on the users table (MySQL with binary logging also needs log_bin_trust_function_creators=1, PostgreSQL also CREATE on the schema), then run php artisan excubia:upgrade again.';
+
+    /** One row while the installation is complete. */
+    public const string INSTALLATIONS_TABLE = 'user_identifier_date_installations';
 
     private const array CHANGE_TRIGGERS = [
         'sqlite' => ['users_date_email_change', 'users_date_username_change'],
@@ -30,7 +35,10 @@ class UserIdentifierDatesService
 
     private ?bool $isKept = null;
 
-    /** Whether the triggers that date a changed email or username are there. MySQL shows them only with the TRIGGER privilege. */
+    /**
+     * Whether the triggers that date a changed email or username are there and every account had its
+     * start. MySQL shows triggers only with the TRIGGER privilege.
+     */
     public function isKept(): bool
     {
         if ($this->isKept !== null) {
@@ -44,28 +52,40 @@ class UserIdentifierDatesService
             default => DB::table('information_schema.triggers')->whereRaw('trigger_schema = database()')->where('event_object_table', 'users')->whereIn('trigger_name', $triggers),
         };
 
-        return $this->isKept = $installed->useWritePdo()->count() === count($triggers);
+        // Triggers first: before the migration there is no table to ask.
+        return $this->isKept = $installed->useWritePdo()->count() === count($triggers)
+            && DB::table(self::INSTALLATIONS_TABLE)->useWritePdo()->exists();
     }
 
     /**
      * Older activity cannot prove the dates, because the entry of the last change may have been
-     * purged, so every existing account starts now.
+     * purged, so every existing account starts now. Safe to repeat after an interruption.
      *
      * @return bool false when the database user may not create triggers
      */
     public function install(): bool
     {
-        $this->isKept = $this->dateChanges();
+        $this->isKept = false;
+        DB::table(self::INSTALLATIONS_TABLE)->delete();
 
-        if ($this->isKept) {
-            $this->dateNewAccounts();
-
-            foreach (['email', 'username'] as $field) {
-                DB::table('users')->whereNull('deleted_at')->whereNotNull($field)->update(["{$field}_set_at" => now('UTC')]);
-            }
+        if (! $this->dateChanges()) {
+            return false;
         }
 
-        return $this->isKept;
+        $this->dateNewAccounts();
+
+        // Read once the triggers exist, so it covers every change they missed. A date they wrote meanwhile is later and stays.
+        $startsAt = now('UTC');
+
+        foreach (['email_set_at' => 'email', 'username_set_at' => 'username'] as $column => $field) {
+            DB::table('users')->whereNull('deleted_at')->whereNotNull($field)
+                ->where(static fn (Builder $dates) => $dates->whereNull($column)->orWhere($column, '<', $startsAt))
+                ->update([$column => $startsAt]);
+        }
+
+        DB::table(self::INSTALLATIONS_TABLE)->insert(['completed_at' => now('UTC')]);
+
+        return $this->isKept = true;
     }
 
     public function uninstall(): void
