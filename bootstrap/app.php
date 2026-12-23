@@ -10,6 +10,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\NormalizeMachineErrorsMiddleware;
 use App\Http\Middleware\PreventSensitiveResponseCachingMiddleware;
 use App\Http\Middleware\RecordIngestRejectionMiddleware;
+use App\Http\Middleware\ScrubInvalidUtf8Middleware;
 use App\Http\Middleware\SetResponseLanguageMiddleware;
 use App\Http\Middleware\UseHostBoundCookiesMiddleware;
 use App\Http\Responses\ErrorPageResponse;
@@ -73,7 +74,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
         // X-Request-Id (401, 404, maintenance); the security headers on every response, the full
         // set on web pages and the baseline on the API and MCP.
         $middleware->prepend([AssignRequestIdMiddleware::class, SetSecurityHeadersMiddleware::class, UseHostBoundCookiesMiddleware::class, SetResponseLanguageMiddleware::class]);
-        $middleware->web(append: [
+        $middleware->web(prepend: [ScrubInvalidUtf8Middleware::class], append: [
             EnforceAbsoluteSessionLifetimeMiddleware::class,
             BindWebAccessActorMiddleware::class,
             EnsureUserIsActiveMiddleware::class,

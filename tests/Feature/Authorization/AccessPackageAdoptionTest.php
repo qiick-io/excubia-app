@@ -5,10 +5,13 @@ declare(strict_types=1);
 use App\Actions\CreateApiKeyAction;
 use App\Actions\UpdateUserAction;
 use App\Data\ApiKeyData;
+use App\Enums\ActivityEventEnum;
 use App\Enums\ApiKeyScopeEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Http\Middleware\AuthenticateApiKeyMiddleware;
+use App\Models\Activity;
+use App\Models\ApiKey;
 use App\Models\Organisation;
 use App\Models\Project;
 use App\Models\User;
@@ -19,10 +22,12 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia;
 use Qiick\Access\Data\ActorContextData;
 use Qiick\Access\Enums\ActorKindEnum;
 use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\Laravel\AccessContext;
+use Qiick\ApiKeys\Enums\CredentialKindEnum;
 
 /**
  * What adopting qiick/laravel-access adds to Excubia's authorization (docs/adoption-plan.md §2):
@@ -98,13 +103,46 @@ it('reactivates an offboarded member and requires a newly approved credential', 
     expect($owner->principal()->sole()->deactivation_reason)->toBe(DeactivationReasonEnum::Offboarded);
     $this->withToken($plainKey)->getJson('/__test/access-gate')->assertUnauthorized();
 
+    // The list says what the key does: it is revoked, and stays so.
+    $key = $owner->apiKeys()->sole();
+    expect($key->isRevoked())->toBeTrue()
+        ->and(Activity::query()->where('event', ActivityEventEnum::ApiKeyRevoked->value)->count())->toBe(1);
+
     $update(true);
 
     expect($owner->principal()->sole()->deactivated_at)->toBeNull();
-    $this->withToken($plainKey)->getJson('/__test/access-gate')->assertForbidden();
+    $this->withToken($plainKey)->getJson('/__test/access-gate')->assertUnauthorized();
+    $this->actingAs($owner->fresh())->get('/settings/api-keys?trashed=all')
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('apiKeys.data.0.is_active', false)->whereNot('apiKeys.data.0.revoked_at', null));
+
+    // A key retired before deactivation revoked it is caught by the next save of its owner.
+    $key->forceFill(['revoked_at' => null])->saveQuietly();
+    $update(true);
+    expect($key->fresh()->isRevoked())->toBeTrue();
 
     $newKey = app(CreateApiKeyAction::class)->execute($owner->fresh(), new ApiKeyData('Reapproved', [ApiKeyScopeEnum::ProjectsRead], null));
     $this->withToken($newKey)->getJson('/__test/access-gate')->assertOk();
+
+    // An ordinary save leaves a live key alone.
+    $update(true);
+    $this->withToken($newKey)->getJson('/__test/access-gate')->assertOk();
+});
+
+it('revokes the connected apps of a deactivated member', function () {
+    $owner = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+    $grant = ApiKey::factory()->create([
+        'owner_id' => $owner->id,
+        'organisation_id' => $owner->organisation_id,
+        'oauth_client_id' => (string) Str::uuid(),
+        'credential_kind' => CredentialKindEnum::OauthGrant->value,
+    ]);
+
+    app(UpdateUserAction::class)->execute(
+        null, $owner, $owner->first_name, $owner->last_name, $owner->email, $owner->username, null, [RoleEnum::Admin->value], false,
+    );
+
+    expect($grant->fresh()->revocation_reason)->toBe('sessions_revoked');
 });
 
 it('creates an ordinary group in the default organisation', function () {
