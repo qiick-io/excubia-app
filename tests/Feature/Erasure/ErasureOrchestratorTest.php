@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\CreateApiKeyAction;
 use App\Actions\DeleteUserAction;
+use App\Actions\PinProjectAction;
 use App\Data\ApiKeyData;
 use App\Enums\ActivityEventEnum;
 use App\Enums\AlertEventEnum;
@@ -68,8 +69,11 @@ it('erases a user in every step and closes the case without the person', functio
     $apiKey = ApiKey::query()->sole();
     $originalKeyUuid = $apiKey->public_id;
 
+    app(PinProjectAction::class)->execute($user, Project::factory()->create());
+
     app(DeleteUserAction::class)->execute($user);
 
+    $this->assertDatabaseMissing('user_project_pins', ['user_id' => $user->id]);
     $this->assertDatabaseMissing('user_recovery_code_generations', ['user_id' => $user->id]);
     $erasureRequest = ErasureRequest::query()->sole();
     $apiKey->refresh();
