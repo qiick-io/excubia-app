@@ -219,6 +219,29 @@ it('starts no delete once the search for entries has used the time limit', funct
         ->and(DB::table('cache_locks')->where('key', 'like', '%retention-purge%')->exists())->toBeFalse();
 });
 
+it('starts no further delete past the time limit, counted from before the purge lock', function (): void {
+    config(['audit.prune.max_seconds_per_run' => 1, 'audit.prune.chunk_size' => 1]);
+    app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0]);
+    agedActivity('first', 401);
+    agedActivity('second', 400);
+    $deletes = 0;
+    DB::listen(function (QueryExecuted $query) use (&$deletes): void {
+        if (preg_match('/^insert .*cache_locks/', $query->sql) === 1) {
+            usleep(650_000);
+        }
+
+        if (preg_match('/^delete from .activity_log./', $query->sql) === 1) {
+            $deletes++;
+            usleep(500_000);
+        }
+    });
+
+    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(ActivityPurgeStoppedException::class)
+        ->and($deletes)->toBe(1)
+        ->and(Activity::query()->where('description', 'second')->exists())->toBeTrue()
+        ->and(config('audit.prune.max_seconds_per_run'))->toBe(1);
+});
+
 it('schedules one daily purge on one server', function (): void {
     $purge = collect(app(Schedule::class)->events())
         ->sole(fn ($event): bool => str_contains($event->command.$event->description, 'audit:prune'));

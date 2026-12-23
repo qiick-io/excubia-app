@@ -16,14 +16,16 @@ use Throwable;
  * its own time budget only after the first delete and cannot stop a blocked statement, so this
  * refuses to start statements past the budget and gives them short database timeouts.
  *
- * shortcut: MySQL has no time limit for a running DELETE, only for its lock waits, and a statement
- * retried after a lost connection runs without the session limits. Move this into the package when
- * it checks the budget before every statement.
+ * MySQL has no time limit for a running DELETE. That is accepted: each one removes at most 1,000
+ * rows by primary key (`audit.prune.chunk_size`) and its lock waits are limited.
+ *
+ * shortcut: a statement Laravel retries after a lost connection runs without these limits. Remove
+ * this class when qiick/laravel-audit applies the budget to every statement itself.
  */
 class ActivityPurgeLimitService
 {
-    /** Time past the budget for a batch that already started to finish and be counted. */
-    private const int GRACE_SECONDS = 10;
+    /** The package stops this long before the deadline, so a long run normally ends with its counts. */
+    private const int PACKAGE_MARGIN_SECONDS = 5;
 
     private const int NANOSECONDS_PER_SECOND = 1_000_000_000;
 
@@ -51,12 +53,15 @@ class ActivityPurgeLimitService
     public function run(Closure $purge): mixed
     {
         $connection = Activity::newConfiguredModel()->getConnection();
+        $budgetSeconds = config()->integer('audit.prune.max_seconds_per_run');
         $isRunning = true;
         /** @var array<string, string>|null $originalSettings null while the session has its own limits */
         $originalSettings = null;
-        $this->limitActivityStatements($connection, $isRunning, $originalSettings);
 
         try {
+            $this->limitActivityStatements($connection, $budgetSeconds, $isRunning, $originalSettings);
+            config(['audit.prune.max_seconds_per_run' => max(1, $budgetSeconds - self::PACKAGE_MARGIN_SECONDS)]);
+
             return $purge();
         } catch (QueryException $failure) {
             throw $this->isTimeout($failure)
@@ -64,6 +69,7 @@ class ActivityPurgeLimitService
                 : $failure;
         } finally {
             $isRunning = false;
+            config(['audit.prune.max_seconds_per_run' => $budgetSeconds]);
             $this->restoreSession($connection, $originalSettings ?? []);
         }
     }
@@ -77,47 +83,38 @@ class ActivityPurgeLimitService
      *
      * @param  array<string, string>|null  $originalSettings
      */
-    private function limitActivityStatements(Connection $connection, bool &$isRunning, ?array &$originalSettings): void
+    private function limitActivityStatements(Connection $connection, int $budgetSeconds, bool &$isRunning, ?array &$originalSettings): void
     {
         $table = Activity::newConfiguredModel()->getTable();
-        $deadline = hrtime(true) + config()->integer('audit.prune.max_seconds_per_run') * self::NANOSECONDS_PER_SECOND;
-        $hasStartedDeleting = false;
+        $deadline = hrtime(true) + $budgetSeconds * self::NANOSECONDS_PER_SECOND;
 
-        $connection->beforeExecuting(function (string $query) use ($connection, &$isRunning, &$originalSettings, &$hasStartedDeleting, $table, $deadline): void {
+        $connection->beforeExecuting(function (string $query) use ($connection, &$isRunning, &$originalSettings, $table, $deadline): void {
             if (! $isRunning) {
                 return;
             }
 
             $isActivityStatement = str_contains($query, $table);
 
-            if ($isActivityStatement) {
-                // After the first delete the package itself starts no batch past the budget.
-                $grace = $hasStartedDeleting ? self::GRACE_SECONDS * self::NANOSECONDS_PER_SECOND : 0;
+            if ($isActivityStatement !== ($originalSettings !== null)) {
+                // The statements that change the session run through this hook too.
+                $isRunning = false;
 
-                if (hrtime(true) >= $deadline + $grace) {
-                    throw new ActivityPurgeStoppedException('The activity log purge stopped at its time limit.');
+                try {
+                    if ($isActivityStatement) {
+                        // Kept before the first change, so run() restores a setup that fails halfway.
+                        $originalSettings = $this->readSession($connection);
+                        $this->setSession($connection, self::SESSION_LIMITS[$connection->getDriverName()] ?? []);
+                    } else {
+                        $this->restoreSession($connection, $originalSettings ?? []);
+                        $originalSettings = null;
+                    }
+                } finally {
+                    $isRunning = true;
                 }
-
-                $hasStartedDeleting = $hasStartedDeleting || str_starts_with($query, 'delete');
             }
 
-            if ($isActivityStatement === ($originalSettings !== null)) {
-                return;
-            }
-
-            // The statements that change the session run through this hook too.
-            $isRunning = false;
-
-            try {
-                if ($isActivityStatement) {
-                    $originalSettings = $this->readSession($connection);
-                    $this->setSession($connection, self::SESSION_LIMITS[$connection->getDriverName()] ?? []);
-                } else {
-                    $this->restoreSession($connection, $originalSettings ?? []);
-                    $originalSettings = null;
-                }
-            } finally {
-                $isRunning = true;
+            if ($isActivityStatement && hrtime(true) >= $deadline) {
+                throw new ActivityPurgeStoppedException('The activity log purge stopped at its time limit.');
             }
         });
     }

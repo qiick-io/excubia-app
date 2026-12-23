@@ -78,3 +78,48 @@ it('stops a purge that waits for a lock, restores the session and lets the next 
         DB::purge('blocker');
     }
 })->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'SQLite has one writer and no row locks.');
+
+it('restores the session and stops limiting it when the setup fails halfway', function (): void {
+    $isPostgres = DB::getDriverName() === 'pgsql';
+    config([
+        'database.connections.purge' => config('database.connections.'.DB::getDefaultConnection()),
+        'cache.default' => 'database',
+        'audit.prune.max_seconds_per_run' => 1,
+    ]);
+    $purgeActivity = new class extends Activity
+    {
+        protected $connection = 'purge';
+
+        protected $table = 'activity_log';
+    };
+    $connection = DB::connection('purge');
+    $readLimits = fn (): array => (array) $connection->selectOne($isPostgres
+        ? "select current_setting('lock_timeout') as lock_wait, current_setting('statement_timeout') as statement"
+        : 'select @@session.innodb_lock_wait_timeout as lock_wait, @@session.lock_wait_timeout as metadata_wait, @@session.max_execution_time as statement');
+    $originalLimits = $readLimits();
+    $limitsAtFailure = null;
+    $lastLimit = $isPostgres ? 'set session statement_timeout' : 'set session max_execution_time';
+    $connection->beforeExecuting(function (string $query) use (&$limitsAtFailure, $readLimits, $lastLimit): void {
+        if ($limitsAtFailure === null && str_starts_with($query, $lastLimit)) {
+            $limitsAtFailure = $readLimits();
+
+            throw new RuntimeException('Setup failed halfway.');
+        }
+    });
+
+    try {
+        config(['activitylog.activity_model' => $purgeActivity::class]);
+
+        expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(RuntimeException::class, 'Setup failed halfway.')
+            ->and($limitsAtFailure['lock_wait'])->not->toBe($originalLimits['lock_wait'])
+            ->and($readLimits())->toBe($originalLimits);
+
+        // Past the deadline of the failed run, the connection still serves activity queries.
+        usleep(1_100_000);
+        expect($connection->table('activity_log')->where('event', 'activity_purged')->count())->toBe(1)
+            ->and($readLimits())->toBe($originalLimits);
+    } finally {
+        $connection->table('activity_log')->where('event', 'activity_purged')->delete();
+        DB::purge('purge');
+    }
+})->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'SQLite has no session limits.');
