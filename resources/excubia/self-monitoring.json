@@ -1,4 +1,9 @@
 {
+    "checks": {
+        "laravel-scheduler-heartbeat": { "staleAfterMinutes": 35 },
+        "laravel-queue-workers": { "staleAfterMinutes": 35 },
+        "laravel-queue-backlog": { "maxOldestAgeMinutes": 35 }
+    },
     "runtime": {
         "enabled": true
     },

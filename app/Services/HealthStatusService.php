@@ -20,8 +20,9 @@ use Illuminate\Database\Eloquent\Builder;
  *
  * A server's status is its latest reading; a check's status is the worst of its servers'. A
  * check starts failing when one server's last FAILING_READINGS readings all fail (debounce),
- * and recovers when no server's latest reading fails any more. A server without a sample of
- * the check for STALE_MINUTES is stale (#143): the alerts ignore it, and `health.stale` says
+ * and recovers when no server's latest reading fails any more. With samples more than
+ * DEBOUNCE_MINUTES apart one failing reading is enough. A server without a sample of
+ * the check for staleMinutes() is stale (#143): the alerts ignore it, and `health.stale` says
  * it went silent. When every server is stale nothing recovers: silence is never a recovery.
  *
  * @phpstan-type HealthServer array{server: string, status: string, severity: string, findingCount: int, fingerprints: list<string>, lastSampleAt: string, isStale: bool, readings: list<string>}
@@ -34,8 +35,29 @@ class HealthStatusService
     /** Consecutive failing readings of one server before `health.failed`. */
     public const FAILING_READINGS = 2;
 
+    /** Push intervals up to this debounce a failure; with a longer one the second reading would double the delay of the alert. */
+    private const DEBOUNCE_MINUTES = 5;
+
+    /** Minutes past the push interval after which a silent server is stale. */
+    private const STALE_GRACE_MINUTES = 4;
+
     /** A server without a sample for this long is stale: shown so, left out of the alerts, and `health.stale`. */
-    public const STALE_MINUTES = 5;
+    public static function staleMinutes(): int
+    {
+        return self::pushIntervalMinutes() + self::STALE_GRACE_MINUTES;
+    }
+
+    /** The failing readings in a row that alert: one when samples are sparse. */
+    public static function failingReadings(): int
+    {
+        return self::pushIntervalMinutes() > self::DEBOUNCE_MINUTES ? 1 : self::FAILING_READINGS;
+    }
+
+    /** `server` and `health` are sampled once per push. */
+    private static function pushIntervalMinutes(): int
+    {
+        return config()->integer('excubia.push_interval_minutes', 15);
+    }
 
     /**
      * The checks with samples in the window, failing first, then by check id.
@@ -91,7 +113,7 @@ class HealthStatusService
                     'server' => (string) $server,
                     ...$this->reading($readings[0] ?? $buckets[$newestBucket] ?? []),
                     'lastSampleAt' => $newestBucket,
-                    'isStale' => CarbonImmutable::parse($newestBucket)->lessThan($now->subMinutes(self::STALE_MINUTES)),
+                    'isStale' => CarbonImmutable::parse($newestBucket)->lessThan($now->subMinutes(self::staleMinutes())),
                     'readings' => array_map(fn (array $metrics): string => (string) $metrics['status'], $readings),
                 ];
             }
@@ -212,20 +234,20 @@ class HealthStatusService
 
     /**
      * The alert a check's readings call for, given whether it is alerted as failing now:
-     * `health.failed` when a server's last FAILING_READINGS readings all fail, `health.recovered`
+     * `health.failed` when a server's last `$failingReadings` readings all fail, `health.recovered`
      * when it was failing and no server's latest reading fails, otherwise none.
      *
      * @param  list<list<string>>  $readings  per server, the non-skipped statuses newest first
      */
-    public function transition(array $readings, bool $isFailing): ?AlertEventEnum
+    public function transition(array $readings, bool $isFailing, int $failingReadings = self::FAILING_READINGS): ?AlertEventEnum
     {
         $readings = array_values(array_filter($readings, fn (array $statuses): bool => $statuses !== []));
 
         if (! $isFailing) {
             foreach ($readings as $statuses) {
-                $latest = array_slice($statuses, 0, self::FAILING_READINGS);
+                $latest = array_slice($statuses, 0, $failingReadings);
 
-                if (count($latest) === self::FAILING_READINGS && array_unique($latest) === ['fail']) {
+                if (count($latest) === $failingReadings && array_unique($latest) === ['fail']) {
                     return AlertEventEnum::HealthFailed;
                 }
             }

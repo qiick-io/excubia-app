@@ -24,6 +24,9 @@ export type IdentityPrompt = {
 const EVENT_NAME = 'excubia:identity-confirmation';
 const PROOF = 'X-Identity-Confirmation';
 const NAME = 'X-Identity-Confirmation-Name';
+/** Marks the control that sent the request, which is disabled (and loses focus) while it waits. */
+const OPENER = 'data-identity-confirmation-opener';
+export const IDENTITY_OPENER_SELECTOR = `[${OPENER}]`;
 const PROVIDER_WAIT_MS = 300_000;
 const PROVIDER_POLL_MS = 1_000;
 
@@ -50,6 +53,13 @@ export function listenForIdentityConfirmation(
     window.addEventListener(EVENT_NAME, receive);
 
     return () => window.removeEventListener(EVENT_NAME, receive);
+}
+
+function markOpener(opener: Element | null): void {
+    document.querySelector(IDENTITY_OPENER_SELECTOR)?.removeAttribute(OPENER);
+    if (opener !== document.body) {
+        opener?.setAttribute(OPENER, '');
+    }
 }
 
 /** Holds the calling form and its request in memory while the shared dialog is open. */
@@ -242,6 +252,7 @@ export function identityHttpClient(): ReturnType<typeof http.getClient> {
             }
 
             let request = config;
+            const opener = document.activeElement;
 
             for (let retry = 0; ; retry++) {
                 try {
@@ -272,6 +283,7 @@ export function identityHttpClient(): ReturnType<typeof http.getClient> {
                         throw error;
                     }
 
+                    markOpener(opener);
                     try {
                         const confirmation = await confirmIdentity(
                             challenge,
@@ -308,6 +320,7 @@ export async function identityFetch(
     url: string,
     options: RequestInit = {},
 ): Promise<Response> {
+    const opener = document.activeElement;
     let response = await fetch(url, options);
 
     for (let retry = 0; response.status === 423 && retry < 3; retry++) {
@@ -321,6 +334,7 @@ export async function identityFetch(
             break;
         }
 
+        markOpener(opener);
         const confirmation = await confirmIdentity(
             challenge,
             retry > 0,

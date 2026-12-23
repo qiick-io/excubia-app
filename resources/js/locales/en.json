@@ -1363,7 +1363,7 @@
         "deploy": "Deploy",
         "liveHealth": {
             "title": "Live health",
-            "description": "Last hour, updated every minute",
+            "description": "Last hour, updated every few minutes",
             "servers": "Servers",
             "lastSample": "Last sample",
             "serverStatus": "{{server}}: {{status}}",
@@ -1556,7 +1556,7 @@
     },
     "runtime": {
         "emptyTitle": "No runtime data yet",
-        "emptyDescription": "Turn on runtime monitoring in the project's excubia.json; excubia:push-runtime then sends per-minute aggregates every minute.",
+        "emptyDescription": "Turn on runtime monitoring in the project's excubia.json; excubia:push-runtime then sends per-minute aggregates, every 15 minutes by default.",
         "guide": "Runtime monitoring guide",
         "requests": "Requests",
         "errors": "Server errors (5xx)",

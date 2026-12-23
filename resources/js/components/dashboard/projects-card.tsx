@@ -27,10 +27,10 @@ import type { LiveHealthSummary, ProjectRow } from '@/types';
 import { useDateFormat } from '@/lib/date-format';
 import { formatNumber } from '@/lib/format';
 
-const LIVE_HEALTH_POLL_MS = 60_000;
+const LIVE_HEALTH_POLL_MS = 5 * 60_000;
 /**
  * Every project in one compact table, worst first, each linking to its page, with its live
- * health (#143) when it sends health samples. Reloads only `liveHealth` every minute.
+ * health (#143) when it sends health samples. Reloads only `liveHealth` every five minutes.
  */
 export function ProjectsCard({
     projects,

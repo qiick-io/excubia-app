@@ -128,13 +128,17 @@ class FixSuggestionService
      */
     private function prompt(array $finding, string $task): string
     {
-        $lines = ['In this Laravel project, fix this finding from an Excubia health report ('.($this->text($finding['checkName'] ?? null) ?? (string) ($finding['checkId'] ?? 'check')).', severity '.($this->text($finding['severity'] ?? null) ?? 'unknown').'):'];
+        $lines = ['In this Laravel project, fix this finding from an Excubia health report (severity '.($this->text($finding['severity'] ?? null) ?? 'unknown').'):'];
 
         $lines[] = $task;
 
+        $url = $this->text($finding['evidenceUrl'] ?? null);
+        $isUrlSafe = $url !== null && str_starts_with($url, 'https://') && filter_var($url, FILTER_VALIDATE_URL) !== false;
         $reported = array_filter([
+            'Check' => $this->text($finding['checkName'] ?? null) ?? $this->text($finding['checkId'] ?? null),
             'Message' => $this->text($finding['message'] ?? null),
             "The check's hint" => $this->text($finding['fixHint'] ?? null),
+            'Details' => $isUrlSafe ? $url : null,
         ]);
 
         if ($reported !== []) {
@@ -144,12 +148,6 @@ class FixSuggestionService
                 array_keys($reported),
                 $reported,
             )));
-        }
-
-        $url = $this->text($finding['evidenceUrl'] ?? null);
-
-        if ($url !== null && str_starts_with($url, 'https://') && filter_var($url, FILTER_VALIDATE_URL) !== false) {
-            $lines[] = "Details: {$url}";
         }
 
         $lines[] = '';

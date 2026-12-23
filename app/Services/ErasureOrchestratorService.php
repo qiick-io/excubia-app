@@ -335,7 +335,7 @@ class ErasureOrchestratorService
     }
 
     /**
-     * Assistant chats, passkeys, reset tokens and notifications go; activity rows stay, with the
+     * Assistant chats, pinned projects, passkeys, reset tokens and notifications go; activity rows stay, with the
      * person's values replaced in their payloads: their own model events and the rows they caused
      * (with the request IP and user agent), failed logins under their email or username, and the
      * alerts that name them (scrubAlertTraces()).
@@ -347,6 +347,7 @@ class ErasureOrchestratorService
         $morphClass = (new User)->getMorphClass();
         $changed = $this->conversations->erase($userId, $userPublicId, AiConversationsEraser::DELETE)->changed()
             + DB::table('deleted_project_activity_viewers')->where('user_id', $userId)->delete()
+            + DB::table('user_project_pins')->where('user_id', $userId)->delete()
             + DB::table('passkeys')->where('user_id', $userId)->delete()
             // The subject's own email field, never the free-text identifiers: a name may equal
             // another account's email.

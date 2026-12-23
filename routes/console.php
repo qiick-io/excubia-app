@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\PurgeActivityLogAction;
 use App\Actions\ReconcileAlertWebhookHistoryAction;
 use App\Jobs\RecordQueueHeartbeatJob;
+use App\Services\QueueBurstService;
 use App\Services\SelfMonitoringService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -13,6 +14,19 @@ use Illuminate\Support\Facades\Schedule;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// The frequent tasks share one interval and start at the same minutes as the hourly and daily ones,
+// so a database that suspends when idle sleeps in between. No task may run more often than this.
+$backgroundMinutes = config()->integer('excubia.background_interval_minutes', 15);
+$everyBackgroundInterval = ($backgroundMinutes === 1 ? '*' : '*/'.$backgroundMinutes).' * * * *';
+
+// The packages schedule these themselves, every minute (excubia-core before 1.0.0-rc.4) and every five.
+foreach (Schedule::events() as $event) {
+    if (preg_match('/ excubia:heartbeat$/', (string) $event->command) === 1
+        || ($backgroundMinutes > 5 && preg_match('/ mcp-oauth:complete-revocations$/', (string) $event->command) === 1)) {
+        $event->cron($everyBackgroundInterval);
+    }
+}
 
 // Activity log retention: qiick/laravel-audit's purge with the policy of Settings → General;
 // nothing else deletes activity. Scheduled here, with the package's own schedule off
@@ -39,7 +53,7 @@ Schedule::command('excubia:downsample-runtime')->hourly()->withoutOverlapping();
 Schedule::command('excubia:system-report')->daily();
 
 // Excubia's own runtime and exceptions, moved from the core's buffers to the system project (#84).
-Schedule::command('excubia:system-telemetry')->everyMinute()->when(fn (): bool => app(SelfMonitoringService::class)->isEnabled());
+Schedule::command('excubia:system-telemetry')->cron($everyBackgroundInterval)->when(fn (): bool => app(SelfMonitoringService::class)->isEnabled());
 
 // Alerts (#22): one project.stale per project that stopped reporting.
 Schedule::command('excubia:alert-stale')->hourly()->onOneServer();
@@ -49,28 +63,24 @@ Schedule::command('excubia:alert-eol')->daily()->onOneServer();
 
 // Schedule monitoring (#110): late, missed and failed scheduled tasks of the projects; and the
 // health alerts (#143) that need a clock: servers that stopped sending health samples.
-Schedule::command('excubia:evaluate-schedules')->everyMinute()->withoutOverlapping();
+Schedule::command('excubia:evaluate-schedules')->cron($everyBackgroundInterval)->withoutOverlapping();
 
 // Optional runtime alert rules (#107, #114): cache hit ratio, failed mails and notifications, log
 // spikes; and the AI usage rules (#129): monthly budget, spend spike, error rate.
-Schedule::command('excubia:evaluate-runtime-alerts')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::command('excubia:evaluate-runtime-alerts')->cron($backgroundMinutes > 15 ? $everyBackgroundInterval : '*/15 * * * *')->withoutOverlapping();
 
 // Weekly email digest (#114) for the users who turned it on.
 Schedule::command('excubia:send-digests')->weeklyOn(1, '08:00')->onOneServer();
 
 // Alert webhook (qiick/laravel-outbound): the first attempt is queued when the alert is stored;
-// this run sends retries once a minute (no sub-minute task, so a scale-to-zero host can sleep).
-Schedule::command('outbound:work-deliveries')->everyMinute()->withoutOverlapping()->onOneServer();
+// this run sends the retries.
+Schedule::command('outbound:work-deliveries')->cron($everyBackgroundInterval)->withoutOverlapping()->onOneServer();
 // Clears delivery bodies after 30 days and settled delivery rows after 90 (package defaults);
 // then alerts whose delivery the prune gave up on, or already deleted, stop reading `queued`.
 // Excubia schedules it itself for that callback, so the package's own schedule is off
 // (config/outbound.php `webhooks.schedule`).
 Schedule::command('outbound:prune-deliveries')->daily()->onOneServer()
     ->after(fn () => app(ReconcileAlertWebhookHistoryAction::class)->execute());
-
-// SSO back-channel logouts (qiick/laravel-oidc): drop stored logout revocations once they expire
-// (hourly, as oidc 1.0.0-beta.8 asks; the retention ceiling is oidc.backchannel_logout.max_retention_seconds).
-Schedule::command('oidc:prune-logout-revocations')->hourly()->onOneServer();
 
 Schedule::command('excubia:prune-browser-sessions')->daily()->withoutOverlapping()->onOneServer();
 
@@ -79,4 +89,10 @@ Schedule::command('excubia:prune-browser-sessions')->daily()->withoutOverlapping
 Schedule::command('api-keys:notify-expiring')->daily();
 
 // Queue worker heartbeat for the System page (#117); the scheduler's own is excubia-core's excubia:heartbeat.
-Schedule::job(new RecordQueueHeartbeatJob)->everyMinute();
+Schedule::job(new RecordQueueHeartbeatJob)->cron($everyBackgroundInterval);
+
+// Without a permanent worker (`excubia.queue_runner`), the scheduler works the queue. Last, so the
+// jobs the tasks above queued go out in the same run. The lock outlives the longest run.
+if (config('excubia.queue_runner') === 'scheduler') {
+    Schedule::command(QueueBurstService::COMMAND)->cron($everyBackgroundInterval)->withoutOverlapping(10);
+}

@@ -4,11 +4,11 @@ The machine-readable contract is available at `GET /api/openapi.json` (OpenAPI 3
 
 Projects that install [`qiick/excubia-core`](https://github.com/qiick-io/excubia-core) push to three endpoints of the app. This page describes them as they are frozen for the 1.x line: every excubia-core 1.x can push to every Excubia App 1.x. Which core version each feature needs: [compatibility.md](./compatibility.md). How the data is validated, stored and kept: [SECURITY-MODEL.md](./SECURITY-MODEL.md).
 
-| Endpoint               | Sent by (excubia-core)                                    | Payload                                                                                                                               |
-| ---------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/reports`    | `vendor/bin/excubia push`, `php artisan excubia:push`     | a health report ([`report-schema.json`](https://github.com/qiick-io/excubia-core/blob/develop/docs/report-schema.json))               |
-| `POST /api/runtime`    | `php artisan excubia:push-runtime` (every minute, opt-in) | runtime aggregates ([`runtime-schema.json`](https://github.com/qiick-io/excubia-core/blob/develop/docs/runtime-schema.json))          |
-| `POST /api/exceptions` | `php artisan excubia:push-runtime` (every minute, opt-in) | masked exception groups ([`exception-schema.json`](https://github.com/qiick-io/excubia-core/blob/develop/docs/exception-schema.json)) |
+| Endpoint               | Sent by (excubia-core)                                        | Payload                                                                                                                               |
+| ---------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/reports`    | `vendor/bin/excubia push`, `php artisan excubia:push`         | a health report ([`report-schema.json`](https://github.com/qiick-io/excubia-core/blob/develop/docs/report-schema.json))               |
+| `POST /api/runtime`    | `php artisan excubia:push-runtime` (every 15 minutes, opt-in) | runtime aggregates ([`runtime-schema.json`](https://github.com/qiick-io/excubia-core/blob/develop/docs/runtime-schema.json))          |
+| `POST /api/exceptions` | `php artisan excubia:push-runtime` (every 15 minutes, opt-in) | masked exception groups ([`exception-schema.json`](https://github.com/qiick-io/excubia-core/blob/develop/docs/exception-schema.json)) |
 
 The envelope of all three is [`push-schema.json`](https://github.com/qiick-io/excubia-core/blob/develop/docs/push-schema.json) (`$defs.runtimeEnvelope`, `$defs.exceptionsEnvelope` for the batches). The core freezes these files in its [`docs/CONTRACTS.md`](https://github.com/qiick-io/excubia-core/blob/develop/docs/CONTRACTS.md) and describes the protocol in [`docs/SPEC.md` section 13](https://github.com/qiick-io/excubia-core/blob/develop/docs/SPEC.md#13-push-protocol-approved-2026-11-02). The unauthenticated `GET /api/openapi.json` route serves this ingest contract as OpenAPI 3.1.
 

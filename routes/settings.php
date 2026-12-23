@@ -38,6 +38,13 @@ Route::post('settings/security/revoke-other-browser-sessions', RevokeOtherBrowse
 Route::delete('settings/security/browser-session-termination-offer', DismissBrowserSessionTerminationOfferController::class)
     ->middleware('throttle:6,1,browser-session-termination-offer')->name('security.dismiss-browser-session-termination-offer');
 
+// The passkeys package binds the bigint key on its own route.
+app()->booted(static function (): void {
+    $routes = Route::getRoutes();
+    $routes->refreshNameLookups();
+    $routes->getByName('passkey.destroy')?->whereNumber('passkey');
+});
+
 Route::middleware(['auth'])->group(function () {
     Route::redirect('settings', '/settings/profile');
 

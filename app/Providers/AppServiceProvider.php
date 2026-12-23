@@ -44,6 +44,7 @@ use App\Services\OidcSsoSettingsService;
 use App\Services\OidcUserProvisioningService;
 use App\Services\ProjectPerimeterService;
 use App\Services\ProjectPushCredentialBucketService;
+use App\Services\QueueBurstService;
 use App\Services\ResourceAccessGovernanceService;
 use App\Services\SelfMonitoringService;
 use App\Services\SettingsRepositoryService;
@@ -58,6 +59,7 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
@@ -68,6 +70,7 @@ use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Markdown;
 use Illuminate\Queue\Console\WorkCommand;
+use Illuminate\Queue\Events\JobQueued;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -313,10 +316,20 @@ class AppServiceProvider extends ServiceProvider
             if (in_array($event->command, ActivityRetentionService::PURGE_COMMANDS, true)) {
                 app(ActivityRetentionService::class)->applyPolicy();
             }
+
+            // The minute cron asks the cache for `schedule:pause` even when no task is due: that query
+            // alone keeps a database that suspends when idle awake. With a task due it still asks.
+            if ($event->command === 'schedule:run' && app(Schedule::class)->dueEvents($this->app)->isEmpty()) {
+                Schedule::withoutInterruptionPolling();
+            }
         });
         $this->configureApiKeyGuard();
         $this->configureRateLimiting();
         $this->configureTrustedProxies();
+        // Jobs queued by a command wait for the scheduler's next run; those of a request do not.
+        if (config('excubia.queue_runner') === 'scheduler' && ! $this->app->runningInConsole()) {
+            Event::listen(JobQueued::class, fn () => app(QueueBurstService::class)->startAfterResponse());
+        }
         // Excubia's own runtime and exceptions for the system project (#84). Tests register the
         // collectors explicitly (SystemTelemetryTest), so the suite never records itself.
         if (! $this->app->runningUnitTests()) {

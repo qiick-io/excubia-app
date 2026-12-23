@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StepUpDialog } from '@/components/step-up-dialog';
 import {
+    IDENTITY_OPENER_SELECTOR,
     identityTransport,
     listenForIdentityConfirmation,
 } from '@/lib/identity-confirmation';
@@ -91,7 +92,7 @@ export function IdentityConfirmation() {
             returnFocusTargetSelector={
                 reason === 'passport.authorizations.approve'
                     ? '[data-test="mcp-oauth-consent"] button[type="submit"]'
-                    : undefined
+                    : IDENTITY_OPENER_SELECTOR
             }
             recoveryHref={recoverPasskey.url()}
             recoveryLabel={t('stepUp.recovery.title')}
