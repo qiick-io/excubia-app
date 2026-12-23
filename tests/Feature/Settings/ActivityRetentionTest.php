@@ -11,6 +11,7 @@ use App\Services\ActivityRetentionService;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\WithConsoleEvents;
 use Illuminate\Support\Facades\Cache;
@@ -240,6 +241,26 @@ it('starts no further delete past the time limit, counted from before the purge 
         ->and($deletes)->toBe(1)
         ->and(Activity::query()->where('description', 'second')->exists())->toBeTrue()
         ->and(config('audit.prune.max_seconds_per_run'))->toBe(1);
+});
+
+it('keeps the error of the purge when neither recording nor reporting works', function (): void {
+    config(['cache.default' => 'array']);
+    $failedSteps = [];
+    DB::connection()->beforeExecuting(function (string $query) use (&$failedSteps): void {
+        if (preg_match('/^insert into .activity_log./', $query) === 1) {
+            $failedSteps[] = 'record';
+
+            throw new RuntimeException('Recording failed.');
+        }
+    });
+    app(ExceptionHandler::class)->reportable(function (Throwable $failure) use (&$failedSteps): void {
+        $failedSteps[] = 'report';
+
+        throw new RuntimeException('Reporting failed.');
+    });
+
+    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(InvalidArgumentException::class, 'CACHE_STORE')
+        ->and($failedSteps)->toBe(['record', 'report']);
 });
 
 it('schedules one daily purge on one server', function (): void {
