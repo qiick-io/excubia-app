@@ -783,7 +783,8 @@ it('prunes expired SSO logout revocations hourly on one server', function () {
         ->and($event->onOneServer)->toBeTrue();
 });
 
-it('ends the IdP session as well when an SSO user logs out', function (bool $isInertia) {
+it('ends the IdP session as well when an SSO user logs out, and returns through the state check', function (bool $isInertia) {
+    Log::spy();
     $identityProvider = FakeIdentityProvider::fake();
     enableOidc();
     linkIdentity(User::factory()->create(), 'sub-abc');
@@ -796,7 +797,19 @@ it('ends the IdP session as well when an SSO user logs out', function (bool $isI
     $endSessionUrl = (string) $response->headers->get($isInertia ? 'X-Inertia-Location' : 'Location');
     parse_str((string) parse_url($endSessionUrl, PHP_URL_QUERY), $parameters);
     expect($endSessionUrl)->toStartWith(FAKE_ISSUER.'/protocol/openid-connect/logout?')
-        ->and($parameters)->toHaveKeys(['id_token_hint', 'client_id', 'post_logout_redirect_uri']);
+        ->and($parameters)->toHaveKeys(['id_token_hint', 'client_id'])
+        ->and($parameters['post_logout_redirect_uri'] ?? null)->toBe(url('/auth/oidc/logged-out'))
+        ->and($parameters['state'] ?? '')->not->toBe('');
+
+    $stateCookie = $response->getCookie('oidc_logout_state');
+    expect($stateCookie)->not->toBeNull();
+
+    $this->withCookie('oidc_logout_state', (string) $stateCookie?->getValue())
+        ->get(route('oidc.logged-out', ['state' => $parameters['state']]))
+        ->assertRedirect(route('login'))
+        ->assertCookieExpired('oidc_logout_state');
+
+    Log::shouldNotHaveReceived('warning', fn (string $message): bool => str_contains($message, 'post-logout return'));
 })->with(['user menu (Inertia)' => true, 'plain form' => false]);
 
 it('logs out locally when the IdP logout is unavailable', function (Closure $breakLogout) {
