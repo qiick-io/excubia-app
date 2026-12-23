@@ -40,6 +40,13 @@ class UserGroup extends AccessUserGroup
      */
     public function resolveRouteBinding($value, $field = null): ?Model
     {
+        $field ??= ctype_digit((string) $value) ? 'id' : 'public_id';
+
+        if (($field === 'public_id' && ! Str::isUuid($value))
+            || ($field === 'id' && (! ctype_digit((string) $value) || filter_var(ltrim((string) $value, '0') ?: '0', FILTER_VALIDATE_INT) === false))) {
+            return null;
+        }
+
         $team = getPermissionsTeamId();
         $actor = auth()->user();
         $query = self::query()->where(function ($groups) use ($team, $actor): void {
@@ -50,7 +57,7 @@ class UserGroup extends AccessUserGroup
             }
         });
 
-        return $query->where($field ?? (ctype_digit((string) $value) ? 'id' : 'public_id'), $value)->first();
+        return $query->where($field, $value)->first();
     }
 
     /**
