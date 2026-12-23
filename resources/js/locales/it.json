@@ -115,6 +115,7 @@
         "buildCommit": "Build {{id}}: apri il commit"
     },
     "a11y": {
+        "backTo": "Torna a",
         "skipToContent": "Vai al contenuto",
         "mainNav": "Navigazione principale",
         "breadcrumb": "Percorso di navigazione",

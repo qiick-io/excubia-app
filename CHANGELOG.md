@@ -32,6 +32,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 - Breadcrumbs follow the page hierarchy: a project group's projects read Project groups > group name > Projects, and Mail settings start at a linked Settings crumb.
 - **Personal data export.** It lists failed sign-ins only since the account got its current email address or username, so a person who takes over a freed one no longer sees earlier attempts on it. Existing accounts start at this upgrade: their exports no longer list their own older failed sign-ins either. An additive migration adds `users.email_set_at` and `users.username_set_at`; no manual step.
 - Sidebar unread badges sit on the same centre line as the nav label, and in the icon-only sidebar they sit on the icon corner (#829).
+- On phones the breadcrumb is a single link back to the parent page. It was squeezed to a few letters or to bare separators. The header keeps room for it, and the page actions scroll.
 - Runtime and exception ingest reject invalid dates and collector clocks more than 24 hours ahead. Valid runtime buckets retain their original minutes. Exception timestamps within the allowance are clamped to server time.
 - Stale-project alerts, end-of-life alerts and weekly digests run on one scheduler replica per interval when replicas share the scheduler cache.
 
