@@ -80,7 +80,13 @@ final class RotateApiKeyAction
                 'last_rotated_at' => $rotation->lastRotatedAt,
                 'token_version' => $rotation->tokenVersion,
                 'hash_algorithm' => $rotation->hashAlgorithm,
-                'expires_at' => $expiresAt,
+                'expires_at' => $rotation->expiresAt,
+                // A new expiry gets its own notice.
+                ...($rotation->shouldResetExpiryNotice ? [
+                    'expiry_notified_at' => null,
+                    'expiry_notice_claimed_at' => null,
+                    'expiry_notice_claim_token' => null,
+                ] : []),
             ])->saveQuietly();
 
             return $rotation->newPlainText;
