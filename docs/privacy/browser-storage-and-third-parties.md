@@ -8,17 +8,18 @@ A PR that adds a cookie, a browser-storage key or an outbound browser request up
 
 The `__Host-` prefix is applied to the session, CSRF and preference cookies on HTTPS (`UseHostBoundCookiesMiddleware`), so those cookies are `Secure`, host-bound and `Path=/`.
 
-| Name                                 | Purpose                                                                             | Lifetime                                             | Category                  |
-| ------------------------------------ | ----------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------- |
-| `__Host-excubia-session`             | Session identification (host-bound, HTTPS-only)                                     | `SESSION_LIFETIME` (120 minutes) + 24 hours absolute | Strictly necessary        |
-| `__Host-XSRF-TOKEN`                  | CSRF token, read by JavaScript and sent as `X-XSRF-TOKEN`                           | Session                                              | Strictly necessary        |
-| `__Host-appearance`                  | Theme choice (light/dark/system), applied before paint for SSR hydration            | 365 days                                             | User-requested preference |
-| `__Host-accessibility_high_contrast` | High-contrast mode, applied before paint for SSR hydration                          | 365 days                                             | User-requested preference |
-| `__Host-accessibility_reduce_motion` | Reduce-motion mode, applied before paint for SSR hydration                          | 365 days                                             | User-requested preference |
-| `__Host-table_density_compact`       | Compact table density, applied before paint for SSR hydration                       | 365 days                                             | User-requested preference |
-| `sidebar_state`                      | Sidebar expanded or collapsed (set by the shadcn `Sidebar`, not `__Host-` prefixed) | 7 days                                               | User-requested preference |
+| Name                                 | Purpose                                                                                                 | Lifetime                                             | Category                  |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------- |
+| `__Host-excubia-session`             | Session identification (host-bound, HTTPS-only)                                                         | `SESSION_LIFETIME` (120 minutes) + 24 hours absolute | Strictly necessary        |
+| `__Host-XSRF-TOKEN`                  | CSRF token, read by JavaScript and sent as `X-XSRF-TOKEN`                                               | Session                                              | Strictly necessary        |
+| `__Host-oidc_logout_state`           | Matches the return from the identity provider after an SSO logout (`oidc_logout_state` over plain HTTP) | 10 minutes, or until the return                      | Strictly necessary        |
+| `__Host-appearance`                  | Theme choice (light/dark/system), applied before paint for SSR hydration                                | 365 days                                             | User-requested preference |
+| `__Host-accessibility_high_contrast` | High-contrast mode, applied before paint for SSR hydration                                              | 365 days                                             | User-requested preference |
+| `__Host-accessibility_reduce_motion` | Reduce-motion mode, applied before paint for SSR hydration                                              | 365 days                                             | User-requested preference |
+| `__Host-table_density_compact`       | Compact table density, applied before paint for SSR hydration                                           | 365 days                                             | User-requested preference |
+| `sidebar_state`                      | Sidebar expanded or collapsed (set by the shadcn `Sidebar`, not `__Host-` prefixed)                     | 7 days                                               | User-requested preference |
 
-`__Host-XSRF-TOKEN` and the preference cookies are not `HttpOnly` (JavaScript reads them); `__Host-excubia-session` is `HttpOnly`. All `__Host-` cookies are `Secure` and `SameSite=Lax`.
+`__Host-XSRF-TOKEN` and the preference cookies are not `HttpOnly` (JavaScript reads them); `__Host-excubia-session` and `__Host-oidc_logout_state` are `HttpOnly`. All `__Host-` cookies are `Secure` and `SameSite=Lax`.
 
 ## Browser storage
 
