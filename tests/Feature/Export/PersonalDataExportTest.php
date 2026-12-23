@@ -220,16 +220,17 @@ it('explains when a throttled download can be retried', function () {
     $this->get(route('profile.export'))->assertOk();
 });
 
-it('exports one user from the command and refuses an unknown one', function () {
+it('exports one user from the command and refuses an unknown one', function (bool $isUuidSelector) {
     $user = exportSubject();
+    $selector = $isUuidSelector ? $user->public_id : $user->email;
 
-    $this->artisan('excubia:export-personal-data', ['user' => $user->public_id])
+    $this->artisan('excubia:export-personal-data', ['user' => $selector])
         ->expectsOutputToContain('"email": "export-me@example.test"')
         ->assertSuccessful();
     $this->artisan('excubia:export-personal-data', ['user' => (string) Str::uuid()])->assertFailed();
 
     expect(Activity::query()->where('event', ActivityEventEnum::PersonalDataExported->value)->sole()->properties['surface'])->toBe('cli');
-});
+})->with(['public UUID' => [true], 'email' => [false]]);
 
 it('exports Excubia\'s own records: the person\'s in full, the ones they acted on as references', function () {
     $user = exportSubject();

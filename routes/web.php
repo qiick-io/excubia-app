@@ -71,8 +71,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Projects are created and edited in a drawer on the list page.
     Route::resource('projects', ProjectController::class)->only(['index', 'store', 'update', 'destroy']);
-    Route::resource('project-groups', ProjectGroupController::class)->only(['index', 'store', 'update', 'destroy']);
-    Route::get('project-groups/{projectGroup:public_id}/projects', [ProjectController::class, 'index'])->name('project-groups.projects.index');
+    Route::resource('project-groups', ProjectGroupController::class)->only(['index', 'store', 'update', 'destroy'])->whereNumber('project_group');
+    Route::get('project-groups/{projectGroup:public_id}/projects', [ProjectController::class, 'index'])->whereUuid('projectGroup')->name('project-groups.projects.index');
     // Sidebar pins (#273).
     Route::post('projects/{project:slug}/pin', [ProjectPinController::class, 'store'])->name('projects.pin.store');
     Route::delete('projects/{project:slug}/pin', [ProjectPinController::class, 'destroy'])->name('projects.pin.destroy');
@@ -91,25 +91,25 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('projects/{project:slug}/{view}', [ProjectReportController::class, 'show'])
         ->whereIn('view', ProjectReportController::VIEWS)
         ->name('projects.view');
-    Route::post('projects/{project}/token', [ProjectTokenController::class, 'store'])->name('projects.token.rotate');
-    Route::delete('projects/{project}/token', [ProjectTokenController::class, 'destroy'])->name('projects.token.revoke');
-    Route::post('projects/{project}/system-report', [ProjectReportController::class, 'refresh'])->name('projects.system-report');
+    Route::post('projects/{project}/token', [ProjectTokenController::class, 'store'])->whereUuid('project')->name('projects.token.rotate');
+    Route::delete('projects/{project}/token', [ProjectTokenController::class, 'destroy'])->whereUuid('project')->name('projects.token.revoke');
+    Route::post('projects/{project}/system-report', [ProjectReportController::class, 'refresh'])->whereUuid('project')->name('projects.system-report');
     // Bulk actions on the selected exception groups (#276).
-    Route::patch('projects/{project}/exceptions/bulk/status', [ProjectExceptionBulkController::class, 'status'])->name('projects.exceptions.bulk.status');
-    Route::put('projects/{project}/exceptions/bulk/assignee', [ProjectExceptionBulkController::class, 'assignee'])->name('projects.exceptions.bulk.assignee');
-    Route::patch('projects/{project}/exceptions/{exceptionGroup}', [ProjectReportController::class, 'updateException'])->name('projects.exceptions.update');
-    Route::put('projects/{project}/findings/bulk/assignee', ProjectFindingBulkController::class)->name('projects.findings.bulk.assignee');
-    Route::patch('projects/{project}/findings/{finding}', [ProjectReportController::class, 'updateFinding'])->name('projects.findings.update');
+    Route::patch('projects/{project}/exceptions/bulk/status', [ProjectExceptionBulkController::class, 'status'])->whereUuid('project')->name('projects.exceptions.bulk.status');
+    Route::put('projects/{project}/exceptions/bulk/assignee', [ProjectExceptionBulkController::class, 'assignee'])->whereUuid('project')->name('projects.exceptions.bulk.assignee');
+    Route::patch('projects/{project}/exceptions/{exceptionGroup}', [ProjectReportController::class, 'updateException'])->whereUuid('project')->whereUuid('exceptionGroup')->name('projects.exceptions.update');
+    Route::put('projects/{project}/findings/bulk/assignee', ProjectFindingBulkController::class)->whereUuid('project')->name('projects.findings.bulk.assignee');
+    Route::patch('projects/{project}/findings/{finding}', [ProjectReportController::class, 'updateFinding'])->whereUuid('project')->whereUuid('finding')->name('projects.findings.update');
     // Who is on an exception group or a finding (#254).
-    Route::put('projects/{project}/exceptions/{exceptionGroup}/assignee', [ProjectAssigneeController::class, 'exception'])->name('projects.exceptions.assignee');
-    Route::put('projects/{project}/findings/{finding}/assignee', [ProjectAssigneeController::class, 'finding'])->name('projects.findings.assignee');
+    Route::put('projects/{project}/exceptions/{exceptionGroup}/assignee', [ProjectAssigneeController::class, 'exception'])->whereUuid('project')->whereUuid('exceptionGroup')->name('projects.exceptions.assignee');
+    Route::put('projects/{project}/findings/{finding}/assignee', [ProjectAssigneeController::class, 'finding'])->whereUuid('project')->whereUuid('finding')->name('projects.findings.assignee');
     // Alert controls on the project's Alerts tab (#114).
-    Route::post('projects/{project}/alert-mutes', [ProjectAlertsController::class, 'storeMute'])->name('projects.alert-mutes.store');
-    Route::delete('projects/{project}/alert-mutes/{alertMute}', [ProjectAlertsController::class, 'destroyMute'])->name('projects.alert-mutes.destroy');
-    Route::post('projects/{project}/maintenance-windows', [ProjectAlertsController::class, 'storeWindow'])->name('projects.maintenance-windows.store');
-    Route::delete('projects/{project}/maintenance-windows/{maintenanceWindow}', [ProjectAlertsController::class, 'destroyWindow'])->name('projects.maintenance-windows.destroy');
+    Route::post('projects/{project}/alert-mutes', [ProjectAlertsController::class, 'storeMute'])->whereUuid('project')->name('projects.alert-mutes.store');
+    Route::delete('projects/{project}/alert-mutes/{alertMute}', [ProjectAlertsController::class, 'destroyMute'])->whereUuid('project')->whereNumber('alertMute')->name('projects.alert-mutes.destroy');
+    Route::post('projects/{project}/maintenance-windows', [ProjectAlertsController::class, 'storeWindow'])->whereUuid('project')->name('projects.maintenance-windows.store');
+    Route::delete('projects/{project}/maintenance-windows/{maintenanceWindow}', [ProjectAlertsController::class, 'destroyWindow'])->whereUuid('project')->whereNumber('maintenanceWindow')->name('projects.maintenance-windows.destroy');
     // Monthly AI budget on the project's AI tab (#129).
-    Route::put('projects/{project}/ai-budget', [ProjectAlertsController::class, 'updateAiBudget'])->name('projects.ai-budget.update');
+    Route::put('projects/{project}/ai-budget', [ProjectAlertsController::class, 'updateAiBudget'])->whereUuid('project')->name('projects.ai-budget.update');
 
     // Fleet views across the visible projects (#19, #20, #23).
     Route::get('fleet', [FleetController::class, 'show'])->name('fleet.show');
@@ -122,11 +122,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('ai', [AssistantController::class, 'store'])->middleware('throttle:20,1')->name('ai.store');
     Route::delete('ai/conversations', [AssistantController::class, 'destroy'])->name('ai.conversations.destroy');
     // Approve or reject the write calls a turn waits on (#320).
-    Route::post('ai/{conversation}/approvals', [AssistantController::class, 'approve'])->middleware('throttle:20,1')->name('ai.approvals');
-    Route::get('ai/{conversation}', [AssistantController::class, 'show'])->name('ai.show');
+    Route::post('ai/{conversation}/approvals', [AssistantController::class, 'approve'])->whereUuid('conversation')->middleware('throttle:20,1')->name('ai.approvals');
+    Route::get('ai/{conversation}', [AssistantController::class, 'show'])->whereUuid('conversation')->name('ai.show');
     // Links from before the move to /ai.
     Route::redirect('assistant', '/ai');
-    Route::get('assistant/{conversation}', fn (string $conversation) => redirect()->route('ai.show', $conversation));
+    Route::get('assistant/{conversation}', fn (string $conversation) => redirect()->route('ai.show', $conversation))->whereUuid('conversation');
 
     Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
     Route::get('activity-logs/export', [ActivityLogController::class, 'export'])
@@ -137,25 +137,29 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Users and groups are created and edited in drawers on their list pages.
     // The roles the current user may grant, for the role picker of the user and group drawers.
     Route::get('users/assignable-roles', [UserController::class, 'assignableRoles'])->name('users.assignable-roles');
-    Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy'])->whereUuid('user');
     Route::resource('groups', UserGroupController::class)->only(['index', 'store', 'update', 'destroy'])
         ->middlewareFor(['store', 'update', 'destroy'], BindUserGroupWriteTeamMiddleware::class);
     Route::post('groups/{group}/restore', [UserGroupTrashController::class, 'restore'])
+        ->whereUuid('group')
         ->middleware(BindUserGroupWriteTeamMiddleware::class)
         ->name('groups.restore');
     Route::delete('groups/{group}/force', [UserGroupTrashController::class, 'forceDestroy'])
+        ->whereUuid('group')
         ->middleware(BindUserGroupWriteTeamMiddleware::class)
         ->name('groups.force-destroy');
     Route::post('users/{user}/password-reset', UserPasswordResetController::class)
+        ->whereUuid('user')
         ->middleware('throttle:6,1')
         ->name('users.password-reset');
     Route::post('users/{user}/revoke-browser-sessions', RevokeUserBrowserSessionsController::class)
+        ->whereUuid('user')
         ->middleware('throttle:6,1,browser-session-administration')->name('users.revoke-browser-sessions');
     Route::post('users/revoke-all-browser-sessions', RevokeUserBrowserSessionsController::class)
         ->middleware('throttle:6,1,browser-session-administration')->name('users.revoke-all-browser-sessions');
 
     // Access settings, as in externa-core: roles, permissions and jobs live under /settings.
-    Route::prefix('settings')->group(function () {
+    Route::prefix('settings')->whereNumber('role')->group(function () {
         Route::resource('roles', RoleController::class)->except(['show', 'create', 'edit']);
         Route::get('roles/create', [RoleFormController::class, 'create'])->name('roles.create');
         Route::get('roles/{role}/edit', [RoleFormController::class, 'edit'])->name('roles.edit');
