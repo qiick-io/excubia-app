@@ -300,21 +300,23 @@ The app runs scheduled tasks:
 
 **Settings → General → Activity log retention** (`can-manage-project-settings`) sets what the daily purge keeps. Each change is recorded in the activity log with its old and new value.
 
-| Setting                     | Default | Accepted            | Effect                                                                                                  |
-| --------------------------- | ------- | ------------------- | ------------------------------------------------------------------------------------------------------- |
-| Latest entries kept per log | 10,000  | 0 or more           | The newest entries of each log stay even past the maximum age. 0 applies the maximum age to every entry |
-| Maximum age (days)          | 365     | 365 to 365,000      | Older entries are deleted                                                                               |
-| Maximum entries             | none    | empty, or 1 or more | Above this total, the purge deletes the oldest entries that no other rule protects                      |
+| Setting                     | Default | Accepted            | Effect                                                                                                                                                                                         |
+| --------------------------- | ------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Latest entries kept per log | 10,000  | 0 or more           | The newest entries of each log stay even past the maximum age, but permanently lose their visitor details once older than both that age and 730 days. 0 applies the maximum age to every entry |
+| Maximum age (days)          | 365     | 365 to 365,000      | Older entries are deleted                                                                                                                                                                      |
+| Maximum entries             | none    | empty, or 1 or more | Above this total, the purge deletes the oldest entries that no other rule protects                                                                                                             |
 
 The defaults suit most installs. Set a maximum number of entries only when the database has little space, and raise the maximum age when a policy requires a longer audit trail.
 
 No setting shortens these limits: every entry is kept for 365 days, entries in the `auth`, `security`, `access` and `api-keys` logs for 730 days, entries under a legal hold (`retain_until`) until it ends, and records of user erasures forever. The log can therefore stay above the maximum number of entries; the section says so after such a purge.
 
+Entries that **Latest entries kept per log** keeps past the maximum age lose their visitor details: once an entry is older than the maximum age and 730 days, whichever is longer, the purge permanently removes its IP address, user agent and sign-in identifier. This applies to every log. The entry itself stays, and entries under a legal hold are not touched. Only a database backup taken before that purge can bring the values back. To keep them, set `'retention' => ['context_keys' => []]` in `config/audit.php` before the first purge that reaches such entries, in the same deployment that installs this release.
+
 The section also shows the result of the last scheduled purge and whether the purge can run: the retention settings, the signing key, the structure of the activity log table and the cache lock, checked at most once a minute. `php artisan audit:check` also checks the format of the stored hashes and runs at every upgrade; `php artisan audit:verify` verifies the chain.
 
-Each run deletes at most 20,000 entries and stops after about 30 seconds, so a large backlog or a stricter policy takes several days to apply. The section says when entries remain. Run `php artisan audit:prune` by hand to continue sooner: each run has the same limits.
+Each run processes at most 20,000 entries and stops after about 30 seconds. Entries it deletes and entries it reads to remove visitor details both count, so a large backlog or a stricter policy takes several days to apply. The section says when entries remain. Run `php artisan audit:prune` by hand to continue sooner: each run has the same limits.
 
-The scheduled run also stops when it waits 5 seconds for a lock or when a query takes 10 seconds (MySQL, MariaDB and PostgreSQL; on MySQL a running `DELETE` has no time limit, but it removes at most 1,000 entries), so other scheduled tasks are not held up. A stopped run is recorded as failed and the next daily run tries again. `php artisan audit:prune --dry-run` prints what the saved policy would delete.
+A run, scheduled or by hand, also stops when it waits 5 seconds for a lock or when a query takes 10 seconds (MySQL, MariaDB and PostgreSQL; on MySQL a running `DELETE` or `UPDATE` has no time limit, but a `DELETE` removes at most 1,000 entries and an `UPDATE` changes one), so other scheduled tasks are not held up. A scheduled run stopped this way is recorded as failed and the next daily run tries again. `php artisan audit:prune --dry-run` prints what one run with the saved policy would delete and how many entries would lose their visitor details.
 
 The purge requires a cache store with shared locks. Keep `CACHE_STORE=database` (the default) or use `redis`, with the same backend and `CACHE_PREFIX` on every server. With `array` or `null` the purge does not run, and `audit:check` stops `excubia:upgrade` and the Docker start.
 

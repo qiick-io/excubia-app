@@ -62,6 +62,8 @@ export type ActivityRetention = {
         at: string | null;
         isSuccessful: boolean;
         deletedRows: number | null;
+        /** Kept entries whose visitor details the purge removed; null in results from before rc.8. */
+        clearedRows: number | null;
         hasRemainingWork: boolean;
         isOverLimit: boolean;
     } | null;

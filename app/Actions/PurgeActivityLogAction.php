@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Enums\ActivityEventEnum;
-use App\Exceptions\ActivityPurgeStoppedException;
-use App\Services\ActivityPurgeLimitService;
 use App\Services\ActivityRetentionService;
+use Illuminate\Database\QueryException;
 use Qiick\Audit\Audit;
 use Qiick\Audit\Data\RetentionPurgeResultData;
 use Throwable;
@@ -18,20 +17,18 @@ use Throwable;
  */
 class PurgeActivityLogAction
 {
-    public function __construct(
-        private readonly ActivityRetentionService $retention,
-        private readonly ActivityPurgeLimitService $limits,
-    ) {}
+    public function __construct(private readonly ActivityRetentionService $retention) {}
 
     /** @throws Throwable the failure of the purge, once recorded, so the scheduler reports it */
     public function execute(): void
     {
         try {
             $this->retention->applyPolicy();
-            $result = $this->limits->run(fn (): RetentionPurgeResultData => Audit::prune());
+            $result = Audit::prune();
         } catch (Throwable $failure) {
+            // A query failure is normally a statement at its database timeout (`audit.prune`): the next run continues.
             // The inner rescue reports a failed record, the outer one a failed report: neither replaces $failure.
-            rescue(fn () => rescue(fn () => $this->record(null, hasRemainingWork: $failure instanceof ActivityPurgeStoppedException)), report: false);
+            rescue(fn () => rescue(fn () => $this->record(null, hasRemainingWork: $failure instanceof QueryException)), report: false);
 
             throw $failure;
         }
@@ -47,6 +44,7 @@ class PurgeActivityLogAction
             ->withProperties([
                 'is_successful' => $result !== null,
                 'deleted_rows' => $result === null ? null : $result->generalRows + $result->securityRows,
+                'cleared_rows' => $result?->clearedContextRows,
                 'has_remaining_work' => $hasRemainingWork,
                 'is_over_limit' => $result !== null && $result->unmetCaps !== [],
             ])

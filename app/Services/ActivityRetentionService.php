@@ -60,7 +60,7 @@ class ActivityRetentionService
     /**
      * The last scheduled purge, from the entry PurgeActivityLogAction wrote; null before the first.
      *
-     * @return array{at: string|null, isSuccessful: bool, deletedRows: int|null, hasRemainingWork: bool, isOverLimit: bool}|null
+     * @return array{at: string|null, isSuccessful: bool, deletedRows: int|null, clearedRows: int|null, hasRemainingWork: bool, isOverLimit: bool}|null
      */
     public function lastPurge(): ?array
     {
@@ -71,11 +71,13 @@ class ActivityRetentionService
         }
 
         $deletedRows = $activity->properties?->get('deleted_rows');
+        $clearedRows = $activity->properties?->get('cleared_rows');
 
         return [
             'at' => $activity->created_at?->toIso8601String(),
             'isSuccessful' => $activity->properties?->get('is_successful') === true,
             'deletedRows' => is_int($deletedRows) ? $deletedRows : null,
+            'clearedRows' => is_int($clearedRows) ? $clearedRows : null,
             'hasRemainingWork' => $activity->properties?->get('has_remaining_work') === true,
             'isOverLimit' => $activity->properties?->get('is_over_limit') === true,
         ];

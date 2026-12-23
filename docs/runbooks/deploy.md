@@ -5,6 +5,7 @@ Commands in order, and what success looks like after each one (fleet convention 
 ## Deploy or upgrade
 
 1. Back up first (`backup.md`): the database and `.env`.
+    - The daily activity log purge (03:00 UTC) permanently removes the IP address, user agent and sign-in identifier from kept entries older than both the maximum age and 730 days. To keep them, set `'retention' => ['context_keys' => []]` in `config/audit.php` in the same deployment, before the first purge that reaches such entries. With automatic deploys, commit it **before** the release is merged into the deployed branch, together with `qiick/laravel-audit` 1.0.0-rc.8 or later: older versions refuse to boot with this key.
 2. Put the new release in place (`git checkout vX.Y.Z` or the new image) and install its dependencies (`composer install --no-dev --optimize-autoloader`). Build the frontend when the release changed it (`npm ci && npm run build`).
 3. Run the upgrade command: `php artisan excubia:upgrade --force` (migrations, permission and system project sync, package `:check` commands, queue restart). Success is a **zero exit status** and the line "Automated subset done". The upgrade **clears** any on-disk config cache, runs against this release's files, then restarts the queue — it does **not** run `config:cache`.
 4. Rebuild the configuration cache in the **deploy pipeline** (not in upgrade), only when the cache build will select the same dotenv files as production boots:
@@ -27,7 +28,7 @@ A `queue:work` daemon whose cache or queue is on MySQL keeps polling through a s
 
 ## Rollback
 
-- **Code only** (the new release broke something, its migrations were expand-only, F21): put the previous release back, `composer install --no-dev`, `php artisan optimize:clear`, `php artisan queue:restart`. The schema stays; the previous release works with it.
+- **Code only** (the new release broke something, its migrations were expand-only, F21): put the previous release back, `composer install --no-dev`, `php artisan optimize:clear`, `php artisan queue:restart`. The schema stays; the previous release works with it. Visitor details that an activity log purge has already removed stay gone: they need the backup taken before that purge.
 - **Code and data** (a migration damaged data, or the release contracted a column): put the app in maintenance mode (`php artisan down`), restore the backup taken in step 1 (`backup.md`), put the previous release back, `php artisan up`.
 
 Write down what happened in `incident.md`.

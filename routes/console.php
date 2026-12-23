@@ -16,8 +16,8 @@ Artisan::command('inspire', function () {
 
 // Activity log retention: qiick/laravel-audit's purge with the policy of Settings → General;
 // nothing else deletes activity. Scheduled here, with the package's own schedule off
-// (config/audit.php), to record the result. The package bounds each run (`audit.prune`, 20,000
-// rows and 30 seconds), ActivityPurgeLimitService stops a blocked one, and the next one continues.
+// (config/audit.php), to record the result. The package bounds each run (`audit.prune`: 20,000
+// rows, 30 seconds, and short lock and statement timeouts), and the next one continues.
 // The overlap lock expires after 10 minutes, well past the longest run, in case a run is killed.
 Schedule::call(fn () => app(PurgeActivityLogAction::class)->execute())->name('audit:prune')
     ->dailyAt('03:00')->timezone('UTC')->withoutOverlapping(10)->onOneServer();

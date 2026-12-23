@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Actions\PurgeActivityLogAction;
 use App\Enums\RoleEnum;
-use App\Exceptions\ActivityPurgeStoppedException;
 use App\Models\Activity;
 use App\Models\User;
 use App\Services\ActivityRetentionService;
@@ -201,47 +200,53 @@ it('limits each run and lets the next one continue', function (): void {
     expect($retention->lastPurge())->toMatchArray(['deletedRows' => 1, 'hasRemainingWork' => false]);
 });
 
-it('starts no delete once the search for entries has used the time limit', function (): void {
-    config(['audit.prune.max_seconds_per_run' => 1]);
-    app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0]);
-    agedActivity('expired', 400);
-    $statements = [];
-    DB::listen(function (QueryExecuted $query) use (&$statements): void {
-        if (str_contains($query->sql, 'activity_log') && ! str_starts_with($query->sql, 'insert')) {
-            $statements[] = $query->sql;
-            usleep(count($statements) === 1 ? 1_100_000 : 0);
-        }
-    });
-
-    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(ActivityPurgeStoppedException::class)
-        ->and($statements)->toHaveCount(1)
-        ->and(Activity::query()->where('description', 'expired')->exists())->toBeTrue()
-        ->and(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['isSuccessful' => false, 'hasRemainingWork' => true])
-        ->and(DB::table('cache_locks')->where('key', 'like', '%retention-purge%')->exists())->toBeFalse();
-});
-
-it('starts no further delete past the time limit, counted from before the purge lock', function (): void {
+it('completes one batch when the search used up the time limit, and lets the next run continue', function (): void {
     config(['audit.prune.max_seconds_per_run' => 1, 'audit.prune.chunk_size' => 1]);
     app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0]);
     agedActivity('first', 401);
     agedActivity('second', 400);
-    $deletes = 0;
-    DB::listen(function (QueryExecuted $query) use (&$deletes): void {
-        if (preg_match('/^insert .*cache_locks/', $query->sql) === 1) {
-            usleep(650_000);
-        }
-
-        if (preg_match('/^delete from .activity_log./', $query->sql) === 1) {
-            $deletes++;
-            usleep(500_000);
+    $isSlow = true;
+    DB::listen(function (QueryExecuted $query) use (&$isSlow): void {
+        if ($isSlow && str_starts_with($query->sql, 'select') && str_contains($query->sql, 'activity_log')) {
+            $isSlow = false;
+            usleep(1_100_000);
         }
     });
 
-    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(ActivityPurgeStoppedException::class)
-        ->and($deletes)->toBe(1)
-        ->and(Activity::query()->where('description', 'second')->exists())->toBeTrue()
-        ->and(config('audit.prune.max_seconds_per_run'))->toBe(1);
+    $retention = app(ActivityRetentionService::class);
+    app(PurgeActivityLogAction::class)->execute();
+    expect($retention->lastPurge())->toMatchArray(['isSuccessful' => true, 'deletedRows' => 1, 'hasRemainingWork' => true])
+        ->and(DB::table('cache_locks')->where('key', 'like', '%retention-purge%')->exists())->toBeFalse();
+
+    app(PurgeActivityLogAction::class)->execute();
+    expect($retention->lastPurge())->toMatchArray(['isSuccessful' => true, 'deletedRows' => 1, 'hasRemainingWork' => false]);
 });
+
+it('removes the visitor details from kept entries past the longer of the maximum age and 730 days', function (int $maximumAgeDays, int $keptAgeDays, int $clearedAgeDays): void {
+    app(SettingsRepositoryService::class)->save(['activity_retention_days' => $maximumAgeDays]);
+    $details = ['ip' => '192.0.2.1', 'user_agent' => 'Browser', 'identifier' => 'typed-name'];
+    foreach (['default', 'auth'] as $logName) {
+        agedActivity("{$logName} kept", $keptAgeDays, $logName);
+        agedActivity("{$logName} cleared", $clearedAgeDays, $logName);
+        agedActivity("{$logName} held", $clearedAgeDays, $logName);
+        DB::table('activity_log')->where('description', "{$logName} held")->update(['retain_until' => now()->addYear()]);
+    }
+    DB::table('activity_log')->whereIn('log_name', ['default', 'auth'])->update(['properties' => json_encode([...$details, 'reason' => 'expired'])]);
+
+    app(PurgeActivityLogAction::class)->execute();
+
+    $properties = fn (string $description): ?array => Activity::query()->where('description', $description)->sole()->properties?->all();
+    foreach (['default', 'auth'] as $logName) {
+        // toEqual: MySQL does not keep the key order of a JSON object.
+        expect($properties("{$logName} kept"))->toEqual([...$details, 'reason' => 'expired'])
+            ->and($properties("{$logName} held"))->toEqual([...$details, 'reason' => 'expired'])
+            ->and($properties("{$logName} cleared"))->toBe(['reason' => 'expired']);
+    }
+    expect(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['deletedRows' => 0, 'clearedRows' => 2]);
+})->with([
+    'the 730 days' => [365, 700, 760],
+    'a longer maximum age' => [1000, 900, 1100],
+]);
 
 it('keeps the error of the purge when neither recording nor reporting works', function (): void {
     config(['cache.default' => 'array']);
