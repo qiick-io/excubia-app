@@ -123,7 +123,6 @@ class PersonalDataExportService
     {
         $morphClass = $user->getMorphClass();
         $projects = Project::query()->visibleTo($user)->select('id', 'slug');
-        $loginIdentifiers = array_map(mb_strtolower(...), array_filter([$user->email, $user->username], is_string(...)));
 
         return [
             'users' => $this->store(self::OBSERVED, $this->userRows($user)),
@@ -198,16 +197,77 @@ class PersonalDataExportService
                 ])->all()),
             'exception_groups' => $this->store(self::OBSERVED, $this->references('exception_groups', 'assigned_user_id', $user, 'assigned', 'updated_at')),
             'alert_mutes' => $this->store(self::OBSERVED, $this->references('alert_mutes', 'user_id', $user, 'created', 'created_at')),
-            // Failed sign-ins under the person's email or username: anonymous rows whose typed
-            // identifier is the only link, so only when and that it failed.
-            'activity_log' => $this->store(self::OBSERVED, DB::table('activity_log')->where('event', 'failed')->whereNull('causer_id')->orderBy('created_at')->get(['properties', 'created_at'])
-                ->filter(function (object $activity) use ($loginIdentifiers): bool {
-                    $identifier = json_decode((string) $activity->properties, true)['identifier'] ?? null;
-
-                    return is_string($identifier) && in_array(mb_strtolower($identifier), $loginIdentifiers, true);
-                })
-                ->map(fn (object $activity): array => ['event' => 'failed', 'at' => $this->instant($activity->created_at)])->values()->all()),
+            // Anonymous rows whose typed identifier is the only link, so only when and that it failed.
+            'activity_log' => $this->store(self::OBSERVED, $this->failedSignIns($user)),
         ];
+    }
+
+    /**
+     * Attempts on the person's email and username since each became theirs: earlier ones can belong
+     * to somebody else who used the same value.
+     *
+     * @return list<ExportRow>
+     */
+    private function failedSignIns(User $user): array
+    {
+        if (! app(UserIdentifierDatesService::class)->isKept()) {
+            return [];
+        }
+
+        $identifiers = [];
+
+        foreach (['email', 'username'] as $field) {
+            $value = $user->getAttribute($field);
+            $since = $this->identifierSince($user, $field);
+
+            if (is_string($value) && $since !== null) {
+                $identifiers[] = ['value' => mb_strtolower($value), 'since' => $since];
+            }
+        }
+
+        if ($identifiers === []) {
+            return [];
+        }
+
+        $rows = [];
+
+        foreach (DB::table('activity_log')->where('log_name', 'auth')->where('event', 'failed')->whereNull('causer_id')
+            ->where('created_at', '>', min(array_column($identifiers, 'since')))
+            ->select(['id', 'properties', 'created_at'])->lazyById() as $activity) {
+            $typed = json_decode((string) $activity->properties, true)['identifier'] ?? null;
+
+            $isTheirs = is_string($typed) && array_any($identifiers, static fn (array $identifier): bool => mb_strtolower($typed) === $identifier['value']
+                && $activity->created_at > $identifier['since']);
+
+            if ($isTheirs) {
+                $rows[] = ['event' => 'failed', 'at' => $this->instant($activity->created_at)];
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The stored time after which attempts on the current email or username concern this person.
+     * Times have whole seconds, so attempts in that second itself stay out: some can be earlier.
+     *
+     * @param  'email'|'username'  $field
+     * @return string|null null when it is unknown since when the account has the value
+     */
+    private function identifierSince(User $user, string $field): ?string
+    {
+        $setAt = $user->getRawOriginal("{$field}_set_at");
+
+        if (! is_string($setAt)) {
+            return null;
+        }
+
+        $lastEntryAt = DB::table('activity_log')->whereIn('event', ['created', 'updated'])
+            ->where('subject_type', $user->getMorphClass())->where('subject_id', (string) $user->id)
+            ->whereNotNull("attribute_changes->attributes->{$field}")
+            ->max('created_at');
+
+        return max($setAt, (string) $user->getRawOriginal('created_at'), (string) $lastEntryAt);
     }
 
     /**
@@ -237,6 +297,8 @@ class PersonalDataExportService
                 'public_id' => $user->public_id,
                 'is_active' => (bool) $user->is_active,
                 'email_verified_at' => $this->instant($user->email_verified_at),
+                'email_set_at' => $this->instant($user->email_set_at),
+                'username_set_at' => $this->instant($user->username_set_at),
                 'last_login_at' => $this->instant($user->last_login_at),
                 'last_login_ip' => $user->last_login_ip,
                 'two_factor_confirmed_at' => $this->instant($user->two_factor_confirmed_at),

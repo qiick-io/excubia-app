@@ -49,6 +49,7 @@ use App\Services\SelfMonitoringService;
 use App\Services\SettingsRepositoryService;
 use App\Services\SystemHealthService;
 use App\Services\TwoFactorRequirementService;
+use App\Services\UserIdentifierDatesService;
 use App\Settings\ExcubiaSettingsSchema;
 use ArrayObject;
 use Carbon\CarbonImmutable;
@@ -141,6 +142,7 @@ class AppServiceProvider extends ServiceProvider
         // Scoped, not a singleton: it reads through qiick/laravel-settings, whose memo lives for
         // one request or job, so a queue worker never keeps a stale value.
         $this->app->scoped(SettingsRepositoryService::class);
+        $this->app->singleton(UserIdentifierDatesService::class);
         $this->app->tag([ExcubiaSettingsSchema::class], SettingsSchemaContract::class);
         // Registered after qiick/laravel-access, so this wraps its Have I Been Pwned verifier.
         $this->app->scoped(MemoisedUncompromisedVerifierService::VERDICTS, fn (): ArrayObject => new ArrayObject);

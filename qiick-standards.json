@@ -2482,6 +2482,11 @@
             "reason": "The pinned settings package adds the generated organisation_key to its unique index so two organisations can use the same setting identity. The app asserts the five-column key in SettingsPackageAdoptionTest and retains the C15 duplicate-instance check.",
             "decision": "docs/adoption-plan.md#resource-grants-and-users-cutover",
             "review_by": "2027-01-15"
+        },
+        "C34": {
+            "reason": "additive column on a live production database that cannot be reset. FoldedCreateMigrationsTest allows this one migration, 2026_12_23_080000_add_identifier_dates_to_users.php, by exact filename.",
+            "decision": "https://github.com/qiick-io/excubia-app/pull/835",
+            "review_by": "2027-01-19"
         }
     },
     "requiredItems": [

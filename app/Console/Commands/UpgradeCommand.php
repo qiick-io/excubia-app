@@ -10,6 +10,7 @@ use App\Services\SystemHealthService;
 use App\Services\Upgrade\LegacyAuditChainCheckpointService;
 use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
 use App\Services\Upgrade\UpgradeGitService;
+use App\Services\UserIdentifierDatesService;
 use App\Traits\EnsuresFreshConfigurationForUpgradeTrait;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Process\ProcessResult;
@@ -159,6 +160,9 @@ class UpgradeCommand extends Command
             }
         }
 
+        // Before the package checks: mcp-oauth:check stops here when its own trigger was refused.
+        $this->keepUserIdentifierDates(app(UserIdentifierDatesService::class));
+
         foreach (self::PACKAGE_CHECKS as $packageCheck) {
             $this->info("Running {$packageCheck}…");
             $code = $this->call($packageCheck);
@@ -208,6 +212,17 @@ class UpgradeCommand extends Command
 
         if ($isHttpsSite && ! $hasTrustedProxy && (int) config('http-basics.security.hsts.max_age_seconds') > 0) {
             $this->warn('APP_URL is https but TRUSTED_PROXIES is empty: behind a TLS proxy requests look like http, so no Strict-Transport-Security is sent. Set TRUSTED_PROXIES to the proxy.');
+        }
+    }
+
+    /**
+     * Tries again after the migration was refused or interrupted. A warning, not a failure: the export
+     * then leaves the entries out. With --no-migrate the columns and table can still be missing.
+     */
+    private function keepUserIdentifierDates(UserIdentifierDatesService $dates): void
+    {
+        if (Schema::hasTable(UserIdentifierDatesService::INSTALLATIONS_TABLE) && ! $dates->isKept() && ! $dates->install()) {
+            $this->warn(UserIdentifierDatesService::DENIED_MESSAGE);
         }
     }
 

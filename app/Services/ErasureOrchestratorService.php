@@ -509,6 +509,8 @@ class ErasureOrchestratorService
         // Quiet: SoftDeletes would otherwise log `deleted` with the request IP after
         // the audit step, leaving a fresh personal row with anonymised_at null.
         $user->deleteQuietly();
+        // Afterwards: the database dates the change to the tombstone's email and username.
+        DB::table('users')->where('id', $user->id)->update(['email_set_at' => null, 'username_set_at' => null]);
 
         return 1;
     }

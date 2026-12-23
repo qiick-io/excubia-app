@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Notifications\ResetPasswordNotification;
 use App\Services\EffectivePermissionResolverService;
+use App\Services\UserIdentifierDatesService;
 use App\Traits\NormalisesUserEmailTrait;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -30,6 +31,7 @@ use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Resources\GuardsResourceRoleWritesTrait;
 use Qiick\Audit\Concerns\LogsActivityTrait;
 use Qiick\Oidc\Models\UserIdentity;
+use Spatie\Activitylog\Support\LogOptions;
 
 /**
  * @property int $id
@@ -42,6 +44,8 @@ use Qiick\Oidc\Models\UserIdentity;
  * @property string|null $username optional, unique and stored lowercase (fleet baseline #84)
  * @property-read bool|null $identities_exists from withExists('identities')
  * @property Carbon|null $email_verified_at
+ * @property Carbon|null $email_set_at since when the account has its email
+ * @property Carbon|null $username_set_at since when the account has its username
  * @property string|null $password
  * @property bool $is_active
  * @property string $locale
@@ -59,7 +63,7 @@ use Qiick\Oidc\Models\UserIdentity;
  * @property Carbon|null $deleted_at soft-delete marker; deleting a user keeps the audit trail
  */
 #[Fillable(['first_name', 'last_name', 'username', 'email', 'locale', 'timezone', 'password', 'has_weekly_digest'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'email_set_at', 'username_set_at'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
@@ -73,10 +77,25 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected $appends = ['name'];
 
     /**
-     * A new account starts with the organisation's approved member baseline.
+     * Records when the email and username became this account's. A new account starts with the
+     * organisation's approved member baseline.
      */
     protected static function booted(): void
     {
+        // Saved with the value itself: somebody else may have used the same email or username before.
+        // Left to the database until it dates every change itself: a date it cannot keep would go stale.
+        static::saving(function (User $user): void {
+            if (! $user->isDirty(['email', 'username']) || ! app(UserIdentifierDatesService::class)->isKept()) {
+                return;
+            }
+
+            foreach (['email', 'username'] as $field) {
+                if (! $user->exists || $user->isDirty($field)) {
+                    $user->setAttribute("{$field}_set_at", $user->getAttribute($field) === null ? null : now());
+                }
+            }
+        });
+
         static::created(function (User $user): void {
             $team = getPermissionsTeamId();
             app(PrincipalDirectoryContract::class)->forMember($user, is_string($team) ? $team : Organisation::DEFAULT_ID, isProvisioning: true);
@@ -278,6 +297,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return trim("{$this->first_name} {$this->last_name}");
     }
 
+    /** The change of an email or username is logged itself, so its date adds nothing. */
+    public function getActivitylogOptions(): LogOptions
+    {
+        return $this->auditActivityLogOptions()->logExcept(['email_set_at', 'username_set_at']);
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -287,6 +312,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'email_set_at' => 'datetime',
+            'username_set_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
             'has_weekly_digest' => 'boolean',

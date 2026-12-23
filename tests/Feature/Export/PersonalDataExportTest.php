@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\CreateApiKeyAction;
+use App\Actions\DeleteUserAction;
 use App\Data\ApiKeyData;
 use App\Enums\ActivityEventEnum;
 use App\Enums\ApiKeyScopeEnum;
@@ -10,9 +11,18 @@ use App\Enums\RoleEnum;
 use App\Models\ApiKey;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\ActivityRetentionService;
 use App\Services\PersonalDataExportService;
+use App\Services\SettingsRepositoryService;
+use App\Services\UserIdentifierDatesService;
+use Carbon\CarbonInterface;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
@@ -254,6 +264,7 @@ it('exports Excubia\'s own records: the person\'s in full, the ones they acted o
         'id' => (string) Str::uuid(), 'conversation_id' => $conversationId, 'participant_type' => $user->getMorphClass(), 'participant_id' => $user->id, 'agent' => 'assistant',
         'role' => $role, 'content' => $content, 'attachments' => '[]', 'steps' => '[]', 'usage' => '{}', 'meta' => '{}', 'status' => 'done', 'created_at' => $now, 'updated_at' => $now,
     ])->values()->all());
+    $this->travel(1)->seconds();
     activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'EXPORT-ME@example.test'])->log('Failed login attempt');
     activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => $other->email])->log('Failed login attempt');
 
@@ -278,6 +289,301 @@ it('exports Excubia\'s own records: the person\'s in full, the ones they acted o
         ->and($json)->not->toContain('Muted by')
         ->and($json)->not->toContain('CREDENTIAL');
 });
+
+it('leaves out failed sign-ins from before the account existed', function (): void {
+    $attempt = static function (): void {
+        event(new Failed('web', null, ['email' => 'export-me@example.test', 'password' => 'typed']));
+        activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'export-me'])->log('Failed login attempt');
+    };
+    $this->freezeSecond();
+    $attempt();
+    app(DeleteUserAction::class)->execute(exportSubject());
+    $tombstone = User::onlyTrashed()->sole();
+    expect($tombstone->email_set_at)->toBeNull()->and($tombstone->username_set_at)->toBeNull();
+
+    $this->travel(1)->days();
+    $attempt();
+    $this->travel(1)->seconds();
+    $user = exportSubject();
+    $attempt();
+    $this->travel(1)->hours();
+    $attempt();
+
+    $failedSignIns = collect(app(PersonalDataExportService::class)->export($user, 'cli')['packages']['excubia']['activity_log']['rows'])->where('event', 'failed');
+
+    // The second of the creation stays out: an attempt in it can be earlier.
+    expect($failedSignIns->pluck('at')->all())->toBe(array_fill(0, 2, $user->created_at?->addHour()->toRfc3339String()));
+});
+
+it('leaves out failed sign-ins from before the account got its current email or username', function (): void {
+    $attempt = static function (): void {
+        event(new Failed('web', null, ['email' => 'freed@example.test', 'password' => 'typed']));
+        activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'freed-name'])->log('Failed login attempt');
+    };
+    $failedSignIns = static fn (User $user): array => collect(app(PersonalDataExportService::class)->export($user->refresh(), 'cli')['packages']['excubia']['activity_log']['rows'])
+        ->where('event', 'failed')->pluck('at')->all();
+    $this->freezeSecond();
+    $user = exportSubject();
+    $this->travel(1)->hours();
+    $attempt();
+
+    // The username follows later, so the attempts on it stay out for longer.
+    $this->travel(1)->hours();
+    $user->update(['email' => 'freed@example.test']);
+    $this->travel(1)->hours();
+    $attempt();
+    $sinceEmail = now('UTC')->toRfc3339String();
+    expect($failedSignIns($user))->toBe([$sinceEmail]);
+
+    $this->travel(1)->hours();
+    $user->update(['username' => 'freed-name']);
+    // Another change of the account does not move the date.
+    $this->travel(1)->hours();
+    $attempt();
+    $sinceUsername = now('UTC')->toRfc3339String();
+    $this->travel(1)->hours();
+    $user->update(['first_name' => 'Renamed']);
+
+    expect($failedSignIns($user))->toBe([$sinceEmail, $sinceUsername, $sinceUsername]);
+});
+
+/** One failed sign-in on `freed@example.test` and one on `freed-name`. */
+function failOnFreedIdentifiers(): void
+{
+    event(new Failed('web', null, ['email' => 'freed@example.test', 'password' => 'typed']));
+    activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'freed-name'])->log('Failed login attempt');
+}
+
+function exportedFailures(User $user): int
+{
+    return collect(app(PersonalDataExportService::class)->export($user->refresh(), 'cli')['packages']['excubia']['activity_log']['rows'])->where('event', 'failed')->count();
+}
+
+it('leaves out attempts in the second the account got the value', function (bool $isNewAccount): void {
+    $user = $isNewAccount ? null : exportSubject();
+    $this->travel(1)->hours();
+    $this->freezeSecond();
+    failOnFreedIdentifiers();
+    $user === null
+        ? $user = User::factory()->create(['email' => 'freed@example.test', 'username' => 'freed-name'])
+        : $user->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+    failOnFreedIdentifiers();
+    expect(exportedFailures($user))->toBe(0);
+
+    $this->travel(1)->seconds();
+    failOnFreedIdentifiers();
+    expect(exportedFailures($user))->toBe(2);
+})->with(['new account' => true, 'changed account' => false]);
+
+it('leaves out attempts from before a change whose activity entry was purged', function (): void {
+    // The purge requires a cache store with shared locks, as in production.
+    config(['cache.default' => 'database']);
+    app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0, 'activity_max_rows' => null]);
+    app(ActivityRetentionService::class)->applyPolicy();
+    $user = exportSubject();
+    $this->travel(1)->days();
+    failOnFreedIdentifiers();
+    $this->travel(1)->days();
+    $user->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+    $this->travel(1)->days();
+    failOnFreedIdentifiers();
+
+    $this->travel(400)->days();
+    $this->artisan('audit:prune')->assertSuccessful();
+
+    expect(DB::table('activity_log')->whereNotNull('attribute_changes->attributes->email')->count())->toBe(0)
+        ->and(DB::table('activity_log')->where('event', 'failed')->count())->toBe(4)
+        ->and(exportedFailures($user))->toBe(2);
+});
+
+it('never lists attempts from before the account existed, even when its other dates say so', function (): void {
+    $user = exportSubject();
+    $user->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+    failOnFreedIdentifiers();
+    $this->travel(1)->days();
+    DB::table('activity_log')->whereIn('event', ['created', 'updated'])->delete();
+    DB::table('users')->where('id', $user->id)->update(['created_at' => now('UTC'), 'email_set_at' => now('UTC')->subDays(2), 'username_set_at' => now('UTC')->subDays(2)]);
+    failOnFreedIdentifiers();
+    expect(exportedFailures($user))->toBe(0);
+
+    $this->travel(1)->seconds();
+    failOnFreedIdentifiers();
+    expect(exportedFailures($user))->toBe(2);
+});
+
+it('starts existing accounts at the migration, whatever their activity says', function (): void {
+    $this->freezeSecond();
+    $user = exportSubject();
+    $withoutUsername = User::factory()->create(['username' => null]);
+    // An old entry can outlive the entry of the last change, for example under legal hold.
+    $user->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+    DB::table('activity_log')->update(['retain_until' => now('UTC')->addYears(5)]);
+    $this->travel(1)->days();
+    failOnFreedIdentifiers();
+    DB::table('users')->update(['email_set_at' => null, 'username_set_at' => null]);
+    expect(exportedFailures($user))->toBe(0);
+
+    // MySQL commits the schema change and with it the rows of this test, so the next test starts afresh.
+    RefreshDatabaseState::$migrated = false;
+    (require database_path('migrations/2026_12_23_080000_add_identifier_dates_to_users.php'))->up();
+
+    expect($user->refresh()->email_set_at?->equalTo(now()))->toBeTrue()
+        ->and($user->username_set_at?->equalTo(now()))->toBeTrue()
+        ->and($withoutUsername->refresh()->username_set_at)->toBeNull()
+        ->and(exportedFailures($user))->toBe(0);
+    $this->travel(1)->seconds();
+    failOnFreedIdentifiers();
+    expect(exportedFailures($user))->toBe(2);
+});
+
+/** Whether the database clock, in UTC, gave both dates just now. PostgreSQL rounds to the second. */
+function wasJustDated(User $user, CarbonInterface $since): bool
+{
+    return collect([$user->email_set_at, $user->username_set_at])
+        ->every(fn (?CarbonInterface $setAt): bool => $setAt !== null && $setAt->betweenIncluded($since, $since->copy()->addSeconds(5)));
+}
+
+it('dates accounts and changes the previous release writes', function (): void {
+    $columns = array_diff_key((array) DB::table('users')->find(User::factory()->create()->id), array_flip(['id', 'email_set_at', 'username_set_at']));
+    // The test transaction is older than this, and must not give the date.
+    sleep(2);
+    $insertedAt = now()->startOfSecond();
+    $id = DB::table('users')->insertGetId([...$columns, 'public_id' => (string) Str::uuid7(), 'email' => 'previous@example.test', 'username' => 'previous-release']);
+    $user = User::query()->findOrFail($id);
+    expect(wasJustDated($user, $insertedAt))->toBeTrue();
+
+    // An account that had its values for a while, and attempts on the ones it takes over.
+    $aWhileAgo = now('UTC')->subDays(10)->startOfSecond();
+    DB::table('users')->where('id', $id)->update(['created_at' => $aWhileAgo, 'email_set_at' => $aWhileAgo, 'username_set_at' => $aWhileAgo]);
+    $this->travel(-5)->days();
+    failOnFreedIdentifiers();
+    $this->travelBack();
+
+    DB::table('users')->where('id', $id)->update(['first_name' => 'Renamed']);
+    expect($user->refresh()->email_set_at?->equalTo($aWhileAgo))->toBeTrue()
+        ->and($user->username_set_at?->equalTo($aWhileAgo))->toBeTrue();
+
+    // No activity entry: the date alone must hold once the entry of the change is purged.
+    $changedAt = now()->startOfSecond();
+    DB::table('users')->where('id', $id)->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+    expect(wasJustDated($user->refresh(), $changedAt))->toBeTrue()
+        ->and(exportedFailures($user))->toBe(0);
+
+    $this->travel(1)->minutes();
+    failOnFreedIdentifiers();
+    expect(exportedFailures($user))->toBe(2);
+
+    DB::table('users')->where('id', $id)->update(['username' => null]);
+    expect($user->refresh()->username_set_at)->toBeNull();
+});
+
+it('dates nothing and lists nothing while the database refuses the triggers, until an upgrade can create them', function (): void {
+    $refusal = null;
+    DB::connection()->beforeExecuting(function (string $query) use (&$refusal): void {
+        if ($refusal !== null && preg_match('/create trigger users_date_/', $query) === 1) {
+            throw new QueryException('default', $query, [], $refusal);
+        }
+    });
+    $refusal = new PDOException('You do not have the SUPER privilege and binary logging is enabled.');
+    $refusal->errorInfo = ['HY000', 1419, $refusal->getMessage()];
+    Log::spy();
+    RefreshDatabaseState::$migrated = false;
+    $migration = require database_path('migrations/2026_12_23_080000_add_identifier_dates_to_users.php');
+    $migration->down();
+    config(['cache.default' => 'database']);
+    Process::fake();
+    // With --no-migrate the columns are still missing: nothing to install yet.
+    $this->artisan('excubia:upgrade', ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
+        ->doesntExpectOutputToContain('TRIGGER privilege')->assertSuccessful();
+    expect(app(UserIdentifierDatesService::class)->isKept())->toBeFalse();
+    $migration->up();
+    Log::shouldHaveReceived('warning')->once();
+
+    // This release writes both values, the previous one changes them, and the entries are purged.
+    $user = exportSubject();
+    $user->update(['email' => 'mine@example.test', 'username' => 'mine']);
+    expect($user->refresh()->email_set_at)->toBeNull()->and($user->username_set_at)->toBeNull();
+    failOnFreedIdentifiers();
+    DB::table('users')->where('id', $user->id)->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+    DB::table('activity_log')->whereIn('event', ['created', 'updated'])->delete();
+    // Not even a date left from elsewhere counts without the triggers.
+    DB::table('users')->update(['email_set_at' => now('UTC')->subDays(2), 'username_set_at' => now('UTC')->subDays(2)]);
+    expect(exportedFailures($user))->toBe(0);
+
+    $this->artisan('excubia:upgrade', ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
+        ->expectsOutputToContain('Grant it the TRIGGER privilege')->assertSuccessful();
+    expect(exportedFailures($user))->toBe(0);
+
+    // Once the privilege is granted, the next upgrade starts every account.
+    $refusal = null;
+    $this->artisan('excubia:upgrade', ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
+        ->doesntExpectOutputToContain('TRIGGER privilege')->assertSuccessful();
+    expect(exportedFailures($user))->toBe(0);
+    $this->travel(2)->seconds();
+    failOnFreedIdentifiers();
+    expect(exportedFailures($user))->toBe(2);
+});
+
+it('never moves a date back that the database wrote while every account got its start', function (): void {
+    $user = exportSubject();
+    RefreshDatabaseState::$migrated = false;
+    DB::table('users')->update(['email_set_at' => null, 'username_set_at' => null]);
+    $hasChanged = false;
+    DB::connection()->beforeExecuting(function (string $query) use ($user, &$hasChanged): void {
+        // The previous release changes both values just before the start is written.
+        if (! $hasChanged && preg_match('/^update .users. set .email_set_at. = /', $query) === 1) {
+            $hasChanged = true;
+            DB::table('users')->where('id', $user->id)->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+        }
+    });
+    $changedAt = now()->startOfSecond();
+
+    // The start is older than the change, which has the time of the database.
+    $this->travel(-1)->hours();
+    app(UserIdentifierDatesService::class)->install();
+    $this->travelBack();
+
+    expect($hasChanged)->toBeTrue()
+        ->and(wasJustDated($user->refresh(), $changedAt))->toBeTrue();
+});
+
+it('finishes an interrupted installation with the next upgrade', function (string $interruptedAt): void {
+    $user = exportSubject();
+    DB::table('users')->where('id', $user->id)->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+    DB::table('activity_log')->whereIn('event', ['created', 'updated'])->delete();
+    $longAgo = now('UTC')->subDays(10);
+    DB::table('users')->update(['created_at' => $longAgo, 'email_set_at' => $longAgo, 'username_set_at' => $longAgo]);
+    failOnFreedIdentifiers();
+    RefreshDatabaseState::$migrated = false;
+    $isInterrupted = true;
+    DB::connection()->beforeExecuting(function (string $query) use (&$isInterrupted, $interruptedAt): void {
+        if ($isInterrupted && preg_match($interruptedAt, $query) === 1) {
+            throw new RuntimeException('Interrupted.');
+        }
+    });
+    expect(fn () => app(UserIdentifierDatesService::class)->install())->toThrow(RuntimeException::class, 'Interrupted.');
+    $isInterrupted = false;
+
+    // Another process: the triggers are there, but not every account has its start.
+    app()->forgetInstance(UserIdentifierDatesService::class);
+    expect(app(UserIdentifierDatesService::class)->isKept())->toBeFalse()
+        ->and(exportedFailures($user))->toBe(0);
+
+    config(['cache.default' => 'database']);
+    Process::fake();
+    $upgradedAt = now()->startOfSecond();
+    $this->artisan('excubia:upgrade', ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])->assertSuccessful();
+
+    app()->forgetInstance(UserIdentifierDatesService::class);
+    expect(app(UserIdentifierDatesService::class)->isKept())->toBeTrue()
+        ->and(wasJustDated($user->refresh(), $upgradedAt))->toBeTrue()
+        ->and(exportedFailures($user))->toBe(0);
+})->with([
+    'before new accounts are dated' => '/users_fill_identifier_dates on|users_fill_identifier_dates after|email_set_at set default/',
+    'before the email dates' => '/^update .users. set .email_set_at. = /',
+    'before the username dates' => '/^update .users. set .username_set_at. = /',
+    'before it is recorded' => '/^insert into .user_identifier_date_installations/',
+]);
 
 it('fails closed: an exporter error yields no document and no audit entry', function () {
     $user = exportSubject();
