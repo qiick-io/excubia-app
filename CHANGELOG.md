@@ -17,7 +17,7 @@ upgrade from the version before (see [docs/self-hosting.md](docs/self-hosting.md
 
 - **Activity log retention settings.** Settings → General sets the newest entries kept per log, the maximum age and an optional maximum number of entries. It also shows the fixed security and legal limits, the result of the last purge and whether the purge can run. Each daily run is limited to 20,000 entries and about 30 seconds, and the next one continues. Requires `qiick/laravel-audit` 1.0.0-rc.8.
 
-    **Upgrade.** No migration. The purge requires a cache store with shared locks (`CACHE_STORE=database`, the default, or `redis`) and by default keeps the newest 10,000 entries of each log past the maximum age. See [UPGRADING](UPGRADING.md#activity-log-retention-settings).
+    **Upgrade.** No migration. The purge requires a cache store with shared locks (`CACHE_STORE=database`, the default, or `redis`) and by default keeps the newest 10,000 entries of each log past the maximum age. Once older than both that age and 730 days, those entries permanently lose the IP address, user agent and sign-in identifier. See [UPGRADING](UPGRADING.md#activity-log-retention-settings).
 
 ### Security
 

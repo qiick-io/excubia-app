@@ -42,7 +42,9 @@ export function ActivityRetentionSection({
         {
             field: 'activity_keep_latest',
             label: t('settings.activityRetention.keepLatest'),
-            hint: t('settings.activityRetention.keepLatestHint'),
+            hint: t('settings.activityRetention.keepLatestHint', {
+                days: retention.securityMinimumAgeDays,
+            }),
             min: 0,
             max: undefined,
             isRequired: true,
@@ -148,6 +150,14 @@ export function ActivityRetentionSection({
                     </dt>
                     <dd data-test="activity-retention-last-purge">
                         {lastPurgeText()}
+                        {!!lastPurge?.clearedRows && (
+                            <p>
+                                {t(
+                                    'settings.activityRetention.lastPurgeCleared',
+                                    { cleared: lastPurge.clearedRows },
+                                )}
+                            </p>
+                        )}
                         {lastPurge?.hasRemainingWork && (
                             <p>
                                 {t(

@@ -237,10 +237,12 @@ it('removes the visitor details from kept entries past the longer of the maximum
 
     $properties = fn (string $description): ?array => Activity::query()->where('description', $description)->sole()->properties?->all();
     foreach (['default', 'auth'] as $logName) {
-        expect($properties("{$logName} kept"))->toBe([...$details, 'reason' => 'expired'])
-            ->and($properties("{$logName} held"))->toBe([...$details, 'reason' => 'expired'])
+        // toEqual: MySQL does not keep the key order of a JSON object.
+        expect($properties("{$logName} kept"))->toEqual([...$details, 'reason' => 'expired'])
+            ->and($properties("{$logName} held"))->toEqual([...$details, 'reason' => 'expired'])
             ->and($properties("{$logName} cleared"))->toBe(['reason' => 'expired']);
     }
+    expect(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['deletedRows' => 0, 'clearedRows' => 2]);
 })->with([
     'the 730 days' => [365, 700, 760],
     'a longer maximum age' => [1000, 900, 1100],

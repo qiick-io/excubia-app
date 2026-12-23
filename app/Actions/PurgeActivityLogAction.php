@@ -44,6 +44,7 @@ class PurgeActivityLogAction
             ->withProperties([
                 'is_successful' => $result !== null,
                 'deleted_rows' => $result === null ? null : $result->generalRows + $result->securityRows,
+                'cleared_rows' => $result?->clearedContextRows,
                 'has_remaining_work' => $hasRemainingWork,
                 'is_over_limit' => $result !== null && $result->unmetCaps !== [],
             ])
