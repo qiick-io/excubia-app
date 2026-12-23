@@ -22,6 +22,7 @@ use Laravel\Passkeys\Passkeys;
 use Qiick\Oidc\Contracts\SsoSettingsContract;
 use Qiick\Oidc\Factories\OidcOutboundStackFactory;
 use Qiick\Oidc\Models\UserIdentity;
+use Qiick\Oidc\Services\RpInitiatedLogoutService;
 use Qiick\Oidc\Testing\FakeIdentityProvider;
 use Qiick\Outbound\Testing\FakeHostResolver;
 use Tests\TestCase;
@@ -757,3 +758,38 @@ it('prunes expired SSO logout revocations hourly on one server', function () {
         ->and($event->expression)->toBe('0 * * * *')
         ->and($event->onOneServer)->toBeTrue();
 });
+
+it('ends the IdP session as well when an SSO user logs out', function (bool $isInertia) {
+    $identityProvider = FakeIdentityProvider::fake();
+    enableOidc();
+    linkIdentity(User::factory()->create(), 'sub-abc');
+    signInThroughSso($this, $identityProvider, ['sub' => 'sub-abc'])->assertRedirect('/dashboard');
+
+    $response = $this->post(route('logout'), headers: $isInertia ? ['X-Inertia' => 'true'] : []);
+
+    $this->assertGuest();
+    $response->assertStatus($isInertia ? 409 : 302);
+    $endSessionUrl = (string) $response->headers->get($isInertia ? 'X-Inertia-Location' : 'Location');
+    parse_str((string) parse_url($endSessionUrl, PHP_URL_QUERY), $parameters);
+    expect($endSessionUrl)->toStartWith(FAKE_ISSUER.'/protocol/openid-connect/logout?')
+        ->and($parameters)->toHaveKeys(['id_token_hint', 'client_id', 'post_logout_redirect_uri']);
+})->with(['user menu (Inertia)' => true, 'plain form' => false]);
+
+it('logs out locally when the IdP logout is unavailable', function (Closure $breakLogout) {
+    $identityProvider = FakeIdentityProvider::fake();
+    enableOidc();
+    linkIdentity(User::factory()->create(), 'sub-abc');
+    signInThroughSso($this, $identityProvider, ['sub' => 'sub-abc'])->assertRedirect('/dashboard');
+    $breakLogout($identityProvider);
+
+    $this->post(route('logout'))->assertRedirect(route('home'));
+
+    $this->assertGuest();
+})->with([
+    'no logout endpoint' => [function (FakeIdentityProvider $identityProvider): void {
+        $identityProvider->withDiscovery(['end_session_endpoint' => null]);
+        cache()->flush();
+    }],
+    'SSO switched off' => [fn () => enableOidc(['oidc_enabled' => false])],
+    'an unexpected error' => [fn () => app()->bind(RpInitiatedLogoutService::class, fn () => throw new RuntimeException('Settings unavailable'))],
+]);

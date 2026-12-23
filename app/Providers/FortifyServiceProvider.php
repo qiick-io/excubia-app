@@ -7,13 +7,16 @@ namespace App\Providers;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Responses\PasswordResetFailedResponse;
 use App\Http\Responses\PasswordResetLinkResponse;
+use App\Http\Responses\SsoLogoutResponse;
 use App\Models\User;
 use App\Services\BrowserSessionTerminationOfferService;
 use App\Services\SettingsRepositoryService;
 use App\Services\SingleUsePasswordBrokerManagerService;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -24,12 +27,14 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
+use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Contracts\PasskeyUser;
 use Laravel\Passkeys\Passkeys;
 use Qiick\Access\Passwords\PasswordSignInTimeboxService;
+use Qiick\Oidc\Services\RpInitiatedLogoutService;
 use Qiick\Oidc\Services\SsoOnlyModeService;
 
 class FortifyServiceProvider extends ServiceProvider
@@ -45,6 +50,7 @@ class FortifyServiceProvider extends ServiceProvider
         $this->app->bind(FailedPasswordResetLinkRequestResponse::class, fn (): PasswordResetLinkResponse => new PasswordResetLinkResponse);
         $this->app->bind(SuccessfulPasswordResetLinkRequestResponse::class, fn (): PasswordResetLinkResponse => new PasswordResetLinkResponse);
         $this->app->bind(FailedPasswordResetResponse::class, fn (): PasswordResetFailedResponse => new PasswordResetFailedResponse);
+        $this->app->bind(LogoutResponse::class, SsoLogoutResponse::class);
     }
 
     /**
@@ -56,6 +62,7 @@ class FortifyServiceProvider extends ServiceProvider
         $this->configureAuthentication();
         $this->configureViews();
         $this->configureRateLimiting();
+        $this->captureEndSessionUrl();
     }
 
     /**
@@ -181,6 +188,25 @@ class FortifyServiceProvider extends ServiceProvider
             'oidcRedirectUrl' => $loginOptions->redirectUrl,
             'isPasswordLoginVisible' => $loginOptions->isPasswordLoginVisible,
         ];
+    }
+
+    /**
+     * Fortify invalidates the session before it builds the logout response, so the IdP's logout URL
+     * is read here, while the session still holds the SSO identity. An SSO problem never blocks the
+     * local logout.
+     */
+    private function captureEndSessionUrl(): void
+    {
+        Event::listen(Logout::class, function (): void {
+            $request = request();
+
+            if ($request->routeIs('logout') && $request->hasSession()) {
+                $request->attributes->set(
+                    SsoLogoutResponse::END_SESSION_URL_ATTRIBUTE,
+                    rescue(fn (): ?string => app(RpInitiatedLogoutService::class)->endSessionUrl($request->session())),
+                );
+            }
+        });
     }
 
     /**
