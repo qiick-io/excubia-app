@@ -330,6 +330,8 @@ Outside Docker, run the scheduler with a cron entry:
 
 or keep `php artisan schedule:work` running. **Refresh now** on the system project queues its report, so run a queue worker (`php artisan queue:work`) or set `QUEUE_CONNECTION=sync`. Failed jobs show under **Settings → Jobs**.
 
+The longest job, the system report, may run for 300 seconds. If you set `DB_QUEUE_RETRY_AFTER`, `REDIS_QUEUE_RETRY_AFTER` or `BEANSTALKD_QUEUE_RETRY_AFTER` (360 seconds by default), or the visibility timeout of an SQS queue, keep it above that, or a second worker starts the same job while the first still runs it.
+
 ## Alerts
 
 Alerts go out through the queue, so the queue worker is required for them (Docker runs it).
