@@ -51,3 +51,14 @@ it('copies the plan as a prompt and names the MCP tool', function (string $schem
         ->assertSee('Copied to the clipboard')
         ->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
+
+it('shows the empty state on the plan tab before the first report', function (string $scheme) {
+    Project::factory()->create(['slug' => 'new']);
+    $path = route('projects.view', ['new', 'plan'], false);
+
+    ($scheme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode())
+        ->assertVisible('[data-testid="page-empty-state"]')
+        ->assertSee('No reports yet')
+        ->assertDontSee('Copy prompt')
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
