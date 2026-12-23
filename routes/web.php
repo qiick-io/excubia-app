@@ -124,9 +124,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Approve or reject the write calls a turn waits on (#320).
     Route::post('ai/{conversation}/approvals', [AssistantController::class, 'approve'])->whereUuid('conversation')->middleware('throttle:20,1')->name('ai.approvals');
     Route::get('ai/{conversation}', [AssistantController::class, 'show'])->whereUuid('conversation')->name('ai.show');
-    // Links from before the move to /ai.
+    // Forward old links as-is. The destination validates the ID before any lookup.
     Route::redirect('assistant', '/ai');
-    Route::get('assistant/{conversation}', fn (string $conversation) => redirect()->route('ai.show', $conversation))->whereUuid('conversation');
+    Route::get('assistant/{legacyConversationReference}', fn (string $legacyConversationReference) => redirect()->route('ai.show', $legacyConversationReference));
 
     Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
     Route::get('activity-logs/export', [ActivityLogController::class, 'export'])
