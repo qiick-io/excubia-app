@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use App\Models\User;
 use App\Services\PersonalDataExportService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Str;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -23,7 +24,7 @@ class ExportPersonalDataCommand extends Command
     public function handle(PersonalDataExportService $exports): int
     {
         $identifier = (string) $this->argument('user');
-        $user = User::query()->where('public_id', $identifier)->orWhere('email', $identifier)->first();
+        $user = User::query()->where(Str::isUuid($identifier) ? 'public_id' : 'email', $identifier)->first();
 
         if (! $user instanceof User) {
             $this->components->error('No such user.');

@@ -163,6 +163,7 @@ it('lives at /ai and redirects the old /assistant links', function () {
 
     $this->actingAs($admin)->get('/assistant')->assertRedirect('/ai');
     $this->actingAs($admin)->get('/assistant/abc')->assertRedirect(route('ai.show', 'abc'));
+    $this->actingAs($admin)->get(route('ai.show', 'abc'))->assertNotFound();
 });
 
 it('deletes only the selected conversations of the user', function () {
