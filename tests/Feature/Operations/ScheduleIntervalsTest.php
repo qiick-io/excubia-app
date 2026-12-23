@@ -96,7 +96,8 @@ it('works an empty queue with the burst command and stops', function () {
     config(['queue.default' => 'database']);
     Queue::connection('database')->push(new RunSystemReportJob);
 
-    $this->artisan(QueueBurstService::COMMAND)->assertSuccessful();
+    // The whole suite shares this process, which passes the worker's default 128 MB.
+    $this->artisan(QueueBurstService::COMMAND.' --memory=4096')->assertSuccessful();
 
     expect(DB::table('jobs')->count())->toBe(0);
 });
