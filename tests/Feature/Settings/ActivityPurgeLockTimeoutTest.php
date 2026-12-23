@@ -8,13 +8,15 @@ use App\Models\Activity;
 use App\Services\ActivityRetentionService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * A blocked purge on a real server database. The purge runs on a second connection, outside the
  * transaction of the test: the test commits one row, locks it, and removes it at the end.
  */
-it('stops a purge that waits for a lock, restores the session and lets the next run continue', function (): void {
+it('stops a purge that waits for a lock, restores the session and lets the next run continue', function (string $lockTable): void {
     $isPostgres = DB::getDriverName() === 'pgsql';
     $default = DB::getDefaultConnection();
     config([
@@ -24,7 +26,17 @@ it('stops a purge that waits for a lock, restores the session and lets the next 
         // The purge lock shares the connection of the purge, as in production with a database cache.
         'cache.stores.database.connection' => 'purge',
         'cache.stores.database.lock_connection' => 'purge',
+        'cache.stores.database.lock_table' => $lockTable,
     ]);
+    // Created outside the transaction of the test: MySQL would commit it.
+    $hasCustomLockTable = $lockTable !== 'cache_locks';
+    if ($hasCustomLockTable) {
+        Schema::connection('blocker')->create($lockTable, function (Blueprint $table): void {
+            $table->string('key')->primary();
+            $table->string('owner');
+            $table->integer('expiration');
+        });
+    }
     app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0]);
     $publicId = (string) Str::uuid();
     $blocker = DB::connection('blocker');
@@ -40,11 +52,12 @@ it('stops a purge that waits for a lock, restores the session and lets the next 
 
         protected $table = 'activity_log';
     };
-    $readLimit = fn (): mixed => DB::connection('purge')->scalar($isPostgres ? "select current_setting('lock_timeout')" : 'select @@session.innodb_lock_wait_timeout');
+    // Raw PDO: a query through Laravel would itself make the purge restore the session.
+    $readLimit = fn (): mixed => DB::connection('purge')->getPdo()->query($isPostgres ? "select current_setting('lock_timeout')" : 'select @@session.innodb_lock_wait_timeout')->fetchColumn();
     $originalLimit = $readLimit();
     $limitsAtLockRelease = [];
-    DB::listen(function (QueryExecuted $query) use (&$limitsAtLockRelease, $readLimit): void {
-        if (preg_match('/^delete from .cache_locks. where .*owner/', $query->sql) === 1) {
+    DB::listen(function (QueryExecuted $query) use (&$limitsAtLockRelease, $readLimit, $lockTable): void {
+        if (preg_match("/^delete from .{$lockTable}. where .*owner/", $query->sql) === 1) {
             $limitsAtLockRelease[] = $readLimit();
         }
     });
@@ -60,7 +73,7 @@ it('stops a purge that waits for a lock, restores the session and lets the next 
             ->and($readLimit())->toBe($originalLimit)
             // A stopped purge releases its lock, without the short limits of the purge.
             ->and($limitsAtLockRelease)->toBe([$originalLimit])
-            ->and(DB::connection('purge')->table('cache_locks')->where('key', 'like', '%retention-purge%')->exists())->toBeFalse()
+            ->and(DB::connection('purge')->table($lockTable)->where('key', 'like', '%retention-purge%')->exists())->toBeFalse()
             ->and((clone $row)->exists())->toBeTrue();
 
         $blocker->rollBack();
@@ -74,10 +87,13 @@ it('stops a purge that waits for a lock, restores the session and lets the next 
         }
         (clone $row)->delete();
         DB::connection('purge')->table('activity_log')->where('event', 'activity_purged')->delete();
+        if ($hasCustomLockTable) {
+            Schema::connection('blocker')->drop($lockTable);
+        }
         DB::purge('purge');
         DB::purge('blocker');
     }
-})->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'SQLite has one writer and no row locks.');
+})->with(['cache_locks', 'activity_log_locks'])->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'SQLite has one writer and no row locks.');
 
 it('restores the session and stops limiting it when the setup fails halfway', function (): void {
     $isPostgres = DB::getDriverName() === 'pgsql';

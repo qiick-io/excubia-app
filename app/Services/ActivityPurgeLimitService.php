@@ -85,15 +85,18 @@ class ActivityPurgeLimitService
      */
     private function limitActivityStatements(Connection $connection, int $budgetSeconds, bool &$isRunning, ?array &$originalSettings): void
     {
-        $table = Activity::newConfiguredModel()->getTable();
+        // The exact quoted table, never a name that only starts with it, such as `activity_log_locks`,
+        // nor a table of a schema called like it.
+        $table = $connection->getQueryGrammar()->wrapTable(Activity::newConfiguredModel()->getTable());
+        $activityTarget = '/\b(?:from|into|update|join) '.preg_quote($table, '/').'(?!\.)/i';
         $deadline = hrtime(true) + $budgetSeconds * self::NANOSECONDS_PER_SECOND;
 
-        $connection->beforeExecuting(function (string $query) use ($connection, &$isRunning, &$originalSettings, $table, $deadline): void {
+        $connection->beforeExecuting(function (string $query) use ($connection, &$isRunning, &$originalSettings, $activityTarget, $deadline): void {
             if (! $isRunning) {
                 return;
             }
 
-            $isActivityStatement = str_contains($query, $table);
+            $isActivityStatement = preg_match($activityTarget, $query) === 1;
 
             if ($isActivityStatement !== ($originalSettings !== null)) {
                 // The statements that change the session run through this hook too.
