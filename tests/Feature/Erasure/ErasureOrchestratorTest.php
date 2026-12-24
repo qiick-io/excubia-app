@@ -24,10 +24,15 @@ use App\Services\ErasureOrchestratorService;
 use App\Services\ReportAlertsService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Qiick\Access\EffectivePermissionResolver;
+use Qiick\HttpBasics\Erasure\HttpBasicsEraser;
+use Qiick\HttpBasics\Events\SubjectErasedEvent;
 use Spatie\Activitylog\Models\Activity;
 
 /*
@@ -403,20 +408,51 @@ it('redacts a person erased while their alert waited in the queue', function () 
     expect(json_encode($reader->notifications()->sole()->data))->not->toContain($name)->toContain('[erased]');
 });
 
-it('lets an executor that lost the case neither run a step nor write', function () {
+it('erases idempotency records outside a transaction and resumes after a failure', function () {
+    // Without a transaction connection the eraser sends its event at once, not after the commit,
+    // so the listener sees the transaction the step really runs in.
+    app()->instance(HttpBasicsEraser::class, new HttpBasicsEraser(app(Dispatcher::class), Cache::store('array')->getStore(), 'array', 'idempotency_records', null));
+    $transactionLevels = [];
+    Event::listen(SubjectErasedEvent::class, function () use (&$transactionLevels): void {
+        $transactionLevels[] = DB::transactionLevel();
+
+        if (count($transactionLevels) === 1) {
+            throw new RuntimeException('The first run fails.');
+        }
+    });
+    $testLevel = DB::transactionLevel();
+
+    app(DeleteUserAction::class)->execute(erasableUser());
+    $erasureRequest = ErasureRequest::query()->sole();
+
+    expect($erasureRequest->status)->toBe(ErasureRequest::STATUS_FAILED)
+        ->and($erasureRequest->last_error_code)->toBe('step_failed:http-basics');
+
+    $this->artisan('excubia:resume-erasures')->assertSuccessful();
+
+    expect($erasureRequest->fresh()->status)->toBe(ErasureRequest::STATUS_COMPLETED)
+        ->and($transactionLevels)->toBe([$testLevel, $testLevel]);
+});
+
+it('lets an executor that lost the case neither run a step nor write', function (string $method, string $step) {
+    $hasErased = false;
+    Event::listen(SubjectErasedEvent::class, function () use (&$hasErased): void {
+        $hasErased = true;
+    });
     $user = erasableUser();
     DB::table('user_identities')->insert(['public_id' => (string) Str::uuid(), 'user_id' => $user->id, 'issuer' => 'https://idp.example.test', 'subject' => 'sub-1', 'created_at' => now(), 'updated_at' => now()]);
     $erasureRequest = DB::transaction(fn () => app(ErasureOrchestratorService::class)->begin($user));
     // The lease of "suspended" ran out and "successor" took the case over.
     $erasureRequest->forceFill(['status' => ErasureRequest::STATUS_RUNNING, 'claim_token' => 'successor', 'claimed_until' => now()->addMinutes(10)])->save();
-    $runFencedStep = new ReflectionMethod(ErasureOrchestratorService::class, 'runFencedStep');
+    $runStep = new ReflectionMethod(ErasureOrchestratorService::class, $method);
 
-    $isHeld = $runFencedStep->invoke(app(ErasureOrchestratorService::class), $erasureRequest, 'oidc', $erasureRequest->readSubject(), 'suspended');
+    $isHeld = $runStep->invoke(app(ErasureOrchestratorService::class), $erasureRequest, $step, $erasureRequest->readSubject(), 'suspended');
 
     expect($isHeld)->toBeFalse()
+        ->and($hasErased)->toBeFalse()
         ->and(DB::table('user_identities')->where('user_id', $user->id)->exists())->toBeTrue()
-        ->and($erasureRequest->fresh()->steps['oidc']['status'])->toBe('pending');
-});
+        ->and($erasureRequest->fresh()->steps[$step]['status'])->toBe('pending');
+})->with([['runFencedStep', 'oidc'], ['runBatchedStep', 'http-basics']]);
 
 it('never writes the usage of a revoked key back', function () {
     $user = erasableUser();

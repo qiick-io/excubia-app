@@ -164,6 +164,8 @@ qiick fleet [erasure standard](agents/erasure.md) through `ErasureOrchestratorSe
 3. Webhook deliveries (`OutboundEraser`, `delete`): pending ones about the person are cancelled,
    payloads dropped.
 4. Idempotency records (`HttpBasicsEraser`, `delete`; none while they live in the cache store).
+   They are deleted in batches that commit one by one: after a failure the finished batches stay
+   deleted, and the retry continues with the rest.
 5. Activity log (`AuditEraser`, `anonymise`, qiick/laravel-audit): every row the person, their
    principal or their keys caused or are about is kept as evidence; personal keys, the request
    IP and user agent, their identifiers, email addresses and phone numbers become the constant
