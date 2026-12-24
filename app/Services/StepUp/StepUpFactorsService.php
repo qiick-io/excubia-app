@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\StepUp;
 
 use App\Models\User;
+use App\Services\OidcBreakGlassPolicyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Date;
@@ -30,6 +31,7 @@ final readonly class StepUpFactorsService
     public function __construct(
         private ProviderConfigurationRepositoryContract $providers,
         private SsoOnlyModeService $ssoOnly,
+        private OidcBreakGlassPolicyService $breakGlassPolicy,
         private GenerateVerificationOptions $options,
         private VerifyPasskey $passkey,
     ) {}
@@ -85,6 +87,25 @@ final readonly class StepUpFactorsService
         // An account that cannot sign in locally today loses nothing.
         return ! $this->ssoOnly->canUseLocalLogin($live)
             || $hasPasskey || ($live->password !== null && $live->hasEnabledTwoFactorAuthentication() && ! $isAuthenticatorRemoved);
+    }
+
+    /**
+     * Whether removing a passkey or the authenticator app would leave SSO-only mode without any
+     * break-glass account, also when this person can still sign in through SSO.
+     * shortcut: two super-admins removing their last factors at the same moment both pass, lock the users if that ever matters.
+     */
+    public function isLastBreakGlassFactor(User $user, ?Passkey $passkey = null, bool $isAuthenticatorRemoved = false): bool
+    {
+        $live = $user->newQuery()->useWritePdo()->findOrFail($user->id);
+
+        if (! $this->ssoOnly->isActive() || ! $this->breakGlassPolicy->isBreakGlassAccount($live)) {
+            return false;
+        }
+
+        $keepsPasskey = $live->passkeys()->useWritePdo()->when($passkey !== null, fn ($passkeys) => $passkeys->whereKeyNot($passkey?->getKey()))->exists();
+        $keepsPassword = ! $isAuthenticatorRemoved && $live->password !== null && $live->hasEnabledTwoFactorAuthentication();
+
+        return ! $keepsPasskey && ! $keepsPassword && ! $this->breakGlassPolicy->hasBreakGlassAccount(except: $live);
     }
 
     /** Verify against the same Fortify window, returning the exclusive end of the last matching step. */
