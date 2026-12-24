@@ -576,3 +576,16 @@ it('binds an HTTPS consent continuation and denial to the browser cookie', funct
     $this->withUnencryptedCookie($cookieName, $pageCookie->getValue())->delete($origin.'/oauth/authorize', ['auth_token' => $token])
         ->assertRedirectContains('error=access_denied');
 });
+
+it('answers prompt=none locally when the signed-in user has not approved the client', function (): void {
+    $this->actingAs(User::factory()->create());
+    $client = $this->postJson('/oauth/register', [
+        'client_name' => 'Silent client', 'redirect_uris' => ['https://client.example.com/callback'], 'token_endpoint_auth_method' => 'none',
+    ])->assertCreated()->json('client_id');
+
+    $this->getJson('/oauth/authorize?'.http_build_query([
+        'response_type' => 'code', 'client_id' => $client, 'redirect_uri' => 'https://client.example.com/callback',
+        'resource' => app(McpOAuthServer::class)->resourceIdentifier(), 'scope' => 'mcp:use projects:read',
+        'code_challenge' => str_repeat('a', 43), 'code_challenge_method' => 'S256', 'prompt' => 'none',
+    ]))->assertBadRequest()->assertHeaderMissing('Location')->assertJsonPath('error', 'interaction_required');
+});

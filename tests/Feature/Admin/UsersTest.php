@@ -11,6 +11,7 @@ use App\Models\UserGroup;
 use App\Notifications\ResetPasswordNotification;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -334,6 +335,26 @@ it('updates a user and keeps the password when empty', function () {
     expect($user->name)->toBe('Grace Hopper')
         ->and($user->password)->toBe($password)
         ->and($user->getRoleNames()->all())->toBe([RoleEnum::Admin->value]);
+});
+
+it('asks the user to verify an email an admin changed', function () {
+    Notification::fake();
+    $user = managedUser();
+    $this->actingAs(managedUser(RoleEnum::Admin));
+    $update = fn (string $email) => $this
+        ->put(route('users.update', $user), userPayload(['email' => $email, 'password' => '']))
+        ->assertRedirect(route('users.index'));
+
+    $update($user->email);
+
+    expect($user->refresh()->hasVerifiedEmail())->toBeTrue();
+    Notification::assertNothingSent();
+
+    $update('grace@example.com');
+
+    expect($user->refresh()->email)->toBe('grace@example.com')
+        ->and($user->hasVerifiedEmail())->toBeFalse();
+    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
 });
 
 it('deactivates a user, who can then not log in', function () {

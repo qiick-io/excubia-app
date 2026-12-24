@@ -56,7 +56,7 @@ Only the `app` container migrates (`EXCUBIA_RUN_MIGRATIONS=false` on the others)
 | `APP_KEY`                                                                                      | generated in the volume | Set it to manage the key yourself (`base64:…`, 32 bytes).                                  |
 | `TRUSTED_PROXIES`                                                                              | empty                   | Reverse proxies trusted for `X-Forwarded-*`: comma-separated proxy IPs or dedicated CIDRs. |
 | `EXCUBIA_PORT`                                                                                 | `8080`                  | Host port of the web server.                                                               |
-| `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | `log`                   | Mail for password resets, alerts and digests.                                              |
+| `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | `log`                   | Mail for password resets, email verification, alerts and digests.                          |
 
 Any other setting of `.env.example` (another database, the AI provider, retention days…) can be added under `environment:` in `docker-compose.yml`. To use MySQL or PostgreSQL, set `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`.
 
