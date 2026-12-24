@@ -65,6 +65,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\FileBasedMaintenanceMode;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\MaintenanceModeManager;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
@@ -79,6 +80,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Inertia\Inertia;
 use Qiick\Access\Contracts\ActiveUsersContract;
 use Qiick\Access\Contracts\AuthorizationResponderContract;
 use Qiick\Access\Contracts\PerimeterActorResolverContract;
@@ -311,6 +313,8 @@ class AppServiceProvider extends ServiceProvider
         $this->configureAuthorization();
         $this->registerAuthActivityListeners();
         $this->registerAlertWebhookListeners();
+        // Inertia keeps shared props on a singleton: a long-lived worker would show one visitor's props to the next.
+        Event::listen(RequestHandled::class, static fn () => Inertia::flushShared());
         // A purge run by hand uses the policy of Settings → General, like the scheduled one.
         Event::listen(CommandStarting::class, function (CommandStarting $event): void {
             if (in_array($event->command, ActivityRetentionService::PURGE_COMMANDS, true)) {
