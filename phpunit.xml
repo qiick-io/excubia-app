@@ -37,6 +37,11 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <!-- Pinned, so a developer's own .env does not decide whether the tests pass. -->
+        <env name="APP_DEBUG" value="true"/>
+        <env name="APP_URL" value="http://localhost:8000"/>
+        <env name="EXCUBIA_QUEUE_RUNNER" value="worker"/>
+        <env name="INITIAL_SUPER_ADMIN_PASSWORD" value=""/>
         <env name="APP_MAINTENANCE_DRIVER" value="excubia"/>
         <!-- Identity confirmation verifies the password on most sensitive requests: tests hash at the OWASP baseline that access:check accepts. -->
         <env name="ARGON_MEMORY" value="19456"/>

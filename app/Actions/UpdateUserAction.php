@@ -8,10 +8,12 @@ use App\Http\Requests\StoreUserRequest;
 use App\Models\ApiKey;
 use App\Models\Principal;
 use App\Models\User;
+use App\Notifications\AccountConfirmationChangedNotification;
 use App\Services\ErasureOrchestratorService;
 use App\Services\SuperAdminGuardService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
@@ -70,7 +72,8 @@ class UpdateUserAction
             }
         };
 
-        $updatedUser = $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [$user->id], function () use ($actor, $user, $firstName, $lastName, $email, $username, $passwordHash, $roles, $isActive, $timezone, $groupIds): User {
+        $previousEmail = null;
+        $updatedUser = $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [$user->id], function () use ($actor, $user, $firstName, $lastName, $email, $username, $passwordHash, $roles, $isActive, $timezone, $groupIds, &$previousEmail): User {
             $user->forceFill([
                 'first_name' => $firstName,
                 'last_name' => $lastName,
@@ -79,6 +82,9 @@ class UpdateUserAction
                 'timezone' => $timezone,
                 'is_active' => $isActive,
             ]);
+
+            // Kept from the first attempt: after a deadlock the model already holds the new address.
+            $previousEmail ??= $user->isDirty('email') && $user->hasVerifiedEmail() ? $user->getRawOriginal('email') : null;
 
             if ($passwordHash !== null) {
                 $user->password = $passwordHash;
@@ -108,6 +114,11 @@ class UpdateUserAction
 
             return $user;
         }, $authorize);
+
+        // As after the person's own change: the old address is where a takeover would be noticed.
+        if (is_string($previousEmail)) {
+            Notification::route('mail', $previousEmail)->notify(new AccountConfirmationChangedNotification(emailChanged: true));
+        }
 
         if (! $isActive) {
             $this->revokeOAuth->execute($user, RevocationReasonEnum::SessionsRevoked);

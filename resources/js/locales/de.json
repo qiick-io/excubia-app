@@ -5,6 +5,11 @@
         }
     },
     "common": {
+        "search": "Suchen…",
+        "noResults": "Keine Ergebnisse.",
+        "edit": "Bearbeiten",
+        "copied": "Kopiert",
+        "loadingTable": "Tabelle wird geladen",
         "save": "Speichern",
         "saved": "Gespeichert",
         "cancel": "Abbrechen",
@@ -116,6 +121,7 @@
         "skipToContent": "Zum Inhalt springen",
         "mainNav": "Hauptnavigation",
         "breadcrumb": "Brotkrümelnavigation",
+        "opensInNewTab": "öffnet in neuem Tab",
         "openMenu": "Menü öffnen",
         "search": "Suchen",
         "clearSelection": "Auswahl löschen",
@@ -2740,6 +2746,7 @@
             "rateLimitHelpLabel": "Hilfe zur Anfragerate"
         },
         "scopes": {
+            "missingDescription": "Keine Beschreibung vorhanden.",
             "legend": "Berechtigungen",
             "description": "Was der Schlüssel mit jeder Ressource tun darf. Schreiben schließt Lesen ein.",
             "none": "Kein Zugriff",

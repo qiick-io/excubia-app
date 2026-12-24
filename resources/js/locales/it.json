@@ -5,6 +5,11 @@
         }
     },
     "common": {
+        "search": "Cerca…",
+        "noResults": "Nessun risultato.",
+        "edit": "Modifica",
+        "copied": "Copiato",
+        "loadingTable": "Caricamento della tabella",
         "save": "Salva",
         "saved": "Salvato",
         "cancel": "Annulla",
@@ -119,6 +124,7 @@
         "skipToContent": "Vai al contenuto",
         "mainNav": "Navigazione principale",
         "breadcrumb": "Percorso di navigazione",
+        "opensInNewTab": "si apre in una nuova scheda",
         "openMenu": "Apri menu",
         "search": "Cerca",
         "clearSelection": "Cancella selezione",
@@ -2812,6 +2818,7 @@
             "rateLimitHelpLabel": "Informazioni sul limite di richieste"
         },
         "scopes": {
+            "missingDescription": "Nessuna descrizione disponibile.",
             "legend": "Permessi",
             "description": "Cosa può fare la chiave con ogni risorsa. La scrittura include la lettura.",
             "none": "Nessun accesso",

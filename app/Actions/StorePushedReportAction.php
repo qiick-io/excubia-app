@@ -9,6 +9,7 @@ use App\Models\HealthReport;
 use App\Models\Project;
 use App\Services\ReportAlertsService;
 use App\Services\ReportHealthService;
+use App\Traits\RemovesDirectionOverridesTrait;
 use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Date;
@@ -26,6 +27,8 @@ use Illuminate\Support\Facades\DB;
  */
 class StorePushedReportAction
 {
+    use RemovesDirectionOverridesTrait;
+
     /**
      * Tries of the store transaction: concurrent pushes can deadlock on MySQL's gap locks (or,
      * past the busy timeout, find SQLite locked), and the whole push is then rolled back and
@@ -51,6 +54,9 @@ class StorePushedReportAction
             return $existing;
         }
 
+        array_walk_recursive($report, function (mixed &$value): void {
+            $value = is_string($value) ? self::withoutDirectionOverrides($value) : $value;
+        });
         $report = $this->withSafeEvidenceUrls($report);
 
         if (isset($report['environment']) && ! (is_string($report['environment']) && preg_match(Project::ENVIRONMENT_PATTERN, $report['environment']) === 1)) {

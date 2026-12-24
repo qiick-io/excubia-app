@@ -8,6 +8,7 @@ use App\Http\Requests\StoreUserRequest;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Notifications\AccountConfirmationChangedNotification;
 use App\Notifications\ResetPasswordNotification;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
@@ -345,7 +346,8 @@ it('asks the user to verify an email an admin changed', function () {
         ->put(route('users.update', $user), userPayload(['email' => $email, 'password' => '']))
         ->assertRedirect(route('users.index'));
 
-    $update($user->email);
+    $oldEmail = $user->email;
+    $update($oldEmail);
 
     expect($user->refresh()->hasVerifiedEmail())->toBeTrue();
     Notification::assertNothingSent();
@@ -355,6 +357,9 @@ it('asks the user to verify an email an admin changed', function () {
     expect($user->refresh()->email)->toBe('grace@example.com')
         ->and($user->hasVerifiedEmail())->toBeFalse();
     Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+    // The old address hears of it too, as after the person's own change.
+    Notification::assertSentOnDemandTimes(AccountConfirmationChangedNotification::class, 1);
+    Notification::assertSentOnDemand(AccountConfirmationChangedNotification::class, fn ($notification, array $channels, object $notifiable): bool => $notifiable->routes['mail'] === $oldEmail);
 });
 
 it('deactivates a user, who can then not log in', function () {
