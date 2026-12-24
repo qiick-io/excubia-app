@@ -64,6 +64,9 @@ class ErasureOrchestratorService
 
     public const STEPS = ['mcp-oauth', 'api-keys', 'oidc', 'outbound', 'http-basics', 'audit', 'settings', 'product', 'access'];
 
+    /** Its eraser commits in batches, so a transaction here would keep every lock until the end. */
+    private const BATCHED_STEP = 'http-basics';
+
     private const ERASED_TEXT = '[erased]';
 
     /** Attribute names whose values are personal wherever an activity payload holds them, old values included. */
@@ -208,7 +211,9 @@ class ErasureOrchestratorService
             }
 
             try {
-                $isHeld = $this->runFencedStep($erasureRequest, $step, $subject, $claimToken);
+                $isHeld = $step === self::BATCHED_STEP
+                    ? $this->runBatchedStep($erasureRequest, $step, $subject, $claimToken)
+                    : $this->runFencedStep($erasureRequest, $step, $subject, $claimToken);
             } catch (Throwable $exception) {
                 // No message and no exception: a query's bindings would carry the person's data.
                 Log::warning('A user erasure step failed.', ['erasure_request_id' => $erasureRequest->id, 'step' => $step, 'exception' => $exception::class]);
@@ -261,6 +266,28 @@ class ErasureOrchestratorService
         // leaves it `committed`, and the next run repeats the whole step, which is idempotent.
         return $isHeld && $this->checkpoint($erasureRequest, $claimToken, [
             'steps' => [...$erasureRequest->steps, $step => ['status' => 'done', 'changed' => $erasureRequest->steps[$step]['changed'] ?? 0]],
+        ]);
+    }
+
+    /**
+     * Runs a step whose eraser commits its own batches, outside any transaction. The claim is
+     * checked before and after it, not during it: an executor that loses the case meanwhile only
+     * repeats deletes the next one would do. A failed run keeps its finished batches, so the
+     * `changed` count of the retry covers only the rows that were left.
+     *
+     * @param  array{userId: string, userPublicId: string, publicIds: list<string>, identifiers: list<string>, apiKeyIdsByPublicId: array<string, int>, email?: string}  $subject
+     * @return bool false when another executor holds the case
+     */
+    private function runBatchedStep(ErasureRequest $erasureRequest, string $step, array $subject, string $claimToken): bool
+    {
+        if (! $this->checkpoint($erasureRequest, $claimToken, [])) {
+            return false;
+        }
+
+        $changed = $this->runStep($step, $subject);
+
+        return $this->checkpoint($erasureRequest, $claimToken, [
+            'steps' => [...$erasureRequest->steps, $step => ['status' => 'done', 'changed' => $changed]],
         ]);
     }
 
