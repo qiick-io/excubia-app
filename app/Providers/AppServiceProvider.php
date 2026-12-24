@@ -443,9 +443,9 @@ class AppServiceProvider extends ServiceProvider
     protected function registerAuthActivityListeners(): void
     {
         ActivityModel::creating(function (ActivityModel $activity): void {
-            if ($activity->event === ActivityEventEnum::BrowserSessionsRevoked->value) {
-                // The actor and count are sufficient. The audit package's usual client
-                // attribution would otherwise store the requesting browser's IP and user agent.
+            if (in_array($activity->event, [ActivityEventEnum::BrowserSessionsRevoked->value, ActivityEventEnum::ErasureCompleted->value], true)) {
+                // The audit package adds the IP and user agent of the request. The actor and count are enough
+                // for revoked sessions, and after a self-deletion they would be the erased person's.
                 $activity->properties = $activity->properties?->except(['ip', 'user_agent']);
             }
         });

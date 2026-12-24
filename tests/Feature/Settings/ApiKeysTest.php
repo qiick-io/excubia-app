@@ -458,11 +458,13 @@ it('answers an address outside the IP allowlist exactly like an unknown key, so 
 it('answers every API-key refusal with the fleet RFC 6750 shape', function () {
     Date::setTestNow('2026-11-16 12:00:00');
     $user = apiKeyOwner();
-    $expiredKey = plainApiKey($user, '2026-11-15');
+    $expiredKey = plainApiKey($user);
     $revokedKey = plainApiKey($user);
     $scopedKey = plainApiKey($user);
     $ipKey = plainApiKey($user);
     $readKey = plainApiKey($user);
+    ApiKey::query()->where('key_prefix', apiKeyPrefixOf($expiredKey))->sole()
+        ->forceFill(['expires_at' => now()->subDay()])->save();
     ApiKey::query()->where('key_prefix', apiKeyPrefixOf($revokedKey))->sole()
         ->forceFill(['revoked_at' => now()])->save();
     ApiKey::query()->where('key_prefix', apiKeyPrefixOf($scopedKey))->sole()
