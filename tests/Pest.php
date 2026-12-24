@@ -37,6 +37,10 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
 
+// Races between processes need committed rows, so they run without RefreshDatabase.
+pest()->extend(TestCase::class)
+    ->in('Concurrency');
+
 // Browser tests (#112) run outside the default suite: `vendor/bin/pest tests/Browser`.
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
