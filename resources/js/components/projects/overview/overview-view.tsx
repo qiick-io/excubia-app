@@ -13,7 +13,7 @@ import type {
     ExceptionGroupRow,
     ExceptionsOverview,
     HealthReportSummary,
-    IssueRow,
+    AttentionGroups,
     LiveHealthCheck,
     ProjectRow,
     ReportHealth,
@@ -25,13 +25,8 @@ import type { DashboardHistory, RuntimeOverview } from '@/types/dashboard';
 import { RuntimesCard } from '@/components/projects/overview/runtimes-card';
 import { ChecksCard } from '@/components/projects/overview/checks-card';
 import { LiveHealthCard } from '@/components/projects/overview/live-health-card';
-import { relativeTime, findingKey, groupFindings } from '@/lib/report-format';
+import { relativeTime, findingKey } from '@/lib/report-format';
 
-/**
- * Rows of each kind the "Needs attention" card shows; the tabs hold the rest. Findings that
- * share a check and a message count as one row (#291).
- */
-const ATTENTION_FINDINGS = 8;
 const ATTENTION_EXCEPTIONS = 3;
 
 export type OverviewDeploys = {
@@ -67,7 +62,7 @@ export function OverviewView({
     kpiHistory: DashboardHistory;
     /** Reports sent with `excubia push --deploy`, newest first (#106). */
     deploys: OverviewDeploys;
-    issues: IssueRow[];
+    issues: AttentionGroups | null;
     health: ReportHealth | null;
     liveHealth: LiveHealthCheck[];
     fixes: Record<string, FindingFix>;
@@ -79,29 +74,26 @@ export function OverviewView({
 }) {
     const { t, i18n } = useTranslation();
 
-    // Already problems-first: failing infrastructure, then by severity (#109).
-    const findings = issues;
     const openExceptions = exceptions.filter(
         (group) => group.status === 'open',
     );
-    const findingGroups = groupFindings(findings);
     const items: AttentionItem[] = [
-        ...findingGroups
-            .slice(0, ATTENTION_FINDINGS)
-            .map(([finding, ...others]): AttentionItem =>
-                others.length === 0
-                    ? {
-                          kind: 'finding',
-                          key: findingKey(finding),
-                          finding,
-                          fix: fixes[findingKey(finding)] ?? null,
-                      }
-                    : {
-                          kind: 'group',
-                          key: `group-${findingKey(finding)}`,
-                          findings: [finding, ...others],
-                      },
-            ),
+        // Already problems-first: failing infrastructure, then by severity (#109).
+        ...(issues?.groups ?? []).map(({ count, findings }): AttentionItem =>
+            count === 1
+                ? {
+                      kind: 'finding',
+                      key: findingKey(findings[0]),
+                      finding: findings[0],
+                      fix: fixes[findingKey(findings[0])] ?? null,
+                  }
+                : {
+                      kind: 'group',
+                      key: `group-${findingKey(findings[0])}`,
+                      count,
+                      findings,
+                  },
+        ),
         ...openExceptions
             .slice(0, ATTENTION_EXCEPTIONS)
             .map((group): AttentionItem => ({
@@ -199,7 +191,7 @@ export function OverviewView({
             <NeedsAttentionCard
                 slug={project.slug}
                 items={items}
-                total={findingGroups.length + openExceptions.length}
+                total={(issues?.total ?? 0) + openExceptions.length}
             />
 
             {/*

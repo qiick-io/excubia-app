@@ -37,7 +37,7 @@ export type AttentionItem =
           fix: FindingFix | null;
       }
     /** Findings that share a check and a message (#291), worst first. */
-    | { kind: 'group'; key: string; findings: IssueRow[] }
+    | { kind: 'group'; key: string; count: number; findings: IssueRow[] }
     | { kind: 'exception'; key: string; group: ExceptionGroupRow };
 
 /**
@@ -132,6 +132,8 @@ export function NeedsAttentionCard({
                                                 targetMajor={targetMajorOf(
                                                     item.findings[0],
                                                 )}
+                                                count={item.count}
+                                                moreUrl={findingsUrl}
                                                 items={item.findings.map(
                                                     (finding) => ({
                                                         key: findingKey(
