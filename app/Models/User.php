@@ -77,8 +77,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected $appends = ['name'];
 
     /**
-     * Records when the email and username became this account's. A new account starts with the
-     * organisation's approved member baseline.
+     * Records when the email and username became this account's, and asks to verify a changed email.
+     * A new account starts with the organisation's approved member baseline.
      */
     protected static function booted(): void
     {
@@ -93,6 +93,20 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
                 if (! $user->exists || $user->isDirty($field)) {
                     $user->setAttribute("{$field}_set_at", $user->getAttribute($field) === null ? null : now());
                 }
+            }
+        });
+
+        // Every write path: the new address is unproven until its owner opens the link sent there.
+        static::updating(function (User $user): void {
+            if ($user->isDirty('email')) {
+                $user->email_verified_at = null;
+            }
+        });
+
+        static::updated(function (User $user): void {
+            if ($user->wasChanged('email')) {
+                // The change is saved: a mail server that is down must not turn it into an error.
+                $user->getConnection()->afterCommit(fn () => rescue(fn () => $user->sendEmailVerificationNotification()));
             }
         });
 
