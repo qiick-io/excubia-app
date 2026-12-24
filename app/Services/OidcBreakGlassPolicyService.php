@@ -22,7 +22,7 @@ use Qiick\Oidc\Contracts\BreakGlassPolicyContract;
  */
 class OidcBreakGlassPolicyService implements BreakGlassPolicyContract
 {
-    public function __construct(private EffectivePermissionResolver $resolver) {}
+    public function __construct(private EffectivePermissionResolver $resolver, private ActiveUsersService $activeUsers) {}
 
     public function isBreakGlassAccount(Authenticatable $user): bool
     {
@@ -30,6 +30,14 @@ class OidcBreakGlassPolicyService implements BreakGlassPolicyContract
             return false;
         }
 
-        return $user->hasEnabledTwoFactorAuthentication() || $user->hasPasskeysEnabled();
+        // An account created through SSO has no password: its authenticator app alone signs nobody in.
+        return ($user->password !== null && $user->hasEnabledTwoFactorAuthentication()) || $user->hasPasskeysEnabled();
+    }
+
+    /** Whether somebody could still sign in locally once SSO-only mode is on. */
+    public function hasBreakGlassAccount(): bool
+    {
+        return $this->activeUsers->query()->get()
+            ->contains(fn ($user): bool => $user instanceof User && $this->isBreakGlassAccount($user));
     }
 }
