@@ -1,5 +1,13 @@
 # Upgrading Excubia
 
+## Qiick package security releases of 2026-12-23
+
+No migration. Restart long-lived workers after the deploy.
+
+- **API keys (GHSA-q7j7-787f-6jrg).** An IP allowlist entry that covers the whole IPv4-mapped block, such as `::ffff:0:0/96`, used to allow every IPv4 address. It is now invalid, and a key that holds one is refused from every address. Before you deploy, list the affected keys with the query in the [package upgrade notes](https://github.com/qiick-io/laravel-api-keys/blob/v1.0.0-rc.7/UPGRADING.md#100-rc7). Replace each one with a new key that lists the IPv4 addresses or ranges it needs.
+- **API key checks.** `php artisan api-keys:check` now checks the cache store that the limiter really uses, behind `failover` and memoized stores, and fails in production for `array`. `php artisan api-keys:notify-expiring` now exits 1 when every due notice failed.
+- **MCP OAuth (GHSA-hfwj-wjw8-8w2w).** An authorization request with `prompt=none` returns to the client only when the signed-in user has an active grant for it. Any other request gets HTTP 400 `interaction_required` in Excubia. A client that uses `prompt=none` to detect a missing sign-in or consent must start a normal authorization request instead. [Package upgrade notes](https://github.com/qiick-io/laravel-mcp-oauth/blob/v1.0.0-rc.8/UPGRADING.md#100-rc8).
+
 ## Activity log retention settings
 
 No migration, database reset or manual step with the default `CACHE_STORE=database`.

@@ -303,6 +303,13 @@ it('denies a key whose stored IP allowlist is corrupted instead of reading it as
     callAdoptedKey($plainKey)->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
 })->skip(fn (): bool => DB::getDriverName() !== 'sqlite', 'MySQL and PostgreSQL refuse invalid JSON at the column; only SQLite can store it');
 
+it('denies a key whose stored IP allowlist holds the whole IPv4-mapped block', function () {
+    $plainKey = adoptedPlainKey(adoptedKeyOwner());
+    DB::table('api_keys')->update(['ip_allowlist' => '["::ffff:0:0/96"]']);
+
+    callAdoptedKey($plainKey)->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
+});
+
 it('reports a malformed stored IP allowlist after the response, once per key per hour', function (string $storedAllowlist) {
     Exceptions::fake();
     $plainKey = adoptedPlainKey(adoptedKeyOwner());
@@ -345,7 +352,7 @@ it('refuses IPv4-mapped IPv6 allowlist entries, which the matcher turns into IPv
 
     expect(ApiKey::query()->count())->toBe(0);
 })->with([
-    'mapped /96 matches every IPv4' => ['::ffff:0.0.0.0/96'],
+    'mapped /96 makes the list unusable' => ['::ffff:0.0.0.0/96'],
     'mapped prefix below /96 makes the list unusable' => ['::ffff:203.0.113.0/64'],
     'mapped single address' => ['::ffff:203.0.113.10'],
 ]);
