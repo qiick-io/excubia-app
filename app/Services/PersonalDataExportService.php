@@ -97,8 +97,6 @@ class PersonalDataExportService
             ...$user->apiKeys()->pluck('public_id')->map(fn (mixed $id): string => (string) $id)->all(),
         ]));
 
-        $auditStore = $this->auditExporter->export($userId, $userPublicId, $publicIds)['activity_log'];
-
         return [
             'product' => 'excubia',
             'exported_at' => now()->utc()->toRfc3339String(),
@@ -109,10 +107,7 @@ class PersonalDataExportService
                 'oidc' => $this->oidcExporter->export($userId, $userPublicId, $publicIds),
                 'outbound' => $this->outboundExporter->export($userId, $userPublicId, $publicIds),
                 'http-basics' => $this->httpBasicsExporter->export($userId, $userPublicId, $publicIds),
-                'audit' => ['activity_log' => [
-                    'basis' => $auditStore['basis'],
-                    'rows' => iterator_to_array($auditStore['rows'], false),
-                ]],
+                'audit' => $this->auditExporter->export($userId, $userPublicId, $publicIds),
                 'settings' => $this->settingsExporter->export($userId, $userPublicId, $publicIds),
                 'excubia' => $this->productData($user),
             ],

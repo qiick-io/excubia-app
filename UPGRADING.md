@@ -4,9 +4,8 @@
 
 **Before you deploy, run `php artisan settings:verify` on the version you have now.** The new `laravel-settings` no longer reads secrets in the formats of its betas (`v2` and `laravel-v1`). If the command reports secrets without row binding, run `php artisan settings:reencrypt` and verify again, still on the old version. If you already deployed, follow [Legacy secrets](https://github.com/qiick-io/laravel-settings/blob/v1.0.0-rc.6/UPGRADING.md#legacy-secrets).
 
-Then follow the [normal deploy procedure](docs/runbooks/deploy.md#deploy-or-upgrade) and restart long-lived workers. Three package migrations run:
+Then follow the [normal deploy procedure](docs/runbooks/deploy.md#deploy-or-upgrade) and restart long-lived workers. Two package migrations run:
 
-- **`activity_log.description` becomes `MEDIUMTEXT` on MySQL and MariaDB.** This copies the table and blocks new entries until it ends. Deploy in a quiet period when the table is large.
 - **Two indexes on the MCP OAuth token tables.** PostgreSQL blocks writes to them while it builds the indexes.
 - **A new table, `settings_group_revisions`.** Existing settings do not change.
 

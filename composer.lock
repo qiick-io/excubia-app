@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c5b1c47d216717e4c20d820ead18415b",
+    "content-hash": "2e047b630663a16bfcffd2941b3b6cdd",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -5295,16 +5295,16 @@
         },
         {
             "name": "qiick/laravel-audit",
-            "version": "v1.0.0-rc.10",
+            "version": "v1.0.0-rc.8",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-audit.git",
-                "reference": "bcfabf02ad709f9a44de78494b6ee5672711e03b"
+                "reference": "08eac122c8f9e1ccff204ea68ab1e94a05c7f24f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-audit/zipball/bcfabf02ad709f9a44de78494b6ee5672711e03b",
-                "reference": "bcfabf02ad709f9a44de78494b6ee5672711e03b",
+                "url": "https://api.github.com/repos/qiick-io/laravel-audit/zipball/08eac122c8f9e1ccff204ea68ab1e94a05c7f24f",
+                "reference": "08eac122c8f9e1ccff204ea68ab1e94a05c7f24f",
                 "shasum": ""
             },
             "require": {
@@ -5369,8 +5369,7 @@
                 "issues": "https://github.com/qiick-io/laravel-audit/issues",
                 "source": "https://github.com/qiick-io/laravel-audit"
             },
-            "time": "2026-12-24T20:57:20+00:00",
-            "published-time": "2026-12-24T20:57:28+00:00"
+            "time": "2026-12-23T13:49:33+00:00"
         },
         {
             "name": "qiick/laravel-http-basics",

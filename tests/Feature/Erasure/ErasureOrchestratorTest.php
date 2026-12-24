@@ -380,9 +380,6 @@ it('writes the completion entry without a causer or request data, and no logout 
     $audit = Activity::query()->where('event', ActivityEventEnum::ErasureCompleted->value)->sole();
     expect($audit->causer_id)->toBeNull()
         ->and($audit->properties->has('ip'))->toBeFalse()
-        ->and($audit->properties->has('user_agent'))->toBeFalse()
-        ->and($audit->actor_principal_public_id)->toBeNull()
-        ->and($audit->owner_principal_public_id)->toBeNull()
         ->and(Activity::query()->where('event', 'logout')->where('causer_id', $user->id)->exists())->toBeFalse();
 });
 
