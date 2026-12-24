@@ -6,6 +6,7 @@ use App\Enums\RoleEnum;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
 
 /**
@@ -112,3 +113,22 @@ it('names the html type of an unmatched URL, which is sent with nosniff', functi
         ->assertHeader('X-Content-Type-Options', 'nosniff')
         ->assertHeader('Content-Type', 'text/html; charset=UTF-8');
 });
+
+it('never leaks shared props of one request into the next request in the same process', function (string $firstUrl, int $firstStatus) {
+    // Without a session the error page shares nothing, so it shows whatever the previous request left behind.
+    Route::get('/__test/without-session', static fn () => abort(503));
+    Route::middleware('web')->get('/__test/forbidden-page', static fn () => abort(403));
+    $user = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+
+    $this->actingAs($user)->get($firstUrl)->assertStatus($firstStatus)
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('auth.user.email', $user->email)->etc());
+
+    expect(Inertia::getShared())->toBe([]);
+
+    $this->get('/__test/without-session')->assertStatus(503)
+        ->assertDontSee($user->email)
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('errors/error-page')->missing('auth')->missing('flash'));
+})->with([
+    'after an error page' => ['/__test/forbidden-page', 403],
+    'after a normal page' => ['/dashboard', 200],
+]);
