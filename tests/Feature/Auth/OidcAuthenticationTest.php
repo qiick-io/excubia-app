@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\CreateUserAction;
 use App\Actions\DeleteUserAction;
 use App\Enums\RoleEnum;
 use App\Models\Setting;
@@ -381,6 +382,26 @@ it('links an existing user by verified email only with auto-link on', function (
         ->toBe(['user_id' => $user->id, 'issuer' => FAKE_ISSUER, 'subject' => 'sub-abc']);
 });
 
+it('links an account an admin created, and after an admin changed its email only once the person verified it', function () {
+    $identityProvider = FakeIdentityProvider::fake();
+    enableOidc(['oidc_auto_link' => true]);
+    $create = fn (string $email): User => app(CreateUserAction::class)->execute(null, 'Ada', 'Lovelace', $email, null, 'Correct-Horse-Battery-9!', [RoleEnum::Reader->value]);
+    $created = $create('created@example.com');
+    $changed = $create('typo@example.com');
+    $changed->update(['email' => 'changed@example.com']);
+
+    signInThroughSso($this, $identityProvider, ['sub' => 'sub-created', 'email' => 'created@example.com'])->assertRedirect('/dashboard');
+    $this->assertAuthenticatedAs($created);
+    auth()->logout();
+
+    signInThroughSso($this, $identityProvider, ['sub' => 'sub-changed', 'email' => 'changed@example.com'])->assertSessionHasErrors('email');
+    $this->assertGuest();
+
+    $changed->markEmailAsVerified();
+    signInThroughSso($this, $identityProvider, ['sub' => 'sub-changed', 'email' => 'changed@example.com'])->assertRedirect('/dashboard');
+    $this->assertAuthenticatedAs($changed);
+});
+
 it('refuses the login', function (Closure $arrange, array $claims) {
     $identityProvider = FakeIdentityProvider::fake();
     enableOidc(['oidc_auto_link' => true]);
@@ -397,6 +418,7 @@ it('refuses the login', function (Closure $arrange, array $claims) {
         ->and(UserIdentity::query()->count())->toBe($identityCount);
 })->with([
     'unverified email' => [fn () => User::factory()->create(['email' => 'sso.user@example.com']), ['email_verified' => false]],
+    'unverified local email' => [fn () => User::factory()->unverified()->create(['email' => 'sso.user@example.com']), []],
     'email linked to another identity' => [fn () => linkIdentity(User::factory()->create(['email' => 'sso.user@example.com']), 'sub-other'), []],
     'inactive user by email' => [fn () => User::factory()->inactive()->create(['email' => 'sso.user@example.com']), []],
     'inactive user by identity' => [fn () => linkIdentity(User::factory()->inactive()->create(), 'sub-abc'), []],
