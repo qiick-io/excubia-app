@@ -15,6 +15,8 @@ use App\Http\Middleware\SetResponseLanguageMiddleware;
 use App\Http\Middleware\UseHostBoundCookiesMiddleware;
 use App\Http\Responses\ErrorPageResponse;
 use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
+use Illuminate\Contracts\Auth\PasswordBroker;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\RegisterProviders;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -24,6 +26,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Validation\ValidationException;
+use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Qiick\Access\ExclusiveSuperAdminException;
 use Qiick\Access\Http\Middleware\EnsureTwoFactorIsEnabledMiddleware;
 use Qiick\HttpBasics\Locale\SetLocaleMiddleware;
@@ -86,6 +89,16 @@ $application = Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Two reset requests for one account at once: the first one stored its token and sends the link.
+        // The second is a repeated request, and an error would show that the account exists.
+        $isConcurrentPasswordReset = static fn (Throwable $exception): bool => $exception instanceof UniqueConstraintViolationException
+            && request()->routeIs('password.email')
+            && str_contains($exception->getSql(), config()->string('auth.passwords.'.config()->string('fortify.passwords').'.table'));
+        $exceptions->dontReportWhen($isConcurrentPasswordReset);
+        $exceptions->render(fn (UniqueConstraintViolationException $exception, Request $request): ?Response => $isConcurrentPasswordReset($exception)
+            ? app(SuccessfulPasswordResetLinkRequestResponse::class, ['status' => PasswordBroker::RESET_LINK_SENT])->toResponse($request)
+            : null);
+
         // Never flashed back as old input on a validation error (the session is not encrypted).
         $exceptions->dontFlash([
             'current_password',
