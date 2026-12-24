@@ -115,7 +115,8 @@ class FindingLifecycleService
      */
     public function forPage(Project $project): array
     {
-        $open = $project->findings()->where('status', FindingStatusEnum::Open->value)->get();
+        // The inbox keeps this order when findings tie on priority or assignee.
+        $open = $project->findings()->where('status', FindingStatusEnum::Open->value)->orderBy('id')->get();
         $resolved = $project->findings()->where('status', FindingStatusEnum::Resolved->value)
             ->orderByDesc('resolved_at')->orderByDesc('id')->limit(self::RESOLVED_ROWS)->get();
         $all = $open->concat($resolved);

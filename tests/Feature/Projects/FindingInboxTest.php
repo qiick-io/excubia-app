@@ -49,15 +49,17 @@ function inboxSubjects(Project $project, array $query): array
 }
 
 it('sends one page of findings with the fixes of that page', function () {
-    foreach (range(1, 25) as $number) {
-        inboxFinding($this->project, sprintf('package/%02d', $number));
+    $subjects = array_map(fn (int $number): string => sprintf('package/%02d', $number), range(1, 25));
+
+    foreach ($subjects as $subject) {
+        inboxFinding($this->project, $subject);
     }
 
     $props = findingInboxProps($this->project, ['page' => 2]);
     $findings = $props['findingInbox']['findings'];
 
     expect($findings)->toMatchArray(['total' => 25, 'per_page' => 20, 'current_page' => 2, 'last_page' => 2])
-        ->and(array_column($findings['data'], 'subject'))->toBe(['package/21', 'package/22', 'package/23', 'package/24', 'package/25'])
+        ->and([...inboxSubjects($this->project, ['page' => 1]), ...array_column($findings['data'], 'subject')])->toBe($subjects)
         ->and($props['findingFixes'])->toHaveCount(5)
         ->and($findings['first_page_url'])->toContain('/projects/shop/findings?page=1');
 
