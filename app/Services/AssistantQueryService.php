@@ -16,6 +16,7 @@ use Generator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Str;
 
 /**
  * The read-only data behind the assistant and MCP tools (#17, #234). Every method returns plain
@@ -28,6 +29,15 @@ class AssistantQueryService
 {
     /** Most findings one search returns, so a tool result stays small. */
     public const SEARCH_LIMIT = 100;
+
+    /** Most findings of one report in one tool result. */
+    public const int FINDINGS_PAGE_SIZE = 100;
+
+    /** Most JSON bytes of findings in one tool result: a pushed finding has no size limit of its own. */
+    private const int FINDINGS_PAGE_BYTES = 100_000;
+
+    /** Longest text of a finding in a tool result, in characters. */
+    private const int FINDING_TEXT_LENGTH = 2_000;
 
     private const REPORT_SEARCH_PAGE_SIZE = 100;
 
@@ -77,9 +87,11 @@ class AssistantQueryService
     }
 
     /**
+     * One page of the findings of the latest report, in report order, from `$offset` on.
+     *
      * @return array<string, mixed>|null null when the project does not exist
      */
-    public function latestReport(string $slug): ?array
+    public function latestReport(string $slug, int $offset = 0): ?array
     {
         $project = $this->project($slug);
 
@@ -88,12 +100,17 @@ class AssistantQueryService
         }
 
         $report = $project->loadMissing('latestReport')->latestReport;
+        $findings = $report === null ? [] : $this->findings->issues($report);
+        $page = $this->findingsPage($findings, $offset);
+        $nextOffset = $offset + count($page);
 
         return [
             'project' => $this->projectSummary($project),
             'report' => $report === null ? null : [
                 ...$this->reportSummary($report),
-                'findings' => $this->findings->issues($report),
+                'findingCount' => count($findings),
+                'findings' => $page,
+                'nextOffset' => $nextOffset < count($findings) ? $nextOffset : null,
                 'skippedChecks' => collect((array) ($report->report['checks'] ?? []))
                     ->where('status', 'skipped')
                     ->pluck('name')
@@ -173,12 +190,59 @@ class AssistantQueryService
             return ['error' => 'This project has no earlier report to compare with yet.'];
         }
 
+        ['new' => $new, 'resolved' => $resolved] = $this->findings->compare($from, $to);
+        $newPage = $this->findingsPage($new);
+        $resolvedPage = $this->findingsPage($resolved);
+
         return [
             'project' => $this->projectSummary($project),
             'from' => $this->reportSummary($from),
             'to' => $this->reportSummary($to),
-            ...$this->findings->compare($from, $to),
+            'newCount' => count($new),
+            'new' => $newPage,
+            'resolvedCount' => count($resolved),
+            'resolved' => $resolvedPage,
+            'isTruncated' => count($newPage) < count($new) || count($resolvedPage) < count($resolved),
         ];
+    }
+
+    /**
+     * The findings from `$offset` that fit one tool result, at least one when any is left. Long
+     * texts are cut, and a finding too large on its own loses its details.
+     *
+     * @param  list<array<string, mixed>>  $findings
+     * @return list<array<string, mixed>>
+     */
+    private function findingsPage(array $findings, int $offset = 0): array
+    {
+        $page = [];
+        $bytes = 0;
+
+        foreach (array_slice($findings, $offset, self::FINDINGS_PAGE_SIZE) as $finding) {
+            array_walk_recursive($finding, function (mixed &$value): void {
+                $value = is_string($value) ? Str::limit($value, self::FINDING_TEXT_LENGTH, '…') : $value;
+            });
+
+            if ($this->jsonBytes($finding) > self::FINDINGS_PAGE_BYTES) {
+                $finding = array_intersect_key($finding, array_flip(['checkName', 'checkId', 'severity', 'status', 'subject', 'message', 'fixHint', 'evidenceUrl', 'advisoryId', 'fingerprint']));
+            }
+
+            $bytes += $this->jsonBytes($finding);
+
+            if ($page !== [] && $bytes > self::FINDINGS_PAGE_BYTES) {
+                break;
+            }
+
+            $page[] = $finding;
+        }
+
+        return $page;
+    }
+
+    /** @param array<string, mixed> $finding */
+    private function jsonBytes(array $finding): int
+    {
+        return strlen((string) json_encode($finding, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR));
     }
 
     /**

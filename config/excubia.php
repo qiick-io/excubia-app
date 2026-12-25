@@ -55,7 +55,11 @@ return [
     |
     */
 
-    'background_interval_minutes' => max(1, min(30, (int) (env('EXCUBIA_BACKGROUND_INTERVAL_MINUTES') ?: 15))),
+    // Rounded down to a divisor of 60: cron would run any other interval unevenly around the hour.
+    'background_interval_minutes' => array_find(
+        [30, 20, 15, 12, 10, 6, 5, 4, 3, 2],
+        fn (int $minutes): bool => $minutes <= (int) (env('EXCUBIA_BACKGROUND_INTERVAL_MINUTES') ?: 15),
+    ) ?? 1,
 
     'push_interval_minutes' => max(1, min(30, (int) (env('EXCUBIA_PUSH_INTERVAL_MINUTES') ?: 15))),
 

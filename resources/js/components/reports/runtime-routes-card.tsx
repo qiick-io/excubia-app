@@ -159,7 +159,10 @@ export function RuntimeRoutesCard({
                     onClearAll={clearFilters}
                 />
                 {visible.length > 0 ? (
-                    <CardTableScroll className="max-h-80">
+                    <CardTableScroll
+                        label={t('runtime.routes')}
+                        className="max-h-80"
+                    >
                         <DataTable
                             isEmbedded
                             columns={columns}

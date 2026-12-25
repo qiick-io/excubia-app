@@ -221,6 +221,16 @@ it('rate limits pushes per token, with the IETF RateLimit fields', function () {
         ->assertHeader('RateLimit', '"excubia-push";a=0;w=60');
 });
 
+it('drops the characters that make a finding read in reverse order', function () {
+    [$project, $token] = pushingProject();
+    $envelope = pushEnvelope();
+    $envelope['report']['checks'][0]['findings'][0]['subject'] = "\u{202E}evil\u{2069}/עברית";
+
+    pushReport($token, $envelope)->assertCreated();
+
+    expect($project->healthReports()->sole()->report['checks'][0]['findings'][0]['subject'])->toBe('evil/עברית');
+});
+
 it('drops evidence URLs that are not http(s), so a push cannot plant a script link (#51)', function () {
     [$project, $token] = pushingProject();
     $envelope = pushEnvelope();

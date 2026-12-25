@@ -162,6 +162,13 @@ export type IssueRow = ReportFinding & {
     category: CheckCategory;
 };
 
+/** The first rows of the overview's attention list; repeated findings are one row with its count. */
+export type AttentionGroups = {
+    groups: { count: number; findings: IssueRow[] }[];
+    /** All rows, also those beyond the ones listed. */
+    total: number;
+};
+
 /** Counts of outdated direct dependencies, each at its furthest level. */
 type OutdatedCounts = { patch: number; minor: number; major: number };
 

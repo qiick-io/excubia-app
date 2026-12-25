@@ -8,10 +8,12 @@ use App\Http\Requests\StoreUserRequest;
 use App\Models\ApiKey;
 use App\Models\Principal;
 use App\Models\User;
+use App\Notifications\AccountConfirmationChangedNotification;
 use App\Services\ErasureOrchestratorService;
 use App\Services\SuperAdminGuardService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
@@ -60,6 +62,10 @@ class UpdateUserAction
         $passwordHash = $password === null ? null : $this->passwordPolicy->validatedHash($password, User::passwordOwner($firstName, $lastName, $email, $username));
 
         $authorize = function () use ($actor, $user): void {
+            // Every attempt starts from the locked row. After a deadlock the model still counts its
+            // rolled-back values as saved, and saving it again would write nothing.
+            $user->refresh();
+
             // Never reactivate or rewrite an account whose erasure began.
             if ($this->erasure->isBeingErased($user)) {
                 throw new AuthorizationException;
@@ -70,7 +76,8 @@ class UpdateUserAction
             }
         };
 
-        $updatedUser = $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [$user->id], function () use ($actor, $user, $firstName, $lastName, $email, $username, $passwordHash, $roles, $isActive, $timezone, $groupIds): User {
+        $previousEmail = null;
+        $updatedUser = $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [$user->id], function () use ($actor, $user, $firstName, $lastName, $email, $username, $passwordHash, $roles, $isActive, $timezone, $groupIds, &$previousEmail): User {
             $user->forceFill([
                 'first_name' => $firstName,
                 'last_name' => $lastName,
@@ -79,6 +86,9 @@ class UpdateUserAction
                 'timezone' => $timezone,
                 'is_active' => $isActive,
             ]);
+
+            // Kept from the first attempt: after a deadlock the model already holds the new address.
+            $previousEmail ??= $user->isDirty('email') && $user->hasVerifiedEmail() ? $user->getRawOriginal('email') : null;
 
             if ($passwordHash !== null) {
                 $user->password = $passwordHash;
@@ -108,6 +118,11 @@ class UpdateUserAction
 
             return $user;
         }, $authorize);
+
+        // As after the person's own change: the old address is where a takeover would be noticed.
+        if (is_string($previousEmail)) {
+            Notification::route('mail', $previousEmail)->notify(new AccountConfirmationChangedNotification(emailChanged: true));
+        }
 
         if (! $isActive) {
             $this->revokeOAuth->execute($user, RevocationReasonEnum::SessionsRevoked);

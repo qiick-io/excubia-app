@@ -73,10 +73,13 @@ class SaveUserGroupAction
                 $this->teams->switchTo($group->organisation_id);
             }
 
+            $isNew = ! $group->exists;
+
             return $this->superAdminGuard->guardRoleWrite(
                 $actor,
                 fn (): array => [...$this->superAdminGuard->lockGroupMemberIds($group), ...$userIds],
-                fn (): UserGroup => $this->save($actor, $group, $name, $description, $roles, $userIds, $projectGroupIds),
+                // Every attempt starts from what is stored: after a deadlock the saved model would write nothing.
+                fn (): UserGroup => $this->save($actor, $isNew ? $group->replicate() : $group->refresh(), $name, $description, $roles, $userIds, $projectGroupIds),
                 match (true) {
                     $actor === null => null,
                     $group->exists => fn () => Gate::forUser($actor)->authorize('update', $group),

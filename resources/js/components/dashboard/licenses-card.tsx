@@ -50,7 +50,7 @@ export function LicensesCard({ rows }: { rows: LicenseRow[] }) {
                     />
                 ) : (
                     <CardTableScroll
-                        label={t('dashboard.licenses.title')}
+                        label={t('licenses.fleetTitle')}
                         className="max-h-80"
                     >
                         <Table>

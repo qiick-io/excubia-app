@@ -9,6 +9,7 @@ use App\Models\AlertLog;
 use App\Models\HealthReport;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\ReportFindingsService;
 use App\Services\ReportHealthService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Date;
@@ -118,21 +119,22 @@ it('covers every contract check id and every details shape of the core schema', 
 
 it('lists the issues problems-first with their group, and summarises the details on the overview', function () {
     $project = Project::factory()->create(['slug' => 'shop']);
-    pushEveryCheckReport($project, everyCheckReport());
+    $report = pushEveryCheckReport($project, everyCheckReport());
+
+    // The overview lists eight rows; the dependencies follow the whole infrastructure group.
+    expect(app(ReportFindingsService::class)->prioritized($report)[8])->toMatchArray(['checkId' => 'composer-advisories', 'category' => 'dependencies']);
 
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value))
         ->get(route('projects.show', 'shop'))
         ->assertInertia(fn (Assert $page) => $page
             ->component('projects/show')
             // Failing infrastructure comes first, the critical database before the critical advisory.
-            ->where('issues.0.checkId', 'laravel-database')
-            ->where('issues.0.category', 'infrastructure')
-            ->where('issues.0.details', ['connection' => 'mysql'])
-            ->where('issues.1.checkId', 'laravel-cache')
-            ->where('issues.7.checkId', 'laravel-reverb')
-            ->where('issues.7.details', ['isReachable' => false, 'latencyMs' => null])
-            ->where('issues.8.checkId', 'composer-advisories')
-            ->where('issues.8.category', 'dependencies')
+            ->where('issues.groups.0.findings.0.checkId', 'laravel-database')
+            ->where('issues.groups.0.findings.0.category', 'infrastructure')
+            ->where('issues.groups.0.findings.0.details', ['connection' => 'mysql'])
+            ->where('issues.groups.1.findings.0.checkId', 'laravel-cache')
+            ->where('issues.groups.7.findings.0.checkId', 'laravel-reverb')
+            ->where('issues.groups.7.findings.0.details', ['isReachable' => false, 'latencyMs' => null])
             ->where('health.groups.0.category', 'infrastructure')
             ->where('health.groups.0.status', 'fail')
             ->where('health.groups.1.category', 'configuration')
@@ -192,15 +194,14 @@ it('renders a check id this app does not know under its own name, in the other g
         'status' => 'warn',
         'findings' => [['checkId' => 'laravel-octane-workers', 'severity' => 'critical', 'status' => 'warn', 'subject' => 'octane', 'message' => 'Octane is down.', 'fixHint' => 'php artisan octane:start', 'evidenceUrl' => null, 'details' => ['workerCount' => 0]]],
     ]);
-    pushEveryCheckReport($project, $report);
+    $stored = pushEveryCheckReport($project, $report);
+
+    expect(app(ReportFindingsService::class)->prioritized($stored)[9])
+        ->toMatchArray(['checkId' => 'laravel-octane-workers', 'checkName' => 'Octane workers', 'category' => 'other', 'details' => ['workerCount' => 0]]);
 
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value))
         ->get(route('projects.show', 'shop'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('issues.9.checkId', 'laravel-octane-workers')
-            ->where('issues.9.checkName', 'Octane workers')
-            ->where('issues.9.category', 'other')
-            ->where('issues.9.details', ['workerCount' => 0])
             ->where('health.groups.3.category', 'other')
             ->where('health.groups.3.checks.0.issues', 1));
 });

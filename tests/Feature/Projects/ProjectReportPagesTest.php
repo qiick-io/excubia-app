@@ -99,10 +99,10 @@ it('shows the latest report and its upgrade plan on the overview', function () {
             ->component('projects/show')
             ->where('project.slug', 'shop')
             ->where('project.latest_report.id', $latest->public_id)
-            ->where('issues.0.checkName', 'Composer audit')
-            ->where('issues.0.subject', 'guzzlehttp/guzzle')
-            ->where('issues.0.fixHint', 'composer update guzzlehttp/guzzle')
-            ->where('issues.0.evidenceUrl', 'https://example.test/a')
+            ->where('issues.groups.0.findings.0.checkName', 'Composer audit')
+            ->where('issues.groups.0.findings.0.subject', 'guzzlehttp/guzzle')
+            ->where('issues.groups.0.findings.0.fixHint', 'composer update guzzlehttp/guzzle')
+            ->where('issues.groups.0.findings.0.evidenceUrl', 'https://example.test/a')
             ->where('upgradePlan', [])
             ->missing('reports')
             ->missing('historyChart'));
@@ -143,6 +143,24 @@ it('sends the overview a fix only for the findings it lists on their own', funct
     $fixes = $this->actingAs(reportReader())->get(route('projects.show', 'shop'))->inertiaProps('findingFixes');
 
     expect(array_keys((array) $fixes))->toBe(array_map(fn (int $number): string => "composer-audit|single/{$number}|", range(1, 7)));
+});
+
+it('keeps the overview small for a report with thousands of findings', function () {
+    $project = Project::factory()->create(['slug' => 'shop']);
+    $finding = fn (string $subject, string $message): array => ['checkId' => 'composer-audit', 'severity' => 'high', 'status' => 'fail', 'subject' => $subject, 'message' => $message, 'fixHint' => '', 'evidenceUrl' => null];
+    $report = pushedReport($project, '2026-11-05 08:00:00', SeverityEnum::High, ['high_count' => 1]);
+    $report->update(['report' => ['checks' => [['checkId' => 'composer-audit', 'name' => 'Composer audit', 'status' => 'fail', 'findings' => [
+        ...array_map(fn (int $number): array => $finding("grouped/{$number}", 'Same'), range(1, 1000)),
+        ...array_map(fn (int $number): array => $finding("single/{$number}", "Message {$number}"), range(1, 1000)),
+    ]]]]]);
+
+    $issues = $this->actingAs(reportReader())->get(route('projects.show', 'shop'))->inertiaProps('issues');
+
+    expect($issues['total'])->toBe(1001)
+        ->and(array_column($issues['groups'], 'count'))->toBe([1000, 1, 1, 1, 1, 1, 1, 1])
+        ->and($issues['groups'][0]['findings'])->toHaveCount(20)
+        ->and($issues['groups'][0]['findings'][0]['subject'])->toBe('grouped/1')
+        ->and(strlen((string) json_encode($issues)))->toBeLessThan(20_000);
 });
 
 it('counts active lifecycle findings even when their check is absent from the latest report', function (): void {
@@ -254,7 +272,7 @@ it('shows an empty project page before the first report', function () {
 
     $this->actingAs(reportReader())->get(route('projects.show', 'new'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('issues', [])
+            ->where('issues', null)
             ->where('project.latest_report', null)
             ->missing('reports'));
 

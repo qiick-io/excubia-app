@@ -117,6 +117,44 @@ it('returns the latest report findings and the upgrade plan of a project', funct
         ->and(runTool(GetLatestReportTool::class, $user, ['project' => 'unknown']))->toHaveKey('error');
 });
 
+it('pages the findings of the latest report', function () {
+    $shop = Project::factory()->create(['slug' => 'shop']);
+    toolReport($shop, '2026-11-02 08:00:00', array_map(fn (int $number): array => toolFinding("vendor/package-{$number}", 'high'), range(1, 250)));
+    $user = toolUser();
+    $subjects = [];
+    $offset = 0;
+
+    do {
+        $report = runTool(GetLatestReportTool::class, $user, ['project' => 'shop', 'offset' => $offset])['report'];
+        expect($report['findingCount'])->toBe(250)->and(count($report['findings']))->toBeLessThanOrEqual(100);
+        array_push($subjects, ...array_column($report['findings'], 'subject'));
+        $offset = $report['nextOffset'];
+    } while ($offset !== null);
+
+    expect($subjects)->toBe(array_map(fn (int $number): string => "vendor/package-{$number}", range(1, 250)))
+        ->and(runTool(GetLatestReportTool::class, $user, ['project' => 'shop', 'offset' => 900])['report'])->toMatchArray(['findings' => [], 'nextOffset' => null])
+        ->and(runTool(GetLatestReportTool::class, $user, ['project' => 'shop', 'offset' => -1]))->toHaveKey('error');
+});
+
+it('bounds the size of report results whatever a project pushed', function () {
+    $shop = Project::factory()->create(['slug' => 'shop']);
+    toolReport($shop, '2026-11-01 08:00:00', []);
+    toolReport($shop, '2026-11-02 08:00:00', [
+        [...toolFinding('vendor/details', 'high'), 'details' => ['files' => array_fill(0, 500, str_repeat('x', 1000))]],
+        ...array_map(fn (int $number): array => [...toolFinding("vendor/package-{$number}", 'high'), 'message' => str_repeat('é', 50_000)], range(1, 60)),
+    ]);
+    $user = toolUser();
+    $first = runTool(GetLatestReportTool::class, $user, ['project' => 'shop']);
+    $comparison = runTool(CompareReportsTool::class, $user, ['project' => 'shop']);
+
+    expect($first['report']['findings'][0])->toMatchArray(['subject' => 'vendor/details'])->not->toHaveKey('details')
+        ->and(mb_strlen($first['report']['findings'][1]['message']))->toBe(2001)
+        ->and(strlen((string) json_encode($first, JSON_UNESCAPED_UNICODE)))->toBeLessThan(110_000)
+        ->and($first['report']['nextOffset'])->toBe(count($first['report']['findings']))
+        ->and($comparison)->toMatchArray(['newCount' => 61, 'resolvedCount' => 0, 'isTruncated' => true])
+        ->and(strlen((string) json_encode($comparison, JSON_UNESCAPED_UNICODE)))->toBeLessThan(110_000);
+});
+
 it('searches findings across projects by severity, package and advisory', function () {
     $shop = Project::factory()->create(['slug' => 'shop']);
     $blog = Project::factory()->create(['slug' => 'blog']);

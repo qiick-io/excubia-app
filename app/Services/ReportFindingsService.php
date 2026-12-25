@@ -8,6 +8,7 @@ use App\Enums\CheckCategoryEnum;
 use App\Enums\SeverityEnum;
 use App\Models\HealthReport;
 use App\Models\Project;
+use Illuminate\Support\Collection;
 
 /**
  * Reads the findings of a stored excubia-core report. A finding "is an issue" when it warns or
@@ -86,6 +87,27 @@ class ReportFindingsService
         usort($issues, fn (array $first, array $second): int => $sortKey($first) <=> $sortKey($second));
 
         return $issues;
+    }
+
+    /**
+     * The first rows of the overview's attention list (#291): findings that share a check and a
+     * message are one row. Each row carries its real count and only its first findings, so a
+     * report with thousands of findings stays a small page.
+     *
+     * @return array{groups: list<array{count: int, findings: list<array<string, mixed>>}>, total: int}
+     */
+    public function attentionGroups(HealthReport $report, int $maxGroups, int $maxFindingsPerGroup): array
+    {
+        $groups = new Collection($this->prioritized($report))
+            ->groupBy(fn (array $finding): string => $finding['checkId'].'|'.$finding['message']);
+
+        return [
+            'groups' => array_values($groups->take($maxGroups)->map(fn (Collection $group): array => [
+                'count' => $group->count(),
+                'findings' => array_values($group->take($maxFindingsPerGroup)->all()),
+            ])->all()),
+            'total' => $groups->count(),
+        ];
     }
 
     /**

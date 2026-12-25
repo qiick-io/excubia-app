@@ -44,7 +44,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -69,8 +68,11 @@ class ProjectReportController extends Controller
     /** The tabs with a time range picker (#113). */
     public const RANGE_VIEWS = ['runtime', 'ai', 'exceptions', 'schedule'];
 
-    /** Rows of findings in the overview's attention list, as ATTENTION_FINDINGS of overview-view.tsx. */
+    /** Rows of findings in the overview's attention list; the Findings tab pages through all of them. */
     private const int OVERVIEW_FINDINGS = 8;
+
+    /** Findings listed inside one row that groups repeated ones. */
+    private const int OVERVIEW_FINDINGS_PER_ROW = 20;
 
     public function show(Request $request, Project $project, ReportFindingsService $findings, FixSuggestionService $fixes, ProjectRuntimeService $runtime, ProjectTelemetryService $telemetry, TimeSeriesService $timeSeries, ReportHealthService $health, ProjectReportHistoryService $history, ?string $view = null): Response|RedirectResponse
     {
@@ -130,18 +132,20 @@ class ProjectReportController extends Controller
             $lifecycleFindings(),
             fn (array $finding): bool => in_array($findingReference, [$finding['fingerprint'], $findings->identity($finding)], true),
         );
+        $attentionData = null;
+        // Shared by `issues` and `findingFixes`, computed once.
+        $attention = function () use (&$attentionData, $view, $report, $findings): ?array {
+            return $view !== null || ($latest = $report()) === null
+                ? null
+                : $attentionData ??= $findings->attentionGroups($latest, self::OVERVIEW_FINDINGS, self::OVERVIEW_FINDINGS_PER_ROW);
+        };
         // A ready command and prompt per finding the tab shows (#78), keyed like
         // ReportFindingsService::identity() so the page can match its rows. On the overview, the
         // findings that stand alone in its attention list: repeated ones are one row without a fix.
-        $findingFixes = function () use ($view, $report, $findings, $fixes, $inbox, $linkedFinding): object {
+        $findingFixes = function () use ($view, $attention, $findings, $fixes, $inbox, $linkedFinding): object {
             $shown = match (true) {
                 $view === 'findings' => array_filter([...($inbox()['findings']['data'] ?? []), $linkedFinding()], fn (?array $finding): bool => $finding !== null && $finding['lifecycle']['status'] !== 'resolved'),
-                $view === null && ($latest = $report()) !== null => new Collection($findings->prioritized($latest))
-                    ->groupBy(fn (array $finding): string => $finding['checkId'].'|'.$finding['message'])
-                    ->take(self::OVERVIEW_FINDINGS)
-                    ->filter(fn (Collection $group): bool => $group->count() === 1)
-                    ->flatten(1)->all(),
-                default => [],
+                default => array_merge(...array_column(array_filter($attention()['groups'] ?? [], fn (array $group): bool => $group['count'] === 1), 'findings')),
             };
             $byIdentity = [];
 
@@ -167,8 +171,8 @@ class ProjectReportController extends Controller
                 && (bool) config('excubia.mcp_enabled')
                 && in_array('get-upgrade-plan', app(SettingsRepositoryService::class)->aiEnabledTools(), true),
             'findingFixes' => $findingFixes,
-            // The issues in page order with their check group (#109), on the overview only.
-            'issues' => fn (): array => $view !== null || ($latest = $report()) === null ? [] : $findings->prioritized($latest),
+            // The first rows of the attention list in page order (#109), on the overview only.
+            'issues' => $attention,
             // One page of the finding lifecycle (#18), on the Findings tab only.
             'findingInbox' => $inbox,
             'linkedFinding' => $linkedFinding,
