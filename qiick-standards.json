@@ -2556,7 +2556,7 @@
     "conventions": {
         "divergences": {
             "F6": {
-                "reason": "excubia:prune-reports and excubia:prune-telemetry predate the --dry-run / chunked-delete rule; tracked separately from the F35 upgrade adoption.",
+                "reason": "excubia:purge-legacy-branding is a one-time cleanup that excubia:upgrade and the Docker entrypoint run; it only removes SVG uploads that the app no longer serves. Every scheduled prune command has --dry-run.",
                 "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
                 "review_by": "2027-05-01"
             },
@@ -2570,13 +2570,8 @@
                 "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
                 "review_by": "2027-05-01"
             },
-            "F23": {
-                "reason": "No workflow yet calls qiick-io/app-ui/.github/workflows/signed-tag.yml on tag push; wiring the reusable signed-tag check is a separate F15/F23 adoption from the F35 upgrade pin bump.",
-                "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
-                "review_by": "2027-05-01"
-            },
             "F24": {
-                "reason": "composer audit / npm audit / attest-build-provenance are not wired in every workflow yet; supply-chain hardening is separate from F35.",
+                "reason": "The published Docker image has no build provenance or SBOM attestation yet. Composer and npm audits run on every pull request and every night.",
                 "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
                 "review_by": "2027-05-01"
             },

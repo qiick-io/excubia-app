@@ -12,8 +12,12 @@ class PruneRowsAction
     public const BATCH_SIZE = 5000;
 
     /** Let the database use the retention index directly and evaluate the predicate at deletion. */
-    public function execute(Builder $query): int
+    public function execute(Builder $query, bool $isDryRun = false): int
     {
+        if ($isDryRun) {
+            return $query->count();
+        }
+
         $deleted = 0;
 
         do {

@@ -244,6 +244,13 @@ it('prunes runtime aggregates and exception groups past their retention', functi
         exceptionGroupPayload(['fingerprint' => str_repeat('d', 64)]),
     ]), $headers)->assertCreated();
 
+    $this->artisan('excubia:prune-telemetry --dry-run')
+        ->expectsOutputToContain('Would delete 1 runtime aggregates and 1 exception groups.')
+        ->assertSuccessful();
+
+    expect(RuntimeAggregate::query()->count())->toBe(2)
+        ->and(ExceptionGroup::query()->count())->toBe(2);
+
     $this->artisan('excubia:prune-telemetry')->assertSuccessful();
 
     expect(RuntimeAggregate::query()->pluck('dimensions')->pluck('route')->all())->toBe(['new'])
