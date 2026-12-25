@@ -1,5 +1,17 @@
 # Upgrading Excubia
 
+## Qiick package release candidates of 2026-12-25
+
+**Before you deploy, run `php artisan config:clear`.** A configuration cache built with the old version holds the removed key `oidc.remember`, and the new version does not start with it. If the app already stopped with `oidc.remember was removed`, delete `bootstrap/cache/config.php`. Rebuild the cache after the deploy.
+
+Then follow the [normal deploy procedure](docs/runbooks/deploy.md#deploy-or-upgrade) and restart long-lived workers. What changes:
+
+- **MySQL and MariaDB:** the upgrade widens `activity_log.description`. It copies the whole table, and every request or job that logs an event waits until the copy ends. Externa measured 85 seconds on MySQL with 1.9 million entries. Deploy in a quiet period if your log is large.
+- **SSO.** When an administrator turns SSO off, everyone who signed in through SSO is signed out on their next request, including that administrator.
+- **SSO roles.** When a login has no readable role claim, the roles stay as before and the log has one warning. If you see it at every login, check the scopes and the claim name.
+- **SSO email addresses.** An address with an internationalised domain can now sign in. A new account stores the ASCII form of the domain.
+- **Post-logout address.** `oidc.post_logout_redirect_uri` must be an absolute URL. Run `php artisan oidc:check`.
+
 ## Qiick package release candidates of 2026-12-24
 
 **Before you deploy, run `php artisan settings:verify` on the version you have now.** The new `laravel-settings` no longer reads secrets in the formats of its betas (`v2` and `laravel-v1`). If the command reports secrets without row binding, run `php artisan settings:reencrypt` and verify again, still on the old version. If you already deployed, follow [Legacy secrets](https://github.com/qiick-io/laravel-settings/blob/v1.0.0-rc.6/UPGRADING.md#legacy-secrets).

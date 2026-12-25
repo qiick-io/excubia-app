@@ -418,6 +418,7 @@
             "oidcTitle": "SSO / OIDC",
             "oidcDescription": "Optional enterprise login via a standards-compliant OpenID Connect identity provider",
             "oidcEnabled": "Enable OIDC login",
+            "oidcEnabledHint": "Turning this off signs out everyone who signed in through SSO, possibly you too.",
             "oidcIssuer": "Issuer URL",
             "oidcIssuerHint": "The issuer exactly as the IdP publishes it (the \"issuer\" of its /.well-known/openid-configuration, with or without a trailing slash). Example: https://idp.example.com/realms/excubia",
             "oidcClientId": "Client ID",
