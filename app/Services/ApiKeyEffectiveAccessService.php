@@ -68,8 +68,10 @@ final readonly class ApiKeyEffectiveAccessService
             ['dismiss-finding', 'dismiss findings', null],
             ['restore-finding', 'restore findings', null],
             ['mute-alert', 'mute alert rules', ['target' => 'rule']],
+            ['list-alert-mutes', 'list alert mutes', ['target' => 'rule']],
             ['unmute-alert', 'unmute alert rules', ['target' => 'rule']],
             ['mute-alert', 'open maintenance windows', ['target' => 'maintenance_window']],
+            ['list-alert-mutes', 'list maintenance windows', ['target' => 'maintenance_window']],
             ['unmute-alert', 'close maintenance windows', ['target' => 'maintenance_window']],
         ] as [$tool, $action, $arguments]) {
             $isWrite = ExcubiaAssistantAgent::TOOLS[$tool]::kind() === AiToolKindEnum::Write;

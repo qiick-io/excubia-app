@@ -1,8 +1,9 @@
 # MCP server
 
 Use the UUID strings returned by the tools when referring to reports, exception groups and
-maintenance windows. The report comparison tool takes report UUIDs, exception writes take group
-UUIDs, and `unmute-alert` takes the maintenance window UUID returned by `mute-alert`.
+alert mutes and maintenance windows. The report comparison tool takes report UUIDs, exception writes take group
+UUIDs, and `unmute-alert` takes the mute and maintenance window UUIDs returned by `list-alert-mutes`
+and `mute-alert`.
 
 Excubia serves the Model Context Protocol over streamable HTTP at `{APP_URL}/mcp`.
 HTTP failures carry a stable `error` code and a `message` in JSON. MCP protocol failures retain their JSON-RPC `error` object, including its numeric code.
@@ -149,26 +150,28 @@ tool off for both. `tools/list` returns every tool in one page.
 Each read tool is listed only when the key grants its resource scope. They carry
 `readOnlyHint` and `idempotentHint`.
 
-| Scope                              | Tools                                                                          |
-| ---------------------------------- | ------------------------------------------------------------------------------ |
-| `projects:read`                    | `list-projects`. The optional latest report summary also needs `reports:read`. |
-| `reports:read`                     | `get-report-history`, `get-upgrade-plan`.                                      |
-| `reports:read` and `findings:read` | `get-latest-report`, `compare-reports`.                                        |
-| `findings:read`                    | `search-findings`.                                                             |
-| `exceptions:read`                  | `list-exception-groups`.                                                       |
-| `runtime:read`                     | `get-runtime-summary`, `get-schedule-status`.                                  |
+| Scope                                         | Tools                                                                                                                                                                  |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `projects:read`                               | `list-projects`. The optional latest report summary also needs `reports:read`.                                                                                         |
+| `reports:read`                                | `get-report-history`, `get-upgrade-plan`.                                                                                                                              |
+| `reports:read` and `findings:read`            | `get-latest-report`, `compare-reports`.                                                                                                                                |
+| `findings:read`                               | `search-findings`.                                                                                                                                                     |
+| `exceptions:read`                             | `list-exception-groups`.                                                                                                                                               |
+| `runtime:read`                                | `get-runtime-summary`, `get-schedule-status`.                                                                                                                          |
+| `alerts:write` or `maintenance-windows:write` | `list-alert-mutes`, for the target the scope covers. There is no read scope for alerts: only someone who can end a mute or window (`can-manage-alerts`) can list them. |
 
-| Tool                    | What it returns                                                                                                 |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `list-projects`         | Every project you can see: name, slug, enabled, stale, last report and the latest report summary.               |
-| `search-findings`       | Findings that warn or fail across projects, by project, severity, package, advisory, check or date range.       |
-| `get-latest-report`     | One project's latest report: up to 100 findings per call, their total, and skipped checks.                      |
-| `compare-reports`       | What is new and what was resolved between two reports of a project (the latest two by default).                 |
-| `get-report-history`    | The report summaries of a project, newest first.                                                                |
-| `get-upgrade-plan`      | The suggested upgrade steps of a project.                                                                       |
-| `list-exception-groups` | A project's exception groups seen in a time range (1h to 14d): class, message, where, counts, releases, status. |
-| `get-runtime-summary`   | A project's runtime over a time range: requests with percentiles, slowest routes, slow queries, jobs, and more. |
-| `get-schedule-status`   | A project's scheduled tasks: status, last and next due time, last run and the runs per outcome.                 |
+| Tool                    | What it returns                                                                                                                                                                                                                                 |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list-projects`         | Every project you can see: name, slug, enabled, stale, last report and the latest report summary.                                                                                                                                               |
+| `search-findings`       | Findings that warn or fail across projects, by project, severity, package, advisory, check or date range.                                                                                                                                       |
+| `get-latest-report`     | One project's latest report: up to 100 findings per call, their total, and skipped checks.                                                                                                                                                      |
+| `compare-reports`       | What is new and what was resolved between two reports of a project (the latest two by default).                                                                                                                                                 |
+| `get-report-history`    | The report summaries of a project, newest first.                                                                                                                                                                                                |
+| `get-upgrade-plan`      | The suggested upgrade steps of a project.                                                                                                                                                                                                       |
+| `list-exception-groups` | A project's exception groups seen in a time range (1h to 14d): class, message, where, counts, releases, status.                                                                                                                                 |
+| `get-runtime-summary`   | A project's runtime over a time range: requests with percentiles, slowest routes, slow queries, jobs, and more.                                                                                                                                 |
+| `get-schedule-status`   | A project's scheduled tasks: status, last and next due time, last run and the runs per outcome.                                                                                                                                                 |
+| `list-alert-mutes`      | A project's active alert mutes (`target: rule`), or its open and coming maintenance windows (`target: maintenance_window`), whoever set them up, with the ids `unmute-alert` takes. It never says who set one up, only whether a mute is yours. |
 
 `get-latest-report` returns at most 100 findings, or about 100 KB of them, with the total in
 `findingCount`. While `nextOffset` is not null, call it again with that `offset`. `compare-reports`
@@ -201,7 +204,7 @@ see: a reader without `can-manage-exceptions` cannot resolve an exception over M
 | `dismiss-finding`         | Dismiss a finding with a kind and reason, with an optional last day (a snooze).                                                                               | `can-dismiss-findings`  |
 | `restore-finding`         | Remove a finding's dismissal or snooze.                                                                                                                       | `can-dismiss-findings`  |
 | `mute-alert`              | Mute one alert event of a project for 1h, 24h, 7d or forever (`target: rule`), or open a one-off or weekly maintenance window (`target: maintenance_window`). | `can-manage-alerts`     |
-| `unmute-alert`            | End every mute of an alert event, or close a maintenance window by the id `mute-alert` returned.                                                              | `can-manage-alerts`     |
+| `unmute-alert`            | End one mute by its id or every mute of an alert event, or close a maintenance window by its id, also when someone else opened it.                            | `can-manage-alerts`     |
 | `refresh-report`          | Queue a new report of the Excubia system project ("Refresh now"). Other projects push their own reports.                                                      | `can-run-checks`        |
 
 `dismiss-finding` requires `project`, `fingerprint`, `reason` and `kind`. Set `kind` to

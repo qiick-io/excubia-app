@@ -25,6 +25,8 @@ final readonly class McpToolAccessService
         'list-exception-groups' => [[ScopeName::ExceptionsRead]],
         'get-runtime-summary' => [[ScopeName::RuntimeRead]],
         'get-schedule-status' => [[ScopeName::RuntimeRead]],
+        // Only someone who may end a mute or window can list them: there is no read scope for alerts.
+        'list-alert-mutes' => [[ScopeName::AlertsWrite], [ScopeName::MaintenanceWindowsWrite]],
         'update-exception-status' => [[ScopeName::ExceptionsWrite]],
         'assign-items' => [[ScopeName::ExceptionsWrite], [ScopeName::FindingsWrite]],
         'dismiss-finding' => [[ScopeName::FindingsWrite]],
@@ -80,7 +82,7 @@ final readonly class McpToolAccessService
             'assign-items' => filled($arguments['exception_group_ids'] ?? null)
                 ? [[ScopeName::ExceptionsWrite]]
                 : [[ScopeName::FindingsWrite]],
-            'mute-alert', 'unmute-alert' => match ($arguments['target'] ?? null) {
+            'list-alert-mutes', 'mute-alert', 'unmute-alert' => match ($arguments['target'] ?? null) {
                 'rule' => [[ScopeName::AlertsWrite]],
                 'maintenance_window' => [[ScopeName::MaintenanceWindowsWrite]],
                 // The tool validates malformed targets before it touches a resource.

@@ -774,7 +774,7 @@ Pick a model that supports tool calling. For an OpenAI-compatible local server s
 
 ### Write tools and Settings → AI
 
-Besides its read tools, the assistant has reversible write tools (#320), **on by default**: it can resolve, ignore or reopen exception groups, assign exceptions and findings, dismiss, snooze or restore findings, mute or unmute alert events, open or close maintenance windows, and refresh the system report. It never deletes anything and never touches tokens, users, roles or settings. Each tool acts with the asking user's permissions and projects, exactly as the buttons in the UI do.
+Besides its read tools, the assistant has reversible write tools (#320), **on by default**: it can resolve, ignore or reopen exception groups, assign exceptions and findings, dismiss, snooze or restore findings, mute or unmute alert events, open or close maintenance windows (also those opened by others), and refresh the system report. It never deletes anything and never touches tokens, users, roles or settings. Each tool acts with the asking user's permissions and projects, exactly as the buttons in the UI do.
 
 - **Approval:** every write call waits under the answer for **Approve** or **Reject**. Ticking "Don't ask again for these tools in this chat" before approving lets those tools run without asking for the rest of that conversation.
 - **No global write switch:** in the assistant every write waits for the user's approval; over MCP it needs a key with the tool's resource write scope, which only a creator whose role allows that write can grant. To keep writes off, untick the write tools in Settings → AI → Tools.

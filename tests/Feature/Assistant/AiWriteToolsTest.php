@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\CreateApiKeyAction;
 use App\Ai\Agents\ExcubiaAssistantAgent;
 use App\Data\ApiKeyData;
+use App\Enums\ActivityEventEnum;
 use App\Enums\AiToolKindEnum;
 use App\Enums\ApiKeyScopeEnum;
 use App\Enums\ExceptionStatusEnum;
@@ -259,6 +260,64 @@ it('mutes an alert event and opens a maintenance window, and undoes both', funct
         ->and(AlertMute::query()->count() + MaintenanceWindow::query()->count())->toBe(0);
 });
 
+it('lists the mutes and maintenance windows someone else opened, and ends them with an audit entry', function () {
+    $shop = Project::factory()->create(['slug' => 'shop']);
+    $colleague = User::factory()->create(['first_name' => 'Assigned', 'last_name' => 'Person']);
+    $admin = writerUser();
+    $mute = fn (array $values = []): AlertMute => AlertMute::query()->create(['project_id' => $shop->id, 'event' => 'finding.new', 'user_id' => $colleague->id, ...$values]);
+    $rule = $mute();
+    $issue = $mute(['subject' => 'app/Secret/SecretPathAction.php', 'label' => 'New finding (assigned to Assigned Person)', 'until' => now()->addDay()]);
+    $mute(['until' => now()->subMinute()]);
+    AlertMute::query()->create(['project_id' => Project::factory()->create()->id, 'event' => 'finding.new']);
+    $window = fn (array $values): MaintenanceWindow => MaintenanceWindow::query()->create(['project_id' => $shop->id, 'name' => 'Deploy', 'timezone' => 'UTC', 'recurrence' => MaintenanceWindow::ONCE, ...$values]);
+    $open = $window(['starts_at' => now()->subHour(), 'ends_at' => now()->addHour()]);
+    $upcoming = $window(['starts_at' => now()->addDay(), 'ends_at' => now()->addDays(2)]);
+    $window(['starts_at' => now()->subDays(2), 'ends_at' => now()->subDay()]);
+
+    $mutes = runWriteTool('list-alert-mutes', $admin, ['project' => 'shop', 'target' => 'rule']);
+    $windows = runWriteTool('list-alert-mutes', $admin, ['project' => 'shop', 'target' => 'maintenance_window']);
+
+    expect(array_column($mutes['mutes'], 'isIssue', 'id'))->toBe([$issue->public_id => true, $rule->public_id => false])
+        ->and(array_column($mutes['mutes'], 'isMine'))->toBe([false, false])
+        ->and(json_encode($mutes))->not->toContain('Assigned Person')->not->toContain('SecretPathAction')
+        ->and(array_column($windows['maintenanceWindows'], 'isActive', 'id'))->toBe([$upcoming->public_id => false, $open->public_id => true]);
+
+    // One mute by its id leaves the other mute of the same event alone.
+    expect(runWriteTool('unmute-alert', $admin, ['project' => 'shop', 'target' => 'rule', 'mute_id' => $issue->public_id]))
+        ->toBe(['project' => 'shop', 'event' => 'finding.new', 'endedMutes' => 1])
+        ->and($rule->fresh())->not->toBeNull()
+        ->and($issue->fresh())->toBeNull()
+        ->and(runWriteTool('unmute-alert', $admin, ['project' => 'shop', 'target' => 'maintenance_window', 'maintenance_window_id' => $open->public_id]))->toHaveKey('closedMaintenanceWindowId')
+        ->and(Activity::query()->whereIn('event', [ActivityEventEnum::AlertUnmuted->value, ActivityEventEnum::MaintenanceWindowDeleted->value])->pluck('causer_id')->all())->toEqual([$admin->id, $admin->id]);
+});
+
+it('ends no mute for an ambiguous, unknown or foreign id', function () {
+    $shop = Project::factory()->create(['slug' => 'shop']);
+    $foreign = AlertMute::query()->create(['project_id' => Project::factory()->create()->id, 'event' => 'finding.new']);
+    $own = AlertMute::query()->create(['project_id' => $shop->id, 'event' => 'finding.new']);
+    $admin = writerUser();
+
+    expect(runWriteTool('unmute-alert', $admin, ['project' => 'shop', 'target' => 'rule', 'mute_id' => $foreign->public_id]))->toBe(['error' => 'This project has no mute with this id.'])
+        ->and(runWriteTool('unmute-alert', $admin, ['project' => 'shop', 'target' => 'rule', 'mute_id' => $own->public_id, 'event' => 'finding.new']))->toHaveKey('error')
+        ->and(runWriteTool('unmute-alert', $admin, ['project' => 'shop', 'target' => 'rule']))->toHaveKey('error')
+        ->and(AlertMute::query()->count())->toBe(2);
+});
+
+it('lists mutes and windows only for someone who may end them, and only within the scope of the key', function () {
+    config(['excubia.mcp_enabled' => true]);
+    Project::factory()->create(['slug' => 'shop']);
+    $admin = writerUser();
+    $list = fn (string $key, string $target): TestResponse => writerMcp($key, 'tools/call', ['name' => 'list-alert-mutes', 'arguments' => ['project' => 'shop', 'target' => $target]], 'list-alert-mutes')->assertOk();
+
+    expect(runWriteTool('list-alert-mutes', writerUser(RoleEnum::Reader), ['project' => 'shop', 'target' => 'rule']))
+        ->toBe(['error' => 'The user lacks the permission for this action on this project.'])
+        ->and(writerMcpToolNames(writerKey($admin, [ApiKeyScopeEnum::ProjectsRead])))->not->toContain('list-alert-mutes');
+
+    $key = writerKey($admin, [ApiKeyScopeEnum::AlertsWrite]);
+    $list($key, 'rule')->assertJsonPath('result.isError', false);
+    $list($key, 'maintenance_window')->assertJsonPath('result.isError', true);
+});
+
 it('refreshes only the system report', function () {
     Project::factory()->create(['slug' => 'excubia', 'is_system' => true]);
     Project::factory()->create(['slug' => 'shop']);
@@ -303,7 +362,8 @@ it('serves the write tools over MCP only with their resource scope', function ()
     expect($tools->keys()->all())->toBe(array_keys(ExcubiaAssistantAgent::TOOLS))
         ->and($tools['update-exception-status']['annotations'])->toMatchArray(['readOnlyHint' => false, 'destructiveHint' => false])
         ->and($tools['list-projects']['annotations'])->toMatchArray(['readOnlyHint' => true, 'idempotentHint' => true])
-        ->and(writerMcpToolNames($readKey))->toBe(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Read));
+        // The one read tool behind a write scope: only who may end a mute can list them.
+        ->and(writerMcpToolNames($readKey))->toBe(array_values(array_diff(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Read), ['list-alert-mutes'])));
 
     writerMcp($readKey, 'tools/call', ['name' => 'update-exception-status', 'arguments' => ['project' => 'shop', 'ids' => [$group->public_id], 'status' => 'resolved']], 'update-exception-status')
         ->assertJsonPath('error.code', -32602);
@@ -547,8 +607,8 @@ it('keeps the write tools on after an upgrade that kept an older tool list, and 
 
     $this->actingAs(writerUser(RoleEnum::SuperAdmin))->get(route('ai-tools.edit'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('tools.9.name', 'update-exception-status')
-            ->where('tools.9.kind', 'write'));
+            ->where('tools.10.name', 'update-exception-status')
+            ->where('tools.10.kind', 'write'));
 });
 
 it('lets a super-admin\'s key use every permission in the MCP tools, never the super-admin pass', function () {
