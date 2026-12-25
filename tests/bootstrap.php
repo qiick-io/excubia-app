@@ -13,7 +13,13 @@ if (! mkdir($bootstrapDirectory, 0700)) {
     throw new RuntimeException('Unable to create the test bootstrap directory.');
 }
 
-register_shutdown_function(static fn () => (new Filesystem)->deleteDirectory($bootstrapDirectory));
+// Some tests fork this process (ClamAvFileScannerTest), and a child's exit must not delete the parent's files.
+$ownerProcessId = getmypid();
+register_shutdown_function(static function () use ($bootstrapDirectory, $ownerProcessId): void {
+    if (getmypid() === $ownerProcessId) {
+        (new Filesystem)->deleteDirectory($bootstrapDirectory);
+    }
+});
 
 if (! mkdir($bootstrapDirectory.'/cache', 0700) || ! mkdir($bootstrapDirectory.'/views', 0700)) {
     throw new RuntimeException('Unable to create the test cache directories.');
