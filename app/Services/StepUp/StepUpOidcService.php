@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Qiick\Access\Data\StepUpIdentityData;
 use Qiick\Oidc\Contracts\ProviderConfigurationRepositoryContract;
 use Qiick\Oidc\Exceptions\OidcException;
+use Qiick\Oidc\Models\UserIdentity;
 use Qiick\Oidc\Services\StepUpAuthenticationService;
 
 /** Uses the existing registered OIDC callback and validates the package-owned ceremony. */
@@ -39,15 +40,20 @@ final readonly class StepUpOidcService
     /** Access owns state, PKCE and freshness. The OIDC client validates the signed token and nonce. */
     public function claims(string $issuer, #[\SensitiveParameter] string $code, #[\SensitiveParameter] string $verifier): ?StepUpIdentityData
     {
-        $state = app(Request::class)->query('state');
-        $nonce = is_string($state) ? app(Request::class)->session()->get(self::ATTEMPTS.'.'.$state) : null;
+        $request = app(Request::class);
+        $state = $request->query('state');
+        $nonce = is_string($state) ? $request->session()->get(self::ATTEMPTS.'.'.$state) : null;
+        $subject = UserIdentity::query()->useWritePdo()
+            ->where('user_id', $request->user('web')?->getAuthIdentifier())
+            ->where('issuer', $issuer)
+            ->value('subject');
 
-        if (! is_string($nonce)) {
+        if (! is_string($nonce) || ! is_string($subject)) {
             return null;
         }
 
         try {
-            $identity = $this->stepUp->authenticate(app(Request::class), $issuer, $code, $verifier, $nonce);
+            $identity = $this->stepUp->authenticate($request, $issuer, $subject, $code, $verifier, $nonce);
             // NumericDate may be fractional, which authTime() leaves out.
             $authenticatedAt = $identity->claim('auth_time');
 

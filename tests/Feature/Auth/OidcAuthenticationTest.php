@@ -199,7 +199,10 @@ it('refuses linked confirmation when the authorization response or token cannot 
 it('does not exchange an identity confirmation code without the original nonce and issuer', function (?string $nonce, string $issuer) {
     $idp = FakeIdentityProvider::fake();
     enableOidc();
+    $user = User::factory()->create();
+    linkIdentity($user, 'linked-account', $issuer);
     $request = Request::create('/auth/oidc/callback?state=attempt');
+    $request->setUserResolver(fn (): User => $user);
     $session = app('session')->driver();
     $session->put(StepUpOidcService::ATTEMPTS.'.attempt', $nonce);
     $request->setLaravelSession($session);
