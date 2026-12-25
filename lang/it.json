@@ -109,5 +109,7 @@
     "open maintenance windows": "aprire finestre di manutenzione",
     "close maintenance windows": "chiudere finestre di manutenzione",
     "This passkey is the only way to sign in. Add another passkey or set a password first.": "Questa passkey è l’unico modo per accedere. Aggiungi prima un’altra passkey o imposta una password.",
-    "The authenticator app is the only way to sign in. Add a passkey first.": "L’app di autenticazione è l’unico modo per accedere. Aggiungi prima una passkey."
+    "The authenticator app is the only way to sign in. Add a passkey first.": "L’app di autenticazione è l’unico modo per accedere. Aggiungi prima una passkey.",
+    "SSO-only mode needs an active super-admin who can still sign in locally: with a password and two-factor authentication, or with a passkey.": "La modalità solo SSO richiede un super-admin attivo che possa ancora accedere localmente: con password e autenticazione a due fattori, oppure con una passkey.",
+    "The identity provider does not answer at this issuer URL. Save SSO without SSO-only mode, check it with “php artisan oidc:check”, then turn SSO-only mode on.": "L’identity provider non risponde a questo URL dell’issuer. Salva l’SSO senza la modalità solo SSO, verificalo con “php artisan oidc:check”, poi attiva la modalità solo SSO."
 }
