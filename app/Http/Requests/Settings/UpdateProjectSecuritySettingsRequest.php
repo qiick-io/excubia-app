@@ -14,7 +14,7 @@ use Illuminate\Validation\Validator;
 use Qiick\Access\Enums\PasswordPolicyEnum;
 use Qiick\Oidc\Data\ProviderConfigurationData;
 use Qiick\Oidc\Exceptions\OidcException;
-use Qiick\Oidc\Services\DiscoveryService;
+use Qiick\Oidc\Services\AuthorizationCodeFlowService;
 
 /**
  * Validates the Authentication & security page (password policy and breach check, login
@@ -102,11 +102,9 @@ class UpdateProjectSecuritySettingsRequest extends FormRequest
         }
 
         $configuration = new ProviderConfigurationData($issuer, $this->string('oidc_client_id')->trim()->toString(), null, route('oidc.callback'), ['openid']);
-        $discovery = app(DiscoveryService::class);
 
         try {
-            $discovery->forget($configuration);
-            $discovery->discover($configuration);
+            app(AuthorizationCodeFlowService::class)->assertProviderIsUsable($configuration);
         } catch (OidcException) {
             $validator->errors()->add('oidc_issuer', __('The identity provider does not answer at this issuer URL. Save SSO without SSO-only mode, check it with “php artisan oidc:check”, then turn SSO-only mode on.'));
         }
