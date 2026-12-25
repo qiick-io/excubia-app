@@ -2,12 +2,14 @@
 
 ## Supported versions
 
-| Version                        | Supported                                                            |
-| ------------------------------ | -------------------------------------------------------------------- |
-| Latest `0.1.0` pre-release     | Yes: until 1.0.0, the latest pre-release only                        |
-| Older `0.1.0` pre-releases     | No: upgrade to the latest pre-release                                |
-| 1.x (latest minor, from 1.0.0) | Yes: security fixes ship as a patch release of the latest 1.x minor  |
-| 1.x (older minors)             | No: upgrade to the latest 1.x minor (no breaking changes within 1.x) |
+| Version                       | Security fixes                                       | Supported until                               |
+| ----------------------------- | ---------------------------------------------------- | --------------------------------------------- |
+| 1.x, latest minor             | Yes, as a patch release                              | The maintainer sets the date when 1.0.0 ships |
+| 1.x, older minors             | No: upgrade to the latest 1.x minor                  | Ended when the next minor ships               |
+| Latest pre-release            | Fixed in the next pre-release (not a supported line) | None                                          |
+| Older pre-releases, `develop` | No: upgrade to the latest pre-release                | Ended                                         |
+
+There are no breaking changes within 1.x. The end date of a major version is never moved to an earlier day (Cyber Resilience Act, Art. 13(8)).
 
 Run the latest pre-release until 1.0.0 ships: the Docker image tag and `composer.json` carry the version, and Settings → System shows it.
 
@@ -18,6 +20,14 @@ The threat model, data flows, retention and who can see what are in [`docs/SECUR
 Please do not open a public issue. Use GitHub's private vulnerability reporting ("Report a vulnerability" on the Security tab of `qiick-io/excubia-app`). We aim to acknowledge reports within 72 hours.
 
 While Excubia has no public release and all instances are operated by the maintainer, fixes use a normal pull request to `develop` and are deployed promptly after merge. Keep reproduction details in the private report. Once Excubia has a public release or external operators, prepare vulnerability fixes in the temporary private fork attached to the GitHub security advisory and request a CVE through that advisory.
+
+## Security updates
+
+From 1.0.0, a security fix ships free of charge as a separate release: a patch of the supported version, without new features, with a `Security` entry in the [changelog](CHANGELOG.md). Each fix is published in a GitHub security advisory with a CVE ID, requested before the advisory is published. To hear of a fix on the day it ships, watch the releases and security advisories of this repository.
+
+Each of these releases attaches a CycloneDX SBOM and a source archive with build provenance. Check them with `gh attestation verify`.
+
+## Data that leaves the instance
 
 Excubia App has no telemetry. Unsolicited telemetry is treated as critical. The [security model](docs/SECURITY-MODEL.md) describes outbound requests, including dependency checks and the [password breach lookup](docs/privacy.md#local-passwords).
 
