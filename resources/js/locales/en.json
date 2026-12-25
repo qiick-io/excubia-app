@@ -1376,6 +1376,10 @@
             "blockers_other": "{{count}} packages block Laravel {{major}}",
             "show_one": "Show the {{count}} item",
             "show_other": "Show all {{count}}",
+            "showFirst_one": "Show the first item",
+            "showFirst_other": "Show the first {{count}}",
+            "more_one": "{{count}} more on the Findings tab",
+            "more_other": "{{count}} more on the Findings tab",
             "upgradePlan": "Upgrade plan in Fleet"
         }
     },
