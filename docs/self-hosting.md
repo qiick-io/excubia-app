@@ -257,6 +257,45 @@ Then add the cron entry and the queue worker ([Scheduler and queue](#scheduler-a
 5. Enable the scheduler (Forge: **Scheduler** → `php artisan schedule:run` every minute; Ploi: **Cronjobs** or the Laravel scheduler toggle).
 6. Add a queue worker / daemon: `php artisan queue:work --tries=3 --max-time=3600`.
 
+### Laravel Cloud
+
+On [Laravel Cloud](https://laravel.com/cloud/docs) every deploy is a fresh build from git, and files written at runtime do not survive it. You update Excubia by changing the branch that Cloud deploys, never on the server.
+
+**Choose the repository:**
+
+| Repository                                     | Updates                                                                                                                              | Limits                                                                                                                          |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `qiick-io/excubia-app`, branch `main`          | Automatic: `main` moves only on a release, and Cloud deploys each push.                                                              | No extra packages. The S3 driver is one, so uploaded logos and branding files are lost at the next deploy.                      |
+| Your own repository, cloned from a release tag | You merge each release tag and push ([Path A](#path-a-git-tag-recommended)). Run `--sync-upstream` on your computer, never on Cloud. | You resolve the merge conflicts of your own changes. Add the S3 driver here to keep uploads ([Uploaded files](#configuration)). |
+
+**Set up the environment:**
+
+1. Attach a MySQL or PostgreSQL database, never SQLite. An installation in use writes several times an hour: read [Background work on a database that sleeps](#background-work-on-a-database-that-sleeps) before you choose a database that bills by the hour.
+2. Build commands:
+
+    ```bash
+    composer install --no-dev --optimize-autoloader
+    npm ci && npm run build
+    ```
+
+3. Deploy command:
+
+    ```bash
+    php artisan excubia:upgrade --force
+    ```
+
+    Deploy commands cannot save files into the running app, so `php artisan optimize` has no effect there. To cache the configuration, add it to the build commands and follow [Deploy, upgrade and rollback](./runbooks/deploy.md#deploy-or-upgrade).
+
+4. Set your own variables: `APP_KEY` (from `php artisan key:generate --show`; keep a copy), `APP_NAME`, `SESSION_DRIVER=database`, `SESSION_SECURE_COOKIE=true`, `QUEUE_CONNECTION=database` and `MAIL_*`. Cloud sets `APP_ENV`, `APP_DEBUG`, `APP_URL`, `LOG_CHANNEL` and `DB_*`: do not override them.
+5. Turn on the **Scheduler**. Without it there is no heartbeat, no telemetry of the installation itself and no time-based alert.
+6. Work the queue in one of two ways: a background process `php artisan queue:work database --sleep=3 --tries=3 --timeout=60`, or `EXCUBIA_QUEUE_RUNNER=scheduler` without that process. The second lets the database sleep: [Laravel Cloud at low cost](./runbooks/deploy.md#laravel-cloud-at-low-cost).
+7. To keep uploads, attach a bucket and set `EXCUBIA_FILES_DISK` to the name of its disk.
+8. Deploy, then run `php artisan excubia:setup-link` from the environment's **Commands** tab and open the link ([First run](#first-run)).
+
+**Move an existing installation:** restore a dump of the same database engine into the Cloud database ([Backups](#backups)) and set the **same** `APP_KEY`. Copy the uploads to the bucket first.
+
+If a monitored project or a script gets error 1010, the edge in front of Cloud refused its user agent. Python's `urllib` is one such client; Guzzle, curl and Node pass.
+
 ### By hand
 
 ```bash
