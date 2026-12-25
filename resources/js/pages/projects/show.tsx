@@ -29,7 +29,7 @@ import type {
     BreadcrumbItem,
     ExceptionGroupRow,
     ExceptionsOverview,
-    IssueRow,
+    AttentionGroups,
     LifecycleRow,
     LiveHealthCheck,
     ProjectAlerts,
@@ -75,7 +75,7 @@ export default function ProjectShow({
     historyChart = [],
     overviewDeploys = { count: 0, latest: null },
     findingFixes = {},
-    issues = [],
+    issues = null,
     findingInbox = null,
     linkedFinding = null,
     canDismissFindings = false,
@@ -135,7 +135,7 @@ export default function ProjectShow({
     /** Ready command and prompt per finding the tab shows, keyed by `checkId|subject|advisoryId` (#78). */
     findingFixes?: Record<string, FindingFix>;
     /** The findings that warn or fail, problems first (#109), on the overview only. */
-    issues?: IssueRow[];
+    issues?: AttentionGroups | null;
     /** One page of the finding lifecycle (#18), on the Findings tab only. */
     findingInbox?: FindingInbox | null;
     linkedFinding?: LifecycleRow | null;

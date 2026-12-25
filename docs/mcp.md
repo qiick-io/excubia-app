@@ -47,6 +47,9 @@ On MySQL, run migrations with a database role that can create the OAuth client
 ownership trigger when binary logging is active. The deployment check verifies
 that the trigger was installed. See the [MySQL trigger requirements](https://dev.mysql.com/doc/refman/8.0/en/create-trigger.html).
 
+On a new install, clients can register only after the first administrator account exists.
+Until then `POST /oauth/register` answers 404.
+
 ## Create an API key
 
 1. Sign in to Excubia and open **Settings → API keys**.
@@ -159,13 +162,18 @@ Each read tool is listed only when the key grants its resource scope. They carry
 | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `list-projects`         | Every project you can see: name, slug, enabled, stale, last report and the latest report summary.               |
 | `search-findings`       | Findings that warn or fail across projects, by project, severity, package, advisory, check or date range.       |
-| `get-latest-report`     | One project's latest report: its findings and skipped checks.                                                   |
+| `get-latest-report`     | One project's latest report: up to 100 findings per call, their total, and skipped checks.                      |
 | `compare-reports`       | What is new and what was resolved between two reports of a project (the latest two by default).                 |
 | `get-report-history`    | The report summaries of a project, newest first.                                                                |
 | `get-upgrade-plan`      | The suggested upgrade steps of a project.                                                                       |
 | `list-exception-groups` | A project's exception groups seen in a time range (1h to 14d): class, message, where, counts, releases, status. |
 | `get-runtime-summary`   | A project's runtime over a time range: requests with percentiles, slowest routes, slow queries, jobs, and more. |
 | `get-schedule-status`   | A project's scheduled tasks: status, last and next due time, last run and the runs per outcome.                 |
+
+`get-latest-report` returns at most 100 findings, or about 100 KB of them, with the total in
+`findingCount`. While `nextOffset` is not null, call it again with that `offset`. `compare-reports`
+has the same limits for each list, gives the totals in `newCount` and `resolvedCount`, and sets
+`isTruncated`. Texts longer than 2,000 characters are cut in both.
 
 `search-findings` gives each finding its `fingerprint`, which the finding write tools take;
 `list-exception-groups` gives each group its `id`.

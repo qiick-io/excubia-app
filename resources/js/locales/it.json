@@ -1408,6 +1408,12 @@
             "show_one": "Mostra l'elemento",
             "show_many": "Mostra tutti i {{count}}",
             "show_other": "Mostra tutti i {{count}}",
+            "showFirst_one": "Mostra il primo elemento",
+            "showFirst_many": "Mostra i primi {{count}}",
+            "showFirst_other": "Mostra i primi {{count}}",
+            "more_one": "Un altro nella scheda Problemi",
+            "more_many": "Altri {{count}} nella scheda Problemi",
+            "more_other": "Altri {{count}} nella scheda Problemi",
             "upgradePlan": "Piano di aggiornamento in Fleet"
         }
     },
