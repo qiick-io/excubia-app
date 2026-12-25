@@ -1,5 +1,4 @@
 {
-    "resources/js/components/api-keys/api-key-effective-access.tsx": "Matches the app-ui registry item with the constant-height preview and opt-in debounce. Drop this override when the pinned registry includes it.",
     "resources/js/components/mcp-oauth/mcp-oauth-consent.tsx": "Shows the CIMD metadata host and presents sensitive scopes as individual unchecked options for MCP OAuth rc.3.",
     "resources/js/components/charts/time-series-chart.tsx": "Adds a latest-value legend for snapshot metrics. Summing each day would count the same open finding more than once (#459). Drop the override when the registry supports a latest-value legend.",
     "resources/js/components/sidebar-entity-list.tsx": "Adds an optional `leading` node to SidebarEntity, rendered after the status icon in the row and in the icon-only flyout, so project rows show their avatar or logo (#287). To be proposed upstream as a registry change (qiick-io/app-ui#125); drop this entry when the registry has it.",
@@ -20,11 +19,6 @@
     "resources/js/lib/command-palette-search.ts": "Doc comment names the optional pattern path under docs/optional.",
     "resources/js/components/form-footer-actions.tsx": "Product oxfmt expands FormFooterProcessingSlot onto separate lines; registry ships a single-line union (app-ui pin 7b8c498).",
     "resources/js/components/step-up-dialog-support.ts": "Adopts the one-dialog radio-card step-up choice from merged app-ui #493 while the registry pin stays at aa56c0d. Drop when the pin includes that change.",
-    "resources/js/components/step-up-dialog-parts.tsx": "Adopts the one-dialog radio-card step-up choice from merged app-ui #493 while the registry pin stays at aa56c0d. Drop when the pin includes that change.",
-    "resources/js/components/step-up-dialog.tsx": "Adopts the one-dialog radio-card step-up choice from merged app-ui #493 while the registry pin stays at aa56c0d. Drop when the pin includes that change.",
     "resources/js/components/admin/data-table-content.tsx": "Renders ColumnMeta.isRowHeader as th scope=row for calendar and MCP grant tables. Drop when the registry data-table-content accepts isRowHeader.",
-    "resources/js/components/sidebar-unread-badge.tsx": "Centres the unread count on the nav label and keeps the icon-only badge on the icon corner (qiick-io/app-ui#496). Drop when the standards pin includes that registry change.",
-    "resources/js/components/app-sidebar-header.tsx": "Keeps room for the phone back link while the page actions scroll (qiick-io/app-ui#143). Drop when the registry pin includes that change.",
-    "resources/js/components/settings-form-actions.tsx": "Sends the revision the settings form was opened with and shows the error when the settings changed since. Drop when the registry component does the same.",
-    "resources/js/components/admin/filter-bar.tsx": "Bulk actions are a typed list with an icon and a shared button style. Matches qiick-io/app-ui#516. Drop when the registry pin includes that change."
+    "resources/js/components/settings-form-actions.tsx": "Sends the revision the settings form was opened with and shows the error when the settings changed since. Drop when the registry component does the same."
 }

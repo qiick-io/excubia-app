@@ -5,6 +5,7 @@
         }
     },
     "common": {
+        "retry": "Erneut versuchen",
         "search": "Suchen…",
         "noResults": "Keine Ergebnisse.",
         "edit": "Bearbeiten",
