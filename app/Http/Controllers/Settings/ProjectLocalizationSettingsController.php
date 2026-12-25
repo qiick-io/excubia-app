@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Settings\Concerns\LogsProjectSettingsUpdateTrait;
+use App\Http\Controllers\Settings\Concerns\SavesSettingsFormTrait;
 use App\Http\Requests\Settings\UpdateProjectLocalizationSettingsRequest;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Http\RedirectResponse;
@@ -18,12 +19,14 @@ use Inertia\Response;
 class ProjectLocalizationSettingsController extends Controller
 {
     use LogsProjectSettingsUpdateTrait;
+    use SavesSettingsFormTrait;
 
     public function __construct(private readonly SettingsRepositoryService $settings) {}
 
     public function edit(): Response
     {
         return Inertia::render('settings/localization', [
+            'settingsRevision' => $this->settings->revision(),
             'project' => ['default_language' => $this->settings->defaultLanguage()],
             'availableLocales' => config('i18n.available_locales', ['en' => 'English']),
         ]);
@@ -32,7 +35,7 @@ class ProjectLocalizationSettingsController extends Controller
     public function update(UpdateProjectLocalizationSettingsRequest $request): RedirectResponse
     {
         $values = $request->settings();
-        $this->settings->save($values);
+        $this->saveSettingsForm($request, $this->settings, $values);
         $this->logProjectSettingsUpdate($request, 'localization', $values);
 
         return to_route('project.localization.edit');

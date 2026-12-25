@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Settings\Concerns\LogsProjectSettingsUpdateTrait;
+use App\Http\Controllers\Settings\Concerns\SavesSettingsFormTrait;
 use App\Http\Requests\Settings\UpdateProjectSecuritySettingsRequest;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Http\RedirectResponse;
@@ -19,12 +20,14 @@ use Inertia\Response;
 class ProjectSecuritySettingsController extends Controller
 {
     use LogsProjectSettingsUpdateTrait;
+    use SavesSettingsFormTrait;
 
     public function __construct(private readonly SettingsRepositoryService $settings) {}
 
     public function edit(): Response
     {
         return Inertia::render('settings/authentication-security', [
+            'settingsRevision' => $this->settings->revision(),
             'project' => [...$this->settings->forEditOnly([
                 'breach_check',
                 'login_max_attempts',
@@ -50,7 +53,7 @@ class ProjectSecuritySettingsController extends Controller
     public function update(UpdateProjectSecuritySettingsRequest $request): RedirectResponse
     {
         $values = $request->settings();
-        $this->settings->save($values);
+        $this->saveSettingsForm($request, $this->settings, $values);
         $this->logProjectSettingsUpdate($request, 'security', $values);
 
         return to_route('project.security.edit');

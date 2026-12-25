@@ -17,6 +17,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useSettingsRevision } from '@/hooks/use-settings-revision';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { cn } from '@/lib/utils';
@@ -91,6 +92,7 @@ export default function AiPricesSettings({
     defaultsSources: Record<string, string>;
 }) {
     const { t } = useTranslation();
+    const { revision } = useSettingsRevision();
     const [restoreCount, setRestoreCount] = useState(0);
     const form = useForm<{ prices: FormRow[] }>({
         prices: prices.map(toFormRow),
@@ -145,6 +147,10 @@ export default function AiPricesSettings({
                             return;
                         }
 
+                        form.transform((data) => ({
+                            ...data,
+                            settings_revision: revision,
+                        }));
                         form.put(aiPricesRoutes.update.url(), {
                             preserveScroll: true,
                         });

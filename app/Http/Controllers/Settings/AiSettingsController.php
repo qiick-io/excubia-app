@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Settings;
 use App\Ai\Agents\ExcubiaAssistantAgent;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Settings\Concerns\LogsProjectSettingsUpdateTrait;
+use App\Http\Controllers\Settings\Concerns\SavesSettingsFormTrait;
 use App\Http\Requests\Settings\UpdateAiSettingsRequest;
 use App\Http\Requests\Settings\UpdateSwitchSettingRequest;
 use App\Models\Setting;
@@ -24,6 +25,7 @@ use Inertia\Response;
 class AiSettingsController extends Controller
 {
     use LogsProjectSettingsUpdateTrait;
+    use SavesSettingsFormTrait;
 
     public function __construct(private readonly SettingsRepositoryService $settings) {}
 
@@ -57,6 +59,7 @@ class AiSettingsController extends Controller
         $user = $request->user();
 
         return Inertia::render('settings/tools', [
+            'settingsRevision' => $this->settings->revision(),
             'enabledTools' => $this->settings->aiEnabledTools(),
             'tools' => array_map(
                 fn (string $name, string $class): array => ['name' => $name, 'kind' => $class::kind()->value, 'description' => (string) (new $class($user))->description()],
@@ -83,7 +86,7 @@ class AiSettingsController extends Controller
     public function update(UpdateAiSettingsRequest $request): RedirectResponse
     {
         $values = $request->settings();
-        $this->settings->save($values);
+        $this->saveSettingsForm($request, $this->settings, $values);
         $this->logProjectSettingsUpdate($request, 'ai', $values);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Settings saved.')]);

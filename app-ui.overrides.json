@@ -24,5 +24,6 @@
     "resources/js/components/step-up-dialog.tsx": "Adopts the one-dialog radio-card step-up choice from merged app-ui #493 while the registry pin stays at aa56c0d. Drop when the pin includes that change.",
     "resources/js/components/admin/data-table-content.tsx": "Renders ColumnMeta.isRowHeader as th scope=row for calendar and MCP grant tables. Drop when the registry data-table-content accepts isRowHeader.",
     "resources/js/components/sidebar-unread-badge.tsx": "Centres the unread count on the nav label and keeps the icon-only badge on the icon corner (qiick-io/app-ui#496). Drop when the standards pin includes that registry change.",
-    "resources/js/components/app-sidebar-header.tsx": "Keeps room for the phone back link while the page actions scroll (qiick-io/app-ui#143). Drop when the registry pin includes that change."
+    "resources/js/components/app-sidebar-header.tsx": "Keeps room for the phone back link while the page actions scroll (qiick-io/app-ui#143). Drop when the registry pin includes that change.",
+    "resources/js/components/settings-form-actions.tsx": "Sends the revision the settings form was opened with and shows the error when the settings changed since. Drop when the registry component does the same."
 }
