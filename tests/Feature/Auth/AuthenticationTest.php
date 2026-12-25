@@ -100,7 +100,7 @@ class AuthenticationTest extends TestCase
         $this->post(route('login.store'), [
             'email' => $user->email,
             'password' => 'password',
-        ])->assertSessionHasErrors(['email' => __('Password sign-in is disabled. Use single sign-on.')]);
+        ])->assertSessionHasErrors(['email' => __('auth.failed')]);
 
         $this->assertGuest();
         Sleep::assertSleptTimes(2);
