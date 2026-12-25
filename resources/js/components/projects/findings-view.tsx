@@ -389,7 +389,10 @@ export function FindingsView({
                                     )
                                 }
                             >
-                                <Sparkles className="size-4" />
+                                <Sparkles
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
                                 {t('fix.copyPromptForSelected', {
                                     count: selectedFixes.length,
                                 })}
