@@ -1,6 +1,6 @@
 {
-    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/af8dfa586b3ba477a0f49f99e6dd937e4f7c33a5/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
-    "ref": "af8dfa586b3ba477a0f49f99e6dd937e4f7c33a5",
+    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/00a954830ee8582dbccb8657659db59c3218b73f/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
+    "ref": "00a954830ee8582dbccb8657659db59c3218b73f",
     "uiPreset": "Genziana",
     "php": true,
     "frontendRoots": ["resources/js"],
@@ -2554,6 +2554,7 @@
         ]
     },
     "conventions": {
+        "adopted": ["F63"],
         "divergences": {
             "F6": {
                 "reason": "excubia:purge-legacy-branding is a one-time cleanup that excubia:upgrade and the Docker entrypoint run; it only removes SVG uploads that the app no longer serves. Every scheduled prune command has --dry-run.",
