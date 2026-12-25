@@ -107,7 +107,11 @@ class PersonalDataExportService
                 'oidc' => $this->oidcExporter->export($userId, $userPublicId, $publicIds),
                 'outbound' => $this->outboundExporter->export($userId, $userPublicId, $publicIds),
                 'http-basics' => $this->httpBasicsExporter->export($userId, $userPublicId, $publicIds),
-                'audit' => $this->auditExporter->export($userId, $userPublicId, $publicIds),
+                // The rows are read when iterated. Read them now, before the entry that records this export.
+                'audit' => array_map(
+                    static fn (array $store): array => [...$store, 'rows' => iterator_to_array($store['rows'], false)],
+                    $this->auditExporter->export($userId, $userPublicId, $publicIds),
+                ),
                 'settings' => $this->settingsExporter->export($userId, $userPublicId, $publicIds),
                 'excubia' => $this->productData($user),
             ],

@@ -375,6 +375,7 @@
             "oidcTitle": "SSO / OIDC",
             "oidcDescription": "Accesso enterprise opzionale tramite un identity provider OpenID Connect conforme",
             "oidcEnabled": "Abilita login OIDC",
+            "oidcEnabledHint": "Se la disattivi, viene disconnesso chi ha effettuato l'accesso tramite SSO, forse anche tu.",
             "oidcIssuer": "URL issuer",
             "oidcIssuerHint": "L'issuer esattamente come lo pubblica l'IdP (il campo \"issuer\" di /.well-known/openid-configuration, con o senza barra finale). Esempio: https://idp.example.com/realms/excubia",
             "oidcClientId": "Client ID",

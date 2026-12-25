@@ -465,7 +465,7 @@ export default function ProjectSecuritySettingsPage({
                                                 aria-describedby={
                                                     errors.oidc_enabled
                                                         ? 'oidc-enabled-error'
-                                                        : undefined
+                                                        : 'oidc-enabled-hint'
                                                 }
                                             />
                                             <FieldLabel htmlFor="oidc_enabled">
@@ -474,6 +474,14 @@ export default function ProjectSecuritySettingsPage({
                                                 )}
                                             </FieldLabel>
                                         </div>
+                                        <FieldDescription
+                                            id="oidc-enabled-hint"
+                                            className="pl-8"
+                                        >
+                                            {t(
+                                                'settings.project.oidcEnabledHint',
+                                            )}
+                                        </FieldDescription>
                                         <FieldError id="oidc-enabled-error">
                                             {errors.oidc_enabled}
                                         </FieldError>
