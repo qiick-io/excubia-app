@@ -62,6 +62,10 @@ class UpdateUserAction
         $passwordHash = $password === null ? null : $this->passwordPolicy->validatedHash($password, User::passwordOwner($firstName, $lastName, $email, $username));
 
         $authorize = function () use ($actor, $user): void {
+            // Every attempt starts from the locked row. After a deadlock the model still counts its
+            // rolled-back values as saved, and saving it again would write nothing.
+            $user->refresh();
+
             // Never reactivate or rewrite an account whose erasure began.
             if ($this->erasure->isBeingErased($user)) {
                 throw new AuthorizationException;

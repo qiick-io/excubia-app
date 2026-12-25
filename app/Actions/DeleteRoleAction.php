@@ -31,7 +31,8 @@ class DeleteRoleAction
         $this->superAdminGuard->guardRoleWrite(
             $actor,
             fn (): array => $this->superAdminGuard->lockRoleHolderIds($role),
-            fn () => $role->delete(),
+            // Read again on every attempt: after a deadlock `$role` counts as deleted, and nothing would be.
+            fn () => $role->newQuery()->whereKey($role->getKey())->firstOrFail()->delete(),
             $actor === null ? null : fn () => Gate::forUser($actor)->authorize('delete', $role),
         );
     }
