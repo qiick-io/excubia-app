@@ -21,6 +21,7 @@ use Qiick\Access\Enums\PasswordPolicyEnum;
 use Qiick\Access\Passwords\PasswordPolicyService;
 use Qiick\Audit\Audit;
 use Qiick\Settings\Contracts\SettingsContract;
+use Qiick\Settings\StaleSettingException;
 use Qiick\Settings\UndecryptableSettingException;
 
 /**
@@ -290,6 +291,15 @@ class SettingsRepositoryService
     }
 
     /**
+     * The revision of the instance settings, for a settings form. Read it before the values, so a change
+     * in between makes the form stale instead of going unnoticed.
+     */
+    public function revision(): int
+    {
+        return $this->settings->revision(self::GROUP_APP);
+    }
+
+    /**
      * Settings shared with every Inertia page (`projectSettings`).
      *
      * @return array{sidebarModules: list<array{id: string, enabled: bool, locked: bool}>, reportBugUrl: string|null}
@@ -307,8 +317,10 @@ class SettingsRepositoryService
      * the stored one.
      *
      * @param  array<string, mixed>  $values
+     *
+     * @throws StaleSettingException when the settings are no longer at the expected revision
      */
-    public function save(array $values): void
+    public function save(array $values, ?int $expectedRevision = null): void
     {
         foreach (self::SECRET_KEYS as $key) {
             if (array_key_exists($key, $values) && (! is_string($values[$key]) || $values[$key] === '')) {
@@ -316,7 +328,7 @@ class SettingsRepositoryService
             }
         }
 
-        $this->setMany($values);
+        $this->setMany($values, $expectedRevision);
     }
 
     /**
@@ -325,14 +337,15 @@ class SettingsRepositoryService
      * @param  array<string, mixed>  $values
      *
      * @throws \InvalidArgumentException for an undeclared key or a value of the wrong type
+     * @throws StaleSettingException when the settings are no longer at the expected revision
      */
-    public function setMany(array $values): void
+    public function setMany(array $values, ?int $expectedRevision = null): void
     {
         foreach ($values as $key => $value) {
             $values[$key] = self::coerce(self::TYPES[$key] ?? 'string', $value);
         }
 
-        $this->settings->set($values);
+        $this->settings->set($values, expectedRevision: $expectedRevision);
 
         if (array_key_exists('self_monitoring', $values)) {
             app(SelfMonitoringService::class)->forgetBootState();
