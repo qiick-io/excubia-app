@@ -58,7 +58,7 @@ Open <http://localhost:8080/setup>: create the admin, the first project, and cop
 
 Laravel Forge, Ploi or a plain server, HTTPS, backups and upgrades: **[docs/self-hosting.md](./docs/self-hosting.md)**. Which excubia-core version each feature needs: **[docs/compatibility.md](./docs/compatibility.md)**.
 
-See the [ASVS 5.0 Level 2 security assessment](docs/asvs.md) and [WCAG 2.2 AA verification](docs/accessibility.md).
+All pages: **[docs/README.md](./docs/README.md)**. See the [ASVS 5.0 Level 2 security assessment](docs/asvs.md) and [WCAG 2.2 AA verification](docs/accessibility.md).
 
 ## Add a project
 
@@ -110,7 +110,7 @@ See [identity confirmation](./docs/identity-confirmation.md) for Security, Sessi
 - No telemetry and no third-party trackers.
 - The AI assistant is off by default. When you turn it on, it sends to the AI provider you configure:
     - the questions users ask;
-    - the data its tools read: project names, findings, package names and versions, upgrade steps, exception groups, runtime tables and scheduled tasks.
+    - the data its tools read: project names, findings, package names and versions, upgrade steps, exception groups, runtime tables, scheduled tasks, active alert mutes and maintenance windows (with the name a user gave the window).
 
     It never sends push tokens, user data or file paths. With the default local model (Ollama), nothing leaves your network.
 
@@ -142,7 +142,8 @@ CI (`.github/workflows/ci.yml`) runs on every pull request and push to `develop`
 
 - **PHP 8.4** and **PHP 8.5**: `npm run build`, Pint, PHPStan, Pest, `npm run lint` and `npm run types`. Run the same locally before a push (see `CLAUDE.md`).
 - **Core contract (^1.0@beta)** and **Core contract (dev-develop)**: the end-to-end test between `qiick/excubia-core` and this app.
-- **Docker image** (`.github/workflows/docker.yml`): builds the production image and checks that a fresh container answers `/up` and `/setup`. Nothing is pushed; publishing to GHCR stays a manual release step. CI pulls base images through mirror.gcr.io.
+- **Docker image** (`.github/workflows/docker.yml`): builds the production image and checks that a fresh container answers `/up` and `/setup`. On a release tag it also publishes the image to GHCR, after `signed-tag / verified` confirms the maintainer's signature. CI pulls base images through mirror.gcr.io.
+- **Dependency audit** (`.github/workflows/audit.yml`): `composer audit` and `npm audit` (production packages, high and critical), also every night.
 - **Accessibility**: the axe smoke test (`tests/Browser/A11ySmokeBrowserTest.php`) on login, the first-run wizard, dashboard, projects, a project overview, runtime, exceptions and settings, in light and dark plus one high-contrast pass. It fails on any serious or critical violation. Pull requests to `develop` run only this smoke test; pushes and pull requests to `main` run every test in `tests/Browser`.
 
 The contract test serves this app with `php artisan serve` on a throwaway SQLite database, registers a project with a push token, and creates a throwaway Laravel app that installs `qiick/excubia-core` with every runtime type and exception capture turned on. It sends some traffic to that app, then runs `excubia:check --format=json`, `excubia:push` and `excubia:push-runtime` against this app. It fails unless every command succeeds (the push commands fail on any non-2xx answer) and the app stored a report, runtime aggregates and an exception group. Runtime entries of a type this app does not know yet are reported as a warning. Run it locally after `composer install`:

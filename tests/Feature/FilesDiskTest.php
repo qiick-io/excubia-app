@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -59,6 +60,13 @@ function filesOnDefaultDisks(): array
         ...Storage::disk(SaveBrandingFilesAction::DEFAULT_DISK)->allFiles(),
     ];
 }
+
+it('ships the S3 driver, so a bucket needs no extra package', function () {
+    // The other tests fake the disk, which hides a missing driver.
+    $disk = Storage::build(['driver' => 's3', 'key' => 'key', 'secret' => 'secret', 'region' => 'auto', 'bucket' => 'uploads', 'endpoint' => 'https://bucket.example.test']);
+
+    expect($disk)->toBeInstanceOf(AwsS3V3Adapter::class);
+});
 
 it('uploads, serves, replaces and removes a project logo on the configured disk', function () {
     config(['excubia.files_disk' => 's3']);

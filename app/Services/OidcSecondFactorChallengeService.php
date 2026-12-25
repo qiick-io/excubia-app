@@ -32,8 +32,8 @@ class OidcSecondFactorChallengeService implements SecondFactorChallengeContract
         return $user instanceof User && $user->hasEnabledTwoFactorAuthentication();
     }
 
-    public function challenge(Request $request, Model&Authenticatable $user, bool $shouldRemember): ?Response
+    public function challenge(Request $request, Model&Authenticatable $user): ?Response
     {
-        return (new FortifySecondFactorChallengeService(isRequiredByDefault: true))->challenge($request, $user, $shouldRemember);
+        return (new FortifySecondFactorChallengeService(isRequiredByDefault: true))->challenge($request, $user);
     }
 }

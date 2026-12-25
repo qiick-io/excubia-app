@@ -19,6 +19,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Qiick\Access\EffectivePermissionResolver;
 
 /**
  * Admin pages for dashboard users, behind `can-*-users` (UserPolicy). Create and edit happen
@@ -35,7 +36,7 @@ class UserController extends Controller
      * Lists users with search, sort and pagination. A JSON request feeds the user picker of the
      * group drawer (UserPolicy::pick).
      */
-    public function index(ListQueryRequest $request): Response|JsonResponse
+    public function index(ListQueryRequest $request, EffectivePermissionResolver $permissions): Response|JsonResponse
     {
         $actor = $request->user();
         $wantsJson = $request->expectsJson();
@@ -67,6 +68,9 @@ class UserController extends Controller
         if ($wantsJson) {
             return UserResource::collection($users)->response($request);
         }
+
+        // The row policies compare the roles of every listed user (#486).
+        $permissions->preload($users->items());
 
         return Inertia::render('admin/users/index', [
             'users' => UserResource::collection($users),
