@@ -60,7 +60,17 @@ Only the `app` container migrates (`EXCUBIA_RUN_MIGRATIONS=false` on the others)
 
 Any other setting of `.env.example` (another database, the AI provider, retention days…) can be added under `environment:` in `docker-compose.yml`. To use MySQL or PostgreSQL, set `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`.
 
-**Uploaded files.** Project logos and the branding files (Settings → Appearance: logo, dark logo, favicon) are stored on `storage/app/public/project-logos/` and `storage/app/private/branding/` by default. Where the filesystem is rebuilt on every deploy (Laravel Cloud, some container platforms), set `EXCUBIA_FILES_DISK` to a bucket disk, for example `s3` with the `AWS_*` keys (`AWS_ENDPOINT` for R2 or MinIO), and install its driver: `composer require league/flysystem-aws-s3-v3`. Both kinds of files then go to that disk under the same relative paths (`project-logos/…`, `branding/…`). The app streams them through its own routes, so the bucket can stay private. To move an existing install, copy those two directories to the bucket before you set the variable.
+**Uploaded files.** Project logos and the branding files (Settings → Appearance: logo, dark logo, favicon) are stored on `storage/app/public/project-logos/` and `storage/app/private/branding/` by default. Where the filesystem is rebuilt on every deploy (Laravel Cloud, some container platforms), set `EXCUBIA_FILES_DISK` to a bucket disk, for example `s3` with the `AWS_*` keys (`AWS_ENDPOINT` for R2 or MinIO). The S3 driver ships with Excubia. Both kinds of files then go to that disk under the same relative paths (`project-logos/…`, `branding/…`). The app streams them through its own routes, so the bucket can stay private. To move an existing install, copy those two directories to the bucket before you set the variable.
+
+**A bucket on Laravel Cloud.** Without one, every deploy loses the uploaded logos and branding files.
+
+1. On the environment's infrastructure canvas, click **Add bucket** and create a **Laravel Object Storage** bucket with **private** visibility.
+2. Choose a disk name, for example `uploads`. Cloud configures a disk with that name when the app boots, so you set no `AWS_*` variables.
+3. Set `EXCUBIA_FILES_DISK` to the same name (`EXCUBIA_FILES_DISK=uploads`). Making the bucket the default disk is not enough: Excubia reads only this variable.
+4. Redeploy. Cloud applies the bucket and the variable only on a new deploy.
+5. Upload a logo in **Settings → Appearance**, deploy again and check that it still shows.
+
+See [Laravel Object Storage](https://laravel.com/cloud/docs/resources/object-storage) for locations, access keys and prices.
 
 ### Upload malware scanning
 
