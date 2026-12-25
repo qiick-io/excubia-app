@@ -14,16 +14,18 @@ use Illuminate\Console\Command;
  */
 class PruneReportsCommand extends Command
 {
-    protected $signature = 'excubia:prune-reports';
+    protected $signature = 'excubia:prune-reports {--dry-run : Count the reports without deleting them}';
 
     protected $description = 'Delete the oldest reports beyond the number kept per project';
 
     public function handle(PruneHealthReportsAction $pruneReports, SettingsRepositoryService $settings): int
     {
         $keep = $settings->reportsKeptPerProject();
-        $deleted = $pruneReports->execute($keep);
+        $isDryRun = (bool) $this->option('dry-run');
+        $deleted = $pruneReports->execute($keep, $isDryRun);
+        $verb = $isDryRun ? 'Would delete' : 'Deleted';
 
-        $this->components->info("Deleted {$deleted} reports, keeping the newest {$keep} per project.");
+        $this->components->info("{$verb} {$deleted} reports, keeping the newest {$keep} per project.");
 
         return self::SUCCESS;
     }

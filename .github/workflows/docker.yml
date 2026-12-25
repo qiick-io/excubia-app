@@ -2,8 +2,9 @@ name: Docker
 
 # Production image (#116). Pull requests and pushes build the image and smoke-test /health/ready,
 # /health/live, /up and /setup; nothing is pushed. A release tag `vX.Y.Z` (created by the maintainer, see
-# AGENTS.md) also publishes ghcr.io/qiick-io/excubia-app with semver tags, as externa-core; a
-# manual run with `version` re-publishes a tag.
+# AGENTS.md) also publishes ghcr.io/qiick-io/excubia-app with semver tags, once GitHub shows the
+# tag as Verified. To publish a tag again, start this workflow on the tag itself:
+# `gh workflow run docker.yml --ref vX.Y.Z`.
 on:
   push:
     branches:
@@ -12,10 +13,6 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Release tag to (re)publish, e.g. v1.0.0-beta.1'
-        required: true
   pull_request:
     branches:
       - main
@@ -114,11 +111,15 @@ jobs:
           docker logs excubia
           exit 1
 
+  signed-tag:
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: qiick-io/app-ui/.github/workflows/signed-tag.yml@5f6a3fc9e61119ca4d6ba02f25c17ff9f99896d4 # app-ui develop after #480
+
   publish:
     name: Publish image
-    # Release tags only (or a manual run naming one): tags themselves are the maintainer's call.
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-    needs: build
+    # Release tags only: tags themselves are the maintainer's call.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, signed-tag]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -127,10 +128,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref }}
 
-      # The commit actually checked out (a manual rebuild of an older tag is not github.sha).
+      # The commit actually checked out: for an annotated tag this is not the tag object.
       - name: Built commit
         id: commit
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -163,9 +162,9 @@ jobs:
           flavor: |
             latest=false
           tags: |
-            type=semver,pattern={{version}},value=${{ github.event_name == 'workflow_dispatch' && inputs.version || '' }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ github.event_name == 'workflow_dispatch' && inputs.version || '' }}
-            type=raw,value=latest,enable=${{ !contains(github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name, '-') }}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
 
       - name: Build and push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
