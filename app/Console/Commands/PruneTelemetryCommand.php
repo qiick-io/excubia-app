@@ -16,16 +16,18 @@ use Illuminate\Console\Command;
  */
 class PruneTelemetryCommand extends Command
 {
-    protected $signature = 'excubia:prune-telemetry';
+    protected $signature = 'excubia:prune-telemetry {--dry-run : Count the rows without deleting them}';
 
     protected $description = 'Delete runtime aggregates, exception groups and in-app notifications past their retention';
 
     public function handle(PruneTelemetryAction $pruneTelemetry, SettingsRepositoryService $settings): int
     {
+        $isDryRun = (bool) $this->option('dry-run');
         $occurrenceDays = max(PruneTelemetryAction::OCCURRENCE_DAYS, (int) config('excubia.exception_occurrence_days'));
-        $deleted = $pruneTelemetry->execute($settings->runtimeRetentionDays(), $settings->exceptionsRetentionDays(), $occurrenceDays);
+        $deleted = $pruneTelemetry->execute($settings->runtimeRetentionDays(), $settings->exceptionsRetentionDays(), $occurrenceDays, $isDryRun);
+        $verb = $isDryRun ? 'Would delete' : 'Deleted';
 
-        $this->components->info("Deleted {$deleted['runtime']} runtime aggregates and {$deleted['exceptions']} exception groups.");
+        $this->components->info("{$verb} {$deleted['runtime']} runtime aggregates and {$deleted['exceptions']} exception groups.");
 
         return self::SUCCESS;
     }
