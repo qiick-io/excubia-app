@@ -5,6 +5,11 @@
         }
     },
     "common": {
+        "search": "Search…",
+        "noResults": "No results.",
+        "edit": "Edit",
+        "copied": "Copied",
+        "loadingTable": "Loading the table",
         "save": "Save",
         "saved": "Saved",
         "cancel": "Cancel",
@@ -116,6 +121,7 @@
         "skipToContent": "Skip to content",
         "mainNav": "Main navigation",
         "breadcrumb": "Breadcrumb",
+        "opensInNewTab": "opens in a new tab",
         "openMenu": "Open menu",
         "search": "Search",
         "clearSelection": "Clear selection",
@@ -2744,6 +2750,7 @@
             "rateLimitHelpLabel": "About the request rate limit"
         },
         "scopes": {
+            "missingDescription": "No description available.",
             "legend": "Permissions",
             "description": "What the key can do with each resource. Write includes read.",
             "none": "No access",

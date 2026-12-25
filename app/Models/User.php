@@ -8,6 +8,7 @@ use App\Notifications\ResetPasswordNotification;
 use App\Services\EffectivePermissionResolverService;
 use App\Services\UserIdentifierDatesService;
 use App\Traits\NormalisesUserEmailTrait;
+use App\Traits\RemovesDirectionOverridesTrait;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -67,7 +68,7 @@ use Spatie\Activitylog\Support\LogOptions;
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use GuardsResourceRoleWritesTrait, HasFactory, HasUuids, LogsActivityTrait, NormalisesUserEmailTrait, Notifiable, PasskeyAuthenticatable, SoftDeletes, TwoFactorAuthenticatable;
+    use GuardsResourceRoleWritesTrait, HasFactory, HasUuids, LogsActivityTrait, NormalisesUserEmailTrait, Notifiable, PasskeyAuthenticatable, RemovesDirectionOverridesTrait, SoftDeletes, TwoFactorAuthenticatable;
 
     /**
      * The full name travels with the user to the pages (avatar, menus).
@@ -288,21 +289,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 
     public function setFirstNameAttribute(?string $value): void
     {
-        $this->attributes['first_name'] = self::withoutDirectionOverrides($value);
+        $this->attributes['first_name'] = $value === null ? null : self::withoutDirectionOverrides($value);
     }
 
     public function setLastNameAttribute(?string $value): void
     {
-        $this->attributes['last_name'] = self::withoutDirectionOverrides($value);
-    }
-
-    /**
-     * Bidi embeddings, overrides and isolates make a name read as another one ("evil Tile" as
-     * "eliT live") in lists and assignee pickers. Right-to-left scripts do not need them.
-     */
-    private static function withoutDirectionOverrides(?string $value): ?string
-    {
-        return $value === null ? null : preg_replace('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $value) ?? $value;
+        $this->attributes['last_name'] = $value === null ? null : self::withoutDirectionOverrides($value);
     }
 
     /**

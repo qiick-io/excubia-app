@@ -136,7 +136,10 @@ export function ChecksCard({
                         <FilterBarNoResults onClearAll={clearFilters} />
                     )
                 ) : (
-                    <CardTableScroll className="max-h-96 xl:max-h-none xl:flex-1">
+                    <CardTableScroll
+                        label={t('report.checks')}
+                        className="max-h-96 xl:max-h-none xl:flex-1"
+                    >
                         <Table>
                             <TableHeader>
                                 <TableRow>

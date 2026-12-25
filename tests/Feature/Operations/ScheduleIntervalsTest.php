@@ -51,6 +51,17 @@ it('runs no task more often than the background interval', function (int $minute
         ->and(array_values(array_unique(array_map($minutesOfTheHour, $schedule))))->toEqualCanonicalizing(['0', $minutesOfTheHour($expression)]);
 })->with([[15, '*/15 * * * *'], [30, '*/30 * * * *']]);
 
+it('rounds the background interval down to a divisor of an hour', function (string $value, int $minutes) {
+    // $_SERVER is read before the values phpunit.xml sets.
+    $_SERVER['EXCUBIA_BACKGROUND_INTERVAL_MINUTES'] = $value;
+
+    try {
+        expect((require base_path('config/excubia.php'))['background_interval_minutes'])->toBe($minutes);
+    } finally {
+        unset($_SERVER['EXCUBIA_BACKGROUND_INTERVAL_MINUTES']);
+    }
+})->with([['7', 6], ['25', 20], ['60', 30], ['15', 15], ['1', 1], ['-5', 1], ['0', 15], ['abc', 1]]);
+
 it('keeps the package intervals and every minute when asked for', function () {
     $schedule = scheduleWith(['excubia.background_interval_minutes' => 1]);
 
