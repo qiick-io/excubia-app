@@ -19,6 +19,7 @@ import {
     type DataTableSort,
 } from '@/components/admin/data-table';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
+import type { FilterBarBulkAction } from '@/components/admin/filter-bar';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import type { FilterBarView } from '@/components/admin/filter-bar';
 import { PageLayout } from '@/components/layout/page-layout';
@@ -311,48 +312,37 @@ export function ExceptionsView({
             },
         );
     };
-    const bulkActions = (
-        <>
-            <Button
-                type="button"
-                variant="outline"
-                onClick={() => changeStatus('resolved')}
-                data-test="bulk-resolved"
-            >
-                <CheckCheck className="size-4" aria-hidden="true" />
-                {t('exceptions.resolve')}
-            </Button>
-            <Button
-                type="button"
-                variant="outline"
-                onClick={() => changeStatus('ignored')}
-                data-test="bulk-ignored"
-            >
-                <EyeOff className="size-4" aria-hidden="true" />
-                {t('exceptions.ignore')}
-            </Button>
-            <Button
-                type="button"
-                variant="outline"
-                onClick={() => changeStatus('open')}
-                data-test="bulk-open"
-            >
-                <RotateCcw className="size-4" aria-hidden="true" />
-                {t('exceptions.reopen')}
-            </Button>
-            {currentUserId !== null &&
-            assignees.some((option) => option.id === currentUserId) ? (
-                <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => assignSelection(currentUserId)}
-                >
-                    <UserCheck className="size-4" aria-hidden="true" />
-                    {t('exceptions.assignToMe')}
-                </Button>
-            ) : null}
-        </>
-    );
+    const bulkActions: FilterBarBulkAction[] = [
+        {
+            id: 'resolved',
+            label: t('exceptions.resolve'),
+            icon: CheckCheck,
+            onSelect: () => changeStatus('resolved'),
+        },
+        {
+            id: 'ignored',
+            label: t('exceptions.ignore'),
+            icon: EyeOff,
+            onSelect: () => changeStatus('ignored'),
+        },
+        {
+            id: 'open',
+            label: t('exceptions.reopen'),
+            icon: RotateCcw,
+            onSelect: () => changeStatus('open'),
+        },
+        ...(currentUserId !== null &&
+        assignees.some((option) => option.id === currentUserId)
+            ? [
+                  {
+                      id: 'assign-me',
+                      label: t('exceptions.assignToMe'),
+                      icon: UserCheck,
+                      onSelect: () => assignSelection(currentUserId),
+                  },
+              ]
+            : []),
+    ];
 
     const exceptionColumns: ColumnDef<ExceptionGroupRow>[] = [
         ...(canManage

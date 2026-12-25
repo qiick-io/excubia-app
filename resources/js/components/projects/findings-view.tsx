@@ -378,38 +378,37 @@ export function FindingsView({
                         searchPlaceholder={t('report.searchFindings')}
                         selectedCount={selected.length}
                         onClearSelection={() => setSelected([])}
+                        bulkAiAction={
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="text-ai-text"
+                                onClick={() =>
+                                    void copyWithToast(
+                                        combinedPrompt(selectedFixes),
+                                    )
+                                }
+                            >
+                                <Sparkles
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
+                                {t('fix.copyPromptForSelected', {
+                                    count: selectedFixes.length,
+                                })}
+                            </Button>
+                        }
                         bulkActions={
-                            <>
-                                {canAssignToMe ? (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        data-test="bulk-assign-me"
-                                        onClick={assignSelectionToMe}
-                                    >
-                                        <UserCheck
-                                            className="size-4"
-                                            aria-hidden="true"
-                                        />
-                                        {t('findings.assignToMe')}
-                                    </Button>
-                                ) : null}
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    className="text-ai-text"
-                                    onClick={() =>
-                                        void copyWithToast(
-                                            combinedPrompt(selectedFixes),
-                                        )
-                                    }
-                                >
-                                    <Sparkles className="size-4" />
-                                    {t('fix.copyPromptForSelected', {
-                                        count: selectedFixes.length,
-                                    })}
-                                </Button>
-                            </>
+                            canAssignToMe
+                                ? [
+                                      {
+                                          id: 'assign-me',
+                                          label: t('findings.assignToMe'),
+                                          icon: UserCheck,
+                                          onSelect: assignSelectionToMe,
+                                      },
+                                  ]
+                                : []
                         }
                     />
                 }
