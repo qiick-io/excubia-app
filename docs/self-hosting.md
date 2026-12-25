@@ -285,7 +285,7 @@ The app runs scheduled tasks:
 
 - `excubia:system-report` checks this install and stores the report on the system project (daily);
 - `excubia:system-telemetry` stores this install's own runtime and exceptions on the system project (every 15 minutes);
-- `excubia:prune-reports` keeps the newest reports of each project (30 by default, in **Settings → Project**);
+- `excubia:prune-reports` keeps the newest reports of each project (30 by default, in **Settings → Project**). `--dry-run` counts what it would delete; `excubia:prune-telemetry` has the same option;
 - `excubia:resume-erasures` finishes user erasures that stopped after the person was locked out (hourly; `--dry-run` lists them; see [docs/privacy.md](./privacy.md#erasure));
 - `excubia:evaluate-schedules` flags late, missed and failed scheduled tasks of the projects (every 15 minutes, and when a project's runtime arrives);
 - `excubia:downsample-runtime` folds the runtime minutes older than 48 hours into hourly rows (`EXCUBIA_RUNTIME_MINUTE_HOURS`, hourly; after an upgrade its first run folds the whole backlog);

@@ -43,6 +43,19 @@ it('keeps the newest reports of each project and deletes the rest', function () 
         ->and(HealthReport::query()->find($blogReport->id))->not->toBeNull();
 });
 
+it('counts the reports to prune without deleting them on a dry run', function () {
+    app(SettingsRepositoryService::class)->setMany(['reports_kept_per_project' => 1]);
+    $project = Project::factory()->create();
+    storedReport($project, '2026-11-01 08:00:00');
+    storedReport($project, '2026-11-02 08:00:00');
+
+    $this->artisan('excubia:prune-reports --dry-run')
+        ->expectsOutputToContain('Would delete 1 reports, keeping the newest 1 per project.')
+        ->assertSuccessful();
+
+    expect($project->healthReports()->count())->toBe(2);
+});
+
 it('keeps 30 reports per project by default', function () {
     $project = Project::factory()->create();
 

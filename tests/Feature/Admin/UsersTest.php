@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
+use Qiick\Access\EffectivePermissionResolver;
 
 beforeEach(function () {
     $this->confirmOrdinarySensitiveRequests();
@@ -113,6 +114,33 @@ it('reads the role catalogue once while rendering the user row policies', functi
         ->assertInertia(fn (Assert $page) => $page->has('users.data', 13)->where('users.data.0.can_update', true));
 
     expect($catalogueReads)->toBe(1);
+});
+
+it('reads the roles of the listed users in one batch however long the list is', function () {
+    $admin = managedUser(RoleEnum::SuperAdmin);
+    $countQueries = function (int $rows) use ($admin): int {
+        app()->forgetScopedInstances();
+        app(EffectivePermissionResolver::class)->flush();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $this->actingAs($admin)->get(route('users.index', ['per_page' => 50]))
+                ->assertInertia(fn (Assert $page) => $page->has('users.data', $rows)
+                    ->where('users.data', fn ($users): bool => collect($users)->every(fn (array $user): bool => $user['can_update'] === true)));
+
+            return count(DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+        }
+    };
+
+    User::factory()->count(4)->create()->each(fn (User $user) => assignTestRole($user, RoleEnum::Reader->value));
+    $shortList = $countQueries(5);
+
+    User::factory()->count(40)->create()->each(fn (User $user) => assignTestRole($user, RoleEnum::Reader->value));
+
+    expect($countQueries(45))->toBe($shortList);
 });
 
 it('persists and rejects timezone on the admin user form', function () {
