@@ -75,13 +75,26 @@ it('previews only the final selection after rapid scope changes', function (stri
     $picker = '[data-test="api-key-set-all"]';
     $read = Selector::getByRoleSelector('option', ['name' => 'Read', 'exact' => true]);
     $write = Selector::getByRoleSelector('option', ['name' => 'Write', 'exact' => true]);
+    $none = Selector::getByRoleSelector('option', ['name' => 'No access', 'exact' => true]);
+    $summary = '[data-test="mcp-oauth-consent"] [aria-live="polite"]';
+    $formHeight = "() => document.querySelector('[data-test=\"mcp-oauth-consent\"]').offsetHeight";
+    $initialHeight = $page->script($formHeight);
+    // The summary keeps its box and its previous text while a new selection waits for its answer.
     $page->click($picker)->click($read)
+        ->assertAttribute($summary, 'aria-busy', 'true')
+        ->assertSeeIn($summary, 'This client can read report history')
+        ->assertScript($formHeight, $initialHeight)
+        ->click($picker)->click($none)
+        ->assertSeeIn($summary, 'No access')
+        ->assertScript($formHeight, $initialHeight)
         ->click($picker)->click($write)
         ->assertScript('() => window.consentPreview.scopes.length', 0);
 
     $page->script('() => window.consentPreview.run()');
 
     $page->waitForText('This client can read report history')
+        ->assertAttribute($summary, 'aria-busy', 'false')
+        ->assertScript($formHeight, $initialHeight)
         ->assertScript('() => window.consentPreview.scopes', [['reports:write']]);
     $page->press('Connect')
         ->waitForText('Confirm it’s you')

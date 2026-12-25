@@ -1,5 +1,5 @@
 {
-    "resources/js/components/api-keys/api-key-effective-access.tsx": "Debounces selection changes on the OAuth consent page so the final selection fetches effective access. Drop this override when the registry supports an opt-in preview debounce.",
+    "resources/js/components/api-keys/api-key-effective-access.tsx": "Matches the app-ui registry item with the constant-height preview and opt-in debounce. Drop this override when the pinned registry includes it.",
     "resources/js/components/mcp-oauth/mcp-oauth-consent.tsx": "Shows the CIMD metadata host and presents sensitive scopes as individual unchecked options for MCP OAuth rc.3.",
     "resources/js/components/charts/time-series-chart.tsx": "Adds a latest-value legend for snapshot metrics. Summing each day would count the same open finding more than once (#459). Drop the override when the registry supports a latest-value legend.",
     "resources/js/components/sidebar-entity-list.tsx": "Adds an optional `leading` node to SidebarEntity, rendered after the status icon in the row and in the icon-only flyout, so project rows show their avatar or logo (#287). To be proposed upstream as a registry change (qiick-io/app-ui#125); drop this entry when the registry has it.",

@@ -196,10 +196,15 @@ it('refuses linked confirmation when the authorization response or token cannot 
     $this->getJson(route('browser-sessions.index'))->assertStatus(423);
 })->with(['issuer', 'missing token', 'invalid token']);
 
-it('does not exchange an identity confirmation code without the original nonce and issuer', function (?string $nonce, string $issuer) {
+it('does not exchange an identity confirmation code without the original nonce, issuer and linked account', function (?string $nonce, string $issuer, bool $isLinked = true) {
     $idp = FakeIdentityProvider::fake();
     enableOidc();
+    $user = User::factory()->create();
+    if ($isLinked) {
+        linkIdentity($user, 'linked-account', $issuer);
+    }
     $request = Request::create('/auth/oidc/callback?state=attempt');
+    $request->setUserResolver(fn (): User => $user);
     $session = app('session')->driver();
     $session->put(StepUpOidcService::ATTEMPTS.'.attempt', $nonce);
     $request->setLaravelSession($session);
@@ -210,6 +215,36 @@ it('does not exchange an identity confirmation code without the original nonce a
 })->with([
     'missing browser nonce' => [null, FAKE_ISSUER],
     'provider changed since confirmation started' => ['original-nonce', 'https://previous.example.test'],
+    'no linked account' => ['original-nonce', FAKE_ISSUER, false],
+]);
+
+it('accepts an identity confirmation only from the account linked to the signed-in user', function (string $subject, ?string $confirmedSubject) {
+    $idp = FakeIdentityProvider::fake();
+    enableOidc();
+    $user = User::factory()->create();
+    linkIdentity($user, 'linked-account');
+    linkIdentity(User::factory()->create(), 'colleague-account');
+    $session = app('session')->driver();
+    $bind = function (string $url) use ($user, $session): void {
+        $request = Request::create($url);
+        $request->setUserResolver(fn (): User => $user);
+        $request->setLaravelSession($session);
+        app()->instance(Request::class, $request);
+    };
+    $verifier = str_repeat('v', 64);
+
+    $bind('/');
+    $callback = $idp->authorize(app(StepUpOidcService::class)->redirect(FAKE_ISSUER, [
+        'prompt' => 'login', 'max_age' => 0, 'state' => 'attempt', 'nonce' => 'original-nonce',
+        'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='), 'code_challenge_method' => 'S256',
+    ]), ['sub' => $subject, 'auth_time' => now()->unix(), 'amr' => ['mfa']]);
+    $bind($callback);
+
+    expect(app(StepUpOidcService::class)->claims(FAKE_ISSUER, app(Request::class)->query('code'), $verifier)?->subject)->toBe($confirmedSubject)
+        ->and($idp->tokenRequestCount)->toBe(1);
+})->with([
+    'the linked account' => ['linked-account', 'linked-account'],
+    'the linked account of another user' => ['colleague-account', null],
 ]);
 
 it('answers 404 on the redirect, callback and back-channel logout routes while SSO is off', function (Closure $arrange) {
