@@ -2,16 +2,18 @@
 
 ## Supported versions
 
-| Version                       | Security fixes                                       | Supported until                 |
-| ----------------------------- | ---------------------------------------------------- | ------------------------------- |
-| 1.x, latest minor             | Yes, as a patch release                              | 2028-03-17                      |
-| 1.x, older minors             | No: upgrade to the latest 1.x minor                  | Ended when the next minor ships |
-| Latest pre-release            | Fixed in the next pre-release (not a supported line) | None                            |
-| Older pre-releases, `develop` | No: upgrade to the latest pre-release                | Ended                           |
+| Version                       | Security fixes                                       | Supported until                             |
+| ----------------------------- | ---------------------------------------------------- | ------------------------------------------- |
+| 1.x, latest minor             | Yes, as a patch release                              | 6 months after the next major version ships |
+| 1.x, older minors             | No: upgrade to the latest 1.x minor                  | Ended when the next minor ships             |
+| Latest pre-release            | Fixed in the next pre-release (not a supported line) | None                                        |
+| Older pre-releases, `develop` | No: upgrade to the latest pre-release                | Ended                                       |
 
-1.x runs on Laravel 13, whose security fixes end on 2028-03-17. After that day Excubia could not fix a flaw in the framework under it, so 1.x ends on the same day instead of after the usual five years. A later major version on a newer Laravel gets its own date.
+One major line supports several Laravel versions for as long as that is easy. Excubia 1.x runs on Laravel 13 today, and Laravel 14 is added in a minor release when it ships. When keeping the oldest Laravel version becomes a burden, a new major version requires a newer one. There are never two full lines.
 
-There are no breaking changes within 1.x. The end date of a major version is never moved to an earlier day (Cyber Resilience Act, Art. 13(8)).
+The current major version gets every fix. When the next one ships, the previous major version gets security fixes only, for 6 months and never past the end of [security support](https://laravel.com/docs/releases#support-policy) of the Laravel version it requires. The table then gives that end as a calendar date, which is never moved to an earlier day.
+
+There are no breaking changes within 1.x.
 
 Run the latest pre-release until 1.0.0 ships: the Docker image tag and `composer.json` carry the version, and Settings → System shows it.
 
