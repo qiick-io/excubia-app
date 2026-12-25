@@ -27,6 +27,8 @@ uses(WithConsoleEvents::class);
  * page in ProjectSettingsTest.
  */
 beforeEach(function (): void {
+    // The package defaults, also when a developer's own .env keeps the visitor details.
+    config(['audit.retention' => []]);
     $this->confirmOrdinarySensitiveRequests();
     $this->withoutVite();
     $this->seed(PermissionSeeder::class);
@@ -251,9 +253,8 @@ it('removes the visitor details from kept entries past the longer of the maximum
 
 it('keeps the visitor details of old entries only when AUDIT_KEEP_VISITOR_DETAILS is true', function (?string $value, array $remaining): void {
     $environment = Env::getRepository();
-    if ($value !== null) {
-        $environment->set('AUDIT_KEEP_VISITOR_DETAILS', $value);
-    }
+    // A developer's own .env may set the variable.
+    $value === null ? $environment->clear('AUDIT_KEEP_VISITOR_DETAILS') : $environment->set('AUDIT_KEEP_VISITOR_DETAILS', $value);
 
     try {
         config(['audit.retention' => (require config_path('audit.php'))['retention']]);
