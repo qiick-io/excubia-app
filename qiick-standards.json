@@ -304,7 +304,7 @@
                     },
                     "/statusMessages/0": {
                         "expected": "This key has no effective access. It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
-                        "actual": "This key can list projects in projects its owner can access. It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings."
+                        "actual": "This key can list projects in projects its owner can access. It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, list alert mutes, unmute alert rules, open maintenance windows, list maintenance windows, close maintenance windows or manage users, keys or settings."
                     },
                     "/footerActions/1/isDisabled": {
                         "expected": true,
@@ -407,7 +407,7 @@
                             "No access withholds mute and unmute for alert events on eligible projects. Write mutes and unmutes an alert event for an eligible project; it does not create or update alerts. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
                             "No access withholds opening and closing maintenance windows. Write opens and closes one-off or recurring windows that silence alerts, including uses outside deployments. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
                             "This key can list projects in projects its owner can access.",
-                            "It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings.",
+                            "It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, list alert mutes, unmute alert rules, open maintenance windows, list maintenance windows, close maintenance windows or manage users, keys or settings.",
                             "Format: 11/24/2026 14:30 (America/New_York)."
                         ]
                     }
@@ -420,7 +420,7 @@
                 "changes": {
                     "/paragraphs/1": {
                         "expected": "It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
-                        "actual": "It cannot list projects, read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings."
+                        "actual": "It cannot list projects, read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, list alert mutes, unmute alert rules, open maintenance windows, list maintenance windows, close maintenance windows or manage users, keys or settings."
                     }
                 }
             },
@@ -936,7 +936,7 @@
                     },
                     "/statusMessages/0": {
                         "expected": "This key has no effective access. It cannot read collections and items, create collection items, edit collection items, delete collection items, create collections, configure collection fields, read files, read private files, upload files, edit files, delete files or manage users, keys or settings.",
-                        "actual": "This key can list projects in projects its owner can access. It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings."
+                        "actual": "This key can list projects in projects its owner can access. It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, list alert mutes, unmute alert rules, open maintenance windows, list maintenance windows, close maintenance windows or manage users, keys or settings."
                     },
                     "/helperText": {
                         "expected": [
@@ -1035,7 +1035,7 @@
                             "No access withholds mute and unmute for alert events on eligible projects. Write mutes and unmutes an alert event for an eligible project; it does not create or update alerts. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
                             "No access withholds opening and closing maintenance windows. Write opens and closes one-off or recurring windows that silence alerts, including uses outside deployments. There is no Read for this row. The owner’s live project permission and enabled tools still apply.",
                             "This key can list projects in projects its owner can access.",
-                            "It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, unmute alert rules, open maintenance windows, close maintenance windows or manage users, keys or settings.",
+                            "It cannot read report history, read reports with findings, read upgrade plans, search findings, read exception groups, read runtime summaries, read scheduled task status, compare reports, refresh the system project report, resolve, ignore or reopen exceptions, assign exceptions, assign findings, dismiss findings, restore findings, mute alert rules, list alert mutes, unmute alert rules, open maintenance windows, list maintenance windows, close maintenance windows or manage users, keys or settings.",
                             "Format: 11/24/2026 14:30 (America/New_York)."
                         ]
                     }

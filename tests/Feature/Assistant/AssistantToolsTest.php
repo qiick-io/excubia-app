@@ -11,6 +11,7 @@ use App\Ai\Tools\GetReportHistoryTool;
 use App\Ai\Tools\GetRuntimeSummaryTool;
 use App\Ai\Tools\GetScheduleStatusTool;
 use App\Ai\Tools\GetUpgradePlanTool;
+use App\Ai\Tools\ListAlertMutesTool;
 use App\Ai\Tools\ListExceptionGroupsTool;
 use App\Ai\Tools\ListProjectsTool;
 use App\Ai\Tools\SearchFindingsTool;
@@ -40,8 +41,8 @@ use Laravel\Ai\Tools\Request;
  * the data sent to the provider or to an MCP client, from a read or a write tool.
  */
 
-/** Every assistant tool class, in the order of ExcubiaAssistantAgent::TOOLS. */
-const ALL_ASSISTANT_TOOLS = [ListProjectsTool::class, SearchFindingsTool::class, GetLatestReportTool::class, CompareReportsTool::class, GetReportHistoryTool::class, GetUpgradePlanTool::class, ListExceptionGroupsTool::class, GetRuntimeSummaryTool::class, GetScheduleStatusTool::class];
+/** Every read tool class, in the order of ExcubiaAssistantAgent::TOOLS. */
+const ALL_ASSISTANT_TOOLS = [ListProjectsTool::class, SearchFindingsTool::class, GetLatestReportTool::class, CompareReportsTool::class, GetReportHistoryTool::class, GetUpgradePlanTool::class, ListExceptionGroupsTool::class, GetRuntimeSummaryTool::class, GetScheduleStatusTool::class, ListAlertMutesTool::class];
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
 });
@@ -409,7 +410,8 @@ it('never puts tokens, API keys, user data or file paths in what the MCP tools r
 
     $outputs = [(string) $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list', 'params' => ['_meta' => $meta]], [...$headers, 'Mcp-Method' => 'tools/list'])->assertOk()->getContent()];
 
-    foreach (ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Read) as $name) {
+    // list-alert-mutes needs a write scope this reader cannot have: AiWriteToolsTest covers what it returns.
+    foreach (array_diff(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Read), ['list-alert-mutes']) as $name) {
         $outputs[] = (string) $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $name, 'arguments' => ['project' => 'shop'], '_meta' => $meta]], [...$headers, 'Mcp-Method' => 'tools/call', 'Mcp-Name' => $name])
             ->assertOk()
             ->assertJsonPath('result.isError', false)
@@ -481,9 +483,9 @@ it('never puts tokens, API keys, user data or file paths in what the write tools
     expectNoLeaks(implode("\n", $outputs), $shop, $token, $assignee, $apiKey);
 });
 
-it('gives the agent the nine read tools and the write tools (#320) of the user who asks', function () {
+it('gives the agent the ten read tools and the write tools (#320) of the user who asks', function () {
     $tools = collect((new ExcubiaAssistantAgent(toolUser()))->tools())->map(fn (object $tool): string => $tool::class)->all();
 
-    expect(array_slice($tools, 0, 9))->toBe(ALL_ASSISTANT_TOOLS)
-        ->and(array_slice($tools, 9))->toBe(array_values(array_intersect_key(ExcubiaAssistantAgent::TOOLS, array_flip(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Write)))));
+    expect(array_slice($tools, 0, 10))->toBe(ALL_ASSISTANT_TOOLS)
+        ->and(array_slice($tools, 10))->toBe(array_values(array_intersect_key(ExcubiaAssistantAgent::TOOLS, array_flip(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Write)))));
 });

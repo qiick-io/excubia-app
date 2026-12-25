@@ -17,14 +17,15 @@ use Stringable;
 
 /**
  * Undoes MuteAlertTool (#320) with the actions of the Alerts tab (#114), behind
- * `can-manage-alerts`: ends every mute of one alert event of the project (`target: rule`), or
- * closes a maintenance window by its id (`target: maintenance_window`).
+ * `can-manage-alerts`: ends one mute by its id or every mute of one alert event of the
+ * project (`target: rule`), or closes a maintenance window by its id (`target: maintenance_window`).
+ * Who opened it does not matter: ListAlertMutesTool gives the ids.
  */
 class UnmuteAlertTool extends AssistantWriteTool
 {
     public function description(): Stringable|string
     {
-        return 'Undo MuteAlert on one project: end every mute of an alert event (target "rule"), or close a maintenance window by its id (target "maintenance_window"). Needs the user\'s approval.';
+        return 'End what silences the alerts of one project, whoever set it up: one mute by its id or every mute of an alert event (target "rule"), or a maintenance window by its id (target "maintenance_window"). The ids come from ListAlertMutes. Needs the user\'s approval.';
     }
 
     public function schema(JsonSchema $schema): array
@@ -32,8 +33,9 @@ class UnmuteAlertTool extends AssistantWriteTool
         return [
             'project' => $schema->string()->description('Project slug, from ListProjects.')->required(),
             'target' => $schema->string()->enum(['rule', 'maintenance_window'])->description('Unmute an alert event, or close a maintenance window.')->required(),
-            'event' => $schema->string()->enum(AlertEventEnum::selectableValues())->description('For a rule: the alert event to unmute.'),
-            'maintenance_window_id' => $schema->string()->description('For a window: its UUID, from MuteAlert.'),
+            'event' => $schema->string()->enum(AlertEventEnum::selectableValues())->description('For a rule: the alert event to unmute, with all its mutes. Leave it out with mute_id.'),
+            'mute_id' => $schema->string()->description('For a rule: the UUID of the one mute to end, from ListAlertMutes.'),
+            'maintenance_window_id' => $schema->string()->description('For a window: its UUID, from ListAlertMutes or MuteAlert.'),
         ];
     }
 
@@ -46,7 +48,9 @@ class UnmuteAlertTool extends AssistantWriteTool
     {
         return [
             'target' => ['required', Rule::in(['rule', 'maintenance_window'])],
-            'event' => ['required_if:target,rule', 'nullable', Rule::in(AlertEventEnum::selectableValues())],
+            'event' => [Rule::requiredIf(($request['target'] ?? null) === 'rule' && blank($request['mute_id'] ?? null)), 'nullable', Rule::in(AlertEventEnum::selectableValues())],
+            // One or the other: with both, ending "this mute" would silently end every mute of the event.
+            'mute_id' => ['nullable', 'prohibits:event', 'uuid'],
             'maintenance_window_id' => ['required_if:target,maintenance_window', 'nullable', 'uuid'],
         ];
     }
@@ -63,6 +67,18 @@ class UnmuteAlertTool extends AssistantWriteTool
             app(DeleteMaintenanceWindowAction::class)->execute($window, $this->user);
 
             return ['project' => $project->slug, 'closedMaintenanceWindowId' => $window->public_id];
+        }
+
+        if (filled($request['mute_id'] ?? null)) {
+            $mute = AlertMute::query()->where('project_id', $project->id)->where('public_id', strtolower((string) $request['mute_id']))->first();
+
+            if ($mute === null) {
+                return ['error' => 'This project has no mute with this id.'];
+            }
+
+            app(UnmuteAlertAction::class)->execute($mute, $this->user);
+
+            return ['project' => $project->slug, 'event' => $mute->event, 'endedMutes' => 1];
         }
 
         $mutes = AlertMute::query()->where('project_id', $project->id)->where('event', (string) $request['event'])->get();

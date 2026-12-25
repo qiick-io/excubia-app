@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Ai\Agents\ExcubiaAssistantAgent;
-use App\Enums\AiToolKindEnum;
 use App\Enums\ApiKeyScopeEnum;
 use App\Models\ApiKey;
 use App\Models\User;
@@ -68,13 +66,14 @@ final readonly class ApiKeyEffectiveAccessService
             ['dismiss-finding', 'dismiss findings', null],
             ['restore-finding', 'restore findings', null],
             ['mute-alert', 'mute alert rules', ['target' => 'rule']],
+            ['list-alert-mutes', 'list alert mutes', ['target' => 'rule']],
             ['unmute-alert', 'unmute alert rules', ['target' => 'rule']],
             ['mute-alert', 'open maintenance windows', ['target' => 'maintenance_window']],
+            ['list-alert-mutes', 'list maintenance windows', ['target' => 'maintenance_window']],
             ['unmute-alert', 'close maintenance windows', ['target' => 'maintenance_window']],
         ] as [$tool, $action, $arguments]) {
-            $isWrite = ExcubiaAssistantAgent::TOOLS[$tool]::kind() === AiToolKindEnum::Write;
             $hasAccess = $isActive && config()->boolean('excubia.mcp_enabled')
-                && (! $isWrite || $canWrite) && $this->tools->allowsTool($tool, $scopes, $arguments ?? []);
+                && (! $this->tools->needsWriteAccess($tool) || $canWrite) && $this->tools->allowsTool($tool, $scopes, $arguments ?? []);
 
             if ($hasAccess) {
                 $allowed[] = __($action);
