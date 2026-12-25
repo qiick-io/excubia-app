@@ -113,7 +113,7 @@ it('preserves the shared rendered UI contract', function (string $scenario, stri
 
                 if ($scenario !== 'api-keys/secret') {
                     // The initial live region is mounted before its preview request settles.
-                    $page->page()->locator($root.' [role="status"]:has(p):not(:has(p[aria-hidden="true"]))')->waitFor();
+                    $page->page()->locator($root.' [role="status"][aria-busy="false"]')->waitFor();
                 }
 
                 break;
