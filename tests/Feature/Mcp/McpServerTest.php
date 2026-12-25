@@ -231,7 +231,8 @@ it('lists the Assistant read tools to a key with every read scope, every one rea
 
     $tools = collect(mcpCall($plainKey, 'tools/list')->assertOk()->json('result.tools'));
 
-    expect($tools->pluck('name')->all())->toBe(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Read))
+    // list-alert-mutes needs a write scope (AiWriteToolsTest).
+    expect($tools->pluck('name')->all())->toBe(array_values(array_diff(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Read), ['list-alert-mutes'])))
         ->and($tools->every(fn (array $tool): bool => $tool['annotations']['readOnlyHint'] === true))->toBeTrue()
         ->and($tools->firstWhere('name', 'get-latest-report')['inputSchema']['required'])->toBe(['project'])
         ->and($tools->firstWhere('name', 'get-latest-report')['title'])->toBe('Get Latest Report')

@@ -215,7 +215,7 @@ it('keeps assistant conversations out of the MCP tools even for the key owner', 
 
     $tools = $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list', 'params' => ['_meta' => $metadata]],
         [...$headers, 'Mcp-Method' => 'tools/list'])->assertOk();
-    expect(collect($tools->json('result.tools'))->pluck('name')->all())->toEqualCanonicalizing(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Read));
+    expect(collect($tools->json('result.tools'))->pluck('name')->all())->toEqualCanonicalizing(array_values(array_diff(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Read), ['list-alert-mutes'])));
     $resources = $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'resources/list', 'params' => ['_meta' => $metadata]],
         [...$headers, 'Mcp-Method' => 'resources/list'])->assertOk();
     expect($resources->json('result.resources') ?? [])->toBe([]);

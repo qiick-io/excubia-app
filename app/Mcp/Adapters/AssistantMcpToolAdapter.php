@@ -105,7 +105,7 @@ final class AssistantMcpToolAdapter extends Tool
 
         return $apiKey instanceof ApiKey && $granted instanceof ScopeSetData
             && $access->allowsTool($this->toolName, $granted)
-            && ($this->toolClass::kind() === AiToolKindEnum::Read || $authorizer->allowsMcp($apiKey, true));
+            && (! $access->needsWriteAccess($this->toolName) || $authorizer->allowsMcp($apiKey, true));
     }
 
     public function handle(Request $request): Response

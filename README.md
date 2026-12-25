@@ -110,7 +110,7 @@ See [identity confirmation](./docs/identity-confirmation.md) for Security, Sessi
 - No telemetry and no third-party trackers.
 - The AI assistant is off by default. When you turn it on, it sends to the AI provider you configure:
     - the questions users ask;
-    - the data its tools read: project names, findings, package names and versions, upgrade steps, exception groups, runtime tables and scheduled tasks.
+    - the data its tools read: project names, findings, package names and versions, upgrade steps, exception groups, runtime tables, scheduled tasks, active alert mutes and maintenance windows (with the name a user gave the window).
 
     It never sends push tokens, user data or file paths. With the default local model (Ollama), nothing leaves your network.
 
