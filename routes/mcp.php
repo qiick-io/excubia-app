@@ -15,7 +15,10 @@ declare(strict_types=1);
 use App\Http\Controllers\PreviewMcpOAuthConsentController;
 use App\Http\Middleware\AuthenticateMcpMiddleware;
 use App\Http\Middleware\EnsureMcpEnabledMiddleware;
+use App\Http\Middleware\EnsureSetupIsCompleteMiddleware;
 use App\Mcp\Servers\ExcubiaServer;
+use Illuminate\Routing\Route as RegisteredRoute;
+use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Facades\Mcp;
 use Laravel\Mcp\Server\Middleware\AddWwwAuthenticateHeader;
 use Qiick\McpOAuth\McpOAuthRoutes;
@@ -31,3 +34,8 @@ Mcp::web('/mcp', ExcubiaServer::class)
     ->name('mcp');
 
 McpOAuthRoutes::register(PreviewMcpOAuthConsentController::class);
+
+// The package has no option for this. firstOrFail: a renamed route must not reopen registration.
+collect(Route::getRoutes()->getRoutes())
+    ->firstOrFail(fn (RegisteredRoute $route): bool => $route->getName() === 'mcp-oauth.register')
+    ->middleware(EnsureSetupIsCompleteMiddleware::class);

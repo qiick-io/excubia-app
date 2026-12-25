@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\CreateUserAction;
 use App\Actions\DeleteUserAction;
 use App\Enums\RoleEnum;
 use App\Models\Setting;
@@ -11,6 +12,7 @@ use App\Services\SettingsRepositoryService;
 use App\Services\StepUp\StepUpOidcService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Cookie;
@@ -381,6 +383,26 @@ it('links an existing user by verified email only with auto-link on', function (
         ->toBe(['user_id' => $user->id, 'issuer' => FAKE_ISSUER, 'subject' => 'sub-abc']);
 });
 
+it('links an account an admin created, and after an admin changed its email only once the person verified it', function () {
+    $identityProvider = FakeIdentityProvider::fake();
+    enableOidc(['oidc_auto_link' => true]);
+    $create = fn (string $email): User => app(CreateUserAction::class)->execute(null, 'Ada', 'Lovelace', $email, null, 'Correct-Horse-Battery-9!', [RoleEnum::Reader->value]);
+    $created = $create('created@example.com');
+    $changed = $create('typo@example.com');
+    $changed->update(['email' => 'changed@example.com']);
+
+    signInThroughSso($this, $identityProvider, ['sub' => 'sub-created', 'email' => 'created@example.com'])->assertRedirect('/dashboard');
+    $this->assertAuthenticatedAs($created);
+    auth()->logout();
+
+    signInThroughSso($this, $identityProvider, ['sub' => 'sub-changed', 'email' => 'changed@example.com'])->assertSessionHasErrors('email');
+    $this->assertGuest();
+
+    $changed->markEmailAsVerified();
+    signInThroughSso($this, $identityProvider, ['sub' => 'sub-changed', 'email' => 'changed@example.com'])->assertRedirect('/dashboard');
+    $this->assertAuthenticatedAs($changed);
+});
+
 it('refuses the login', function (Closure $arrange, array $claims) {
     $identityProvider = FakeIdentityProvider::fake();
     enableOidc(['oidc_auto_link' => true]);
@@ -397,6 +419,7 @@ it('refuses the login', function (Closure $arrange, array $claims) {
         ->and(UserIdentity::query()->count())->toBe($identityCount);
 })->with([
     'unverified email' => [fn () => User::factory()->create(['email' => 'sso.user@example.com']), ['email_verified' => false]],
+    'unverified local email' => [fn () => User::factory()->unverified()->create(['email' => 'sso.user@example.com']), []],
     'email linked to another identity' => [fn () => linkIdentity(User::factory()->create(['email' => 'sso.user@example.com']), 'sub-other'), []],
     'inactive user by email' => [fn () => User::factory()->inactive()->create(['email' => 'sso.user@example.com']), []],
     'inactive user by identity' => [fn () => linkIdentity(User::factory()->inactive()->create(), 'sub-abc'), []],
@@ -731,6 +754,63 @@ it('validates the SSO settings', function () {
             'oidc_only' => 'maybe',
         ])
         ->assertSessionHasErrors(['oidc_issuer', 'oidc_client_id', 'oidc_client_secret', 'oidc_jit_provisioning', 'oidc_auto_link', 'oidc_only']);
+});
+
+/** @return array<string, mixed> */
+function ssoOnlySettings(array $overrides = []): array
+{
+    return [
+        'password_policy' => 'strong', 'breach_check' => false, 'login_max_attempts' => 5, 'two_factor_required' => false,
+        'oidc_enabled' => true, 'oidc_issuer' => FAKE_ISSUER, 'oidc_client_id' => 'laravel-app', 'oidc_client_secret' => 'fake-client-secret',
+        'oidc_jit_provisioning' => false, 'oidc_auto_link' => false, 'oidc_only' => true,
+        ...$overrides,
+    ];
+}
+
+it('refuses SSO-only mode while no super-admin can still sign in locally', function (Closure $makeUser) {
+    $this->confirmOrdinarySensitiveRequests();
+    FakeIdentityProvider::fake();
+    $makeUser();
+
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value))
+        ->put(route('project.security.update'), ssoOnlySettings())
+        ->assertSessionHasErrors(['oidc_only']);
+
+    expect(app(SettingsRepositoryService::class)->isOidcOnlyEnabled())->toBeFalse();
+})->with([
+    'nobody has a second factor' => [fn () => null],
+    'an admin has one' => [fn () => assignTestRole(User::factory()->withTwoFactor()->create(), RoleEnum::Admin->value)],
+    'an inactive super-admin has one' => [fn () => assignTestRole(User::factory()->withTwoFactor()->create(['is_active' => false]), RoleEnum::SuperAdmin->value)],
+    'a super-admin has TOTP but no password' => [fn () => assignTestRole(User::factory()->withTwoFactor()->create(['password' => null]), RoleEnum::SuperAdmin->value)],
+]);
+
+it('refuses SSO-only mode while the issuer does not answer', function (string $issuer) {
+    $this->confirmOrdinarySensitiveRequests();
+    FakeIdentityProvider::fake();
+    Http::fake(['*' => Http::response(status: 503)]);
+
+    $this->actingAs(assignTestRole(User::factory()->withTwoFactor()->create(), RoleEnum::SuperAdmin->value))
+        ->put(route('project.security.update'), ssoOnlySettings(['oidc_issuer' => $issuer]))
+        ->assertSessionHasErrors(['oidc_issuer']);
+
+    expect(app(SettingsRepositoryService::class)->isOidcOnlyEnabled())->toBeFalse();
+})->with(['down' => ['https://down.example.com'], 'plain http on the server itself' => ['http://127.0.0.1:8765']]);
+
+it('saves SSO-only mode with a break-glass super-admin and a live issuer, and stays editable during an outage', function () {
+    $this->confirmOrdinarySensitiveRequests();
+    FakeIdentityProvider::fake();
+    $owner = assignTestRole(User::factory()->withTwoFactor()->create(), RoleEnum::SuperAdmin->value);
+
+    $this->actingAs($owner)->put(route('project.security.update'), ssoOnlySettings())->assertSessionHasNoErrors();
+    expect(app(SettingsRepositoryService::class)->isOidcOnlyEnabled())->toBeTrue();
+
+    Http::swap(new HttpFactory);
+    Http::fake(['*' => Http::response(status: 503)]);
+    $this->put(route('project.security.update'), ssoOnlySettings(['login_max_attempts' => 7]))->assertSessionHasNoErrors();
+    expect(app(SettingsRepositoryService::class)->loginMaxAttempts())->toBe(7);
+
+    $this->put(route('project.security.update'), ssoOnlySettings(['oidc_issuer' => 'https://other.example.com']))
+        ->assertSessionHasErrors(['oidc_issuer']);
 });
 
 it('does not flash the OIDC client secret into the session on validation failure', function () {

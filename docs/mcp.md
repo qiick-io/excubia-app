@@ -47,6 +47,9 @@ On MySQL, run migrations with a database role that can create the OAuth client
 ownership trigger when binary logging is active. The deployment check verifies
 that the trigger was installed. See the [MySQL trigger requirements](https://dev.mysql.com/doc/refman/8.0/en/create-trigger.html).
 
+On a new install, clients can register only after the first administrator account exists.
+Until then `POST /oauth/register` answers 404.
+
 ## Create an API key
 
 1. Sign in to Excubia and open **Settings → API keys**.
