@@ -27,6 +27,8 @@ The optional AI assistant is off by default (an administrator turns it on in Set
 - report summaries;
 - finding details: package names, versions, messages, fix hints, advisory IDs;
 - upgrade steps;
+- exception groups (class, masked message, where, counts), runtime tables and scheduled tasks;
+- for users who may manage alerts: active alert mutes (event and times) and maintenance windows (times and the name a user gave them);
 - the questions users type.
 
 Push tokens, user data and file paths are never sent. A cloud provider is an explicit choice of the operator.

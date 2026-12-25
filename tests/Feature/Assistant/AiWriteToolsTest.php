@@ -17,12 +17,15 @@ use App\Jobs\RunSystemReportJob;
 use App\Models\Activity;
 use App\Models\AlertLog;
 use App\Models\AlertMute;
+use App\Models\ApiKey;
 use App\Models\ExceptionGroup;
 use App\Models\Finding;
 use App\Models\MaintenanceWindow;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\ApiKeyEffectiveAccessService;
 use App\Services\AssistantApprovalService;
+use App\Services\ProjectPerimeterService;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Http;
@@ -316,6 +319,21 @@ it('lists mutes and windows only for someone who may end them, and only within t
     $key = writerKey($admin, [ApiKeyScopeEnum::AlertsWrite]);
     $list($key, 'rule')->assertJsonPath('result.isError', false);
     $list($key, 'maintenance_window')->assertJsonPath('result.isError', true);
+});
+
+it('hides the mute list with the write tools from a key whose perimeter refuses MCP writes', function () {
+    config(['excubia.mcp_enabled' => true]);
+    Project::factory()->create(['slug' => 'shop']);
+    $plainKey = writerKey(writerUser());
+    $perimeter = Mockery::mock(app(ProjectPerimeterService::class));
+    $perimeter->shouldReceive('allowsMcp')->andReturnUsing(fn (ApiKey $key, bool $isWrite): bool => ! $isWrite);
+    $this->instance(ProjectPerimeterService::class, $perimeter);
+
+    expect(writerMcpToolNames($plainKey))->toContain('list-projects')->not->toContain('list-alert-mutes')->not->toContain('unmute-alert')
+        ->and(app(ApiKeyEffectiveAccessService::class)->forKey(ApiKey::query()->sole())['can'])->toContain('list projects')->not->toContain('list alert mutes');
+
+    writerMcp($plainKey, 'tools/call', ['name' => 'list-alert-mutes', 'arguments' => ['project' => 'shop', 'target' => 'rule']], 'list-alert-mutes')
+        ->assertJsonPath('error.code', -32602);
 });
 
 it('refreshes only the system report', function () {
