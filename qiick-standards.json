@@ -1425,7 +1425,7 @@
                                 "placeholder": null,
                                 "descriptions": [
                                     {
-                                        "text": "The newest entries of each log stay even past the maximum age. Once older than both that age and 730 days, they permanently lose the IP address, user agent and sign-in identifier, unless under a legal hold. This cannot be undone. Enter 0 to apply the maximum age to every entry.",
+                                        "text": "The newest entries of each log stay even past the maximum age. Once older than both that age and 730 days, they permanently lose the IP address, user agent and sign-in identifier, unless under a legal hold or with AUDIT_KEEP_VISITOR_DETAILS=true. This cannot be undone. Enter 0 to apply the maximum age to every entry.",
                                         "key": null
                                     }
                                 ]
@@ -1486,7 +1486,7 @@
                                 "key": null
                             },
                             {
-                                "text": "The newest entries of each log stay even past the maximum age. Once older than both that age and 730 days, they permanently lose the IP address, user agent and sign-in identifier, unless under a legal hold. This cannot be undone. Enter 0 to apply the maximum age to every entry.",
+                                "text": "The newest entries of each log stay even past the maximum age. Once older than both that age and 730 days, they permanently lose the IP address, user agent and sign-in identifier, unless under a legal hold or with AUDIT_KEEP_VISITOR_DETAILS=true. This cannot be undone. Enter 0 to apply the maximum age to every entry.",
                                 "key": null
                             },
                             {
@@ -1517,7 +1517,7 @@
                             "Request, query, job and HTTP aggregates older than this are deleted.",
                             "Exception groups not seen for this many days are deleted.",
                             "How long Excubia keeps activity log entries. The purge runs daily at 03:00 UTC.",
-                            "The newest entries of each log stay even past the maximum age. Once older than both that age and 730 days, they permanently lose the IP address, user agent and sign-in identifier, unless under a legal hold. This cannot be undone. Enter 0 to apply the maximum age to every entry.",
+                            "The newest entries of each log stay even past the maximum age. Once older than both that age and 730 days, they permanently lose the IP address, user agent and sign-in identifier, unless under a legal hold or with AUDIT_KEEP_VISITOR_DETAILS=true. This cannot be undone. Enter 0 to apply the maximum age to every entry.",
                             "Older entries are deleted. At least 365 days.",
                             "Optional. Above this total, the purge deletes the oldest entries that no other rule protects. Leave empty for no limit.",
                             "Checks the retention settings, the signing key, the structure of the activity log table and the cache lock, at most once a minute. To check the stored entries, run php artisan audit:check and php artisan audit:verify."
