@@ -13,6 +13,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\WithConsoleEvents;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,8 @@ uses(WithConsoleEvents::class);
  * page in ProjectSettingsTest.
  */
 beforeEach(function (): void {
+    // The package defaults, also when a developer's own .env keeps the visitor details.
+    config(['audit.retention' => []]);
     $this->confirmOrdinarySensitiveRequests();
     $this->withoutVite();
     $this->seed(PermissionSeeder::class);
@@ -246,6 +249,31 @@ it('removes the visitor details from kept entries past the longer of the maximum
 })->with([
     'the 730 days' => [365, 700, 760],
     'a longer maximum age' => [1000, 900, 1100],
+]);
+
+it('keeps the visitor details of old entries only when AUDIT_KEEP_VISITOR_DETAILS is true', function (?string $value, array $remaining): void {
+    $environment = Env::getRepository();
+    // A developer's own .env may set the variable.
+    $value === null ? $environment->clear('AUDIT_KEEP_VISITOR_DETAILS') : $environment->set('AUDIT_KEEP_VISITOR_DETAILS', $value);
+
+    try {
+        config(['audit.retention' => (require config_path('audit.php'))['retention']]);
+    } finally {
+        $environment->clear('AUDIT_KEEP_VISITOR_DETAILS');
+    }
+    agedActivity('old entry', 760, 'auth');
+    DB::table('activity_log')->where('description', 'old entry')->update(['properties' => json_encode([
+        'ip' => '192.0.2.1', 'user_agent' => 'Browser', 'identifier' => 'typed-name', 'reason' => 'kept',
+    ])]);
+
+    app(PurgeActivityLogAction::class)->execute();
+
+    $properties = DB::table('activity_log')->where('description', 'old entry')->value('properties');
+    expect(array_keys(json_decode((string) $properties, true)))->toEqualCanonicalizing($remaining);
+})->with([
+    'unset' => [null, ['reason']],
+    'false' => ['false', ['reason']],
+    'true' => ['true', ['ip', 'user_agent', 'identifier', 'reason']],
 ]);
 
 it('keeps the error of the purge when neither recording nor reporting works', function (): void {
