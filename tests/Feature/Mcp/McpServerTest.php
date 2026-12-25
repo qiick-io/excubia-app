@@ -448,6 +448,20 @@ it('persists the authorization code before redirecting an Inertia consent approv
     ]);
 });
 
+it('opens client registration only once the first administrator exists', function (): void {
+    $register = fn () => $this->postJson('/oauth/register', [
+        'client_name' => 'Unknown client',
+        'redirect_uris' => ['http://127.0.0.1:9999/callback'],
+        'token_endpoint_auth_method' => 'none',
+    ]);
+
+    $register()->assertNotFound();
+    $this->assertDatabaseCount('oauth_clients', 0);
+
+    mcpUser(RoleEnum::SuperAdmin);
+    $register()->assertCreated();
+});
+
 it('connects a new client without key provisioning and blocks its token while the admin switch is off', function (): void {
     $this->withoutVite();
     $this->freezeSecond();
@@ -462,6 +476,7 @@ it('connects a new client without key provisioning and blocks its token while th
     expect($checkStatus)->toBe(0, Artisan::output());
     expect(DB::table('oauth_signing_keys')->count())->toBe(1);
 
+    $owner = mcpUser();
     $client = $this->postJson('/oauth/register', [
         'client_name' => 'Test client',
         'redirect_uris' => [$callback],
@@ -482,7 +497,6 @@ it('connects a new client without key provisioning and blocks its token while th
         'scope' => 'mcp:use offline_access projects:read',
     ]);
 
-    $owner = mcpUser();
     $secret = 'JBSWY3DPEHPK3PXP';
     $owner->forceFill([
         'two_factor_secret' => Fortify::currentEncrypter()->encrypt($secret),
