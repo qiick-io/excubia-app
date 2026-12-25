@@ -892,14 +892,14 @@ it('ends the IdP session as well when an SSO user logs out, and returns through 
     Log::shouldNotHaveReceived('warning', fn (string $message): bool => str_contains($message, 'post-logout return'));
 })->with(['user menu (Inertia)' => true, 'plain form' => false]);
 
-it('logs out locally when the IdP logout is unavailable', function (Closure $breakLogout) {
+it('logs out locally when the IdP logout is unavailable', function (Closure $breakLogout, string $destination = 'home') {
     $identityProvider = FakeIdentityProvider::fake();
     enableOidc();
     linkIdentity(User::factory()->create(), 'sub-abc');
     signInThroughSso($this, $identityProvider, ['sub' => 'sub-abc'])->assertRedirect('/dashboard');
     $breakLogout($identityProvider);
 
-    $this->post(route('logout'))->assertRedirect(route('home'));
+    $this->post(route('logout'))->assertRedirect(route($destination));
 
     $this->assertGuest();
 })->with([
@@ -907,6 +907,7 @@ it('logs out locally when the IdP logout is unavailable', function (Closure $bre
         $identityProvider->withDiscovery(['end_session_endpoint' => null]);
         cache()->flush();
     }],
-    'SSO switched off' => [fn () => enableOidc(['oidc_enabled' => false])],
+    // The session already ended before the logout route ran.
+    'SSO switched off' => [fn () => enableOidc(['oidc_enabled' => false]), 'login'],
     'an unexpected error' => [fn () => app()->bind(RpInitiatedLogoutService::class, fn () => throw new RuntimeException('Settings unavailable'))],
 ]);

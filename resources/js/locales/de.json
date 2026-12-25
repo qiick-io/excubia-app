@@ -370,6 +370,7 @@
             "oidcTitle": "SSO / OIDC",
             "oidcDescription": "Optionale Enterprise-Anmeldung über einen OpenID-Connect-konformen Identity Provider",
             "oidcEnabled": "OIDC-Login aktivieren",
+            "oidcEnabledHint": "Beim Ausschalten werden alle abgemeldet, die sich über SSO angemeldet haben, möglicherweise auch Sie.",
             "oidcIssuer": "Issuer-URL",
             "oidcIssuerHint": "Der Issuer genau so, wie der IdP ihn veröffentlicht (das Feld \"issuer\" von /.well-known/openid-configuration, mit oder ohne abschließenden Schrägstrich). Beispiel: https://idp.example.com/realms/excubia",
             "oidcClientId": "Client-ID",
