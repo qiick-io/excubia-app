@@ -60,7 +60,7 @@ Only the `app` container migrates (`EXCUBIA_RUN_MIGRATIONS=false` on the others)
 
 Any other setting of `.env.example` (another database, the AI provider, retention days…) can be added under `environment:` in `docker-compose.yml`. To use MySQL or PostgreSQL, set `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`.
 
-**Uploaded files.** Project logos and the branding files (Settings → Appearance: logo, dark logo, favicon) are stored on `storage/app/public/project-logos/` and `storage/app/private/branding/` by default. Where the filesystem is rebuilt on every deploy (Laravel Cloud, some container platforms), set `EXCUBIA_FILES_DISK` to a bucket disk, for example `s3` with the `AWS_*` keys (`AWS_ENDPOINT` for R2 or MinIO), and install its driver: `composer require league/flysystem-aws-s3-v3`. Both kinds of files then go to that disk under the same relative paths (`project-logos/…`, `branding/…`). The app streams them through its own routes, so the bucket can stay private. To move an existing install, copy those two directories to the bucket before you set the variable.
+**Uploaded files.** Project logos and the branding files (Settings → Appearance: logo, dark logo, favicon) are stored on `storage/app/public/project-logos/` and `storage/app/private/branding/` by default. Where the filesystem is rebuilt on every deploy (Laravel Cloud, some container platforms), set `EXCUBIA_FILES_DISK` to a bucket disk, for example `s3` with the `AWS_*` keys (`AWS_ENDPOINT` for R2 or MinIO). The S3 driver ships with Excubia. Both kinds of files then go to that disk under the same relative paths (`project-logos/…`, `branding/…`). The app streams them through its own routes, so the bucket can stay private. To move an existing install, copy those two directories to the bucket before you set the variable. On Laravel Cloud, follow [these steps](#keep-uploads-in-a-bucket).
 
 ### Upload malware scanning
 
@@ -84,6 +84,8 @@ Configure an independent log shipper and remote collector using the [security au
 See [HTTP framing at the proxy boundary](http-framing.md) for verification of each protocol hop when choosing or upgrading the edge proxy.
 
 Put a TLS reverse proxy (Caddy, Traefik, nginx) in front of port 8080 and set `APP_URL` to the public `https://` URL. For self-hosted deployments, set `TRUSTED_PROXIES` to the proxy addresses seen by Excubia or CIDRs dedicated to trusted proxies. Use commas to list multiple entries. Configure the edge proxy to discard client-supplied forwarding headers before setting its own. Without a trusted proxy, the app ignores the forwarded headers, so it sees the proxy's IP for every visitor and cannot use the visitor's IP for login rate limiting.
+
+Excubia does not force `https` on the links it generates, also in production: the Docker quick start runs in production mode at `http://localhost:8080`, and forced `https` links would break it. This is a permanent exception to the fleet rule F25 (`qiick-standards.json`). A public installation behind your own proxy therefore needs both variables above: requests get `https` links through the trusted proxy, and mails and jobs from the queue get them from `APP_URL`.
 
 Check the published origin with `docker compose port app 8080`, including your usual Compose files. A binding on `0.0.0.0` or `[::]` listens on every interface. Restrict it using the [private origin configuration below](#reject-cleartext-machine-requests-at-the-edge). Production Docker startup warns about catch-all trust such as `*`, `0.0.0.0/0` and `::/0`. Run `docker compose exec app php artisan excubia:check-trusted-proxies` to check a running container.
 
@@ -261,10 +263,10 @@ On [Laravel Cloud](https://laravel.com/cloud/docs) every deploy is a fresh build
 
 **Choose the repository:**
 
-| Repository                                     | Updates                                                                                                                              | Limits                                                                                                                          |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `qiick-io/excubia-app`, branch `main`          | Automatic: `main` moves only on a release, and Cloud deploys each push.                                                              | No extra packages. The S3 driver is one, so uploaded logos and branding files are lost at the next deploy.                      |
-| Your own repository, cloned from a release tag | You merge each release tag and push ([Path A](#path-a-git-tag-recommended)). Run `--sync-upstream` on your computer, never on Cloud. | You resolve the merge conflicts of your own changes. Add the S3 driver here to keep uploads ([Uploaded files](#configuration)). |
+| Repository                                     | Updates                                                                                                                              | Limits                                                                                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `qiick-io/excubia-app`, branch `main`          | Automatic: `main` moves only on a release, and Cloud deploys each push.                                                              | No extra packages. The S3 driver is included: attach a [bucket](#keep-uploads-in-a-bucket) to keep uploaded logos and branding files. |
+| Your own repository, cloned from a release tag | You merge each release tag and push ([Path A](#path-a-git-tag-recommended)). Run `--sync-upstream` on your computer, never on Cloud. | You resolve the merge conflicts of your own changes. The S3 driver is included here too.                                              |
 
 **Set up the environment:**
 
@@ -287,12 +289,24 @@ On [Laravel Cloud](https://laravel.com/cloud/docs) every deploy is a fresh build
 4. Set your own variables: `APP_KEY` (from `php artisan key:generate --show`; keep a copy), `APP_NAME`, `SESSION_DRIVER=database`, `SESSION_SECURE_COOKIE=true`, `QUEUE_CONNECTION=database` and `MAIL_*`. Cloud sets `APP_ENV`, `APP_DEBUG`, `APP_URL`, `LOG_CHANNEL` and `DB_*`: do not override them.
 5. Turn on the **Scheduler**. Without it there is no heartbeat, no telemetry of the installation itself and no time-based alert.
 6. Work the queue in one of two ways: a background process `php artisan queue:work database --sleep=3 --tries=3 --timeout=60`, or `EXCUBIA_QUEUE_RUNNER=scheduler` without that process. The second lets the database sleep: [Laravel Cloud at low cost](./runbooks/deploy.md#laravel-cloud-at-low-cost).
-7. To keep uploads, attach a bucket and set `EXCUBIA_FILES_DISK` to the name of its disk.
+7. To keep uploads, [attach a bucket](#keep-uploads-in-a-bucket).
 8. Deploy, then run `php artisan excubia:setup-link` from the environment's **Commands** tab and open the link ([First run](#first-run)).
 
 **Move an existing installation:** restore a dump of the same database engine into the Cloud database ([Backups](#backups)) and set the **same** `APP_KEY`. Copy the uploads to the bucket first.
 
 If a monitored project or a script gets error 1010, the edge in front of Cloud refused its user agent. Python's `urllib` is one such client; Guzzle, curl and Node pass.
+
+#### Keep uploads in a bucket
+
+Without a bucket, every deploy loses the uploaded logos and branding files.
+
+1. On the environment's infrastructure canvas, click **Add bucket** and create a **Laravel Object Storage** bucket with **private** visibility.
+2. Choose a disk name, for example `uploads`. Cloud configures a disk with that name when the app boots, so you set no `AWS_*` variables.
+3. Set `EXCUBIA_FILES_DISK` to the same name (`EXCUBIA_FILES_DISK=uploads`). Making the bucket the default disk is not enough: Excubia reads only this variable.
+4. Redeploy. Cloud applies the bucket and the variable only on a new deploy.
+5. Upload a logo in **Settings → Appearance**, deploy again and check that it still shows.
+
+See [Laravel Object Storage](https://laravel.com/cloud/docs/resources/object-storage) for locations, access keys and prices.
 
 ### By hand
 

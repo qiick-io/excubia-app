@@ -217,7 +217,7 @@ it('neutralises a CSV cell that starts with a line feed then a formula', functio
         ->streamedContent();
 
     expect($csv)->not->toContain("\"\n=1+1\"")
-        ->and($csv)->toContain("'\n=1+1");
+        ->and($csv)->toContain("'\n'=1+1");
 });
 
 it('excludes the export audit row from an unfiltered export', function () {
@@ -324,3 +324,37 @@ it('keeps the newest activity rows when the export hits the row cap', function (
     expect($exported)->toHaveCount(10_000)
         ->and(collect($exported)->pluck('public_id')->all())->toContain($newestPublicId);
 });
+
+it('writes activity csv exports that hold no formula for a reader with any separator', function (string $separator) {
+    $admin = activityExportAdmin();
+    signInForConfirmation($this, $admin);
+    $payloads = [
+        '=1+1', '+1+1', '-1+1', '@SUM(1+1)', "\t=1+1", "\r=1+1", "\n=1+1", "\u{200B}=1+1", "\u{FEFF}=1+1", "\x00=1+1",
+        'x;=1+1;y', "x\t=1+1\ty", "x\n=1+1\ny", 'x; "=1+1', 'Mozilla\\",=1+1,"',
+    ];
+
+    foreach ($payloads as $payload) {
+        activity()->causedBy($admin)->event('login')->withProperties(['user_agent' => $payload])->log($payload);
+    }
+
+    $body = $this->getJson(route('activity-logs.export', ['format' => 'csv']))->assertOk()->streamedContent();
+    $stream = fopen('php://memory', 'r+');
+    fwrite($stream, substr($body, strlen("\u{FEFF}")));
+    rewind($stream);
+    $rows = [];
+
+    while (($row = fgetcsv($stream, separator: $separator, escape: '')) !== false) {
+        $rows[] = $row;
+    }
+
+    $formulas = preg_grep('/^[\s"\x00\x{200B}\x{FEFF}]*[=+\-@]/u', array_merge(...$rows));
+
+    expect(count($rows))->toBeGreaterThan(count($payloads))
+        ->and($formulas)->toBe([]);
+
+    if ($separator === ',') {
+        // The double quote after a backslash stays inside its cell.
+        expect(array_unique(array_map(count(...), $rows)))->toBe([count($rows[0])])
+            ->and(array_column($rows, array_search('description', $rows[0], true)))->toContain("'=1+1", 'Mozilla\\",=1+1,"');
+    }
+})->with(['comma' => ',', 'semicolon' => ';', 'tab' => "\t"]);

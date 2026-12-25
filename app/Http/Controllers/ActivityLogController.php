@@ -10,6 +10,7 @@ use App\Http\Resources\ActivityLogResource;
 use App\Models\Activity;
 use App\Models\User;
 use App\Services\ActivityLogService;
+use App\Services\Exports\SafeCsvService;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
@@ -131,7 +132,7 @@ class ActivityLogController extends Controller
 
             // UTF-8 BOM for Excel
             fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, [
+            SafeCsvService::writeRow($output, [
                 'public_id',
                 'created_at',
                 'log_name',
@@ -148,18 +149,18 @@ class ActivityLogController extends Controller
             foreach ($activities as $activity) {
                 /** @var Activity $activity */
                 $row = $this->exportRow($activity);
-                fputcsv($output, [
-                    $this->csvSafeCell($row['public_id']),
-                    $this->csvSafeCell($row['created_at']),
-                    $this->csvSafeCell($row['log_name']),
-                    $this->csvSafeCell($row['event']),
-                    $this->csvSafeCell($row['description']),
-                    $this->csvSafeCell($row['causer_id']),
-                    $this->csvSafeCell($row['causer_email']),
-                    $this->csvSafeCell($row['subject_type']),
-                    $this->csvSafeCell($row['subject_id']),
-                    $this->csvSafeCell($row['changes']),
-                    $this->csvSafeCell($row['properties']),
+                SafeCsvService::writeRow($output, [
+                    $row['public_id'],
+                    $row['created_at'],
+                    $row['log_name'],
+                    $row['event'],
+                    $row['description'],
+                    $row['causer_id'],
+                    $row['causer_email'],
+                    $row['subject_type'],
+                    $row['subject_id'],
+                    $row['changes'],
+                    $row['properties'],
                 ]);
             }
 
@@ -232,28 +233,5 @@ class ActivityLogController extends Controller
         $databaseKey = $model->getKey();
 
         return is_string($databaseKey) && Str::isUuid($databaseKey) ? $databaseKey : null;
-    }
-
-    /**
-     * Neutralise Excel / LibreOffice CSV formula injection (=, +, -, @, tab, CR, LF),
-     * including cells that only look like formulas after leading spaces.
-     */
-    private function csvSafeCell(mixed $value): string
-    {
-        $string = match (true) {
-            $value === null => '',
-            is_string($value) => $value,
-            is_scalar($value) => (string) $value,
-            default => '',
-        };
-
-        // Spaces only: tab/CR/LF are themselves formula markers and must stay for the check.
-        $trimmedLeading = ltrim($string, ' ');
-
-        if ($trimmedLeading !== '' && preg_match('/^[=+\-@\t\r\n]/', $trimmedLeading) === 1) {
-            return "'{$string}";
-        }
-
-        return $string;
     }
 }
