@@ -10,6 +10,7 @@ use App\Enums\AlertEventEnum;
 use App\Enums\SeverityEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Settings\Concerns\LogsProjectSettingsUpdateTrait;
+use App\Http\Controllers\Settings\Concerns\SavesSettingsFormTrait;
 use App\Http\Requests\Settings\UpdateProjectIntegrationsSettingsRequest;
 use App\Jobs\DeliverAlertJob;
 use App\Models\Project;
@@ -40,6 +41,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 class ProjectIntegrationsSettingsController extends Controller
 {
     use LogsProjectSettingsUpdateTrait;
+    use SavesSettingsFormTrait;
 
     public function __construct(
         private readonly SettingsRepositoryService $settings,
@@ -48,10 +50,12 @@ class ProjectIntegrationsSettingsController extends Controller
 
     public function edit(Request $request, ApiKeySecretOnceService $secretOnce): SymfonyResponse
     {
+        $settingsRevision = $this->settings->revision();
         $values = $this->settings->forEditOnly([
             'has_notifier_slack_webhook_url', 'has_notifier_telegram_bot_token', 'notifier_telegram_chat_id',
         ]);
         $page = Inertia::render('settings/integrations', [
+            'settingsRevision' => $settingsRevision,
             'project' => [
                 ...$values,
                 ...$this->webhookStatus(),
@@ -101,7 +105,7 @@ class ProjectIntegrationsSettingsController extends Controller
     public function update(UpdateProjectIntegrationsSettingsRequest $request, SaveAlertWebhookAction $saveAlertWebhook): RedirectResponse
     {
         $values = $request->settings();
-        $this->settings->save($values);
+        $this->saveSettingsForm($request, $this->settings, $values);
         $saveAlertWebhook->execute($request->webhookUrl(), $this->actor($request));
         // ponytail: removes the rule rows saved before #166 on the next save; drop at 1.0.0.
         $this->settings->forget($request->staleSettingKeys());

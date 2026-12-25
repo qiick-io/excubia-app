@@ -10,6 +10,7 @@ import {
     FieldDescription,
     FieldLabel,
 } from '@/components/ui/field';
+import { useSettingsRevision } from '@/hooks/use-settings-revision';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import aiTools from '@/routes/ai-tools';
@@ -68,11 +69,13 @@ export default function AiToolsSettingsPage({
         });
     };
 
+    const { revision } = useSettingsRevision();
+
     const save = (): void => {
         setSaving(true);
         router.put(
             aiTools.update.url(),
-            { tools: selected },
+            { tools: selected, settings_revision: revision },
             {
                 preserveScroll: true,
                 onSuccess: () => setRecentlySuccessful(true),

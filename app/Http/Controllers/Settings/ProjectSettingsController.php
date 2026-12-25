@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Settings;
 use App\Actions\RenameInstallationOrganisationAction;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Settings\Concerns\LogsProjectSettingsUpdateTrait;
+use App\Http\Controllers\Settings\Concerns\SavesSettingsFormTrait;
 use App\Http\Requests\Settings\UpdateProjectSettingsRequest;
 use App\Services\ActivityRetentionService;
 use App\Services\SettingsRepositoryService;
@@ -22,12 +23,14 @@ use Inertia\Response;
 class ProjectSettingsController extends Controller
 {
     use LogsProjectSettingsUpdateTrait;
+    use SavesSettingsFormTrait;
 
     public function __construct(private readonly SettingsRepositoryService $settings) {}
 
     public function edit(ActivityRetentionService $activityRetention): Response
     {
         return Inertia::render('settings/general', [
+            'settingsRevision' => $this->settings->revision(),
             'organisationName' => $this->settings->installationOrganisationName(),
             'project' => $this->settings->forEditOnly([
                 'app_name', 'description', 'url', 'report_issue_url', 'report_bug_url', 'report_error_url',
@@ -44,7 +47,7 @@ class ProjectSettingsController extends Controller
     public function update(UpdateProjectSettingsRequest $request, RenameInstallationOrganisationAction $renameOrganisation): RedirectResponse
     {
         $values = $request->settings();
-        $this->settings->save($values);
+        $this->saveSettingsForm($request, $this->settings, $values);
         if ($request->has('organisation_name')) {
             $name = $request->string('organisation_name')->toString();
             $renameOrganisation->execute($name);
