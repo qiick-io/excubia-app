@@ -16,13 +16,13 @@ class PruneHealthReportsAction
     public function __construct(private readonly PruneRowsAction $pruneRows) {}
 
     /**
-     * @return int number of deleted reports
+     * @return int number of deleted reports, or of the reports a dry run would delete
      */
-    public function execute(int $keep): int
+    public function execute(int $keep, bool $isDryRun = false): int
     {
         $deleted = 0;
 
-        app(ProjectPerimeterService::class)->scheduledProjects()->select('id')->each(function (Project $project) use ($keep, &$deleted): void {
+        app(ProjectPerimeterService::class)->scheduledProjects()->select('id')->each(function (Project $project) use ($keep, $isDryRun, &$deleted): void {
             $oldReports = $project->healthReports()->getQuery();
 
             if ($keep > 0) {
@@ -44,7 +44,7 @@ class PruneHealthReportsAction
                         ->where('id', '<', $oldestKept->id)));
             }
 
-            $deleted += $this->pruneRows->execute($oldReports->toBase());
+            $deleted += $this->pruneRows->execute($oldReports->toBase(), $isDryRun);
         });
 
         return $deleted;
