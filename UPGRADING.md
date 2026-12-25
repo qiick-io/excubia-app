@@ -1,5 +1,23 @@
 # Upgrading Excubia
 
+## Qiick package release candidates of 2026-12-24
+
+**Before you deploy, run `php artisan settings:verify` on the version you have now.** The new `laravel-settings` no longer reads secrets in the formats of its betas (`v2` and `laravel-v1`). If the command reports secrets without row binding, run `php artisan settings:reencrypt` and verify again, still on the old version. If you already deployed, follow [Legacy secrets](https://github.com/qiick-io/laravel-settings/blob/v1.0.0-rc.6/UPGRADING.md#legacy-secrets).
+
+Then follow the [normal deploy procedure](docs/runbooks/deploy.md#deploy-or-upgrade) and restart long-lived workers. Two package migrations run:
+
+- **Two indexes on the MCP OAuth token tables.** PostgreSQL blocks writes to them while it builds the indexes.
+- **A new table, `settings_group_revisions`.** Existing settings do not change.
+
+What else changes:
+
+- **SSO (GHSA-mx9r-g2h5-v4qc).** Auto-link needs a verified email on the Excubia account. Excubia already required it. An account that an admin creates counts as verified. After an email change the person must open the verification link before SSO can link the account.
+- **SSO sessions.** `php artisan oidc:check` fails for `SESSION_DRIVER=cookie` while SSO is on. Use `database`, `redis` or `file`.
+- **API keys.** The app does not start when `API_KEYS_ROTATION_GRACE_HOURS` is above the maximum of 168 hours, or `API_KEYS_EXPIRY_NOTICE_DAYS` is above 36,500.
+- **API key quotas.** `php artisan api-keys:check` now warns when the quotas share the default cache store, because `cache:clear` then resets them. The warning does not stop the deploy. To give them their own store, see the [package upgrade notes](https://github.com/qiick-io/laravel-api-keys/blob/v1.0.0-rc.8/UPGRADING.md#100-rc8).
+- **Monitoring.** While the cache store is unreachable, the MCP OAuth endpoints and `/mcp` answer 503 instead of 500. A back-channel logout that cannot be stored answers 400 instead of 500.
+- **Passwords.** A new password that is only spaces, the account's own email address, or a repeated word such as `excubia` is refused, also with digits or symbols added to the address or word.
+
 ## Qiick package security releases of 2026-12-23
 
 No migration. Restart long-lived workers after the deploy.
