@@ -22,6 +22,7 @@
         "laravel/passport": "13.x-dev#727568215b6c1423f890059c25a1320a44b392af",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
+        "league/flysystem-aws-s3-v3": "^3.25",
         "qiick/excubia-core": "^1.0.0-rc.3",
         "qiick/laravel-access": "^1.0.0-rc.8",
         "qiick/laravel-ai-conversations": "dev-develop#769e3f97f4c5c13077f8bb43361b6a66c1301d25 as 0.1.0-beta",
