@@ -642,7 +642,7 @@ describe('SSO-only mode', function () {
         $user = $makeUser();
 
         $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
-            ->assertSessionHasErrors(['email' => 'Password sign-in is disabled. Use single sign-on.']);
+            ->assertSessionHasErrors(['email' => __('auth.failed')]);
 
         $this->assertGuest();
         expect(session('login.id'))->toBeNull();
@@ -721,7 +721,7 @@ describe('SSO-only mode', function () {
         $user = assignTestRole(User::factory()->withTwoFactor()->create(), RoleEnum::Admin->value);
 
         $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
-            ->assertSessionHasErrors(['email' => 'Password sign-in is disabled. Use single sign-on.']);
+            ->assertSessionHasErrors(['email' => __('auth.failed')]);
 
         $this->assertGuest();
     });

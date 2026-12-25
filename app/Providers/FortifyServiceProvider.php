@@ -23,7 +23,6 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
@@ -95,9 +94,8 @@ class FortifyServiceProvider extends ServiceProvider
     }
 
     /**
-     * Verify credentials before revealing SSO-only mode and rehash within the same Timebox.
-     *
-     * @throws ValidationException in SSO-only mode for a valid password of a non-break-glass user
+     * Verify credentials and rehash within the same Timebox. In SSO-only mode a valid password of
+     * a non-break-glass user gets the answer of a wrong one, so nobody can test leaked passwords here.
      */
     private function authenticatePassword(Request $request): ?User
     {
@@ -112,7 +110,7 @@ class FortifyServiceProvider extends ServiceProvider
         // A break-glass password sign-in needs a confirmed TOTP, which Fortify then challenges:
         // a passkey qualifies the account for the passkey login, never for a password alone.
         if (! $ssoOnlyMode->canUseLocalLogin($user) || ($ssoOnlyMode->isActive() && ! $user->hasEnabledTwoFactorAuthentication())) {
-            throw ValidationException::withMessages([Fortify::username() => __('Password sign-in is disabled. Use single sign-on.')]);
+            return null;
         }
 
         // A custom callback skips Fortify's own rehash, so a legacy bcrypt hash moves to
