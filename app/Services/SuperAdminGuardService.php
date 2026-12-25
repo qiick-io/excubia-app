@@ -15,6 +15,7 @@ use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\ExclusiveSuperAdmin;
 use Qiick\Access\ExclusiveSuperAdminException;
 use Qiick\Access\SuperAdminGuard;
+use Qiick\Oidc\Services\SsoOnlyModeService;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -30,7 +31,14 @@ class SuperAdminGuardService
         private SuperAdminGuard $superAdminGuard,
         private ExclusiveSuperAdmin $exclusiveSuperAdmin,
         private ActiveUsersService $activeUsers,
+        private OidcBreakGlassPolicyService $breakGlassPolicy,
     ) {}
+
+    /** Resolved when asked: the mode is a setting that can change after this service was built. */
+    private function isBreakGlassAccountRequired(): bool
+    {
+        return app(SsoOnlyModeService::class)->isActive();
+    }
 
     /**
      * Whether the user is the only active, effective super-admin left.
@@ -52,7 +60,8 @@ class SuperAdminGuardService
      * transaction and rolls it back when no active super-admin would be left. The guard runs
      * `$lock` (the caller's locking reads), then locks every active user and their roles, then
      * `$authorize`, then counts, runs `$change` and counts again, so two concurrent changes cannot
-     * each count the other as the remaining one. It refuses to run inside another transaction:
+     * each count the other as the remaining one. While SSO-only mode is on, a change that would
+     * leave no break-glass account (OidcBreakGlassPolicyService) is refused too. It refuses to run inside another transaction:
      * an outer one could hold an older snapshot. A deadlock retries the whole transaction, so the
      * closures must not keep state across attempts.
      *
@@ -69,8 +78,15 @@ class SuperAdminGuardService
     {
         $results = [];
         $wouldLeaveNone = $this->superAdminGuard->wouldLeaveNoActiveSuperAdmin(
-            change: function () use ($change, &$results): void {
+            change: function () use ($change, $errorKey, &$results): void {
+                $hadBreakGlassAccount = $this->isBreakGlassAccountRequired() && $this->breakGlassPolicy->hasBreakGlassAccount();
                 $results = [$change()];
+                $this->resolver->flush();
+
+                // Thrown inside the transaction, so the change is rolled back.
+                if ($hadBreakGlassAccount && ! $this->breakGlassPolicy->hasBreakGlassAccount()) {
+                    throw ValidationException::withMessages([$errorKey => __('SSO-only mode needs an active super-admin who can still sign in locally: with a password and two-factor authentication, or with a passkey.')]);
+                }
             },
             lock: $lock,
             authorize: $authorize,

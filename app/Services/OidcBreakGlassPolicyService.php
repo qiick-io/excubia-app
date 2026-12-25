@@ -34,10 +34,10 @@ class OidcBreakGlassPolicyService implements BreakGlassPolicyContract
         return ($user->password !== null && $user->hasEnabledTwoFactorAuthentication()) || $user->hasPasskeysEnabled();
     }
 
-    /** Whether somebody could still sign in locally once SSO-only mode is on. */
-    public function hasBreakGlassAccount(): bool
+    /** Whether somebody, other than `$except`, could still sign in locally once SSO-only mode is on. */
+    public function hasBreakGlassAccount(?User $except = null): bool
     {
-        return $this->activeUsers->query()->get()
+        return $this->activeUsers->query()->whereKeyNot($except?->getKey() ?? [])->get()
             ->contains(fn ($user): bool => $user instanceof User && $this->isBreakGlassAccount($user));
     }
 }

@@ -30,6 +30,13 @@ final class DeletePasskeyAction extends DeletePasskey
             throw ValidationException::withMessages(['passkey' => $message]);
         }
 
+        if ($user instanceof User && $this->factors->isLastBreakGlassFactor($user, $passkey)) {
+            $message = __('SSO-only mode needs an active super-admin who can still sign in locally: with a password and two-factor authentication, or with a passkey.');
+            Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
+
+            throw ValidationException::withMessages(['passkey' => $message]);
+        }
+
         parent::__invoke($user, $passkey);
     }
 }
