@@ -53,21 +53,21 @@ class PruneTelemetryAction
     /**
      * @return array{runtime: int, exceptions: int}
      */
-    public function execute(int $runtimeDays, int $exceptionDays, int $occurrenceDays = self::OCCURRENCE_DAYS): array
+    public function execute(int $runtimeDays, int $exceptionDays, int $occurrenceDays = self::OCCURRENCE_DAYS, bool $isDryRun = false): array
     {
         $now = Date::now()->toImmutable();
         $runtimeCutoff = $now->subDays($runtimeDays);
-        $runtime = $this->pruneRows->execute(RuntimeAggregate::query()->where('bucket', '<', $runtimeCutoff)->toBase());
-        $this->pruneRows->execute(RuntimeHourlyRollup::query()->where('bucket', '<', $runtimeCutoff)->toBase());
-        $this->pruneRows->execute(ScheduledTaskRun::query()->where('bucket', '<', $runtimeCutoff)->toBase());
-        $this->pruneRows->execute(ExceptionOccurrence::query()->where('bucket', '<', $now->subDays(min($occurrenceDays, $exceptionDays)))->toBase());
-        $exceptions = $this->pruneRows->execute(ExceptionGroup::query()->where('last_seen_at', '<', $now->subDays($exceptionDays))->toBase());
-        $this->pruneRows->execute(PushedBatch::query()->where('received_at', '<', $now->subDays(self::BATCH_ID_DAYS))->toBase());
-        $this->pruneRows->execute(AlertLog::query()->where('created_at', '<', $now->subDays(max($runtimeDays, $exceptionDays)))->toBase());
-        $this->pruneRows->execute(AlertMute::query()->where('until', '<=', $now)->toBase());
-        $this->pruneRows->execute(AiUsageDay::query()->where('day', '<', $now->subDays(max($runtimeDays, self::AI_USAGE_DAYS))->toDateString())->toBase());
-        $this->pruneRows->execute(IngestRejection::query()->where('bucket', '<', $now->subDays(2))->toBase());
-        $this->pruneRows->execute(DatabaseNotification::query()->where('created_at', '<', $now->subDays(self::NOTIFICATION_DAYS))->toBase());
+        $runtime = $this->pruneRows->execute(RuntimeAggregate::query()->where('bucket', '<', $runtimeCutoff)->toBase(), $isDryRun);
+        $this->pruneRows->execute(RuntimeHourlyRollup::query()->where('bucket', '<', $runtimeCutoff)->toBase(), $isDryRun);
+        $this->pruneRows->execute(ScheduledTaskRun::query()->where('bucket', '<', $runtimeCutoff)->toBase(), $isDryRun);
+        $this->pruneRows->execute(ExceptionOccurrence::query()->where('bucket', '<', $now->subDays(min($occurrenceDays, $exceptionDays)))->toBase(), $isDryRun);
+        $exceptions = $this->pruneRows->execute(ExceptionGroup::query()->where('last_seen_at', '<', $now->subDays($exceptionDays))->toBase(), $isDryRun);
+        $this->pruneRows->execute(PushedBatch::query()->where('received_at', '<', $now->subDays(self::BATCH_ID_DAYS))->toBase(), $isDryRun);
+        $this->pruneRows->execute(AlertLog::query()->where('created_at', '<', $now->subDays(max($runtimeDays, $exceptionDays)))->toBase(), $isDryRun);
+        $this->pruneRows->execute(AlertMute::query()->where('until', '<=', $now)->toBase(), $isDryRun);
+        $this->pruneRows->execute(AiUsageDay::query()->where('day', '<', $now->subDays(max($runtimeDays, self::AI_USAGE_DAYS))->toDateString())->toBase(), $isDryRun);
+        $this->pruneRows->execute(IngestRejection::query()->where('bucket', '<', $now->subDays(2))->toBase(), $isDryRun);
+        $this->pruneRows->execute(DatabaseNotification::query()->where('created_at', '<', $now->subDays(self::NOTIFICATION_DAYS))->toBase(), $isDryRun);
 
         return ['runtime' => $runtime, 'exceptions' => $exceptions];
     }

@@ -2556,7 +2556,7 @@
     "conventions": {
         "divergences": {
             "F6": {
-                "reason": "excubia:prune-reports and excubia:prune-telemetry predate the --dry-run / chunked-delete rule; tracked separately from the F35 upgrade adoption.",
+                "reason": "excubia:purge-legacy-branding is a one-time cleanup that excubia:upgrade and the Docker entrypoint run; it only removes SVG uploads that the app no longer serves. Every scheduled prune command has --dry-run.",
                 "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
                 "review_by": "2027-05-01"
             },
