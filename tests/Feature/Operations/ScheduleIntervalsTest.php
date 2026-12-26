@@ -70,6 +70,15 @@ it('keeps the package intervals and every minute when asked for', function () {
         ->and($schedule['excubia:evaluate-runtime-alerts'])->toBe('*/15 * * * *');
 });
 
+it('purges expired OAuth tokens daily on one server, never before the refresh token lifetime has passed', function (string $refreshTokenDays, int $hours) {
+    $schedule = scheduleWith(['mcp-oauth.refresh_token_ttl_days' => $refreshTokenDays]);
+    $purges = collect(app(Schedule::class)->events())->filter(fn ($event): bool => str_contains((string) $event->command, 'passport:purge'));
+
+    expect($schedule["passport:purge --expired --hours={$hours}"] ?? null)->toBe('0 0 * * *')
+        ->and($purges)->toHaveCount(1)
+        ->and($purges->first()->onOneServer)->toBeTrue();
+})->with([['30', 720], ['60', 1440], ['7', 720]]);
+
 it('asks the cache for a pause only when a task is due', function (string $time, bool $isPausable) {
     scheduleWith(['excubia.background_interval_minutes' => 15]);
     Date::setTestNow($time);

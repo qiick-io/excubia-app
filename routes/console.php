@@ -84,6 +84,11 @@ Schedule::command('outbound:prune-deliveries')->daily()->onOneServer()
 
 Schedule::command('excubia:prune-browser-sessions')->daily()->withoutOverlapping()->onOneServer();
 
+// Expired OAuth tokens and codes of AI clients. The window covers the refresh token lifetime, and
+// revoked rows stay until they expire: laravel-mcp-oauth needs both to detect a reused refresh token.
+$oauthPurgeDays = max(30, (int) config('mcp-oauth.refresh_token_ttl_days'));
+Schedule::command('passport:purge', ['--expired', '--hours='.$oauthPurgeDays * 24])->daily()->withoutOverlapping()->onOneServer();
+
 // Personal API keys (#351): warn owners once when a key enters its expiry notice window
 // (qiick/laravel-api-keys, claim-leased so overlapping runs cannot send twice).
 Schedule::command('api-keys:notify-expiring')->daily();
