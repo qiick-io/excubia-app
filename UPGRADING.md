@@ -1,5 +1,24 @@
 # Upgrading Excubia
 
+## Qiick package release candidates of 2026-12-26
+
+### Webhook encryption
+
+This upgrade changes the encrypted webhook headers, signing secrets and delivery bodies in place ([GHSA-rhg7-5ff2-679h](https://github.com/qiick-io/laravel-outbound/security/advisories/GHSA-rhg7-5ff2-679h)). It needs no new schema migration.
+
+1. Put the app in maintenance mode, stop the queue workers and scheduler, and let active webhook delivery attempts finish. Back up the database and keep its `APP_KEY` available for recovery.
+2. Deploy the new code and dependencies. For a Composer install, run `php artisan excubia:upgrade --force`. With Docker Compose, stop `app`, `queue` and `scheduler` before replacing the image, start the new `app` first, and wait for it to be healthy. The upgrade command and the migration-owning container both run `outbound:reencrypt` before `outbound:check`, with legacy encryption allowed only for the conversion.
+3. If you manage migrations and deploy checks yourself, clear the configuration cache after deploying and run `OUTBOUND_ACCEPT_LEGACY_ENCRYPTION=true php artisan outbound:reencrypt` as a one-off command. You can add `--dry-run` first to inspect the conversion. Keep `OUTBOUND_ACCEPT_LEGACY_ENCRYPTION` out of persistent configuration. Run `php artisan outbound:check` with normal configuration before resuming service.
+4. Restart the workers and scheduler together on the new version, then leave maintenance mode. To roll back to the old version after conversion, restore the pre-upgrade backup. Restoring that backup on the new version requires running the conversion again.
+
+If the conversion fails, keep the workers stopped and investigate the reported columns before retrying. If you suspect unauthorised database writes, follow the package's replacement and recovery instructions before converting existing values. [Outbound upgrade guide](https://github.com/qiick-io/laravel-outbound/blob/v1.0.0-rc.6/UPGRADING.md#encrypted-columns)
+
+### API keys, audit and settings
+
+- **API key quotas** start new minute, day and month windows at cutover. Keep Laravel's scheduler running after the upgrade so database-backed quota counters get pruned. [API keys upgrade guide](https://github.com/qiick-io/laravel-api-keys/blob/v1.0.0-rc.9/UPGRADING.md#100-rc9)
+- **Audit erasures** run through `AuditEraser` in Excubia, which already passes API key identifiers to the eraser. For earlier erasures that left undecodable audit entries, use the [package's read-only audit query](https://github.com/qiick-io/laravel-audit/blob/v1.0.0-rc.12/UPGRADING.md#find-erased-entries-that-php-cannot-decode) and repeat the audit erasure for affected people with the same identifiers on rc.12. `excubia:resume-erasures` only resumes unfinished cases. Run `php artisan audit:verify` after the cleanup. Review [the expanded redaction rules](https://github.com/qiick-io/laravel-audit/blob/v1.0.0-rc.12/UPGRADING.md#more-names-are-redacted) for any custom logged fields.
+- **Settings erasures** may need repeating if an older node (rc.5 or earlier) ran an erasure after the `settings_group_revisions` table was added. Once all nodes are updated, follow the [settings upgrade guide](https://github.com/qiick-io/laravel-settings/blob/v1.0.0-rc.7/UPGRADING.md#100-rc6-to-100-rc7) for affected revisions. If you parse `settings:verify` output, handle the new JSON lines before the counts.
+
 ## Qiick package release candidates of 2026-12-25
 
 **Before you deploy, run `php artisan config:clear`.** A configuration cache built with the old version holds the removed key `oidc.remember`, and the new version does not start with it. If the app already stopped with `oidc.remember was removed`, delete `bootstrap/cache/config.php`. Rebuild the cache after the deploy.

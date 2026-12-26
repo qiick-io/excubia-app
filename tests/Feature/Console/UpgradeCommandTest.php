@@ -15,11 +15,13 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Qiick\Outbound\Models\WebhookEndpoint;
 use Spatie\Permission\Models\Permission;
 
 /**
@@ -98,6 +100,38 @@ it('runs the qiick package checks', function () {
         ->expectsOutputToContain('AI conversation tables are available.')
         ->expectsOutputToContain('Running mcp-oauth:check')
         ->assertSuccessful();
+});
+
+it('re-encrypts rc.5 webhook headers before checking them and restores the legacy setting', function (): void {
+    $endpoint = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/excubia']);
+    $headers = ['Authorization' => 'Bearer webhook-fixture'];
+    $keyId = substr(hash_hmac('sha256', 'qiick-outbound-key-id', Crypt::getKey()), 0, 16);
+    $legacyHeaders = implode(':', ['v1', strtolower(config('app.cipher')), $keyId, Crypt::encryptString(json_encode($headers, JSON_THROW_ON_ERROR))]);
+
+    DB::table('webhook_endpoints')->where('id', $endpoint->getKey())->update(['headers' => $legacyHeaders]);
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
+        ->expectsOutputToContain('Running outbound:reencrypt')
+        ->expectsOutputToContain('Running outbound:check')
+        ->assertSuccessful();
+
+    expect(config('outbound.encryption.should_accept_legacy'))->toBeFalse()
+        ->and($endpoint->refresh()->headers)->toBe($headers)
+        ->and($endpoint->getRawOriginal('headers'))->not->toBe($legacyHeaders);
+});
+
+it('stops the upgrade before package checks and worker restart when webhook conversion fails', function (): void {
+    $endpoint = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/excubia']);
+    DB::table('webhook_endpoints')->where('id', $endpoint->getKey())->update(['headers' => 'unreadable']);
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
+        ->expectsOutputToContain('Running outbound:reencrypt')
+        ->doesntExpectOutputToContain('Running outbound:check')
+        ->assertFailed();
+
+    expect(config('outbound.encryption.should_accept_legacy'))->toBeFalse()
+        ->and(Cache::get('illuminate:queue:restart'))->toBeNull()
+        ->and($endpoint->refresh()->getRawOriginal('headers'))->toBe('unreadable');
 });
 
 it('warns when an https site trusts no proxy, so HSTS would never be sent', function () {

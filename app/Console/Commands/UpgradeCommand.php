@@ -14,6 +14,7 @@ use App\Services\UserIdentifierDatesService;
 use App\Traits\EnsuresFreshConfigurationForUpgradeTrait;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Process\ProcessResult;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
@@ -131,6 +132,22 @@ class UpgradeCommand extends Command
         // Settings secrets move to the v3 envelope (OIDC client secret, notifier tokens).
         $this->info('Running settings:reencrypt…');
         $code = $this->call('settings:reencrypt');
+        if ($code !== self::SUCCESS) {
+            return $code;
+        }
+
+        $this->info('Running outbound:reencrypt…');
+
+        // Scope the compatibility override to this command so ordinary config checks still apply.
+        $legacyEncryptionSetting = 'outbound.encryption.should_accept_legacy';
+        $wasLegacyEncryptionAccepted = Config::boolean($legacyEncryptionSetting);
+        Config::set($legacyEncryptionSetting, true);
+        try {
+            $code = $this->call('outbound:reencrypt');
+        } finally {
+            Config::set($legacyEncryptionSetting, $wasLegacyEncryptionAccepted);
+        }
+
         if ($code !== self::SUCCESS) {
             return $code;
         }
