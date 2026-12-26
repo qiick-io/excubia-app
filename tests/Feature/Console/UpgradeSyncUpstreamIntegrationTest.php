@@ -21,6 +21,10 @@ beforeEach(function () {
         $this->markTestSkipped('git is not installed.');
     }
 
+    // The test install is a Git fixture without Artisan. Keep its Git subprocesses real.
+    Process::fake(['*artisan*config:clear*' => Process::result('Configuration cache cleared.')]);
+    config(['cache.default' => 'database']);
+
     $this->root = sys_get_temp_dir().'/excubia-sync-'.bin2hex(random_bytes(6));
     $this->upstream = $this->root.'/upstream';
     $this->install = $this->root.'/install';
