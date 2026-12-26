@@ -28,12 +28,6 @@ For the cookies, browser-storage keys and third-party origins the browser contac
 
 Settings → Browser sessions shows the IP address and a summary of the browser and operating system for the signed-in user's own sessions.
 
-**Outbound destinations.** Alert channels the operator configures (Slack, Telegram, email, the
-alert webhook) receive alert text, which names an assignee. An AI provider receives questions and
-report data only when the operator turns the assistant on; tools never return user data. The optional Have I Been Pwned check, off by default, sends a 5-character SHA-1 prefix (see Local passwords).
-
-For optional [remote security logging](runbooks/security-audit.md), the operator's collector receives event metadata, correlation IDs, the actor and subject's public identifiers, and the source IP recorded in the audit row. The export is off by default. The operator's legitimate interest is detecting and investigating security incidents. Where the GDPR applies, assess whether the collection is necessary for that purpose and balance it against the rights of the people affected. Restrict access to incident responders and set collector retention, including the shipper buffer and Docker log retention, to a period no longer than the source IP stays in the audit log: the configured retention (365 days by default, 730 for the security logs), and for the newest entries that are kept longer, the longer of the maximum age and 730 days. [GDPR Article 6(1)(f) and Recital 49](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng).
-
 ## Local passwords
 
 Excubia stores the Argon2id hash of a local password in `users.password` to verify sign-ins. A password change replaces that hash. Account erasure replaces it with a hash of a random value and deactivates the account.
@@ -45,6 +39,16 @@ The lookup is transient. If the provider is unavailable, the application log rec
 ## Uploaded images
 
 If the operator [enables upload scanning](self-hosting.md#upload-malware-scanning), Excubia streams the bytes of new project logos and branding images to the configured ClamAV daemon before saving them. It sends only the image bytes and the scanner protocol framing. It logs generic warnings for detections and unavailable scans. The operator controls the daemon and its network access.
+
+## Processors and outbound destinations
+
+Alert channels the operator configures (Slack, Telegram, email, the
+alert webhook) receive alert text, which names an assignee. An AI provider receives questions and
+report data only when the operator turns the assistant on; tools never return user data. The optional Have I Been Pwned check, off by default, sends a 5-character SHA-1 prefix (see [Local passwords](#local-passwords)).
+
+The mail server the operator configures receives the recipient's address and the text of account, alert and digest emails. With SSO on, the identity provider takes part in each sign-in. With the S3 files disk, the bucket stores the uploaded images.
+
+For optional [remote security logging](runbooks/security-audit.md), the operator's collector receives event metadata, correlation IDs, the actor and subject's public identifiers, and the source IP recorded in the audit row. The export is off by default. The operator's legitimate interest is detecting and investigating security incidents. Where the GDPR applies, assess whether the collection is necessary for that purpose and balance it against the rights of the people affected. Restrict access to incident responders and set collector retention, including the shipper buffer and Docker log retention, to a period no longer than the source IP stays in the audit log: the configured retention (365 days by default, 730 for the security logs), and for the newest entries that are kept longer, the longer of the maximum age and 730 days. [GDPR Article 6(1)(f) and Recital 49](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng).
 
 ## Records of processing
 
@@ -85,7 +89,9 @@ Out of the box (Art. 25):
 - **Nothing leaves the server unless configured:** no telemetry; only package names and versions
   go out through `qiick/excubia-core`, and the optional Have I Been Pwned check's 5-character hash prefix.
 
-## Export
+## Export and erasure
+
+### Export
 
 A signed-in person downloads their own data from **Settings → Profile → Export my data** (the
 password is asked again, at most 5 exports an hour). For a person who cannot sign in, the operator
@@ -144,7 +150,7 @@ them, or creating them was interrupted, the export leaves out all failed sign-in
 
 An export fails as a whole when any part of it fails: a partial document is never handed out.
 
-## Erasure
+### Erasure
 
 Deleting a user (Users → Delete, or Profile → Delete account) runs the resumable erasure of the
 qiick fleet [erasure standard](agents/erasure.md) through `ErasureOrchestratorService`:
@@ -199,7 +205,7 @@ code and logs only the case id, the step and the exception class; `excubia:resum
 changed `APP_KEY`) is marked `snapshot_unreadable`, logged as an error and listed by every run of
 the command, which then fails; it needs an admin.
 
-### Deviation from the standard: a tombstone instead of a hard delete
+#### Deviation from the standard: a tombstone instead of a hard delete
 
 The standard's step 5 runs `AccessEraser` and then `forceDelete()`s the user. Excubia keeps the
 user row as an anonymised, soft-deleted tombstone and marks the principal erased
@@ -215,10 +221,14 @@ user row as an anonymised, soft-deleted tombstone and marks the principal erased
 The tombstone holds no personal data: every personal column is replaced or cleared, and the email
 and username become unique values derived from the public id, so the person can be invited again.
 
-### Not covered by the erasure
+#### Not covered by the erasure
 
 - Backups and logs keep their own retention; restore drills must not bring an erased person back.
 - When remote security logging is enabled, the operator handles access and erasure requests for the collector using its separate administrative credentials.
 - Alert texts already sent to Slack, Telegram or email stay with those services.
 - There is no legal hold or restriction (Art. 18) switch yet; answering within one month is the
   operator's duty.
+
+## Telemetry
+
+None. Excubia sends no usage data to its authors. The package lookups of `qiick/excubia-core` carry only package names and versions.
