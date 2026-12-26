@@ -29,6 +29,7 @@ use App\Models\Project;
 use App\Models\RuntimeAggregate;
 use App\Models\ScheduledTask;
 use App\Models\User;
+use App\Services\AssistantQueryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -214,13 +215,31 @@ it('reads dated findings in bounded pages without losing reports tied on receive
 
     expect(array_column($result['findings'], 'reportId'))->toBe([$match->public_id])
         ->and($result['isTruncated'])->toBeFalse()
-        ->and($historyQueries)->toHaveCount(2)
+        ->and($historyQueries)->toHaveCount(5)
         ->and(implode("\n", $historyQueries))->not->toContain('select *');
 
     $truncated = runTool(SearchFindingsTool::class, $user, ['from' => '2026-11-02']);
 
     expect($truncated['findings'])->toHaveCount(100)
         ->and($truncated['isTruncated'])->toBeTrue();
+});
+
+it('marks a historical finding search incomplete when it reaches the report limit', function (): void {
+    $project = Project::factory()->create(['slug' => 'report-heavy']);
+    $user = toolUser();
+    toolReport($project, '2026-11-02 08:00:00', [toolFinding('vendor/needle', 'low')]);
+
+    for ($number = 0; $number < AssistantQueryService::SEARCH_REPORT_LIMIT; $number++) {
+        toolReport($project, '2026-11-03 08:00:00', []);
+    }
+
+    $broad = runTool(SearchFindingsTool::class, $user, ['project' => 'report-heavy', 'from' => '2026-11-02', 'package' => 'needle']);
+    $narrow = runTool(SearchFindingsTool::class, $user, ['project' => 'report-heavy', 'to' => '2026-11-02', 'package' => 'needle']);
+
+    expect($broad['findings'])->toBeEmpty()
+        ->and($broad['isTruncated'])->toBeTrue()
+        ->and(array_column($narrow['findings'], 'subject'))->toBe(['vendor/needle'])
+        ->and($narrow['isTruncated'])->toBeFalse();
 });
 
 it('returns the exception groups, the runtime summary and the schedule status of a project', function () {
@@ -291,6 +310,8 @@ it('refuses invalid filters instead of ignoring them', function (string $tool, a
     'severity' => [SearchFindingsTool::class, ['minimum_severity' => 'bogus'], 'The minimum severity must be one of: critical, high, medium, low, info.'],
     'date' => [SearchFindingsTool::class, ['from' => 'garbage'], 'The from field must match the format Y-m-d.'],
     'package' => [SearchFindingsTool::class, ['package' => ['a']], 'The package field must be a string.'],
+    'long package' => [SearchFindingsTool::class, ['package' => str_repeat('a', 256)], 'The package field must not be greater than 255 characters.'],
+    'long project cursor' => [ListProjectsTool::class, ['after' => str_repeat('a', 256)], 'The after field must not be greater than 255 characters.'],
 ]);
 
 it('treats a blank date as no date, so the search stays on the latest reports', function () {

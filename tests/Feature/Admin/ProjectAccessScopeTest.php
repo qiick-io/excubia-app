@@ -69,7 +69,7 @@ it('applies the scope to the lists, the picker, the fleet and the AI tools', fun
     $this->actingAs($reader)->get(route('fleet.show'))->assertOk()
         ->assertSee('Client A')->assertDontSee('Client B');
 
-    $names = array_column(app(AssistantQueryService::class)->forUser($reader)->projects(), 'name');
+    $names = array_column(app(AssistantQueryService::class)->forUser($reader)->projects()['projects'], 'name');
     expect($names)->toBe(['Client A', 'Shared']);
 });
 

@@ -30,6 +30,12 @@ class AssistantQueryService
     /** Most findings one search returns, so a tool result stays small. */
     public const SEARCH_LIMIT = 100;
 
+    public const int PROJECT_PAGE_SIZE = 25;
+
+    public const int SEARCH_PROJECT_LIMIT = 100;
+
+    public const int SEARCH_REPORT_LIMIT = 250;
+
     /** Most findings of one report in one tool result. */
     public const int FINDINGS_PAGE_SIZE = 100;
 
@@ -39,7 +45,7 @@ class AssistantQueryService
     /** Longest text of a finding in a tool result, in characters. */
     private const int FINDING_TEXT_LENGTH = 2_000;
 
-    private const REPORT_SEARCH_PAGE_SIZE = 100;
+    private const int REPORT_SEARCH_PAGE_SIZE = 25;
 
     /** The payload fields rendered by HealthReportResource. */
     private const REPORT_SUMMARY_FIELDS = ['excubiaVersion', 'project', 'checks'];
@@ -68,22 +74,32 @@ class AssistantQueryService
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * Read projects in name order. Within the authorised organisation, names are unique.
+     *
+     * @return array{projects: list<array<string, mixed>>, nextAfter: string|null}
      */
-    public function projects(bool $shouldIncludeReportSummary = true): array
+    public function projects(bool $shouldIncludeReportSummary = true, ?string $after = null): array
     {
-        return array_values($this->visibleProjects()
-            ->when($shouldIncludeReportSummary, fn (Builder $projects) => $projects->with([
+        $projects = $this->visibleProjects()->select(['projects.id', 'name', 'slug', 'is_enabled', 'last_report_at'])
+            ->when($after !== null, fn (Builder $projects) => $projects->where('name', '>', $after))
+            ->orderBy('name')->limit(self::PROJECT_PAGE_SIZE + 1)->get();
+        $hasMore = $projects->count() > self::PROJECT_PAGE_SIZE;
+        $page = $projects->take(self::PROJECT_PAGE_SIZE);
+        if ($shouldIncludeReportSummary) {
+            $page->load([
                 'latestReport' => fn ($reports) => $reports->select(HealthReport::SUMMARY_COLUMNS)->withReportFields(self::REPORT_SUMMARY_FIELDS),
-            ]))
-            ->orderBy('name')->get()
-            ->map(fn (Project $project): array => [
+            ]);
+        }
+
+        return [
+            'projects' => array_values($page->map(fn (Project $project): array => [
                 ...$this->projectSummary($project),
                 ...($shouldIncludeReportSummary ? [
                     'latestReport' => $project->latestReport === null ? null : $this->reportSummary($project->latestReport),
                 ] : []),
-            ])
-            ->all());
+            ])->all()),
+            'nextAfter' => $hasMore ? $page->last()?->name : null,
+        ];
     }
 
     /**
@@ -246,8 +262,8 @@ class AssistantQueryService
     }
 
     /**
-     * Findings that warn or fail across projects, latest report of each project only, or every
-     * report received in a date range. Filters are optional; `package` matches the subject. Each
+     * Findings that warn or fail across projects, from their latest reports or a date range.
+     * Filters are optional and `package` matches the subject. Each finding
      * has its `fingerprint`, which the finding write tools (#320) take.
      *
      * @param  array{project?: string|null, minimumSeverity?: string|null, package?: string|null, advisoryId?: string|null, checkId?: string|null, from?: string|null, to?: string|null}  $filters
@@ -262,20 +278,28 @@ class AssistantQueryService
         $projectSlug = $filters['project'] ?? null;
         $projects = $this->visibleProjects()
             ->when($projectSlug !== null, fn ($query) => $query->where('slug', $projectSlug))
-            ->when(! $isRange, fn (Builder $projects) => $projects->with([
-                'latestReport' => fn ($reports) => $reports->select(['health_reports.id', 'health_reports.public_id', 'health_reports.project_id', 'received_at'])->withReportFields(['checks']),
-            ]))
             ->orderBy('name')
-            ->get();
-
+            ->limit(self::SEARCH_PROJECT_LIMIT + 1)
+            ->get(['projects.id', 'slug']);
+        $hasMoreProjects = $projects->count() > self::SEARCH_PROJECT_LIMIT;
+        $projectPages = $projects->take(self::SEARCH_PROJECT_LIMIT)->chunk(self::PROJECT_PAGE_SIZE)->lazy();
         $matches = [];
+        $reportsRead = 0;
 
-        foreach ($projects as $project) {
+        $projectsWithReports = $projectPages->flatMap(fn ($page) => $isRange ? $page : $page->load([
+            'latestReport' => fn ($reports) => $reports->select(['health_reports.id', 'health_reports.public_id', 'health_reports.project_id', 'received_at'])->withReportFields(['checks']),
+        ]));
+
+        foreach ($projectsWithReports as $project) {
             $reports = $isRange
-                ? $this->reportsInRange($project, $filters['from'] ?? null, $filters['to'] ?? null)
+                ? $this->reportsInRange($project, $filters['from'] ?? null, $filters['to'] ?? null, self::SEARCH_REPORT_LIMIT - $reportsRead + 1)
                 : collect([$project->latestReport])->filter();
 
             foreach ($reports as $report) {
+                if ($reportsRead++ === self::SEARCH_REPORT_LIMIT) {
+                    return ['findings' => $matches, 'isTruncated' => true];
+                }
+
                 foreach ($this->findings->issues($report) as $finding) {
                     $severity = SeverityEnum::tryFrom((string) ($finding['severity'] ?? ''));
 
@@ -297,34 +321,35 @@ class AssistantQueryService
             }
         }
 
-        return ['findings' => $matches, 'isTruncated' => false];
+        return ['findings' => $matches, 'isTruncated' => $hasMoreProjects];
     }
 
     /**
-     * Read a bounded page in report order, since PDO MySQL buffers cursor results.
-     * The search can stop with the current page as soon as it finds a 101st match.
+     * Page in report order, since PDO MySQL buffers cursor results. The caller budgets one
+     * extra report to tell an exhaustive search from a truncated one.
      *
      * @return Generator<int, HealthReport>
      */
-    private function reportsInRange(Project $project, ?string $from, ?string $to): Generator
+    private function reportsInRange(Project $project, ?string $from, ?string $to, int $remaining): Generator
     {
         $reports = $project->healthReports()
             ->when($from !== null, fn ($query) => $query->where('received_at', '>=', Date::parse($from)->startOfDay()))
             ->when($to !== null, fn ($query) => $query->where('received_at', '<=', Date::parse($to)->endOfDay()))
             ->select(['id', 'public_id', 'received_at'])
             ->withReportFields(['checks'])
-            ->orderByDesc('received_at')->orderByDesc('id')
-            ->limit(self::REPORT_SEARCH_PAGE_SIZE);
+            ->orderByDesc('received_at')->orderByDesc('id');
         $last = null;
 
         do {
-            $page = (clone $reports)->when($last !== null, fn ($query) => $query->where(fn ($earlier) => $earlier
+            $limit = min($remaining, self::REPORT_SEARCH_PAGE_SIZE);
+            $page = (clone $reports)->limit($limit)->when($last !== null, fn ($query) => $query->where(fn ($earlier) => $earlier
                 ->where('received_at', '<', $last?->received_at)
                 ->orWhere(fn ($tied) => $tied->where('received_at', $last?->received_at)->where('id', '<', $last?->id))))->get();
 
             yield from $page;
             $last = $page->last();
-        } while ($page->count() === self::REPORT_SEARCH_PAGE_SIZE);
+            $remaining -= $page->count();
+        } while ($remaining > 0 && $page->count() === $limit);
     }
 
     /**

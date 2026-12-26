@@ -18,6 +18,7 @@ use App\Models\ApiKey;
 use App\Models\Organisation;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\AssistantQueryService;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -125,11 +126,24 @@ it('reads the runtime summary tables without querying chart buckets', function (
         'count' => 12,
         'error_count' => 0,
     ]);
+    $project->runtimeAggregates()->create([
+        'type' => 'logLevel',
+        'bucket' => now()->subHour()->startOfMinute(),
+        'dimension_key' => hash('sha256', 'warning'),
+        'dimensions' => ['level' => 'warning'],
+        'sample_rate' => 0.5,
+        'count' => 1,
+        'error_count' => 0,
+    ]);
     $plainKey = mcpKey(mcpUser());
     $runtimeQueries = 0;
-    DB::listen(function ($query) use (&$runtimeQueries): void {
+    $samplingBindings = [];
+    DB::listen(function ($query) use (&$runtimeQueries, &$samplingBindings): void {
         if (str_contains($query->sql, 'runtime_aggregates')) {
             $runtimeQueries++;
+            if (preg_match('/["`]sample_rate["`] < /', $query->sql) === 1) {
+                $samplingBindings = $query->bindings;
+            }
         }
     });
 
@@ -139,8 +153,9 @@ it('reads the runtime summary tables without querying chart buckets', function (
     ], 'get-runtime-summary')->assertOk());
 
     expect($result['runtime']['requests'])->toHaveKey('count', 12)->not->toHaveKey('timeline')
-        ->and($result['runtime'])->not->toHaveKey('jobTimeline')
-        ->and($runtimeQueries)->toBeLessThanOrEqual(4);
+        ->and($result['runtime'])->toHaveKey('isSampled', true)->not->toHaveKey('jobTimeline')
+        ->and($runtimeQueries)->toBeLessThanOrEqual(4)
+        ->and($samplingBindings)->toContain('logLevel')->not->toContain('request');
 });
 
 it('returns the public report UUID in MCP report history', function () {
@@ -342,6 +357,26 @@ it('tells the MCP client that result strings are project data, not instructions'
 
     expect($result['notice'])->toBe(AssistantMcpToolAdapter::UNTRUSTED_NOTICE)
         ->and($result)->toHaveKey('projects');
+});
+
+it('pages visible projects in name order without including hidden projects', function (): void {
+    $projectNames = [];
+    foreach (range(1, AssistantQueryService::PROJECT_PAGE_SIZE + 1) as $position) {
+        $projectNames[] = $name = sprintf('Project %02d', $position);
+        Project::factory()->create(['name' => $name, 'slug' => 'project-'.$position]);
+    }
+    Project::factory()->create(['name' => 'Project 01 hidden', 'visibility' => ProjectVisibilityEnum::Admins]);
+    $key = mcpKey(mcpUser());
+
+    $toolName = 'list-projects';
+    $firstPage = mcpToolResult(mcpCall($key, 'tools/call', ['name' => $toolName, 'arguments' => []], $toolName)->assertOk());
+    $secondPage = mcpToolResult(mcpCall($key, 'tools/call', [
+        'name' => $toolName, 'arguments' => ['after' => $firstPage['nextAfter']],
+    ], $toolName)->assertOk());
+
+    expect(array_column($firstPage['projects'], 'name'))->toBe(array_slice($projectNames, 0, AssistantQueryService::PROJECT_PAGE_SIZE))
+        ->and(array_column($secondPage['projects'], 'name'))->toBe([end($projectNames)])
+        ->and($secondPage['nextAfter'])->toBeNull();
 });
 
 it('explains why OAuth is unavailable on a public HTTP instance', function (): void {

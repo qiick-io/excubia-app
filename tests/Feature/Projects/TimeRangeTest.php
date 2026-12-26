@@ -20,6 +20,7 @@ use App\Services\SettingsRepositoryService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -325,6 +326,13 @@ it('shows the runs of each scheduled task per outcome over the range', function 
     $run('2026-11-05 11:00:00', 'failed', 1, 0.5);
     $run('2026-11-02 11:00:00', 'finished', 3);
 
+    $readsOutcomesPerTask = false;
+    DB::listen(static function ($query) use (&$readsOutcomesPerTask): void {
+        if (str_contains($query->sql, 'scheduled_task_runs') && str_contains($query->sql, 'as runs_finished')) {
+            $readsOutcomesPerTask = true;
+        }
+    });
+
     $this->get(route('projects.view', ['shop', 'schedule', 'range' => '6h']))
         ->assertInertia(fn (Assert $page) => $page
             ->where('schedule.0.runs', ['finished' => 1, 'failed' => 2, 'skipped' => 0])
@@ -334,6 +342,8 @@ it('shows the runs of each scheduled task per outcome over the range', function 
 
     $this->get(route('projects.view', ['shop', 'schedule', 'range' => '7d']))
         ->assertInertia(fn (Assert $page) => $page->where('schedule.0.runs.finished', 4));
+
+    expect($readsOutcomesPerTask)->toBeTrue();
 });
 
 it('prunes exception occurrences past the exceptions retention', function () {
