@@ -19,6 +19,7 @@ use App\Data\ApiKeyData;
 use App\Enums\AiToolKindEnum;
 use App\Enums\ApiKeyScopeEnum;
 use App\Enums\PermissionEnum;
+use App\Enums\ProjectVisibilityEnum;
 use App\Enums\RoleEnum;
 use App\Enums\SeverityEnum;
 use App\Models\AlertLog;
@@ -222,6 +223,28 @@ it('reads dated findings in bounded pages without losing reports tied on receive
 
     expect($truncated['findings'])->toHaveCount(100)
         ->and($truncated['isTruncated'])->toBeTrue();
+});
+
+it('marks a finding search incomplete only when more than the project limit are visible', function (): void {
+    $user = toolUser();
+
+    foreach (range(1, AssistantQueryService::SEARCH_PROJECT_LIMIT) as $position) {
+        Project::factory()->create(['name' => 'Project '.$position, 'slug' => 'project-'.$position]);
+    }
+
+    Project::factory()->create(['visibility' => ProjectVisibilityEnum::Admins]);
+    $atLimit = runTool(SearchFindingsTool::class, $user);
+
+    $lastProject = Project::factory()->create(['name' => 'Z Last Project', 'slug' => 'last-project']);
+    toolReport($lastProject, '2026-11-02 08:00:00', [toolFinding('vendor/needle', 'low')]);
+
+    $overLimit = runTool(SearchFindingsTool::class, $user);
+    $narrowed = runTool(SearchFindingsTool::class, $user, ['project' => $lastProject->slug]);
+
+    expect($atLimit)->toBe(['findings' => [], 'isTruncated' => false])
+        ->and($overLimit)->toBe(['findings' => [], 'isTruncated' => true])
+        ->and(array_column($narrowed['findings'], 'subject'))->toBe(['vendor/needle'])
+        ->and($narrowed['isTruncated'])->toBeFalse();
 });
 
 it('marks a historical finding search incomplete when it reaches the report limit', function (): void {
