@@ -229,6 +229,20 @@ it('confirms an enrollment against the live secret, never one replaced while the
     expect($user->fresh()->two_factor_confirmed_at)->toBeNull();
 });
 
+it('never leaves an ID that is not an integer out of what a confirmation covers', function (string $field, mixed $id) {
+    expect(fn () => app(StepUpActionService::class)->assignedRoles(Request::create('/', 'PUT', [$field => [$id]])))
+        ->toThrow(fn (ValidationException $exception) => expect($exception->errors())->toHaveKey("{$field}.0"));
+})->with(['group_ids', 'role_ids', 'project_groups'])
+    ->with(['true' => [true], 'decimal string' => ['1.0'], 'nested array' => [[1]], 'null' => [null], 'empty string' => ['']]);
+
+it('reads integer IDs sent as digits like integers', function () {
+    $role = Role::query()->where('name', RoleEnum::Reader->value)->firstOrFail();
+    $assigned = fn (int|string $id): array => app(StepUpActionService::class)->assignedRoles(Request::create('/', 'PUT', ['role_ids' => [$id]]));
+
+    expect($assigned((string) $role->id))->toBe($assigned($role->id))
+        ->and($assigned($role->id)[0])->toHaveCount(1);
+});
+
 it('no longer accepts a group membership proof after the group reaches more projects', function () {
     accessAdmin($this);
     $target = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
