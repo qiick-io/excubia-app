@@ -345,7 +345,7 @@ The app runs scheduled tasks:
 - `excubia:downsample-runtime` folds the runtime minutes older than 48 hours into hourly rows (`EXCUBIA_RUNTIME_MINUTE_HOURS`, hourly; after an upgrade its first run folds the whole backlog);
 - `excubia:prune-telemetry` keeps 14 days of runtime aggregates, their hourly rollups and scheduled-task runs, and exception groups seen in the last 90 days (`EXCUBIA_RUNTIME_RETENTION_DAYS`, `EXCUBIA_EXCEPTIONS_RETENTION_DAYS`), the alert history for the longer of the two, and the pushed batch ids for 14 days;
 - `excubia:evaluate-runtime-alerts` runs the optional runtime alert rules of **Settings → Integrations** (every 15 minutes);
-- `passport:purge` deletes the OAuth tokens and codes of AI clients 30 days after they expire (daily; see [docs/privacy.md](./privacy.md#personal-data));
+- `excubia:prune-oauth-tokens` deletes the OAuth tokens and codes of AI clients 30 days after they expire, in small batches (daily; `--dry-run` counts them; see [docs/privacy.md](./privacy.md#personal-data));
 - `excubia:alert-stale` alerts on projects that stopped reporting (hourly);
 - `excubia:send-digests` mails the weekly digest to the users who turned it on in **Settings → Profile** (Mondays at 08:00; needs a mailer);
 - the activity log purge (`audit:prune`) trims the activity log with the policy of **Settings → General** (daily at 03:00 UTC; see [Activity log retention](#activity-log-retention));
