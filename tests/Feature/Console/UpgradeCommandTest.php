@@ -92,7 +92,7 @@ it('runs the qiick package checks', function () {
     $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
         ->expectsOutputToContain('Running access:check')
         ->expectsOutputToContain('Running api-keys:check')
-        ->expectsOutputToContain('Running outbound:check')
+        ->expectsOutputToContain('Running excubia:check-outbound')
         ->expectsOutputToContain('Running oidc:check')
         ->expectsOutputToContain('Running http-basics:check')
         ->expectsOutputToContain('Running audit:check')
@@ -118,12 +118,28 @@ it('stops on webhook headers in the legacy encryption instead of converting them
     $legacyHeaders = storeLegacyWebhookHeaders($endpoint, ['Authorization' => 'Bearer webhook-fixture']);
 
     $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
-        ->expectsOutputToContain('Running outbound:check')
+        ->expectsOutputToContain('Running excubia:check-outbound')
         ->assertFailed();
 
     expect($endpoint->refresh()->getRawOriginal('headers'))->toBe($legacyHeaders)
         ->and(Cache::get('illuminate:queue:restart'))->toBeNull();
 });
+
+it('stops while the legacy webhook encryption is accepted, with and without legacy rows', function (bool $hasLegacyRow): void {
+    $endpoint = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/excubia']);
+
+    if ($hasLegacyRow) {
+        storeLegacyWebhookHeaders($endpoint, ['Authorization' => 'Bearer webhook-fixture']);
+    }
+
+    config(['outbound.encryption.should_accept_legacy' => true]);
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
+        ->expectsOutputToContain('remove OUTBOUND_ACCEPT_LEGACY_ENCRYPTION')
+        ->assertFailed();
+
+    expect(Cache::get('illuminate:queue:restart'))->toBeNull();
+})->with(['legacy row' => true, 'no legacy row' => false]);
 
 it('warns when an https site trusts no proxy, so HSTS would never be sent', function () {
     config(['app.url' => 'https://excubia.example', 'excubia.trusted_proxies' => null, 'http-basics.security.hsts.max_age_seconds' => 31536000]);

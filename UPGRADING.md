@@ -6,10 +6,10 @@
 
 Webhook headers, signing secrets and delivery bodies are now encrypted for the row that holds them ([GHSA-rhg7-5ff2-679h](https://github.com/qiick-io/laravel-outbound/security/advisories/GHSA-rhg7-5ff2-679h)). A new installation has nothing to do. `0.1.0-beta.1` needs a fresh database anyway.
 
-`excubia:upgrade` and the Docker start do not convert values written by `qiick/laravel-outbound` 1.0.0-rc.5 or earlier. `outbound:check` finds them and stops the upgrade without changing them. If you ran a development version from before 26 December 2026 with webhooks configured:
+`excubia:upgrade` and the Docker start do not convert values written by `qiick/laravel-outbound` 1.0.0-rc.5 or earlier. `excubia:check-outbound` finds them and stops the upgrade without changing them. It also stops while `OUTBOUND_ACCEPT_LEGACY_ENCRYPTION` is on. If you ran a development version from before 26 December 2026 with webhooks configured:
 
 1. Put the app in maintenance mode, stop the queue workers and scheduler, and back up the database with its `APP_KEY`. Going back to the old version after the conversion needs that backup.
-2. Follow the [package steps for encrypted columns](https://github.com/qiick-io/laravel-outbound/blob/v1.0.0-rc.6/UPGRADING.md#encrypted-columns).
+2. Follow the [package steps for encrypted columns](https://github.com/qiick-io/laravel-outbound/blob/v1.0.0-rc.6/UPGRADING.md#encrypted-columns), and remove `OUTBOUND_ACCEPT_LEGACY_ENCRYPTION` at the end. With Docker, set it only for the conversion: `docker compose run --rm -e EXCUBIA_RUN_MIGRATIONS=false -e OUTBOUND_ACCEPT_LEGACY_ENCRYPTION=true app php artisan outbound:reencrypt`.
 3. Run `php artisan excubia:upgrade --force` again, then restart the workers and scheduler and leave maintenance mode.
 
 A development version of 26 December 2026 created a table named `upgrade_steps`. Nothing uses it any more. You can drop it once you no longer need to go back to that version.

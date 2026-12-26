@@ -640,7 +640,7 @@ From **`1.0.0`** on, migrations are **forward-only**: a released migration is ne
 
 1. **Back up first** ([Backups](#backups)): the database and the `APP_KEY`. A migration cannot be rolled back on a production database without that backup.
 2. Run the migrations: `php artisan excubia:upgrade --force` runs `php artisan migrate --force` for you (`--force` because `APP_ENV` is `production`). Docker runs them when the `app` container starts. Never `migrate:fresh` or `migrate:refresh` on an install you keep: they drop every table.
-3. Check that nothing is left: `php artisan migrate:status` lists no `Pending` migration. `excubia:upgrade` runs the qiick packages' deploy checks (`access:check`, `api-keys:check`, `outbound:check`, `oidc:check`, `http-basics:check`, `audit:check`, `settings:check`, `ai-conversations:check`, `mcp-oauth:check`) and stops with a non-zero exit when one fails. A custom deploy pipeline runs the same commands in that order after `migrate`.
+3. Check that nothing is left: `php artisan migrate:status` lists no `Pending` migration. `excubia:upgrade` runs the qiick packages' deploy checks (`access:check`, `api-keys:check`, `excubia:check-outbound`, `oidc:check`, `http-basics:check`, `audit:check`, `settings:check`, `ai-conversations:check`, `mcp-oauth:check`) and stops with a non-zero exit when one fails. A custom deploy pipeline runs the same commands in that order after `migrate`.
 
 Upgrading one release at a time, in order, is the safest path. CI fails a pull request that changes a released migration (the `migrations-frozen` check), and the `Install and upgrade` job upgrades the previous release's database to the new code.
 
