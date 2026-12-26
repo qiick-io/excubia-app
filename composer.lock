@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1a877d5f22205ef79d2ebe228b27d924",
+    "content-hash": "b3fe129672eeb32923f3083f4afd2a52",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -5646,16 +5646,16 @@
         },
         {
             "name": "qiick/laravel-http-basics",
-            "version": "v1.0.0-rc.5",
+            "version": "v1.0.0-rc.6",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-http-basics.git",
-                "reference": "ad9fcb4e85a487df2b074aa51f550438b1b15ab8"
+                "reference": "ea137b180b10688d7abfa3afbb1e5e58ef31d47f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-http-basics/zipball/ad9fcb4e85a487df2b074aa51f550438b1b15ab8",
-                "reference": "ad9fcb4e85a487df2b074aa51f550438b1b15ab8",
+                "url": "https://api.github.com/repos/qiick-io/laravel-http-basics/zipball/ea137b180b10688d7abfa3afbb1e5e58ef31d47f",
+                "reference": "ea137b180b10688d7abfa3afbb1e5e58ef31d47f",
                 "shasum": ""
             },
             "require": {
@@ -5726,8 +5726,8 @@
                 "issues": "https://github.com/qiick-io/laravel-http-basics/issues",
                 "source": "https://github.com/qiick-io/laravel-http-basics"
             },
-            "time": "2026-12-24T19:41:22+00:00",
-            "published-time": "2026-12-24T19:41:31+00:00"
+            "time": "2026-12-26T14:38:19+00:00",
+            "published-time": "2026-12-26T14:38:28+00:00"
         },
         {
             "name": "qiick/laravel-mcp-oauth",
@@ -14269,7 +14269,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-04T09:27:29+00:00"
+            "time": "2026-12-04T09:27:29+00:00",
+            "published-time": "2026-12-04T09:28:08+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",
