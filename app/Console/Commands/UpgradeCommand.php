@@ -40,9 +40,9 @@ class UpgradeCommand extends Command
     /**
      * The qiick packages' deploy checks (fleet convention F2), run after the migrations: each
      * validates its config and schema and exits non-zero on a broken deploy. The Docker
-     * entrypoint runs the same list. Outbound validates after its separate data cutover.
+     * entrypoint runs the same list.
      */
-    public const PACKAGE_CHECKS = ['access:check', 'api-keys:check', 'oidc:check', 'http-basics:check', 'audit:check', 'settings:check', 'ai-conversations:check', 'mcp-oauth:check'];
+    public const PACKAGE_CHECKS = ['access:check', 'api-keys:check', 'outbound:check', 'oidc:check', 'http-basics:check', 'audit:check', 'settings:check', 'ai-conversations:check', 'mcp-oauth:check'];
 
     protected $signature = 'excubia:upgrade
         {--force : Allow production APP_ENV and/or a dirty git working tree}
@@ -169,11 +169,6 @@ class UpgradeCommand extends Command
             if ($code !== self::SUCCESS) {
                 return $code;
             }
-        }
-
-        $code = $this->call('excubia:upgrade-outbound');
-        if ($code !== self::SUCCESS) {
-            return $code;
         }
 
         $this->warnAboutUntrustedHttpsProxy();

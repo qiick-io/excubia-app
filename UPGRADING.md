@@ -4,23 +4,15 @@
 
 ### Webhook encryption
 
-This upgrade changes the encrypted webhook headers, signing secrets and delivery bodies in place ([GHSA-rhg7-5ff2-679h](https://github.com/qiick-io/laravel-outbound/security/advisories/GHSA-rhg7-5ff2-679h)). A new `upgrade_steps` table records when the conversion has committed.
+Webhook headers, signing secrets and delivery bodies are now encrypted for the row that holds them ([GHSA-rhg7-5ff2-679h](https://github.com/qiick-io/laravel-outbound/security/advisories/GHSA-rhg7-5ff2-679h)). A new installation has nothing to do. `0.1.0-beta.1` needs a fresh database anyway.
 
-1. Put the app in maintenance mode, stop the queue workers and scheduler, and let active webhook delivery attempts finish. Back up the database and keep its `APP_KEY` available for recovery. For push-to-deploy, follow the Laravel Cloud steps below before triggering deployment.
-2. Deploy the new code and dependencies. For a Composer install, run `php artisan excubia:upgrade --force`. With Docker Compose, stop `app`, `queue` and `scheduler` before replacing the image, start the new `app` first, and wait for it to be healthy. Both upgrade paths finish the other package checks before running `excubia:upgrade-outbound`.
-3. If you manage migrations and checks yourself, clear the configuration cache, run your migrations and other package checks, then run `php artisan excubia:upgrade-outbound`. Leave `OUTBOUND_ACCEPT_LEGACY_ENCRYPTION` unset. The command commits the legacy conversion and marker only when `outbound:check` succeeds. Subsequent runs refuse legacy ciphertext.
-4. Restart the workers and scheduler together on the new version, then leave maintenance mode.
+`excubia:upgrade` and the Docker start do not convert values written by `qiick/laravel-outbound` 1.0.0-rc.5 or earlier. `outbound:check` finds them and stops the upgrade without changing them. If you ran a development version from before 26 December 2026 with webhooks configured:
 
-If the conversion or its check fails, the transaction rolls back. Keep the workers stopped and investigate the reported problem before retrying. If you suspect unauthorised database writes, follow the package's replacement and recovery instructions before converting existing values. [Outbound upgrade guide](https://github.com/qiick-io/laravel-outbound/blob/v1.0.0-rc.6/UPGRADING.md#encrypted-columns)
+1. Put the app in maintenance mode, stop the queue workers and scheduler, and back up the database with its `APP_KEY`. Going back to the old version after the conversion needs that backup.
+2. Follow the [package steps for encrypted columns](https://github.com/qiick-io/laravel-outbound/blob/v1.0.0-rc.6/UPGRADING.md#encrypted-columns).
+3. Run `php artisan excubia:upgrade --force` again, then restart the workers and scheduler and leave maintenance mode.
 
-**Rollback after a successful conversion.** If the deployment fails after the conversion commits, keep maintenance enabled while you repair and redeploy the new version. To go back to rc.5, restore the pre-upgrade database snapshot before bringing the old version back into service. A code-only rollback leaves the old workers unable to read the converted values. Restoring a pre-upgrade snapshot on the new version requires running the conversion again.
-
-#### Laravel Cloud push-to-deploy
-
-1. Check that the deploy command runs `php artisan excubia:upgrade --force`, `OUTBOUND_ACCEPT_LEGACY_ENCRYPTION` is unset, and `APP_MAINTENANCE_DRIVER` is unset or `excubia`. Set the health check to `/health/live` so it stays healthy during maintenance.
-2. Before pushing the upgrade, set `EXCUBIA_MAINTENANCE_SECRET` to a long random value and redeploy the current revision. The environment flag survives the replacement of the serving replicas. It pauses ordinary queue workers and scheduled tasks. Stop any independent delivery workers too. Check that `/login` returns `503` and `/health/live` returns `200`, let in-flight deliveries finish, and take a database snapshot.
-3. Trigger the new deployment. Check its output for `Running outbound:reencrypt`, `Running outbound:check` and `Automated subset done`. Leave the maintenance flag set if deployment fails. Cloud's code rollback cannot restore the snapshot.
-4. Remove `EXCUBIA_MAINTENANCE_SECRET` and redeploy the new revision. Confirm `/health/ready` returns `200` and send a test event from **Settings → Integrations**.
+A development version of 26 December 2026 created a table named `upgrade_steps`. Nothing uses it any more. You can drop it once you no longer need to go back to that version.
 
 ### API keys, audit and settings
 
