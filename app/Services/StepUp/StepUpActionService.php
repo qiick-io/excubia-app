@@ -10,6 +10,7 @@ use App\Models\ProjectGroup;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Services\RecordIdParserService;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -264,25 +265,25 @@ final class StepUpActionService
      *
      * The rows are read with the locks the role and group save paths take first. While the proof
      * is consumed they are held until the assignment commits, so the write resolves the bound
-     * definitions.
+     * definitions. An ID that is not an integer is refused, never left out of the binding.
      *
      * @return array{list<array{int, string, int|string|null, list<int>}>, array<int, array{list<int>, array<int, list<int>>}>, array<int, list<int>>}
      */
     public function assignedRoles(Request $request): array
     {
         $names = array_values(array_filter((array) $request->input('roles', []), is_string(...)));
-        $groups = UserGroup::query()->withTrashed()->whereIntegerInRaw('id', array_filter((array) $request->input('group_ids', []), is_numeric(...)))
+        $groups = UserGroup::query()->withTrashed()->whereIntegerInRaw('id', RecordIdParserService::parseList((array) $request->input('group_ids', []), 'group_ids'))
             ->orderBy('id')->lockForUpdate()->get()
             ->mapWithKeys(fn (UserGroup $group): array => [(int) $group->id => [$this->roleIdsOf($group), $this->projectGrantsOf($group)]])->all();
         // A group write grants the projects of the project groups it names, as they are when it runs.
         // A request without the field keeps the scope the group already has (UserGroupRequest).
         $group = $request->route('group');
         $scope = ! $request->has('project_groups') && $group instanceof UserGroup ? $this->projectGrantsOf($group) : [];
-        foreach (array_filter((array) $request->input('project_groups', []), is_numeric(...)) as $projectGroupId) {
-            $scope[(int) $projectGroupId] = $this->projectIdsOf((int) $projectGroupId);
+        foreach (RecordIdParserService::parseList((array) $request->input('project_groups', []), 'project_groups') as $projectGroupId) {
+            $scope[$projectGroupId] = $this->projectIdsOf($projectGroupId);
         }
         ksort($scope);
-        $ids = [...array_filter((array) $request->input('role_ids', []), is_numeric(...)), ...array_merge(...array_column($groups, 0))];
+        $ids = [...RecordIdParserService::parseList((array) $request->input('role_ids', []), 'role_ids'), ...array_merge(...array_column($groups, 0))];
         if ($names === [] && $ids === []) {
             return [[], $groups, $scope];
         }
