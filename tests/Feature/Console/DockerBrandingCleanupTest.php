@@ -7,13 +7,11 @@ use App\Services\SettingsRepositoryService;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 
-it('converts legacy webhook encryption before Docker caches normal configuration and checks outbound', function (): void {
+it('runs the same guarded outbound conversion after other Docker package checks', function (): void {
     $entrypoint = File::get(base_path('docker/entrypoint.sh'));
-    $conversion = 'OUTBOUND_ACCEPT_LEGACY_ENCRYPTION=true php artisan outbound:reencrypt --no-interaction';
 
-    expect($entrypoint)->toContain($conversion."\nfi\n\nphp artisan optimize --no-interaction")
-        ->toContain('php artisan outbound:check --no-interaction')
-        ->and(strpos($entrypoint, $conversion))->toBeLessThan(strpos($entrypoint, 'php artisan outbound:check'));
+    expect($entrypoint)->toContain("php artisan mcp-oauth:check --no-interaction\n    php artisan excubia:upgrade-outbound --no-interaction\nfi\n\nexec")
+        ->not->toContain('OUTBOUND_ACCEPT_LEGACY_ENCRYPTION');
 });
 
 it('purges legacy branding through the Docker migration path before startup', function (): void {

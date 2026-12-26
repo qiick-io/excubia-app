@@ -92,46 +92,107 @@ it('runs the qiick package checks', function () {
     $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
         ->expectsOutputToContain('Running access:check')
         ->expectsOutputToContain('Running api-keys:check')
-        ->expectsOutputToContain('Running outbound:check')
         ->expectsOutputToContain('Running oidc:check')
         ->expectsOutputToContain('Running http-basics:check')
         ->expectsOutputToContain('Running audit:check')
         ->expectsOutputToContain('Running settings:check')
         ->expectsOutputToContain('AI conversation tables are available.')
         ->expectsOutputToContain('Running mcp-oauth:check')
+        ->expectsOutputToContain('Running outbound:check')
         ->assertSuccessful();
 });
 
-it('re-encrypts rc.5 webhook headers before checking them and restores the legacy setting', function (): void {
-    $endpoint = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/excubia']);
-    $headers = ['Authorization' => 'Bearer webhook-fixture'];
+/** @param array<string, string> $headers */
+function storeLegacyWebhookHeaders(WebhookEndpoint $endpoint, array $headers): string
+{
     $keyId = substr(hash_hmac('sha256', 'qiick-outbound-key-id', Crypt::getKey()), 0, 16);
     $legacyHeaders = implode(':', ['v1', strtolower(config('app.cipher')), $keyId, Crypt::encryptString(json_encode($headers, JSON_THROW_ON_ERROR))]);
 
     DB::table('webhook_endpoints')->where('id', $endpoint->getKey())->update(['headers' => $legacyHeaders]);
 
-    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
+    return $legacyHeaders;
+}
+
+it('converts rc.5 webhook headers once and refuses legacy headers on the next upgrade', function (): void {
+    // The marker is absent when the migration first encounters old encrypted rows.
+    DB::table('upgrade_steps')->where('name', 'outbound-row-bound-encryption')->delete();
+    $endpoint = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/excubia']);
+    $headers = ['Authorization' => 'Bearer webhook-fixture'];
+    $legacyHeaders = storeLegacyWebhookHeaders($endpoint, $headers);
+    $options = ['--force' => true, '--no-migrate' => true, '--no-permissions' => true];
+
+    $this->artisan(UpgradeCommand::class, $options)
         ->expectsOutputToContain('Running outbound:reencrypt')
         ->expectsOutputToContain('Running outbound:check')
         ->assertSuccessful();
 
+    $this->assertDatabaseHas('upgrade_steps', ['name' => 'outbound-row-bound-encryption']);
     expect(config('outbound.encryption.should_accept_legacy'))->toBeFalse()
         ->and($endpoint->refresh()->headers)->toBe($headers)
         ->and($endpoint->getRawOriginal('headers'))->not->toBe($legacyHeaders);
+
+    $unexpectedHeaders = storeLegacyWebhookHeaders($endpoint, ['Authorization' => 'Bearer stale-fixture']);
+
+    $this->artisan(UpgradeCommand::class, $options)
+        ->expectsOutputToContain('refused while outbound.encryption.should_accept_legacy is off')
+        ->assertFailed();
+
+    $this->assertDatabaseHas('upgrade_steps', ['name' => 'outbound-row-bound-encryption']);
+    expect(config('outbound.encryption.should_accept_legacy'))->toBeFalse()
+        ->and($endpoint->refresh()->getRawOriginal('headers'))->toBe($unexpectedHeaders);
 });
 
-it('stops the upgrade before package checks and worker restart when webhook conversion fails', function (): void {
-    $endpoint = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/excubia']);
-    DB::table('webhook_endpoints')->where('id', $endpoint->getKey())->update(['headers' => 'unreadable']);
+it('rolls back valid webhook rows and the upgrade marker when another row cannot be converted', function (): void {
+    DB::table('upgrade_steps')->where('name', 'outbound-row-bound-encryption')->delete();
+    $valid = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/excubia']);
+    $invalid = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/invalid']);
+    $legacyHeaders = storeLegacyWebhookHeaders($valid, ['Authorization' => 'Bearer webhook-fixture']);
+    DB::table('webhook_endpoints')->where('id', $invalid->getKey())->update(['headers' => 'unreadable']);
 
     $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
+        ->expectsOutputToContain('Running mcp-oauth:check')
         ->expectsOutputToContain('Running outbound:reencrypt')
         ->doesntExpectOutputToContain('Running outbound:check')
         ->assertFailed();
 
+    $this->assertDatabaseMissing('upgrade_steps', ['name' => 'outbound-row-bound-encryption']);
     expect(config('outbound.encryption.should_accept_legacy'))->toBeFalse()
         ->and(Cache::get('illuminate:queue:restart'))->toBeNull()
-        ->and($endpoint->refresh()->getRawOriginal('headers'))->toBe('unreadable');
+        ->and($valid->refresh()->getRawOriginal('headers'))->toBe($legacyHeaders)
+        ->and($invalid->refresh()->getRawOriginal('headers'))->toBe('unreadable');
+});
+
+it('rolls back the webhook cutover when outbound validation fails', function (): void {
+    DB::table('upgrade_steps')->where('name', 'outbound-row-bound-encryption')->delete();
+    $endpoint = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/excubia']);
+    $legacyHeaders = storeLegacyWebhookHeaders($endpoint, ['Authorization' => 'Bearer webhook-fixture']);
+    config(['outbound.webhooks.scope_column' => 'missing_scope']);
+
+    $this->artisan('excubia:upgrade-outbound')
+        ->expectsOutputToContain('Re-encrypted 1 rows of webhook_endpoints.headers.')
+        ->expectsOutputToContain('Running outbound:check')
+        ->assertFailed();
+
+    $this->assertDatabaseMissing('upgrade_steps', ['name' => 'outbound-row-bound-encryption']);
+    expect(config('outbound.encryption.should_accept_legacy'))->toBeFalse()
+        ->and($endpoint->refresh()->getRawOriginal('headers'))->toBe($legacyHeaders);
+});
+
+it('rejects legacy webhook headers on a fresh install and refuses persistent legacy configuration', function (): void {
+    $this->assertDatabaseHas('upgrade_steps', ['name' => 'outbound-row-bound-encryption']);
+    $endpoint = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/excubia']);
+    $legacyHeaders = storeLegacyWebhookHeaders($endpoint, ['Authorization' => 'Bearer stale-fixture']);
+
+    $this->artisan('excubia:upgrade-outbound')
+        ->expectsOutputToContain('refused while outbound.encryption.should_accept_legacy is off')
+        ->assertFailed();
+
+    config(['outbound.encryption.should_accept_legacy' => true]);
+    $this->artisan('excubia:upgrade-outbound')
+        ->expectsOutputToContain('Remove OUTBOUND_ACCEPT_LEGACY_ENCRYPTION')
+        ->assertFailed();
+
+    expect($endpoint->refresh()->getRawOriginal('headers'))->toBe($legacyHeaders);
 });
 
 it('warns when an https site trusts no proxy, so HSTS would never be sent', function () {

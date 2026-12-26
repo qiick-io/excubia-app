@@ -14,7 +14,6 @@ use App\Services\UserIdentifierDatesService;
 use App\Traits\EnsuresFreshConfigurationForUpgradeTrait;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Process\ProcessResult;
-use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
@@ -41,9 +40,9 @@ class UpgradeCommand extends Command
     /**
      * The qiick packages' deploy checks (fleet convention F2), run after the migrations: each
      * validates its config and schema and exits non-zero on a broken deploy. The Docker
-     * entrypoint runs the same list.
+     * entrypoint runs the same list. Outbound validates after its separate data cutover.
      */
-    public const PACKAGE_CHECKS = ['access:check', 'api-keys:check', 'outbound:check', 'oidc:check', 'http-basics:check', 'audit:check', 'settings:check', 'ai-conversations:check', 'mcp-oauth:check'];
+    public const PACKAGE_CHECKS = ['access:check', 'api-keys:check', 'oidc:check', 'http-basics:check', 'audit:check', 'settings:check', 'ai-conversations:check', 'mcp-oauth:check'];
 
     protected $signature = 'excubia:upgrade
         {--force : Allow production APP_ENV and/or a dirty git working tree}
@@ -136,22 +135,6 @@ class UpgradeCommand extends Command
             return $code;
         }
 
-        $this->info('Running outbound:reencrypt…');
-
-        // Scope the compatibility override to this command so ordinary config checks still apply.
-        $legacyEncryptionSetting = 'outbound.encryption.should_accept_legacy';
-        $wasLegacyEncryptionAccepted = Config::boolean($legacyEncryptionSetting);
-        Config::set($legacyEncryptionSetting, true);
-        try {
-            $code = $this->call('outbound:reencrypt');
-        } finally {
-            Config::set($legacyEncryptionSetting, $wasLegacyEncryptionAccepted);
-        }
-
-        if ($code !== self::SUCCESS) {
-            return $code;
-        }
-
         // The rc.1 migration already wrote legacy_chain_checkpoint when it cleared seals;
         // this step reseals and verifies (and checkpoints only if migrate was skipped).
         $this->info('Resealing the audit chain after the legacy checkpoint…');
@@ -186,6 +169,11 @@ class UpgradeCommand extends Command
             if ($code !== self::SUCCESS) {
                 return $code;
             }
+        }
+
+        $code = $this->call('excubia:upgrade-outbound');
+        if ($code !== self::SUCCESS) {
+            return $code;
         }
 
         $this->warnAboutUntrustedHttpsProxy();
