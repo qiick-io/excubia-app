@@ -368,10 +368,14 @@ it('redacts anonymous auth failures only for the exact login field after each as
         $log('other-erase-me', 5),
     ];
 
+    foreach ($unrelated as $entry) {
+        $entry->refresh();
+    }
+
     app(DeleteUserAction::class)->execute($user);
 
     foreach ([$currentEmail, $currentUsername] as $entry) {
-        expect($entry->fresh()->properties->all())->toBe(['identifier' => '[erased]', 'ip' => '[erased]']);
+        expect($entry->fresh()->properties->sortKeys()->all())->toBe(['identifier' => '[erased]', 'ip' => '[erased]']);
     }
 
     foreach ($unrelated as $entry) {
