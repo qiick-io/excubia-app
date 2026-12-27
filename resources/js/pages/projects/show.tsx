@@ -104,6 +104,7 @@ export default function ProjectShow({
     assignees = [],
     canRefreshReport = false,
     ingestRejections = [],
+    ambiguousScheduleTaskIds = 0,
     isUpgradePlanMcpToolAvailable = false,
     viewCounts,
 }: {
@@ -135,6 +136,8 @@ export default function ProjectShow({
     canRefreshReport?: boolean;
     /** Pushes of the project rejected in the last 24 hours, on the overview only. */
     ingestRejections?: IngestRejectionRow[];
+    /** Task ids of the applied schedule left out as ambiguous, on the overview only. */
+    ambiguousScheduleTaskIds?: number;
     /** MCP serves `get-upgrade-plan` (#469), on the Plan tab only. */
     isUpgradePlanMcpToolAvailable?: boolean;
     /** The upgrade plan of the latest report, on the Plan tab only. */
@@ -262,7 +265,10 @@ export default function ProjectShow({
                     }
                 >
                     {view === 'overview' ? (
-                        <IngestRejectionsAlert rows={ingestRejections} />
+                        <IngestRejectionsAlert
+                            rows={ingestRejections}
+                            ambiguousTaskIds={ambiguousScheduleTaskIds}
+                        />
                     ) : null}
                     {view === 'history' ? (
                         reports && (

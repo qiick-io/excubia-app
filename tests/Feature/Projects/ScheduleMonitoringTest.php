@@ -6,6 +6,7 @@ use App\Actions\RotateProjectTokenAction;
 use App\Enums\RoleEnum;
 use App\Models\ExceptionGroup;
 use App\Models\Project;
+use App\Models\ProjectIngestRejection;
 use App\Models\ScheduledTask;
 use App\Models\ScheduledTaskRun;
 use App\Models\User;
@@ -210,6 +211,68 @@ it('rejects an invalid schedule inventory', function () {
     pushSchedule($project, $token, [['taskId' => 'nope', 'task' => 'x']])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['report.schedule.0.taskId', 'report.schedule.0.expression', 'report.schedule.0.environments']);
+});
+
+it('accepts a schedule with an identical repeated taskId and keeps one task for it, without a warning', function () {
+    $project = Project::factory()->create();
+    $token = app(RotateProjectTokenAction::class)->execute($project);
+    $closure = scheduleEntry('Closure', '0 3 * * *');
+
+    pushSchedule($project, $token, [...defaultSchedule(), $closure, $closure])->assertCreated();
+
+    expect($project->scheduledTasks()->pluck('task')->all())->toBe([ScheduledTask::HEARTBEAT_TASK, 'artisan reports:send', 'Closure'])
+        ->and($project->healthReports()->count())->toBe(1)
+        ->and(ProjectIngestRejection::query()->count())->toBe(0);
+});
+
+it('leaves a taskId whose entries differ unjudged, warns about it and keeps the rest of the report', function () {
+    $project = Project::factory()->create();
+    $token = app(RotateProjectTokenAction::class)->execute($project);
+    $schedule = [
+        ...defaultSchedule(),
+        scheduleEntry('Closure', '0 9 * * *'),
+        scheduleEntry('Closure', '0 9 * * *', ['timezone' => 'Europe/Berlin']),
+    ];
+
+    pushSchedule($project, $token, $schedule, isInMaintenanceMode: true)->assertCreated();
+    Date::setTestNow('2026-11-05 09:30:00');
+    pushRuns($token, [...heartbeats('2026-11-05 08:00:00', '2026-11-05 09:28:00'), ['Closure', '0 9 * * *', '2026-11-05 09:00:00', 'failed']])->assertCreated();
+    $this->artisan('excubia:evaluate-schedules')->assertSuccessful();
+
+    // The other tasks, the checks and their findings are stored as usual.
+    expect($project->scheduledTasks()->pluck('task')->all())->toBe([ScheduledTask::HEARTBEAT_TASK, 'artisan reports:send'])
+        ->and($project->healthReports()->count())->toBe(1)
+        ->and($project->healthReports()->sole()->report['schedule'])->toHaveCount(4)
+        ->and($project->healthReports()->sole()->report['checks'][0]['findings'][0]['subject'])->toBe('maintenance-mode')
+        ->and(ScheduledTaskRun::query()->where('task_id', scheduleTaskId('Closure', '0 9 * * *'))->exists())->toBeTrue()
+        ->and(scheduleAlerts())->not->toContain('schedule.failed')
+        // An accepted report: a warning on the project, never counted as a rejection.
+        ->and(ProjectIngestRejection::query()->count())->toBe(0)
+        ->and($project->refresh()->ambiguous_schedule_task_ids)->toBe(1);
+
+    $this->seed(PermissionSeeder::class);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+    $assertWarning = function (int $count) use ($admin, $project): void {
+        $this->actingAs($admin)->get(route('projects.show', $project->slug))
+            ->assertInertia(fn (Assert $page) => $page->where('ambiguousScheduleTaskIds', $count)->where('ingestRejections', []));
+        $this->actingAs($admin)->get(route('system.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('rejections.total', 0)
+                ->where('rejections.rows', [])
+                ->where('rejections.projects', [])
+                ->where('rejections.ambiguousSchedules', $count === 0 ? [] : [['name' => $project->name, 'slug' => $project->slug, 'count' => $count]]));
+    };
+    $assertWarning(1);
+
+    // The warning lasts while the applied schedule is ambiguous, also past a day and a report without a schedule.
+    Date::setTestNow('2026-11-06 10:30:00');
+    pushSchedule($project, $token, null)->assertCreated();
+    $assertWarning(1);
+
+    // Once the tasks have explicit names, the warning ends and the task is judged again.
+    pushSchedule($project, $token, [...defaultSchedule(), scheduleEntry('Closure', '0 9 * * *')])->assertCreated();
+    expect($project->scheduledTasks()->where('task', 'Closure')->exists())->toBeTrue();
+    $assertWarning(0);
 });
 
 it('stores runs by taskId, bucket and outcome, additive, and ignores aggregates without a taskId', function () {

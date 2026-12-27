@@ -24,7 +24,6 @@ class StorePushedReportRequest extends IngestRequest
 
     /**
      * The check rules are built per index of the pushed checks (BuildsPerIndexRulesTrait, #238).
-     * The schedule keeps its wildcards: `distinct` compares the entries of one wildcard.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -47,7 +46,7 @@ class StorePushedReportRequest extends IngestRequest
             // Schedule inventory (#110), optional: older cores and the standalone CLI omit it.
             'report.schedule' => ['sometimes', 'list', 'max:500'],
             'report.schedule.*' => ['array'],
-            'report.schedule.*.taskId' => ['required', 'string', 'regex:/^[0-9a-f]{64}$/', 'distinct'],
+            'report.schedule.*.taskId' => ['required', 'string', 'regex:/^[0-9a-f]{64}$/'],
             'report.schedule.*.task' => ['required', 'string'],
             'report.schedule.*.expression' => ['required', 'string', 'max:100'],
             'report.schedule.*.timezone' => ['required', 'string', 'max:64'],

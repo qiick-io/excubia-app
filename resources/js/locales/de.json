@@ -1394,7 +1394,10 @@
             "title": "In den letzten 24 Stunden abgelehnte Pushes",
             "description": "Excubia hat diese Pushes abgelehnt, ihre Daten fehlen daher. Ein Feldname bedeutet, dass der Push nicht zum Schema passt: Prüfe die excubia-core-Version des Projekts.",
             "row_one": "/api/v1/{{endpoint}} antwortete {{count}} Mal mit {{status}} ({{reason}})",
-            "row_other": "/api/v1/{{endpoint}} antwortete {{count}} Mal mit {{status}} ({{reason}})"
+            "row_other": "/api/v1/{{endpoint}} antwortete {{count}} Mal mit {{status}} ({{reason}})",
+            "ambiguousTitle": "Mehrdeutige geplante Aufgaben",
+            "ambiguous_one": "Der letzte Zeitplan führt verschiedene Aufgaben unter derselben ID ({{count}} ID), etwa unbenannte Schedule::call-Closures mit unterschiedlichen Einstellungen. Excubia bewertet sie nicht als verspätet oder fehlgeschlagen. Gib jeder einen eindeutigen Namen mit ->name() oder ->description().",
+            "ambiguous_other": "Der letzte Zeitplan führt verschiedene Aufgaben unter derselben ID ({{count}} IDs), etwa unbenannte Schedule::call-Closures mit unterschiedlichen Einstellungen. Excubia bewertet sie nicht als verspätet oder fehlgeschlagen. Gib jeder einen eindeutigen Namen mit ->name() oder ->description()."
         }
     },
     "assistant": {
@@ -1518,7 +1521,9 @@
             "reason": "Grund",
             "empty": "Keine abgelehnten Pushes in den letzten 24 Stunden.",
             "project_one": "{{project}}: {{count}} abgelehnter Push",
-            "project_other": "{{project}}: {{count}} abgelehnte Pushes"
+            "project_other": "{{project}}: {{count}} abgelehnte Pushes",
+            "ambiguousSchedule_one": "{{project}}: {{count}} mehrdeutige Aufgaben-ID im Zeitplan, die Aufgaben brauchen eindeutige Namen",
+            "ambiguousSchedule_other": "{{project}}: {{count}} mehrdeutige Aufgaben-IDs im Zeitplan, die Aufgaben brauchen eindeutige Namen"
         },
         "skippedRuntime": {
             "title": "Übersprungene unbekannte Runtime-Typen",

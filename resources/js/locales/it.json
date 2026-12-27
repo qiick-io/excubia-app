@@ -1423,7 +1423,11 @@
             "description": "Excubia ha rifiutato questi push, quindi i loro dati mancano. Un nome di campo indica che il push non corrisponde allo schema: controlla la versione di excubia-core del progetto.",
             "row_one": "/api/v1/{{endpoint}} ha risposto {{status}} ({{reason}}) {{count}} volta",
             "row_other": "/api/v1/{{endpoint}} ha risposto {{status}} ({{reason}}) {{count}} volte",
-            "row_many": "/api/v1/{{endpoint}} ha risposto {{status}} ({{reason}}) {{count}} volte"
+            "row_many": "/api/v1/{{endpoint}} ha risposto {{status}} ({{reason}}) {{count}} volte",
+            "ambiguousTitle": "Attività pianificate ambigue",
+            "ambiguous_one": "L'ultimo calendario elenca attività diverse con lo stesso id ({{count}} id), come closure Schedule::call senza nome con impostazioni diverse. Excubia non le valuta come in ritardo o fallite. Dai a ciascuna un nome esplicito con ->name() o ->description().",
+            "ambiguous_other": "L'ultimo calendario elenca attività diverse con lo stesso id ({{count}} id), come closure Schedule::call senza nome con impostazioni diverse. Excubia non le valuta come in ritardo o fallite. Dai a ciascuna un nome esplicito con ->name() o ->description().",
+            "ambiguous_many": "L'ultimo calendario elenca attività diverse con lo stesso id ({{count}} id), come closure Schedule::call senza nome con impostazioni diverse. Excubia non le valuta come in ritardo o fallite. Dai a ciascuna un nome esplicito con ->name() o ->description()."
         }
     },
     "assistant": {
@@ -1551,7 +1555,10 @@
             "empty": "Nessun invio rifiutato nelle ultime 24 ore.",
             "project_one": "{{project}}: {{count}} push rifiutato",
             "project_other": "{{project}}: {{count}} push rifiutati",
-            "project_many": "{{project}}: {{count}} push rifiutati"
+            "project_many": "{{project}}: {{count}} push rifiutati",
+            "ambiguousSchedule_one": "{{project}}: {{count}} id di attività ambiguo nel calendario, le attività richiedono nomi espliciti",
+            "ambiguousSchedule_other": "{{project}}: {{count}} id di attività ambigui nel calendario, le attività richiedono nomi espliciti",
+            "ambiguousSchedule_many": "{{project}}: {{count}} id di attività ambigui nel calendario, le attività richiedono nomi espliciti"
         },
         "skippedRuntime": {
             "title": "Tipi di runtime sconosciuti ignorati",

@@ -788,6 +788,8 @@ Pushes the app answered with a 4xx in the last 24 hours, per endpoint and reason
 - `throttled` (429): more than `EXCUBIA_PUSH_REQUESTS_PER_MINUTE` pushes per minute for one token.
 - A field name (422): the push does not match the schema, usually a core that is too old or too new. See [compatibility.md](./compatibility.md).
 
+Below the table, apart from the rejections, the System page lists projects whose last applied schedule has ambiguous task ids: the report was accepted, but its schedule lists different tasks under the same task id (the same name and expression, such as two unnamed `Schedule::call` closures with different timezones or environments). Excubia does not judge those tasks as late or failed until each one has an explicit name (`->name()` or `->description()`). Identical repeats are one task and raise no warning. The project overview shows the same warning, as long as the last report with a schedule has the ambiguity.
+
 ### Unknown runtime types
 
 Runtime entries of types this app does not know yet, sent by a newer excubia-core, are skipped on store (the rest of the push is kept). Upgrade the app to see them, or turn the type off in the project's `excubia.json`.

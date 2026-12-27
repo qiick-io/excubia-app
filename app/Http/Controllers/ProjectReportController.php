@@ -167,6 +167,8 @@ class ProjectReportController extends Controller
             'canRefreshReport' => fn (): bool => (bool) $request->user()?->can('refreshReport', $project),
             // Pushes of this project rejected in the last 24 hours, on the overview only.
             'ingestRejections' => fn (): array => $view === null ? app(IngestRejectionService::class)->forProject($project) : [],
+            // Task ids of the applied schedule left out as ambiguous, on the overview only.
+            'ambiguousScheduleTaskIds' => fn (): int => $view === null ? (int) $project->ambiguous_schedule_task_ids : 0,
             // The report is large: each tab gets only the parts it shows.
             'upgradePlan' => fn (): array => $view === 'plan' ? array_values((array) ($report()->report['upgradePlan'] ?? [])) : [],
             // The plan tab names the MCP tool only when an AI client can call it (#469).
