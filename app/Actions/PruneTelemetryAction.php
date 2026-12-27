@@ -10,6 +10,7 @@ use App\Models\AlertMute;
 use App\Models\ExceptionGroup;
 use App\Models\ExceptionOccurrence;
 use App\Models\IngestRejection;
+use App\Models\ProjectIngestRejection;
 use App\Models\PushedBatch;
 use App\Models\RuntimeAggregate;
 use App\Models\RuntimeHourlyRollup;
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\Date;
  * range" counts reach back 14 days at most, while a group keeps its own total, first and last
  * seen and releases), the batch ids older than BATCH_ID_DAYS, the alert history (#114) older than
  * the longer of the two retentions, the mutes that ended, and the
- * push rejection counters (#117) older than two days. The daily AI usage (#129) is kept for the
+ * push rejection counters (#117), also per project, older than two days. The daily AI usage (#129) is kept for the
  * longer of the runtime retention and AI_USAGE_DAYS, so the monthly budget and the digest see
  * the current and the previous month. In-app notifications (#296) are kept NOTIFICATION_DAYS,
  * read or not.
@@ -67,6 +68,7 @@ class PruneTelemetryAction
         $this->pruneRows->execute(AlertMute::query()->where('until', '<=', $now)->toBase(), $isDryRun);
         $this->pruneRows->execute(AiUsageDay::query()->where('day', '<', $now->subDays(max($runtimeDays, self::AI_USAGE_DAYS))->toDateString())->toBase(), $isDryRun);
         $this->pruneRows->execute(IngestRejection::query()->where('bucket', '<', $now->subDays(2))->toBase(), $isDryRun);
+        $this->pruneRows->execute(ProjectIngestRejection::query()->where('bucket', '<', $now->subDays(2))->toBase(), $isDryRun);
         $this->pruneRows->execute(DatabaseNotification::query()->where('created_at', '<', $now->subDays(self::NOTIFICATION_DAYS))->toBase(), $isDryRun);
 
         return ['runtime' => $runtime, 'exceptions' => $exceptions];

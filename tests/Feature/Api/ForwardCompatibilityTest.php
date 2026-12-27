@@ -52,7 +52,7 @@ function forwardCompatPost(string $endpoint, string $token, string $body): TestR
 {
     $server = ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', 'HTTP_AUTHORIZATION' => 'Bearer '.$token];
 
-    return test()->call('POST', '/api/'.$endpoint, [], [], [], $server, $body);
+    return test()->call('POST', '/api/v1/'.$endpoint, [], [], [], $server, $body);
 }
 
 /**
@@ -242,7 +242,7 @@ it('validates 1 MB of future runtime entries without walking them', function () 
     $response->assertCreated();
 
     // No wildcard rule (it would flatten every entry) and no rule for an unknown entry's index.
-    $ruleKeys = array_keys(StorePushedRuntimeRequest::create('/api/runtime', 'POST', server: ['CONTENT_TYPE' => 'application/json'], content: $body)->rules());
+    $ruleKeys = array_keys(StorePushedRuntimeRequest::create('/api/v1/runtime', 'POST', server: ['CONTENT_TYPE' => 'application/json'], content: $body)->rules());
 
     expect(strlen($body))->toBeGreaterThan(1000 * 1024)
         ->and($seconds)->toBeLessThan(FORWARD_COMPAT_BUDGET_SECONDS)

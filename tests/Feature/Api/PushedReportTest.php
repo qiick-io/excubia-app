@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
 /**
- * `POST /api/reports` (#21): reports pushed by `excubia push`, authenticated by the project
+ * `POST /api/v1/reports` (#21): reports pushed by `excubia push`, authenticated by the project
  * token, stored once per batchId.
  */
 beforeEach(function () {
@@ -63,7 +63,7 @@ function pushReport(?string $token, array $envelope): TestResponse
 {
     $headers = $token === null ? [] : ['Authorization' => 'Bearer '.$token];
 
-    return test()->postJson(route('api.reports.store'), $envelope, $headers);
+    return test()->postJson(route('api.v1.reports.store'), $envelope, $headers);
 }
 
 it('uses the generatedAt of an excubia-core 1.0 report and keeps its details', function () {

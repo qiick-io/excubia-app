@@ -12,7 +12,7 @@ use App\Traits\AnswersPushedBatchTrait;
 use Illuminate\Http\JsonResponse;
 
 /**
- * `POST /api/runtime`: receives the runtime aggregates pushed by `excubia:push-runtime`
+ * `POST /api/v1/runtime`: receives the runtime aggregates pushed by `excubia:push-runtime`
  * (qiick/excubia-core). Answers 201 for a new batch and 200 for a repeated `batchId`, both with
  * the app's capabilities and the number of entries of the batch it skips.
  */

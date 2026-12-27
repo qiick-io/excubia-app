@@ -76,7 +76,7 @@ class SystemHealthService
             'scheduler' => $scheduler,
             'queue' => $this->queue($scheduler['status'] === 'ok'),
             'pushes' => $this->pushes($viewer),
-            'rejections' => $this->rejections(),
+            'rejections' => $this->rejections($viewer),
             'skippedRuntime' => $this->skippedRuntime($viewer),
             'alertFailures' => $this->alertFailures($viewer),
             'rollups' => $this->rollups(),
@@ -252,11 +252,12 @@ class SystemHealthService
     }
 
     /**
-     * Rejected pushes of the last 24 hours per endpoint, status and reason, most frequent first.
+     * Rejected pushes of the last 24 hours per endpoint, status and reason, most frequent first,
+     * and the visible projects whose accepted token pushed them (a 413 or 422).
      *
-     * @return array{status: Status, hint: string, total: int, rows: list<array{endpoint: string, status: int, reason: string, count: int}>}
+     * @return array{status: Status, hint: string, total: int, rows: list<array{endpoint: string, status: int, reason: string, count: int}>, projects: list<array{name: string, slug: string, count: int}>}
      */
-    private function rejections(): array
+    private function rejections(User $viewer): array
     {
         $rows = array_values(IngestRejection::query()->toBase()
             ->where('bucket', '>=', Date::now()->subDay()->startOfHour())
@@ -273,7 +274,13 @@ class SystemHealthService
             ->all());
         $total = array_sum(array_column($rows, 'count'));
 
-        return ['status' => $total > 0 ? 'warning' : 'ok', 'hint' => 'ingest-rejections', 'total' => $total, 'rows' => $rows];
+        return [
+            'status' => $total > 0 ? 'warning' : 'ok',
+            'hint' => 'ingest-rejections',
+            'total' => $total,
+            'rows' => $rows,
+            'projects' => app(IngestRejectionService::class)->perProject($viewer),
+        ];
     }
 
     /**

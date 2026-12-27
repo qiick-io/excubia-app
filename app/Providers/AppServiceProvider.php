@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Actions\RecordAlertDeliveryAction;
+use App\Console\QueueResumeCommand;
 use App\Console\ResilientQueueWorkCommand;
 use App\Contracts\FileScannerContract;
 use App\Enums\ActivityEventEnum;
@@ -70,8 +71,10 @@ use Illuminate\Foundation\MaintenanceModeManager;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Markdown;
+use Illuminate\Queue\Console\ResumeCommand;
 use Illuminate\Queue\Console\WorkCommand;
 use Illuminate\Queue\Events\JobQueued;
+use Illuminate\Queue\Worker;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -138,6 +141,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->extend(ResumeCommand::class, fn (): ResumeCommand => new QueueResumeCommand);
         $this->app->extend(WorkCommand::class, fn (): WorkCommand => new ResilientQueueWorkCommand(
             $this->app->make('queue.worker'), $this->app->make('cache.store'),
         ));
@@ -309,6 +313,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Pause polling costs two cache reads per worker loop on the database store. Off for every
+        // process, so queue:pause and queue:resume refuse instead of claiming a pause no worker reads.
+        Worker::$pausable = false;
         $this->configureDefaults();
         $this->configureAuthorization();
         $this->registerAuthActivityListeners();

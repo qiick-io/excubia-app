@@ -8,7 +8,7 @@ use App\Enums\RuntimeTypeEnum;
 use Illuminate\Http\JsonResponse;
 
 /**
- * The 2xx answer of `POST /api/runtime` and `POST /api/exceptions` (`docs/API.md`): `201` for a
+ * The 2xx answer of `POST /api/v1/runtime` and `POST /api/v1/exceptions` (`docs/API.md`): `201` for a
  * new batch, `200` for a repeated `batchId`, both with the app's `capabilities` (#239,
  * excubia-core design 1.1 §6.4 and §10 A2). excubia-core 1.1 reads them to stop sending runtime
  * types this app drops and to negotiate the personal data level; core 1.0 ignores the key.
