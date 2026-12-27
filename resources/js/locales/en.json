@@ -946,7 +946,15 @@
             "principal-activation": "Access identity activated",
             "prune": "Expired access removed",
             "revoke": "Access revoked",
-            "role-sync": "Roles updated"
+            "role-sync": "Roles updated",
+            "cleared": "Setting cleared"
+        },
+        "descriptions": {
+            "settings": {
+                "created": "A setting was created.",
+                "updated": "A setting was updated.",
+                "cleared": "A setting was cleared."
+            }
         },
         "logs": {
             "default": "Application",

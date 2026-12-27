@@ -946,7 +946,15 @@
             "principal-activation": "Identità di accesso attivata",
             "prune": "Accessi scaduti rimossi",
             "revoke": "Accesso revocato",
-            "role-sync": "Ruoli aggiornati"
+            "role-sync": "Ruoli aggiornati",
+            "cleared": "Impostazione rimossa"
+        },
+        "descriptions": {
+            "settings": {
+                "created": "È stata creata un’impostazione.",
+                "updated": "È stata aggiornata un’impostazione.",
+                "cleared": "È stata rimossa un’impostazione."
+            }
         },
         "logs": {
             "default": "Applicazione",

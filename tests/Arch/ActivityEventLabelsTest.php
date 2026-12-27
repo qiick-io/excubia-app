@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\ActivityEventEnum;
 use Illuminate\Filesystem\Filesystem;
+use Qiick\Settings\Data\SettingChangeData;
 
 it('labels every recorded activity event in every shipped locale', function (): void {
     $files = new Filesystem;
@@ -30,6 +31,14 @@ it('labels every recorded activity event in every shipped locale', function (): 
 
             if (! is_string($label) || trim($label) === '' || $label === $eventName) {
                 $missingLabels[] = basename($catalogue).' '.$eventName;
+            }
+        }
+
+        foreach ([SettingChangeData::CREATED, SettingChangeData::UPDATED, SettingChangeData::CLEARED] as $operation) {
+            $description = data_get($translations, 'activityLog.descriptions.settings.'.$operation);
+
+            if (! is_string($description) || trim($description) === '') {
+                $missingLabels[] = basename($catalogue).' settings.'.$operation;
             }
         }
     }

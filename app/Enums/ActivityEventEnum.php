@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use Qiick\Settings\Data\SettingChangeData;
+
 /**
  * Activity-log event names offered by the activity log filter: Spatie's model events plus the
  * manual events written for auth, settings, role, member and permission syncs, push tokens and
@@ -19,6 +21,7 @@ enum ActivityEventEnum: string
     case BrowserSessionsRevoked = 'browser_sessions_revoked';
     case Failed = 'failed';
     case SettingsUpdated = 'settings_updated';
+    case SettingsCleared = SettingChangeData::CLEARED;
     case PermissionsSynced = 'permissions_synced';
     case RolesSynced = 'roles_synced';
     case MembersSynced = 'members_synced';

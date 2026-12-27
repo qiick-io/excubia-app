@@ -101,16 +101,34 @@ export function activityLogColumns({
             id: 'description',
             header: t('activityLog.columns.description'),
             meta: { cellClassName: 'max-w-xs text-sm' },
-            cell: ({ row }) => (
-                <TruncatedText
-                    text={
-                        // Model events store their event name as the description ("created").
-                        row.original.description === row.original.event
-                            ? eventLabel(t, row.original.event)
-                            : row.original.description || '—'
-                    }
-                />
-            ),
+            cell: ({ row }) => {
+                const { description, event, log_name } = row.original;
+
+                if (
+                    event &&
+                    log_name === 'settings' &&
+                    description === `settings.${event}`
+                ) {
+                    return (
+                        <TruncatedText
+                            text={t(
+                                `activityLog.descriptions.settings.${event}`,
+                                { defaultValue: eventLabel(t, event) },
+                            )}
+                        />
+                    );
+                }
+
+                return (
+                    <TruncatedText
+                        text={
+                            description === event
+                                ? eventLabel(t, event)
+                                : description || '—'
+                        }
+                    />
+                );
+            },
         },
         {
             id: 'subject',
