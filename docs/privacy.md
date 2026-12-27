@@ -154,11 +154,11 @@ Left out, and why:
 - **Internal ids** that mean nothing outside the database, except where Excubia's own pages use
   them (findings, exception groups).
 
-Failed sign-ins are matched by the email or username that was typed, only since the account got that
-value: earlier ones may be about a previous holder. Accounts from before the upgrade that added
-`email_set_at` and `username_set_at` start at that upgrade. The database keeps these dates with triggers. When its user may not create
-them, or creating them was interrupted, the export leaves out all failed sign-ins until
-`excubia:upgrade` completes it. The upgrade names a missing privilege.
+The export includes failed sign-ins whose typed email matches the account's verified address and
+whose timestamp follows its assignment to the account. Accounts from before the upgrade that added
+`email_set_at` start at that upgrade. Database triggers keep the assignment date current. If the
+triggers are unavailable or their installation was interrupted, the export leaves out failed sign-ins
+until `excubia:upgrade` completes the installation. The upgrade names any missing privilege.
 
 An export fails as a whole when any part of it fails: a partial document is never handed out.
 
