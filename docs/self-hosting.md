@@ -107,7 +107,7 @@ Set `EXCUBIA_HOST` to the public DNS name and `EXCUBIA_UPSTREAM` to the private 
 After applying the edge configuration in a deployment you operate, set `excubia_host` to its public DNS name and verify the first response to each request. These probes use empty requests without credentials.
 
 ```sh
-for endpoint in /api/reports /api/runtime /api/exceptions /mcp /auth/oidc/backchannel-logout; do
+for endpoint in /api/v1/reports /api/v1/runtime /api/v1/exceptions /mcp /auth/oidc/backchannel-logout; do
     curl -sS -D - -o /dev/null -X POST "http://$excubia_host$endpoint"
 done
 for endpoint in /health/live /health/ready /up; do

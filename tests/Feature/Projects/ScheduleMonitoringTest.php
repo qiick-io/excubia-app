@@ -94,7 +94,7 @@ function pushSchedule(Project $project, string $token, ?array $schedule, bool $i
         $report['environment'] = $environment;
     }
 
-    return test()->withToken($token)->postJson('/api/reports', [
+    return test()->withToken($token)->postJson('/api/v1/reports', [
         'protocolVersion' => 1,
         'batchId' => (string) Str::uuid(),
         'sentAt' => Date::now()->toIso8601ZuluString(),
@@ -122,7 +122,7 @@ function pushRuns(string $token, array $runs, bool $hasTaskId = true, ?string $e
         'maxMs' => 100,
     ], fn (mixed $value): bool => $value !== null), $runs);
 
-    return test()->withToken($token)->postJson('/api/runtime', [
+    return test()->withToken($token)->postJson('/api/v1/runtime', [
         'protocolVersion' => 1,
         'type' => 'runtime',
         'batchId' => (string) Str::uuid(),

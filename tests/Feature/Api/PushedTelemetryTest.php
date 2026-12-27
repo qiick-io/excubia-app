@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
- * `POST /api/runtime` (#48) and `POST /api/exceptions` (#49): runtime aggregates and masked
+ * `POST /api/v1/runtime` (#48) and `POST /api/v1/exceptions` (#49): runtime aggregates and masked
  * exception groups pushed by `excubia:push-runtime`, authenticated by the project token, stored
  * once per batchId and additive across batches.
  */
@@ -93,7 +93,7 @@ function exceptionsEnvelope(array $groups): array
 it('stores a runtime batch per type and series', function () {
     [$project, $token] = telemetryProject();
 
-    $this->postJson(route('api.runtime.store'), runtimeEnvelope(), ['Authorization' => "Bearer {$token}"])
+    $this->postJson(route('api.v1.runtime.store'), runtimeEnvelope(), ['Authorization' => "Bearer {$token}"])
         ->assertCreated()
         ->assertJson(['status' => 'stored']);
 
@@ -111,9 +111,9 @@ it('adds aggregates of the same series across batches and keeps a repeated batch
     $first = runtimeEnvelope([['type' => 'request', 'bucket' => '2026-11-05T11:58:00Z', 'sampleRate' => 1, 'route' => 'home', 'method' => 'GET', 'statusClass' => '2xx', 'count' => 4, 'errorCount' => 0, 'totalMs' => 100, 'maxMs' => 40]]);
     $second = runtimeEnvelope([['type' => 'request', 'bucket' => '2026-11-05T11:58:00Z', 'sampleRate' => 1, 'route' => 'home', 'method' => 'GET', 'statusClass' => '2xx', 'count' => 6, 'errorCount' => 0, 'totalMs' => 300, 'maxMs' => 90]]);
 
-    $this->postJson(route('api.runtime.store'), $first, $headers)->assertCreated();
-    $this->postJson(route('api.runtime.store'), $first, $headers)->assertOk()->assertJson(['status' => 'duplicate']);
-    $this->postJson(route('api.runtime.store'), $second, $headers)->assertCreated();
+    $this->postJson(route('api.v1.runtime.store'), $first, $headers)->assertCreated();
+    $this->postJson(route('api.v1.runtime.store'), $first, $headers)->assertOk()->assertJson(['status' => 'duplicate']);
+    $this->postJson(route('api.v1.runtime.store'), $second, $headers)->assertCreated();
 
     $series = RuntimeAggregate::query()->sole();
     expect([$series->count, $series->total_ms, $series->max_ms])->toBe([10, 400.0, 90.0]);
@@ -122,25 +122,25 @@ it('adds aggregates of the same series across batches and keeps a repeated batch
 it('rejects runtime pushes with a wrong token, an unknown protocol or invalid aggregates', function () {
     [$project, $token] = telemetryProject();
 
-    $this->postJson(route('api.runtime.store'), runtimeEnvelope())->assertUnauthorized();
-    $this->postJson(route('api.runtime.store'), runtimeEnvelope(), ['Authorization' => 'Bearer excubia_wrong'])->assertUnauthorized();
+    $this->postJson(route('api.v1.runtime.store'), runtimeEnvelope())->assertUnauthorized();
+    $this->postJson(route('api.v1.runtime.store'), runtimeEnvelope(), ['Authorization' => 'Bearer excubia_wrong'])->assertUnauthorized();
 
-    $this->postJson(route('api.runtime.store'), [...runtimeEnvelope(), 'protocolVersion' => 2], ['Authorization' => "Bearer {$token}"])
+    $this->postJson(route('api.v1.runtime.store'), [...runtimeEnvelope(), 'protocolVersion' => 2], ['Authorization' => "Bearer {$token}"])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('protocolVersion');
 
-    $this->postJson(route('api.runtime.store'), runtimeEnvelope([['type' => 'request', 'bucket' => '2026-11-05T11:58:30Z', 'sampleRate' => 1, 'route' => 'home', 'method' => 'GET', 'statusClass' => '6xx', 'count' => 1, 'errorCount' => 0, 'totalMs' => 1, 'maxMs' => 1]]), ['Authorization' => "Bearer {$token}"])
+    $this->postJson(route('api.v1.runtime.store'), runtimeEnvelope([['type' => 'request', 'bucket' => '2026-11-05T11:58:30Z', 'sampleRate' => 1, 'route' => 'home', 'method' => 'GET', 'statusClass' => '6xx', 'count' => 1, 'errorCount' => 0, 'totalMs' => 1, 'maxMs' => 1]]), ['Authorization' => "Bearer {$token}"])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('runtime.aggregates.0.bucket')
         // A status class core may add later is no reason to reject the batch (#169).
         ->assertJsonMissingValidationErrors('runtime.aggregates.0.statusClass');
 
-    $this->postJson(route('api.runtime.store'), runtimeEnvelope([['type' => 'job', 'bucket' => '2026-11-05T11:58:00Z', 'sampleRate' => 1, 'job' => 'X', 'count' => 1, 'errorCount' => 0, 'totalMs' => 1, 'maxMs' => 1]]), ['Authorization' => "Bearer {$token}"])
+    $this->postJson(route('api.v1.runtime.store'), runtimeEnvelope([['type' => 'job', 'bucket' => '2026-11-05T11:58:00Z', 'sampleRate' => 1, 'job' => 'X', 'count' => 1, 'errorCount' => 0, 'totalMs' => 1, 'maxMs' => 1]]), ['Authorization' => "Bearer {$token}"])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['runtime.aggregates.0.queue', 'runtime.aggregates.0.outcome']);
 
     app(RevokeProjectTokenAction::class)->execute($project);
-    $this->postJson(route('api.runtime.store'), runtimeEnvelope(), ['Authorization' => "Bearer {$token}"])->assertUnauthorized();
+    $this->postJson(route('api.v1.runtime.store'), runtimeEnvelope(), ['Authorization' => "Bearer {$token}"])->assertUnauthorized();
 
     expect(RuntimeAggregate::query()->count())->toBe(0);
 });
@@ -148,7 +148,7 @@ it('rejects runtime pushes with a wrong token, an unknown protocol or invalid ag
 it('never stores a first time after the last one', function () {
     [$project, $token] = telemetryProject();
 
-    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(['firstSeen' => '2026-11-05T11:40:00Z', 'lastSeen' => '2026-11-05T11:30:00Z'])]), ['Authorization' => "Bearer {$token}"])
+    $this->postJson(route('api.v1.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(['firstSeen' => '2026-11-05T11:40:00Z', 'lastSeen' => '2026-11-05T11:30:00Z'])]), ['Authorization' => "Bearer {$token}"])
         ->assertCreated();
 
     expect($project->exceptionGroups()->sole()->first_seen_at->toIso8601ZuluString())->toBe('2026-11-05T11:30:00Z');
@@ -158,12 +158,12 @@ it('stores exception groups by fingerprint and environment, additive across batc
     [$project, $token] = telemetryProject();
     $headers = ['Authorization' => "Bearer {$token}"];
 
-    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(), exceptionGroupPayload(['environment' => 'staging', 'count' => 1])]), $headers)
+    $this->postJson(route('api.v1.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(), exceptionGroupPayload(['environment' => 'staging', 'count' => 1])]), $headers)
         ->assertCreated();
 
     $later = exceptionsEnvelope([exceptionGroupPayload(['count' => 2, 'firstSeen' => '2026-11-05T10:00:00Z', 'lastSeen' => '2026-11-05T11:50:00Z', 'context' => ['kind' => 'job', 'name' => 'App\\Jobs\\Import'], 'message' => 'a newer message'])]);
-    $this->postJson(route('api.exceptions.store'), $later, $headers)->assertCreated();
-    $this->postJson(route('api.exceptions.store'), $later, $headers)->assertOk()->assertJson(['status' => 'duplicate']);
+    $this->postJson(route('api.v1.exceptions.store'), $later, $headers)->assertCreated();
+    $this->postJson(route('api.v1.exceptions.store'), $later, $headers)->assertOk()->assertJson(['status' => 'duplicate']);
 
     expect($project->exceptionGroups()->count())->toBe(2);
 
@@ -181,13 +181,13 @@ it('stores exception groups by fingerprint and environment, additive across batc
 it('reopens a resolved exception group and keeps an ignored one ignored', function () {
     [$project, $token] = telemetryProject();
     $headers = ['Authorization' => "Bearer {$token}"];
-    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(), exceptionGroupPayload(['fingerprint' => str_repeat('b', 64)])]), $headers)->assertCreated();
+    $this->postJson(route('api.v1.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(), exceptionGroupPayload(['fingerprint' => str_repeat('b', 64)])]), $headers)->assertCreated();
 
     $updateStatus = app(UpdateExceptionStatusAction::class);
     $updateStatus->execute($project->exceptionGroups()->where('fingerprint', str_repeat('a', 64))->sole(), ExceptionStatusEnum::Resolved);
     $updateStatus->execute($project->exceptionGroups()->where('fingerprint', str_repeat('b', 64))->sole(), ExceptionStatusEnum::Ignored);
 
-    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(), exceptionGroupPayload(['fingerprint' => str_repeat('b', 64)])]), $headers)->assertCreated();
+    $this->postJson(route('api.v1.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(), exceptionGroupPayload(['fingerprint' => str_repeat('b', 64)])]), $headers)->assertCreated();
 
     $reopened = $project->exceptionGroups()->where('fingerprint', str_repeat('a', 64))->sole();
     $ignored = $project->exceptionGroups()->where('fingerprint', str_repeat('b', 64))->sole();
@@ -204,18 +204,18 @@ it('rejects invalid or oversized exception pushes', function () {
     [, $token] = telemetryProject();
     $headers = ['Authorization' => "Bearer {$token}"];
 
-    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(['fingerprint' => 'short', 'context' => ['kind' => 'cli', 'name' => 'x']])]), $headers)
+    $this->postJson(route('api.v1.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(['fingerprint' => 'short', 'context' => ['kind' => 'cli', 'name' => 'x']])]), $headers)
         ->assertUnprocessable()
         ->assertJsonValidationErrors('exceptions.groups.0.fingerprint')
         // A context kind core may add later is no reason to reject the batch (#169).
         ->assertJsonMissingValidationErrors('exceptions.groups.0.context.kind');
 
-    $this->postJson(route('api.exceptions.store'), [...exceptionsEnvelope([exceptionGroupPayload()]), 'type' => 'runtime'], $headers)
+    $this->postJson(route('api.v1.exceptions.store'), [...exceptionsEnvelope([exceptionGroupPayload()]), 'type' => 'runtime'], $headers)
         ->assertUnprocessable()
         ->assertJsonValidationErrors('type');
 
     config(['excubia.push_max_kilobytes' => 1]);
-    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(['message' => str_repeat('x', 1000)]), exceptionGroupPayload(['message' => str_repeat('y', 1000), 'fingerprint' => str_repeat('c', 64)])]), $headers)
+    $this->postJson(route('api.v1.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(['message' => str_repeat('x', 1000)]), exceptionGroupPayload(['message' => str_repeat('y', 1000), 'fingerprint' => str_repeat('c', 64)])]), $headers)
         ->assertStatus(413);
 
     expect(ExceptionGroup::query()->count())->toBe(0);
@@ -224,7 +224,7 @@ it('rejects invalid or oversized exception pushes', function () {
 it('stores an exception group with a context kind this app does not know as unknown (#169)', function () {
     [$project, $token] = telemetryProject();
 
-    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(['context' => ['kind' => 'futureKind', 'name' => 'x']])]), ['Authorization' => "Bearer {$token}"])
+    $this->postJson(route('api.v1.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(['context' => ['kind' => 'futureKind', 'name' => 'x']])]), ['Authorization' => "Bearer {$token}"])
         ->assertCreated();
 
     expect($project->exceptionGroups()->sole()->context_kind)->toBe('unknown');
@@ -235,11 +235,11 @@ it('prunes runtime aggregates and exception groups past their retention', functi
     $headers = ['Authorization' => "Bearer {$token}"];
     config(['excubia.runtime_retention_days' => 14, 'excubia.exceptions_retention_days' => 90]);
 
-    $this->postJson(route('api.runtime.store'), runtimeEnvelope([
+    $this->postJson(route('api.v1.runtime.store'), runtimeEnvelope([
         ['type' => 'request', 'bucket' => '2026-10-01T10:00:00Z', 'sampleRate' => 1, 'route' => 'old', 'method' => 'GET', 'statusClass' => '2xx', 'count' => 1, 'errorCount' => 0, 'totalMs' => 1, 'maxMs' => 1],
         ['type' => 'request', 'bucket' => '2026-11-04T10:00:00Z', 'sampleRate' => 1, 'route' => 'new', 'method' => 'GET', 'statusClass' => '2xx', 'count' => 1, 'errorCount' => 0, 'totalMs' => 1, 'maxMs' => 1],
     ]), $headers)->assertCreated();
-    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([
+    $this->postJson(route('api.v1.exceptions.store'), exceptionsEnvelope([
         exceptionGroupPayload(['firstSeen' => '2026-06-01T10:00:00Z', 'lastSeen' => '2026-07-01T10:00:00Z']),
         exceptionGroupPayload(['fingerprint' => str_repeat('d', 64)]),
     ]), $headers)->assertCreated();
@@ -262,10 +262,10 @@ it('prunes with the Data retention settings over the config defaults', function 
     $headers = ['Authorization' => "Bearer {$token}"];
     app(SettingsRepositoryService::class)->setMany(['runtime_retention_days' => 1, 'exceptions_retention_days' => 1]);
 
-    $this->postJson(route('api.runtime.store'), runtimeEnvelope([
+    $this->postJson(route('api.v1.runtime.store'), runtimeEnvelope([
         ['type' => 'request', 'bucket' => '2026-11-04T10:00:00Z', 'sampleRate' => 1, 'route' => 'yesterday', 'method' => 'GET', 'statusClass' => '2xx', 'count' => 1, 'errorCount' => 0, 'totalMs' => 1, 'maxMs' => 1],
     ]), $headers)->assertCreated();
-    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([
+    $this->postJson(route('api.v1.exceptions.store'), exceptionsEnvelope([
         exceptionGroupPayload(['firstSeen' => '2026-11-01T10:00:00Z', 'lastSeen' => '2026-11-02T10:00:00Z']),
     ]), $headers)->assertCreated();
 
@@ -279,7 +279,7 @@ it('keeps the first and last release of an exception group and flags a regressio
     [$project, $token] = telemetryProject();
     $headers = ['Authorization' => "Bearer {$token}"];
     $push = fn (array $group, ?string $release) => test()->postJson(
-        route('api.exceptions.store'),
+        route('api.v1.exceptions.store'),
         array_replace_recursive(exceptionsEnvelope([$group]), $release === null ? [] : ['exceptions' => ['release' => $release]]),
         $headers,
     )->assertCreated();
@@ -307,8 +307,8 @@ it('keeps the first and last release of an exception group and flags a regressio
 it('stores exception groups without a release as before (#106)', function () {
     [$project, $token] = telemetryProject();
 
-    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload()]), ['Authorization' => "Bearer {$token}"])->assertCreated();
-    $this->postJson(route('api.exceptions.store'), [...exceptionsEnvelope([exceptionGroupPayload()]), 'exceptions' => ['groups' => [exceptionGroupPayload()], 'release' => str_repeat('a', 101)]], ['Authorization' => "Bearer {$token}"])
+    $this->postJson(route('api.v1.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload()]), ['Authorization' => "Bearer {$token}"])->assertCreated();
+    $this->postJson(route('api.v1.exceptions.store'), [...exceptionsEnvelope([exceptionGroupPayload()]), 'exceptions' => ['groups' => [exceptionGroupPayload()], 'release' => str_repeat('a', 101)]], ['Authorization' => "Bearer {$token}"])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('exceptions.release');
 
@@ -318,7 +318,7 @@ it('stores exception groups without a release as before (#106)', function () {
 it('keeps the environment of a runtime batch on the project (core #203) and drops an invalid one', function () {
     [$project, $token] = telemetryProject();
     $push = fn (?string $environment) => test()->postJson(
-        route('api.runtime.store'),
+        route('api.v1.runtime.store'),
         array_replace_recursive(runtimeEnvelope(), $environment === null ? [] : ['runtime' => ['environment' => $environment]]),
         ['Authorization' => "Bearer {$token}"],
     );
@@ -344,15 +344,15 @@ it('refuses unbounded counters and never overflows a stored count', function () 
     $headers = ['Authorization' => "Bearer {$token}"];
 
     // #473: a count near PHP_INT_MAX was accepted once and the next push overflowed (500).
-    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(['count' => PHP_INT_MAX])]), $headers)
+    $this->postJson(route('api.v1.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(['count' => PHP_INT_MAX])]), $headers)
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['exceptions.groups.0.count']);
-    $this->postJson(route('api.runtime.store'), runtimeEnvelope([
+    $this->postJson(route('api.v1.runtime.store'), runtimeEnvelope([
         ['type' => 'request', 'bucket' => '2026-11-05T11:58:00Z', 'sampleRate' => 1, 'route' => 'projects.show', 'method' => 'GET', 'statusClass' => '2xx', 'count' => PHP_INT_MAX, 'errorCount' => 0, 'totalMs' => 1, 'maxMs' => 1],
     ]), $headers)->assertUnprocessable();
 
     // Saturated rows (several minutes at the cap) still render the project's pages.
-    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload()]), $headers)->assertCreated();
+    $this->postJson(route('api.v1.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload()]), $headers)->assertCreated();
     $project->exceptionGroups()->update(['count' => PHP_INT_MAX - 5]);
     ExceptionOccurrence::query()->update(['count' => ExceptionGroup::MAX_COUNT]);
     ExceptionOccurrence::query()->first()?->replicate()->fill(['bucket' => '2026-11-05T11:00:00Z'])->save();
@@ -362,7 +362,7 @@ it('refuses unbounded counters and never overflows a stored count', function () 
     $this->actingAs($viewer)->get(route('projects.view', [$project->slug, 'exceptions']))->assertOk();
 
     // A count stored before the bound saturates on the next push instead of overflowing.
-    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(['count' => StorePushedRuntimeRequest::MAX_COUNTER])]), $headers)->assertCreated();
+    $this->postJson(route('api.v1.exceptions.store'), exceptionsEnvelope([exceptionGroupPayload(['count' => StorePushedRuntimeRequest::MAX_COUNTER])]), $headers)->assertCreated();
 
     expect($project->exceptionGroups()->sole()->count)->toBe(ExceptionGroup::MAX_COUNT);
 });
@@ -373,10 +373,10 @@ it('rejects invalid and out-of-window timestamps before storing telemetry', func
     $runtime = runtimeEnvelope();
     $runtime['runtime']['aggregates'][0]['bucket'] = $timestamp;
 
-    $this->postJson(route('api.runtime.store'), $runtime, $headers)
+    $this->postJson(route('api.v1.runtime.store'), $runtime, $headers)
         ->assertUnprocessable()->assertJsonValidationErrors('runtime.aggregates.0.bucket');
 
-    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([
+    $this->postJson(route('api.v1.exceptions.store'), exceptionsEnvelope([
         exceptionGroupPayload(['firstSeen' => $timestamp, 'lastSeen' => $timestamp]),
     ]), $headers)->assertUnprocessable()->assertJsonValidationErrors([
         'exceptions.groups.0.firstSeen',
@@ -395,11 +395,11 @@ it('preserves distinct runtime minutes within the clock allowance and clamps exc
     $headers = ['Authorization' => "Bearer {$token}"];
     $aggregate = runtimeEnvelope()['runtime']['aggregates'][0];
 
-    $this->postJson(route('api.runtime.store'), runtimeEnvelope([
+    $this->postJson(route('api.v1.runtime.store'), runtimeEnvelope([
         [...$aggregate, 'bucket' => '2026-11-05T12:04:00Z'],
         [...$aggregate, 'bucket' => '2026-11-05T12:05:00Z'],
     ]), $headers)->assertCreated();
-    $this->postJson(route('api.exceptions.store'), exceptionsEnvelope([
+    $this->postJson(route('api.v1.exceptions.store'), exceptionsEnvelope([
         exceptionGroupPayload(['firstSeen' => '2026-11-05T12:04:00Z', 'lastSeen' => '2026-11-05T12:05:00Z']),
     ]), $headers)->assertCreated();
 

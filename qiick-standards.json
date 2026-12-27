@@ -2587,9 +2587,9 @@
                 "review_by": "2027-05-01"
             },
             "F27": {
-                "reason": "The OpenAPI file and its route test are in place (#378). The push routes have no v1 in their path: the body carries protocolVersion, and excubia-core 1.x freezes /api/reports, /api/runtime and /api/exceptions in its docs/CONTRACTS.md.",
-                "decision": "knowledge/decisions/2026-11-20-core-hardening",
-                "review_by": "2027-05-01"
+                "reason": "The push API and its OpenAPI document live under /api/v1. The unversioned /api/reports, /api/runtime, /api/exceptions and /api/openapi.json stay as deprecated aliases with Deprecation and successor-version Link headers until Excubia 2.0, because excubia-core 1.x pre-releases push to them. Not permanent: the aliases go in 2.0, with a Sunset header six months before.",
+                "decision": "knowledge/decisions/2026-12-27-excubia-push-api-v1",
+                "review_by": "2027-06-30"
             },
             "F48": {
                 "reason": "No native date or time input is left. The check cannot read the type of the TextField helper in settings/integrations.tsx, which only allows text, url, password and number.",

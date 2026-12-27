@@ -3,14 +3,14 @@
     "info": {
         "title": "Excubia Ingest API",
         "version": "1",
-        "description": "Push health reports, runtime aggregates and exception batches for a project."
+        "description": "Push health reports, runtime aggregates and exception batches for a project. The unversioned paths /api/reports, /api/runtime, /api/exceptions and /api/openapi.json are deprecated aliases of these routes until Excubia 2.0: they answer the same, with a Deprecation header and a Link to the /api/v1 path."
     },
     "externalDocs": {
         "description": "Ingest protocol and type-specific validation rules",
         "url": "https://github.com/qiick-io/excubia-app/blob/develop/docs/API.md"
     },
     "paths": {
-        "/api/reports": {
+        "/api/v1/reports": {
             "post": {
                 "operationId": "storeReport",
                 "summary": "Ingest reports",
@@ -149,7 +149,7 @@
                 }
             }
         },
-        "/api/runtime": {
+        "/api/v1/runtime": {
             "post": {
                 "operationId": "storeRuntime",
                 "summary": "Ingest runtime",
@@ -288,7 +288,7 @@
                 }
             }
         },
-        "/api/exceptions": {
+        "/api/v1/exceptions": {
             "post": {
                 "operationId": "storeExceptions",
                 "summary": "Ingest exceptions",
@@ -442,7 +442,7 @@
                 }
             }
         },
-        "/api/openapi.json": {
+        "/api/v1/openapi.json": {
             "get": {
                 "operationId": "readOpenApi",
                 "summary": "Read the OpenAPI 3.1 document",

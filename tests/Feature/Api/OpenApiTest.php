@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 /** @return array<string, mixed> */
 function ingestOpenApi(): array
 {
-    $response = test()->get('/api/openapi.json')->assertOk()->assertHeader('Content-Type', 'application/json');
+    $response = test()->get('/api/v1/openapi.json')->assertOk()->assertHeader('Content-Type', 'application/json');
     expect($response->baseResponse)->toBeInstanceOf(BinaryFileResponse::class);
 
     return json_decode($response->baseResponse->getFile()->getContent(), true, flags: JSON_THROW_ON_ERROR);
@@ -34,7 +34,7 @@ function assertIngestOpenApiError(array $specification, string $path, int $statu
 it('serves the OpenAPI 3.1 document and matches ingest examples, receipts and errors', function (string $resource): void {
     $specification = ingestOpenApi();
     expect($specification['openapi'])->toBe('3.1.0');
-    $path = '/api/'.$resource;
+    $path = '/api/v1/'.$resource;
     $operation = $specification['paths'][$path]['post'];
     $body = $operation['requestBody']['content']['application/json']['example'];
     $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
@@ -80,7 +80,7 @@ it('serves the OpenAPI 3.1 document and matches ingest examples, receipts and er
 
 it('documents retryable store outages on keyed ingests', function (): void {
     $specification = ingestOpenApi();
-    $path = '/api/reports';
+    $path = '/api/v1/reports';
     $body = $specification['paths'][$path]['post']['requestBody']['content']['application/json']['example'];
     $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
     $this->mock(IdempotencyStoreContract::class)->shouldReceive('claim')->once()->andThrow(IdempotencyStoreException::class);
