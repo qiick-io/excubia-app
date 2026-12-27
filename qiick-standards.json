@@ -2562,12 +2562,12 @@
                 "review_by": "2027-05-01"
             },
             "F8": {
-                "reason": "next_due_at and claimed_until were created as timestamp before the dateTime rule; migrations are frozen until 1.0 so the fix is a forward migration after stable, not an edit.",
+                "reason": "The check reads $table->foreign('organisation_id') in 2026_11_24_105000 and 2026_12_02_100000 as a column that is not a UUID. Both lines only add a foreign key to an existing column. Every date column is a dateTime.",
                 "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
                 "review_by": "2027-05-01"
             },
             "F9": {
-                "reason": "Prune commands still delete in one statement; chunking and schedule onOneServer are out of scope for the F35 upgrade pin bump.",
+                "reason": "The scheduled prune commands delete in batches through PruneRowsAction, which the check cannot see because it reads only the command file. excubia:purge-legacy-branding runs once during an upgrade and is not a retention command.",
                 "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
                 "review_by": "2027-05-01"
             },
@@ -2587,17 +2587,12 @@
                 "review_by": "2027-05-01"
             },
             "F27": {
-                "reason": "OpenAPI for /api routes is tracked in #378; path versioning in #378 as well. Not part of F35.",
+                "reason": "The OpenAPI file and its route test are in place (#378). The push routes have no v1 in their path: the body carries protocolVersion, and excubia-core 1.x freezes /api/reports, /api/runtime and /api/exceptions in its docs/CONTRACTS.md.",
                 "decision": "knowledge/decisions/2026-11-20-core-hardening",
                 "review_by": "2027-05-01"
             },
-            "F29": {
-                "reason": "docs/privacy.md exists but still needs Processors, Export and erasure, and Telemetry section headings the checker looks for; content pass is separate.",
-                "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
-                "review_by": "2027-05-01"
-            },
             "F48": {
-                "reason": "Native date/time inputs remain in Instance → Integrations until the shared picker covers that form; tracked separately from the settings-map pin bump (#660).",
+                "reason": "No native date or time input is left. The check cannot read the type of the TextField helper in settings/integrations.tsx, which only allows text, url, password and number.",
                 "decision": "https://github.com/qiick-io/app-ui/pull/397",
                 "review_by": "2027-05-01"
             },
