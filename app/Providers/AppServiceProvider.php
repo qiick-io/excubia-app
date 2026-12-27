@@ -142,7 +142,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         // Override only the opt-in flag after Inertia registers its defaults, including redaction.
-        config(['inertia.devtools.enabled' => config('inertia.devtools.enabled') === true]);
+        config(['inertia.devtools.enabled' => config('inertia.devtools_enabled') === true]);
 
         $this->app->extend(ResumeCommand::class, fn (): ResumeCommand => new QueueResumeCommand);
         $this->app->extend(WorkCommand::class, fn (): WorkCommand => new ResilientQueueWorkCommand(
