@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace App\Services\StepUp;
 
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Qiick\Access\Data\StepUpIdentityData;
+use Qiick\Access\Enums\StepUpMethodEnum;
+use Qiick\Access\StepUp\StepUpService;
 use Qiick\Oidc\Contracts\ProviderConfigurationRepositoryContract;
 use Qiick\Oidc\Exceptions\OidcException;
 use Qiick\Oidc\Models\UserIdentity;
+use Qiick\Oidc\Services\IdentitySessionService;
 use Qiick\Oidc\Services\StepUpAuthenticationService;
 
 /** Uses the existing registered OIDC callback and validates the package-owned ceremony. */
@@ -35,6 +40,28 @@ final readonly class StepUpOidcService
         app(Request::class)->session()->put(self::ATTEMPTS, array_slice($attempts, -10, preserve_keys: true));
 
         return $url;
+    }
+
+    /** A completed sign-in may reuse an IdP session. Use the validated auth_time, not the callback time. */
+    public function restoreAfterSignIn(Request $request, User $user): void
+    {
+        $identity = app(IdentitySessionService::class)->current($request->session());
+        $clockLeeway = config()->integer('oidc.id_token.leeway_seconds');
+        $now = now()->getTimestamp();
+        if ($identity?->authTime === null
+            || $identity->authTime < max($identity->authenticatedAt - $clockLeeway, $now - StepUpService::FRESHNESS)
+            || $identity->authTime > $now + $clockLeeway) {
+            return;
+        }
+
+        $userId = (string) $user->id;
+        // Acquire the Access state lock after sign-in has released its database locks.
+        DB::afterCommit(static function () use ($userId, $identity): void {
+            if (UserIdentity::query()->useWritePdo()->where('user_id', $userId)
+                ->where('issuer', $identity->issuer)->where('subject', $identity->subject)->exists()) {
+                app(StepUpService::class)->resetAuthenticator($userId, StepUpMethodEnum::IdentityProvider);
+            }
+        });
     }
 
     /** Access owns state, PKCE and freshness. The OIDC client validates the signed token and nonce. */
