@@ -12,12 +12,14 @@ use Illuminate\Support\Carbon;
 /**
  * One user erasure case (#381), driven by ErasureOrchestratorService.
  *
+ * @phpstan-type ErasureSubject array{userId: string, userPublicId: string, publicIds: list<string>, identifiers: list<string>, apiKeyIdsByPublicId: array<string, int>, email?: string, verifiedLoginIdentifiers?: list<array{value: string, since: string}>}
+ *
  * @property string $id
  * @property string $mode
  * @property string|null $organisation_id
  * @property string $status
  * @property array<string, array{status: string, changed?: int}> $steps
- * @property array{userId: string, userPublicId: string, publicIds: list<string>, identifiers: list<string>, apiKeyIdsByPublicId: array<string, int>, email?: string}|null $subject
+ * @property ErasureSubject|null $subject
  * @property int|null $user_id
  * @property string|null $claim_token
  * @property Carbon|null $claimed_until
@@ -59,7 +61,7 @@ class ErasureRequest extends Model
     /**
      * The decrypted snapshot; null once the case is closed.
      *
-     * @return array{userId: string, userPublicId: string, publicIds: list<string>, identifiers: list<string>, apiKeyIdsByPublicId: array<string, int>, email?: string}|null
+     * @return ErasureSubject|null
      *
      * @throws DecryptException when the snapshot no longer decrypts (a rotated APP_KEY)
      */
