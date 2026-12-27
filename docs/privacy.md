@@ -177,7 +177,8 @@ qiick fleet [erasure standard](agents/erasure.md) through `ErasureOrchestratorSe
 
 1. API keys (`ApiKeysEraser`, `anonymise`): every owned key is revoked and made inert (new UUID,
    token material replaced, free text, usage and restrictions cleared); attribution on other keys
-   is cleared.
+   is cleared when the person created or revoked the key. Only those linked keys have public UUIDs,
+   verified email addresses and recorded IP addresses redacted from their free text.
 2. SSO identities and logout state (`OidcEraser`, `delete`).
 3. Webhook deliveries (`OutboundEraser`, `delete`): pending ones about the person are cancelled,
    payloads dropped.
@@ -186,16 +187,18 @@ qiick fleet [erasure standard](agents/erasure.md) through `ErasureOrchestratorSe
    deleted, and the retry continues with the rest.
 5. Activity log (`AuditEraser`, `anonymise`, qiick/laravel-audit): every row the person, their
    principal or their keys caused or are about is kept as evidence; personal keys, the request
-   IP and user agent, their identifiers, email addresses and phone numbers become the constant
-   tombstone `erased`. In a row they only caused about another subject (a project they renamed)
-   the subject's attributes stay, except where they hold the person's identifiers.
+   IP and user agent, and matched personal values become the constant tombstone `erased`. The app
+   supplies only the person's public UUIDs, verified email and recorded IP for free-text matching.
+   Names and usernames are cleared from personal fields. Mentions in other free text may remain.
+   The audit package also recognises emails and phone numbers in personal activity context.
 6. Settings (`SettingsEraser`, `delete`, qiick/laravel-settings): every user-scoped settings row
    for the person. Excubia's product settings are instance-scoped today; the step stays ready.
 7. Excubia's own data: assistant chats, messages, organisation contexts and approvals are
    deleted across every organisation, including legacy history. Passkeys, the user's reset token
    and notifications are deleted;
    `[erased]` replaces what only Excubia knows in the activity log (old values of their own model
-   events, `last_login_ip` included, and failed logins under their email or username), and the
+   events, `last_login_ip` included, and anonymous failed sign-ins whose typed login exactly matches
+   their email or username after the account acquired that value), and the
    alerts that name them, found by their public id (history, other users' notifications; a
    queued message redacts the name when it runs, on any queue; failed alert jobs are deleted).
 8. Access: the user row becomes an anonymised, soft-deleted tombstone (`deleted+<public id>@…`,
