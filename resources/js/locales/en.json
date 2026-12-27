@@ -1393,8 +1393,8 @@
         "ingestRejections": {
             "title": "Pushes rejected in the last 24 hours",
             "description": "Excubia refused these pushes, so their data is missing. A field name means the push does not match the schema: check the excubia-core version of the project.",
-            "row_one": "/api/{{endpoint}} answered {{status}} ({{reason}}) {{count}} time",
-            "row_other": "/api/{{endpoint}} answered {{status}} ({{reason}}) {{count}} times"
+            "row_one": "/api/v1/{{endpoint}} answered {{status}} ({{reason}}) {{count}} time",
+            "row_other": "/api/v1/{{endpoint}} answered {{status}} ({{reason}}) {{count}} times"
         }
     },
     "assistant": {

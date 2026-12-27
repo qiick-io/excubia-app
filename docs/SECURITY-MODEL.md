@@ -27,7 +27,7 @@ The [OWASP ASVS 5.0 Level 2 assessment](asvs.md) is the product security checkli
 - **Rotated or revoked** by users who may edit the project (`ProjectPolicy::manageToken`); the system project has no token. Both are written to the activity log and raise a `project.token_changed` alert, without the token.
 - **Rate limit** (`excubia-push`): `EXCUBIA_PUSH_REQUESTS_PER_MINUTE` per project, or per client IP for a missing or unknown token, so made-up tokens do not each get their own bucket.
 
-### 2. Ingest (`POST /api/reports`, `/api/runtime`, `/api/exceptions`)
+### 2. Ingest (`POST /api/v1/reports`, `/api/v1/runtime`, `/api/v1/exceptions`)
 
 - **Received**: JSON envelopes of protocol version 1 (`batchId` UUID v4, `sentAt`, and `report`, `runtime` or `exceptions`). Bodies over `EXCUBIA_PUSH_MAX_KILOBYTES` (1024 KB) get 413; PHP's `post_max_size` caps it first in the Docker image (16 MB). JSON is decoded by Laravel with PHP's default depth limit (512).
 - **Validated** per field in `StorePushedReportRequest`, `StorePushedRuntimeRequest` (one rule set per known runtime type: dimensions are enums, patterns or strings of at most 2000 characters, metrics are typed numbers) and `StorePushedExceptionsRequest` (class 255, message 1000, at most 50 frames, 5 previous classes). Unknown runtime types are skipped and counted (`projects.skipped_runtime_aggregates`), never stored.

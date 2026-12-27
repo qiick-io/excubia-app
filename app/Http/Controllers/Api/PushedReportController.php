@@ -12,7 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Date;
 
 /**
- * `POST /api/reports`: receives a report pushed by `excubia push` (qiick/excubia-core).
+ * `POST /api/v1/reports`: receives a report pushed by `excubia push` (qiick/excubia-core).
  * Answers 201 for a new report and 200 for a repeated `batchId`, both with a JSON body.
  */
 class PushedReportController extends Controller

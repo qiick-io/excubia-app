@@ -1,5 +1,12 @@
 # Upgrading Excubia
 
+## Push API under `/api/v1`
+
+The push endpoints are now `/api/v1/reports`, `/api/v1/runtime` and `/api/v1/exceptions`. No step is needed on upgrade: the unversioned paths keep working as deprecated aliases until Excubia 2.0 and answer with a `Deprecation` header and a `Link` to the new path ([API.md](docs/API.md#deprecated-unversioned-paths)).
+
+- If a reverse proxy, firewall or WAF allows only the old paths, also allow `POST /api/v1/reports`, `/api/v1/runtime`, `/api/v1/exceptions` and `GET /api/v1/openapi.json` before monitored projects move.
+- Upgrade the monitored projects to an excubia-core release that pushes to `/api/v1` before Excubia 2.0 ([compatibility.md](docs/compatibility.md)).
+
 ## Qiick package release candidates of 2026-12-26
 
 ### Webhook encryption

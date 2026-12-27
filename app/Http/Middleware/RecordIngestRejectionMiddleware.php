@@ -58,11 +58,11 @@ class RecordIngestRejectionMiddleware
                 $project = $project instanceof Project ? $project : null;
                 $reason = $this->reason($response);
 
-                app(RecordIngestRejectionAction::class)->execute((string) $request->segment(2), $status, $reason, $project);
+                app(RecordIngestRejectionAction::class)->execute($this->endpoint($request), $status, $reason, $project);
                 $this->alertTokenRejections($request, $status);
 
                 if ($project !== null) {
-                    $this->alertContentRejections($project, (string) $request->segment(2), $status, $reason);
+                    $this->alertContentRejections($project, $this->endpoint($request), $status, $reason);
                 }
             } catch (Throwable $exception) {
                 report($exception);
@@ -107,7 +107,7 @@ class RecordIngestRejectionMiddleware
         app(AlertDispatcherService::class)->dispatch(AlertEventEnum::PushRejected, $project, $summary, [
             'reason' => $isDisabled ? 'disabled' : 'token',
             'count' => $threshold,
-            'endpoint' => (string) $request->segment(2),
+            'endpoint' => $this->endpoint($request),
         ], subject: $isDisabled ? 'disabled' : 'token');
     }
 
@@ -124,11 +124,17 @@ class RecordIngestRejectionMiddleware
             return;
         }
 
-        app(AlertDispatcherService::class)->dispatch(AlertEventEnum::PushRejected, $project, "a push to /api/{$endpoint} was rejected ({$status}: {$reason})", [
+        app(AlertDispatcherService::class)->dispatch(AlertEventEnum::PushRejected, $project, "a {$endpoint} push was rejected ({$status}: {$reason})", [
             'reason' => $reason,
             'status' => $status,
             'endpoint' => $endpoint,
         ], subject: "content:{$endpoint}");
+    }
+
+    /** The last path segment (`reports`, `runtime`, `exceptions`) on `/api/v1/…` and the deprecated unversioned aliases alike. */
+    private function endpoint(Request $request): string
+    {
+        return (string) $request->segment(count($request->segments()));
     }
 
     private function reason(Response $response): string

@@ -125,13 +125,13 @@ it('counts push rejections per endpoint, status and reason, without body, token 
     $project = Project::factory()->create();
     $token = app(RotateProjectTokenAction::class)->execute($project);
 
-    $this->postJson('/api/runtime', ['secret' => 'payload-value'], ['Authorization' => 'Bearer wrong-token'])->assertUnauthorized();
-    $this->postJson('/api/runtime', ['secret' => 'payload-value'])->assertUnauthorized();
-    $this->postJson('/api/reports', ['protocolVersion' => 1, 'type' => 'report', 'secret' => 'payload-value'], ['Authorization' => "Bearer {$token}"])->assertUnprocessable();
-    $this->postJson('/api/runtime', ['protocolVersion' => 1, 'type' => 'runtime', 'batchId' => (string) Str::uuid(), 'sentAt' => '2026-11-07T11:59:00Z', 'runtime' => ['bucketSeconds' => 60, 'aggregates' => [['type' => 'request', 'count' => 'many']]]], ['Authorization' => "Bearer {$token}"])->assertUnprocessable();
+    $this->postJson('/api/v1/runtime', ['secret' => 'payload-value'], ['Authorization' => 'Bearer wrong-token'])->assertUnauthorized();
+    $this->postJson('/api/v1/runtime', ['secret' => 'payload-value'])->assertUnauthorized();
+    $this->postJson('/api/v1/reports', ['protocolVersion' => 1, 'type' => 'report', 'secret' => 'payload-value'], ['Authorization' => "Bearer {$token}"])->assertUnprocessable();
+    $this->postJson('/api/v1/runtime', ['protocolVersion' => 1, 'type' => 'runtime', 'batchId' => (string) Str::uuid(), 'sentAt' => '2026-11-07T11:59:00Z', 'runtime' => ['bucketSeconds' => 60, 'aggregates' => [['type' => 'request', 'count' => 'many']]]], ['Authorization' => "Bearer {$token}"])->assertUnprocessable();
 
     $project->forceFill(['is_enabled' => false])->save();
-    $this->postJson('/api/exceptions', [], ['Authorization' => "Bearer {$token}"])->assertForbidden();
+    $this->postJson('/api/v1/exceptions', [], ['Authorization' => "Bearer {$token}"])->assertForbidden();
 
     $rows = IngestRejection::query()->orderBy('id')->get(['endpoint', 'status', 'reason', 'count'])->toArray();
 
@@ -187,9 +187,9 @@ it('counts throttled pushes, which the rate limit answers before the token check
     config(['excubia.push_requests_per_minute' => 1]);
     $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
 
-    $this->postJson('/api/runtime', [], ['Authorization' => "Bearer {$token}"])->assertUnprocessable();
-    $this->postJson('/api/runtime', [], ['Authorization' => "Bearer {$token}"])->assertTooManyRequests();
-    $this->postJson('/api/runtime', [], ['Authorization' => "Bearer {$token}"])->assertTooManyRequests();
+    $this->postJson('/api/v1/runtime', [], ['Authorization' => "Bearer {$token}"])->assertUnprocessable();
+    $this->postJson('/api/v1/runtime', [], ['Authorization' => "Bearer {$token}"])->assertTooManyRequests();
+    $this->postJson('/api/v1/runtime', [], ['Authorization' => "Bearer {$token}"])->assertTooManyRequests();
 
     expect(IngestRejection::query()->where('reason', 'throttled')->get(['endpoint', 'status', 'reason', 'count'])->toArray())
         ->toBe([['endpoint' => 'runtime', 'status' => 429, 'reason' => 'throttled', 'count' => 2]]);

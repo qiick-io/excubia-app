@@ -20,7 +20,7 @@ For the cookies, browser-storage keys and third-party origins the browser contac
 | `notifications`                                                                                                                                                                                           | In-app alert notifications                                                                                                                                                                       | Erasure                                                                                                                                                                                                                                                                                                                  |
 | `principals`: `name`                                                                                                                                                                                      | The user's principal (qiick/laravel-access), owner of API keys                                                                                                                                   | Anonymised at erasure; the row stays as an erased tombstone                                                                                                                                                                                                                                                              |
 | `api_keys`: `name`, `description`, `last_used_ip`, `last_used_user_agent`, `created_by`, `revoked_by`, `revocation_note`                                                                                  | Personal API keys and who acted on them                                                                                                                                                          | Anonymised at erasure; the revoked row stays                                                                                                                                                                                                                                                                             |
-| `oauth_access_tokens`: `user_id`, `client_id`, `scopes`; `oauth_refresh_tokens`; `oauth_auth_codes`: `user_id`, `client_id`, `scopes`                                                                     | Which AI clients act for the person, and with what access. The tokens themselves are not stored, only their ids                                                                                  | By default an authorization code works for 10 minutes, an access token for 60 minutes and a refresh token for 30 days. Expired rows stay until the client is deleted, the account is erased or the operator runs the purge below                                                                                         |
+| `oauth_access_tokens`: `user_id`, `client_id`, `scopes`; `oauth_refresh_tokens`; `oauth_auth_codes`: `user_id`, `client_id`, `scopes`                                                                     | Which AI clients act for the person, and with what access. The tokens themselves are not stored, only their ids                                                                                  | By default an authorization code works for 10 minutes, an access token for 60 minutes and a refresh token for 30 days. Rows are deleted more than 30 days after they expire, or earlier when the client is deleted or the account is erased. An access token stays longer while a refresh token of it is kept            |
 | `oauth_grant_bindings`, `oauth_auth_code_exchanges`, `oauth_pending_revocations`: `user_identifier`, `principal_id`, organisation (qiick/laravel-mcp-oauth)                                               | Tie each token to the approval it came from, so that disconnecting an AI client ends all its tokens                                                                                              | Bindings: 90 days after they are revoked or expire. Exchanges: until the code expires or, without an expiry date, the approval is revoked. Pending revocations: until completed. Erasure deletes them                                                                                                                    |
 | `oauth_consent_records`: `user_identifier`, `principal_id`, client name, redirect address, scopes, decision, `locale`, `ip_address`, `user_agent`, `correlation_id` (qiick/laravel-mcp-oauth)             | Evidence of who allowed or refused an AI client, and what the page showed                                                                                                                        | A refusal: 90 days. An approval: while it is active, then 90 days. At erasure the personal values are removed and the decision stays for up to 90 days                                                                                                                                                                   |
 | `oauth_clients`: `name`, `redirect_uris`; `oauth_client_metadata`: `contacts`, `client_uri`, `logo_uri`, `tos_uri`, `policy_uri`, `metadata_document` (qiick/laravel-mcp-oauth)                           | What an AI client said about itself when it registered. The name, the addresses and the contacts are free input and can name a person, for example "Ana's laptop" or a developer's email address | Never approved: 24 hours after registration. Approved: no time limit, unless the client is revoked, then 90 days. The erasure and the export of an account leave these rows out, as below                                                                                                                                |
@@ -37,7 +37,7 @@ Settings → Browser sessions shows the IP address and a summary of the browser 
 
 A client registers before anyone signs in, and several people can use the same one. Excubia cannot tell whether its name or contacts belong to an account, so erasing or exporting an account does not include them. If a request concerns such a value, look for it in both tables. Excubia has no screen that deletes a client. Delete its row from `oauth_clients`. The hourly `mcp-oauth:prune-unused-clients` task then deletes its metadata, tokens and codes, and the client has to register and be approved again.
 
-Excubia does not schedule the purge of expired OAuth tokens and codes. To delete them, run `php artisan passport:purge --expired --hours=720` daily. The 720 hours fit the default refresh token lifetime of 30 days. Use at least 24 hours for each day of the longest lifetime that any token still in use was issued with, also when you have lowered `MCP_OAUTH_REFRESH_TOKEN_TTL_DAYS` since. A shorter window can delete rows that detect a stolen refresh token.
+The daily task `excubia:prune-oauth-tokens` deletes OAuth tokens and codes more than 30 days after they expire. An access token stays longer while a refresh token of it is kept, because the pair detects a stolen refresh token that is used again. Each row carries its own expiry date, so tokens issued with a longer lifetime are kept for that lifetime also after you lower the setting.
 
 ## Local passwords
 
@@ -177,7 +177,8 @@ qiick fleet [erasure standard](agents/erasure.md) through `ErasureOrchestratorSe
 
 1. API keys (`ApiKeysEraser`, `anonymise`): every owned key is revoked and made inert (new UUID,
    token material replaced, free text, usage and restrictions cleared); attribution on other keys
-   is cleared.
+   is cleared when the person created or revoked the key. Only those linked keys have public UUIDs,
+   verified email addresses and recorded IP addresses redacted from their free text.
 2. SSO identities and logout state (`OidcEraser`, `delete`).
 3. Webhook deliveries (`OutboundEraser`, `delete`): pending ones about the person are cancelled,
    payloads dropped.
@@ -186,16 +187,19 @@ qiick fleet [erasure standard](agents/erasure.md) through `ErasureOrchestratorSe
    deleted, and the retry continues with the rest.
 5. Activity log (`AuditEraser`, `anonymise`, qiick/laravel-audit): every row the person, their
    principal or their keys caused or are about is kept as evidence; personal keys, the request
-   IP and user agent, their identifiers, email addresses and phone numbers become the constant
-   tombstone `erased`. In a row they only caused about another subject (a project they renamed)
-   the subject's attributes stay, except where they hold the person's identifiers.
+   IP and user agent, and matched personal values become the constant tombstone `erased`. The app
+   supplies only the person's public UUIDs, verified email and recorded IP for free-text matching.
+   Names and usernames are cleared from personal fields. Mentions in other free text may remain.
+   The audit package also recognises emails and phone numbers in personal activity context.
 6. Settings (`SettingsEraser`, `delete`, qiick/laravel-settings): every user-scoped settings row
    for the person. Excubia's product settings are instance-scoped today; the step stays ready.
 7. Excubia's own data: assistant chats, messages, organisation contexts and approvals are
    deleted across every organisation, including legacy history. Passkeys, the user's reset token
    and notifications are deleted;
    `[erased]` replaces what only Excubia knows in the activity log (old values of their own model
-   events, `last_login_ip` included, and failed logins under their email or username), and the
+   events, `last_login_ip` included, and anonymous failed sign-ins whose typed email matches
+   the account's verified email after the account acquired that address). The product records
+   these activity changes through the audit erasure API. The product also clears
    alerts that name them, found by their public id (history, other users' notifications; a
    queued message redacts the name when it runs, on any queue; failed alert jobs are deleted).
 8. Access: the user row becomes an anonymised, soft-deleted tombstone (`deleted+<public id>@…`,

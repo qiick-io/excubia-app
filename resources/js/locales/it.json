@@ -1421,9 +1421,9 @@
         "ingestRejections": {
             "title": "Push rifiutati nelle ultime 24 ore",
             "description": "Excubia ha rifiutato questi push, quindi i loro dati mancano. Un nome di campo indica che il push non corrisponde allo schema: controlla la versione di excubia-core del progetto.",
-            "row_one": "/api/{{endpoint}} ha risposto {{status}} ({{reason}}) {{count}} volta",
-            "row_other": "/api/{{endpoint}} ha risposto {{status}} ({{reason}}) {{count}} volte",
-            "row_many": "/api/{{endpoint}} ha risposto {{status}} ({{reason}}) {{count}} volte"
+            "row_one": "/api/v1/{{endpoint}} ha risposto {{status}} ({{reason}}) {{count}} volta",
+            "row_other": "/api/v1/{{endpoint}} ha risposto {{status}} ({{reason}}) {{count}} volte",
+            "row_many": "/api/v1/{{endpoint}} ha risposto {{status}} ({{reason}}) {{count}} volte"
         }
     },
     "assistant": {

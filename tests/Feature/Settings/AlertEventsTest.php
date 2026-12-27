@@ -155,7 +155,7 @@ function eventsHistory(Project $project): array
 
 function pushWithToken(?string $token): void
 {
-    test()->postJson(route('api.reports.store'), [], $token === null ? [] : ['Authorization' => "Bearer {$token}"]);
+    test()->postJson(route('api.v1.reports.store'), [], $token === null ? [] : ['Authorization' => "Bearer {$token}"]);
 }
 
 it('sends :dataset to the webhook, Slack, Telegram and every subscriber', function (string $event, Closure $raise) {

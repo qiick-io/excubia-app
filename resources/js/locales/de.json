@@ -1393,8 +1393,8 @@
         "ingestRejections": {
             "title": "In den letzten 24 Stunden abgelehnte Pushes",
             "description": "Excubia hat diese Pushes abgelehnt, ihre Daten fehlen daher. Ein Feldname bedeutet, dass der Push nicht zum Schema passt: Prüfe die excubia-core-Version des Projekts.",
-            "row_one": "/api/{{endpoint}} antwortete {{count}} Mal mit {{status}} ({{reason}})",
-            "row_other": "/api/{{endpoint}} antwortete {{count}} Mal mit {{status}} ({{reason}})"
+            "row_one": "/api/v1/{{endpoint}} antwortete {{count}} Mal mit {{status}} ({{reason}})",
+            "row_other": "/api/v1/{{endpoint}} antwortete {{count}} Mal mit {{status}} ({{reason}})"
         }
     },
     "assistant": {

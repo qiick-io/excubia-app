@@ -21,7 +21,7 @@ use Qiick\HttpBasics\Locale\LocaleNegotiator;
 
 /**
  * Frozen ingest API (#50, `docs/API.md`): the status code and the JSON body of every documented
- * answer of `POST /api/reports`, `/api/runtime` and `/api/exceptions` must match
+ * answer of `POST /api/v1/reports`, `/api/v1/runtime` and `/api/v1/exceptions` must match
  * `tests/Fixtures/ingest-api-contract.json`. A failure here is a change to a public contract that
  * excubia-core 1.x relies on: within 1.x only additive changes are allowed, and they must be
  * announced in `docs/API.md` and the CHANGELOG before the snapshot is updated.
@@ -69,7 +69,7 @@ function ingestContractPost(string $endpoint, ?string $token, string $body, stri
         $server['HTTP_AUTHORIZATION'] = 'Bearer '.$token;
     }
 
-    return test()->call('POST', '/api/'.$endpoint, [], [], [], $server, $body);
+    return test()->call('POST', '/api/v1/'.$endpoint, [], [], [], $server, $body);
 }
 
 /**
@@ -123,7 +123,7 @@ function ingestContractAnswers(string $endpoint): array
         $answers['unknown_runtime_type'] = ingestContractAnswer(ingestContractPost($endpoint, $token, json_encode($unknownType, JSON_THROW_ON_ERROR)));
     }
 
-    $answers['wrong_method'] = ingestContractAnswer(test()->getJson('/api/'.$endpoint, ['Authorization' => 'Bearer '.$token]));
+    $answers['wrong_method'] = ingestContractAnswer(test()->getJson('/api/v1/'.$endpoint, ['Authorization' => 'Bearer '.$token]));
 
     config(['excubia.push_requests_per_minute' => 1]);
     ingestContractPost($endpoint, 'throttle-'.$endpoint, $json);
@@ -143,12 +143,12 @@ it('replays a keyed ingest only for the same body and credential', function (str
     $envelope = ingestContractEnvelope($endpoint);
     $headers = ['Authorization' => 'Bearer '.$token, 'Idempotency-Key' => $key];
 
-    $first = $this->postJson('/api/'.$endpoint, $envelope, $headers)->assertCreated();
-    $this->postJson('/api/'.$endpoint, $envelope, $headers)
+    $first = $this->postJson('/api/v1/'.$endpoint, $envelope, $headers)->assertCreated();
+    $this->postJson('/api/v1/'.$endpoint, $envelope, $headers)
         ->assertCreated()->assertExactJson($first->json())->assertHeader('Idempotent-Replayed', 'true');
-    $this->postJson('/api/'.$endpoint, [...$envelope, 'sentAt' => '2026-11-07T08:01:00Z'], $headers)
+    $this->postJson('/api/v1/'.$endpoint, [...$envelope, 'sentAt' => '2026-11-07T08:01:00Z'], $headers)
         ->assertUnprocessable()->assertJsonPath('error', 'idempotency_payload_mismatch');
-    $this->postJson('/api/'.$endpoint, $envelope, ['Authorization' => 'Bearer '.$otherToken, 'Idempotency-Key' => $key])
+    $this->postJson('/api/v1/'.$endpoint, $envelope, ['Authorization' => 'Bearer '.$otherToken, 'Idempotency-Key' => $key])
         ->assertCreated()->assertHeaderMissing('Idempotent-Replayed');
 })->with(['reports', 'runtime', 'exceptions']);
 
@@ -157,13 +157,13 @@ it('returns a retryable conflict while a matching push is in flight', function (
     $token = app(RotateProjectTokenAction::class)->execute($project);
     $envelope = ingestContractEnvelope('reports');
     $key = (string) Str::uuid();
-    $request = Request::create('/api/reports', 'POST', server: ['CONTENT_TYPE' => 'application/json'], content: json_encode($envelope, JSON_THROW_ON_ERROR));
+    $request = Request::create('/api/v1/reports', 'POST', server: ['CONTENT_TYPE' => 'application/json'], content: json_encode($envelope, JSON_THROW_ON_ERROR));
     $request->attributes->set('project', $project);
     $bucket = app(CredentialBucketResolverContract::class)->bucket($request);
     expect($bucket)->toBeString()->not->toContain($project->push_token_hash);
     $fingerprint = app(Fingerprinter::class)->fingerprint($request, 2048, app(LocaleNegotiator::class)->current($request)->locale, $bucket);
     $claim = app(IdempotencyStoreContract::class)->claim(
-        new IdempotencyScopeData($bucket, 'POST', '/api/reports'),
+        new IdempotencyScopeData($bucket, 'POST', '/api/v1/reports'),
         $key,
         $fingerprint,
         new DateTimeImmutable,
@@ -172,12 +172,12 @@ it('returns a retryable conflict while a matching push is in flight', function (
     expect($claim->outcome)->toBe(ClaimOutcomeEnum::New);
 
     $headers = ['Authorization' => 'Bearer '.$token, 'Idempotency-Key' => $key];
-    $this->postJson('/api/reports', $envelope, $headers)
+    $this->postJson('/api/v1/reports', $envelope, $headers)
         ->assertConflict()->assertJsonPath('error', 'idempotency_in_progress')
         ->assertHeader('Retry-After', (string) config('http-basics.idempotency.lock_ttl_seconds'));
     expect($project->healthReports()->exists())->toBeFalse();
 
-    $this->postJson('/api/runtime', ingestContractEnvelope('runtime'), $headers)->assertCreated();
+    $this->postJson('/api/v1/runtime', ingestContractEnvelope('runtime'), $headers)->assertCreated();
 });
 
 it('applies the operator body limit equally to keyed and unkeyed pushes', function () {
@@ -189,12 +189,12 @@ it('applies the operator body limit equally to keyed and unkeyed pushes', functi
     $keyedHeaders = [...$headers, 'Idempotency-Key' => (string) Str::uuid()];
     $padding = $limit * 1024 - strlen(json_encode([...$envelope, 'padding' => ''], JSON_THROW_ON_ERROR));
     $envelope['padding'] = str_repeat('x', $padding + 1);
-    $this->postJson('/api/reports', $envelope, $keyedHeaders)->assertStatus(413);
-    $this->postJson('/api/reports', $envelope, $headers)->assertStatus(413);
+    $this->postJson('/api/v1/reports', $envelope, $keyedHeaders)->assertStatus(413);
+    $this->postJson('/api/v1/reports', $envelope, $headers)->assertStatus(413);
 
     $envelope['padding'] = substr($envelope['padding'], 1);
-    $this->postJson('/api/reports', $envelope, $keyedHeaders)->assertCreated();
-    $this->postJson('/api/reports', $envelope, $headers)->assertOk()->assertJsonPath('status', 'duplicate');
+    $this->postJson('/api/v1/reports', $envelope, $keyedHeaders)->assertCreated();
+    $this->postJson('/api/v1/reports', $envelope, $headers)->assertOk()->assertJsonPath('status', 'duplicate');
 });
 
 it('requires the ingest batch id in the JSON body', function (string $endpoint) {
@@ -212,7 +212,7 @@ it('rejects form fields and JSON bytes sent as plain text', function (string $en
     $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
     $envelope = ingestContractEnvelope($endpoint);
 
-    $this->post('/api/'.$endpoint, $envelope, [
+    $this->post('/api/v1/'.$endpoint, $envelope, [
         'Accept' => 'application/json',
         'Authorization' => 'Bearer '.$token,
         'Content-Type' => 'application/x-www-form-urlencoded',
@@ -266,10 +266,14 @@ it('freezes exactly the routes of routes/api.php, each documented in docs/API.md
         ->all();
     $documentation = (string) file_get_contents(base_path('docs/API.md'));
 
-    expect($routes)->toBe(['GET|HEAD /api/openapi.json', 'POST /api/exceptions', 'POST /api/reports', 'POST /api/runtime'])
+    expect($routes)->toBe([
+        'GET|HEAD /api/openapi.json', 'GET|HEAD /api/v1/openapi.json',
+        'POST /api/exceptions', 'POST /api/reports', 'POST /api/runtime',
+        'POST /api/v1/exceptions', 'POST /api/v1/reports', 'POST /api/v1/runtime',
+    ])
         ->and(array_keys(ingestContractSnapshot()['endpoints']))->toBe(['reports', 'runtime', 'exceptions']);
 
-    expect($documentation)->toContain('`GET /api/openapi.json`');
+    expect($documentation)->toContain('`GET /api/v1/openapi.json`');
 
     foreach (['reports', 'runtime', 'exceptions'] as $endpoint) {
         expect($documentation)->toContain('`POST /api/'.$endpoint.'`');

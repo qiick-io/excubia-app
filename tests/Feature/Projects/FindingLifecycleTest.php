@@ -35,13 +35,13 @@ function lifecycleUser(RoleEnum $role = RoleEnum::Admin): User
 }
 
 /**
- * Pushes a report through `POST /api/reports`: `[checkId => [[subject, severity, details?], …]]`.
+ * Pushes a report through `POST /api/v1/reports`: `[checkId => [[subject, severity, details?], …]]`.
  *
  * @param  array<string, list<array{0: string, 1: string, 2?: array<string, mixed>}>>  $checks
  */
 function pushLifecycleReport(string $token, array $checks): void
 {
-    test()->postJson(route('api.reports.store'), [
+    test()->postJson(route('api.v1.reports.store'), [
         'protocolVersion' => 1,
         'batchId' => (string) Str::uuid(),
         'sentAt' => Date::now()->toIso8601ZuluString(),
