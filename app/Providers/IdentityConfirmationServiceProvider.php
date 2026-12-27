@@ -16,6 +16,8 @@ use App\Models\User;
 use App\Notifications\AccountConfirmationChangedNotification;
 use App\Services\StepUp\ExcubiaStepUpService;
 use App\Services\StepUp\StepUpActionService;
+use App\Services\StepUp\StepUpFactorsService;
+use App\Services\StepUp\StepUpOidcService;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -29,6 +31,7 @@ use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Events\RecoveryCodesGenerated;
+use Laravel\Fortify\Events\TwoFactorAuthenticationChallenged;
 use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
 use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
 use Laravel\Fortify\Fortify;
@@ -42,6 +45,7 @@ use Laravel\Passkeys\Events\PasskeyVerified;
 use Qiick\Access\Contracts\StepUpProductContract;
 use Qiick\Access\Enums\StepUpMethodEnum;
 use Qiick\Access\StepUp\StepUpService;
+use Qiick\Oidc\Events\OidcLoginSucceededEvent;
 use Symfony\Component\HttpFoundation\Response;
 
 /** Secures the named Fortify and product routes without replacing their domain actions. */
@@ -117,6 +121,15 @@ final class IdentityConfirmationServiceProvider extends ServiceProvider
             }
         });
 
+        Event::listen(TwoFactorAuthenticationChallenged::class, static function (TwoFactorAuthenticationChallenged $event): void {
+            $request = app(Request::class);
+            if ($request->routeIs('login.store')) {
+                $userId = (string) $event->user->id;
+                $hasVerifiedPassword = $request->attributes->get(StepUpFactorsService::VERIFIED_PASSWORD_USER) === $userId;
+                $request->session()->put(StepUpFactorsService::VERIFIED_PASSWORD_USER, $hasVerifiedPassword ? $userId : null);
+            }
+        });
+
         Event::listen(Login::class, static function (Login $event): void {
             if ($event->guard !== 'web' || ! $event->user instanceof User) {
                 return;
@@ -127,8 +140,16 @@ final class IdentityConfirmationServiceProvider extends ServiceProvider
             $passkey = $request->attributes->get('identity_confirmation.sign_in_passkey');
             if (is_string($passkey) && $request->routeIs('passkey.login')) {
                 app(StepUpService::class)->resetAuthenticator($userId, StepUpMethodEnum::Passkey, $passkey);
-            } elseif ($request->routeIs('login.store', 'two-factor.login.store')) {
+            } elseif ($request->routeIs('login.store') && $request->attributes->get(StepUpFactorsService::VERIFIED_PASSWORD_USER) === $userId) {
                 app(StepUpService::class)->resetAuthenticator($userId, StepUpMethodEnum::Password);
+            }
+        });
+
+        Event::listen(OidcLoginSucceededEvent::class, static function (): void {
+            $request = app(Request::class);
+            $user = $request->user('web');
+            if ($request->routeIs('oidc.callback') && $user instanceof User) {
+                app(StepUpOidcService::class)->restoreAfterSignIn($request, $user);
             }
         });
 

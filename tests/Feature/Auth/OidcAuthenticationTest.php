@@ -17,12 +17,17 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Passkeys;
+use PragmaRX\Google2FA\Google2FA;
+use Qiick\Access\StepUp\StepUpStateService;
+use Qiick\Access\StepUp\StepUpStoreService;
 use Qiick\Oidc\Contracts\SsoSettingsContract;
 use Qiick\Oidc\Factories\OidcOutboundStackFactory;
 use Qiick\Oidc\Models\UserIdentity;
@@ -378,6 +383,57 @@ it('signs in the user linked to the identity, whatever the email', function () {
     $this->assertAuthenticatedAs($user);
     expect(UserIdentity::query()->sole()->last_login_at)->not->toBeNull();
 });
+
+it('restores provider confirmation only after fresh linked SSO sign-in commits', function (bool $isFresh, bool $requiresLocalTotp): void {
+    $this->freezeSecond();
+    $identityProvider = FakeIdentityProvider::fake();
+    enableOidc();
+    $secret = (new Google2FA)->generateSecretKey();
+    $user = $requiresLocalTotp
+        ? User::factory()->withTwoFactor()->create(['two_factor_secret' => Fortify::currentEncrypter()->encrypt($secret)])
+        : User::factory()->create();
+    linkIdentity($user, 'linked-account');
+
+    $store = app(StepUpStoreService::class);
+    $userId = (string) $user->id;
+    $lockoutFailures = 100;
+    $store->write($userId, function (StepUpStateService $state) use ($lockoutFailures): void {
+        $state->put('factor:identity_provider', $lockoutFailures);
+        $state->put('factor:password', $lockoutFailures);
+    });
+    $readFailures = fn (): array => $store->write($userId, fn (StepUpStateService $state): array => [
+        $state->get('factor:identity_provider'), $state->get('factor:password'),
+    ]);
+
+    if ($requiresLocalTotp) {
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect(route('two-factor.login'));
+    }
+
+    $authenticationTime = $isFresh ? now()->unix() : now()->subSeconds(config()->integer('oidc.id_token.leeway_seconds') + 1)->unix();
+    DB::transaction(function () use ($identityProvider, $authenticationTime, $requiresLocalTotp, $secret, $readFailures, $lockoutFailures): void {
+        $response = signInThroughSso($this, $identityProvider, ['sub' => 'linked-account', 'auth_time' => $authenticationTime]);
+
+        if ($requiresLocalTotp) {
+            $response->assertRedirect(route('two-factor.login'));
+            $this->assertGuest();
+            expect($readFailures())->toBe([$lockoutFailures, $lockoutFailures]);
+            $this->post(route('two-factor.login.store'), ['code' => (new Google2FA)->getCurrentOtp($secret)])->assertRedirect();
+        } else {
+            $response->assertRedirect('/dashboard');
+        }
+
+        expect($readFailures())->toBe([$lockoutFailures, $lockoutFailures]);
+    });
+
+    $this->assertAuthenticatedAs($user);
+    expect($readFailures())->toBe([$isFresh ? null : $lockoutFailures, $lockoutFailures]);
+})->with([
+    'fresh provider authentication' => [true, false],
+    'reused provider session' => [false, false],
+    'fresh provider authentication with local TOTP' => [true, true],
+    'reused provider session with local TOTP' => [false, true],
+]);
 
 it('links an account created with a mixed-case email to the lower-case SSO email', function () {
     // Users standard: the account stores its email lower-cased, which is how laravel-oidc matches it.

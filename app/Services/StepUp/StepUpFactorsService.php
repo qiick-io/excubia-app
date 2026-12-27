@@ -28,6 +28,8 @@ final readonly class StepUpFactorsService
 {
     public const string RECOVERED_SIGN_IN = 'identity_confirmation.recovered';
 
+    public const string VERIFIED_PASSWORD_USER = 'identity_confirmation.verified_password_user';
+
     public function __construct(
         private ProviderConfigurationRepositoryContract $providers,
         private SsoOnlyModeService $ssoOnly,

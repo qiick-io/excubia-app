@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\User;
+use App\Services\StepUp\StepUpFactorsService;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -34,6 +35,9 @@ class OidcSecondFactorChallengeService implements SecondFactorChallengeContract
 
     public function challenge(Request $request, Model&Authenticatable $user): ?Response
     {
+        // This provider challenge can replace an abandoned password challenge in the same browser.
+        $request->session()->forget(StepUpFactorsService::VERIFIED_PASSWORD_USER);
+
         return (new FortifySecondFactorChallengeService(isRequiredByDefault: true))->challenge($request, $user);
     }
 }
