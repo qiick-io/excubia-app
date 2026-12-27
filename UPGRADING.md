@@ -15,13 +15,13 @@ Laravel Access v1.0.0-rc.10 ([GHSA-7rvv-w5rp-w6m2](https://github.com/qiick-io/l
 2. Webhook sends resolve DNS through a PHP CLI helper. Keep `proc_open` enabled for the queue workers and the PHP CLI on their `PATH`. The Docker image already does. The deployment's webhook timeout now caps every endpoint.
 3. Excubia has no screen for MCP OAuth redirect host blocks. If you added rows to `oauth_blocked_redirect_hosts` yourself, reapply the active ones in `php artisan tinker` so the current policy covers existing clients. Reapplying keeps each block's match mode and reason:
 
-   ```php
-   Qiick\McpOAuth\Models\OAuthBlockedRedirectHost::query()
-       ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-       ->get()
-       ->each(fn ($block) => app(Qiick\McpOAuth\Actions\BlockRedirectHostAction::class)
-           ->execute($block->host, null, $block->match_mode !== Qiick\McpOAuth\Models\OAuthBlockedRedirectHost::MATCH_MODE_EXACT, $block->reason));
-   ```
+    ```php
+    Qiick\McpOAuth\Models\OAuthBlockedRedirectHost::query()
+        ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+        ->get()
+        ->each(fn ($block) => app(Qiick\McpOAuth\Actions\BlockRedirectHostAction::class)
+            ->execute($block->host, null, $block->match_mode !== Qiick\McpOAuth\Models\OAuthBlockedRedirectHost::MATCH_MODE_EXACT, $block->reason));
+    ```
 
 4. Restart the workers once `excubia:upgrade` prints "Automated subset done".
 
