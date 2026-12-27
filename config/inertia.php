@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     /*
@@ -65,6 +67,11 @@ return [
 
         'ensure_pages_exist' => true,
 
+    ],
+
+    // Recording request diagnostics requires an explicit developer opt-in.
+    'devtools' => [
+        'enabled' => (bool) env('INERTIA_DEVTOOLS_ENABLED', false),
     ],
 
 ];
