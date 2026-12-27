@@ -15,15 +15,12 @@ use App\Models\ScheduledTask;
  * Entries with the same `taskId` (the same task name and expression, such as two unnamed
  * closures) share their runtime runs, so they cannot be told apart. Identical repeats are one
  * task. Repeats that differ (timezone, environments, maintenance, grace) are ambiguous: the id is
- * left out of the inventory, so nothing judges it late or failed, and the accepted push is
- * counted with the ingest rejections as a warning (status 201) for the project page and the
- * System page, which ask for explicit task names.
+ * left out of the inventory, so nothing judges it late or failed, and their number is kept on
+ * the project (`ambiguous_schedule_task_ids`) for the warning on the project page and the System
+ * page, which ask for explicit task names, as long as the applied schedule has them.
  */
 class StoreScheduleInventoryAction
 {
-    /** The reason of the warning counted with the ingest rejections; the push itself was accepted. */
-    public const AMBIGUOUS_REASON = 'schedule.ambiguous_task_ids';
-
     /**
      * @param  array<mixed>  $schedule  the report's `schedule`, validated by StorePushedReportRequest
      */
@@ -61,8 +58,8 @@ class StoreScheduleInventoryAction
 
         ScheduledTask::query()->where('project_id', $project->id)->whereNotIn('task_id', array_map(strval(...), array_keys($tasks)))->delete();
 
-        if ($ambiguous !== []) {
-            app(RecordIngestRejectionAction::class)->execute('reports', 201, self::AMBIGUOUS_REASON, $project);
-        }
+        // The schedule that applies now decides the warning: a clean one clears it.
+        Project::query()->whereKey($project->id)->update(['ambiguous_schedule_task_ids' => min(count($ambiguous), 65535)]);
+        $project->ambiguous_schedule_task_ids = min(count($ambiguous), 65535);
     }
 }

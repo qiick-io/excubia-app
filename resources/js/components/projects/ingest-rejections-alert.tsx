@@ -11,20 +11,20 @@ export type IngestRejectionRow = {
 
 /**
  * The project's pushes Excubia rejected in the last 24 hours, so lost reports or runtime show
- * on the project page and not only on the System page, and the warning of an accepted report
- * whose schedule repeats a task id with different settings. Nothing when there are none.
+ * on the project page and not only on the System page, and the warning while the applied
+ * schedule repeats a task id with different settings. Nothing when there are none.
  */
 export function IngestRejectionsAlert({
     rows,
+    ambiguousTaskIds,
 }: {
     rows: IngestRejectionRow[];
+    /** Task ids of the applied schedule left out as ambiguous. */
+    ambiguousTaskIds: number;
 }) {
     const { t } = useTranslation();
-    // An accepted push with a warning (status below 400) is told apart from a rejected one.
-    const rejected = rows.filter((row) => row.status >= 400);
-    const isScheduleAmbiguous = rows.some((row) => row.status < 400);
 
-    if (rows.length === 0) {
+    if (rows.length === 0 && ambiguousTaskIds === 0) {
         return null;
     }
 
@@ -32,16 +32,16 @@ export function IngestRejectionsAlert({
         <Alert variant="warning" className="mb-4">
             <AlertTriangle />
             <AlertTitle>
-                {rejected.length > 0
+                {rows.length > 0
                     ? t('report.ingestRejections.title')
                     : t('report.ingestRejections.ambiguousTitle')}
             </AlertTitle>
             <AlertDescription>
-                {rejected.length > 0 ? (
+                {rows.length > 0 ? (
                     <>
                         <p>{t('report.ingestRejections.description')}</p>
                         <ul className="list-inside list-disc font-mono text-xs">
-                            {rejected.map((row) => (
+                            {rows.map((row) => (
                                 <li
                                     key={`${row.endpoint}-${row.status}-${row.reason}`}
                                 >
@@ -51,8 +51,12 @@ export function IngestRejectionsAlert({
                         </ul>
                     </>
                 ) : null}
-                {isScheduleAmbiguous ? (
-                    <p>{t('report.ingestRejections.ambiguous')}</p>
+                {ambiguousTaskIds > 0 ? (
+                    <p>
+                        {t('report.ingestRejections.ambiguous', {
+                            count: ambiguousTaskIds,
+                        })}
+                    </p>
                 ) : null}
             </AlertDescription>
         </Alert>

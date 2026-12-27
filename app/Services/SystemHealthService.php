@@ -255,7 +255,7 @@ class SystemHealthService
      * Rejected pushes of the last 24 hours per endpoint, status and reason, most frequent first,
      * and the visible projects whose accepted token pushed them (a 413 or 422).
      *
-     * @return array{status: Status, hint: string, total: int, rows: list<array{endpoint: string, status: int, reason: string, count: int}>, projects: list<array{name: string, slug: string, count: int}>}
+     * @return array{status: Status, hint: string, total: int, rows: list<array{endpoint: string, status: int, reason: string, count: int}>, projects: list<array{name: string, slug: string, count: int}>, ambiguousSchedules: list<array{name: string, slug: string, count: int}>}
      */
     private function rejections(User $viewer): array
     {
@@ -273,13 +273,18 @@ class SystemHealthService
             ])
             ->all());
         $total = array_sum(array_column($rows, 'count'));
+        // Accepted reports whose applied schedule has ambiguous task ids: a warning, not a rejection.
+        $ambiguous = array_values(Project::query()->visibleTo($viewer)->where('ambiguous_schedule_task_ids', '>', 0)->orderBy('name')->get()
+            ->map(fn (Project $project): array => ['name' => $project->name, 'slug' => $project->slug, 'count' => $project->ambiguous_schedule_task_ids])
+            ->all());
 
         return [
-            'status' => $total > 0 ? 'warning' : 'ok',
+            'status' => $total > 0 || $ambiguous !== [] ? 'warning' : 'ok',
             'hint' => 'ingest-rejections',
             'total' => $total,
             'rows' => $rows,
             'projects' => app(IngestRejectionService::class)->perProject($viewer),
+            'ambiguousSchedules' => $ambiguous,
         ];
     }
 

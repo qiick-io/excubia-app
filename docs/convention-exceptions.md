@@ -18,6 +18,6 @@ Excubia App follows the fleet conventions (`docs/agents/conventions.md`, `docs/a
 
 **Reason.** The production installation holds real data. Folding the migrations would need a production reset, which would lose that data.
 
-**Recorded in.** `qiick-standards.json` → `divergences.C34` (`FoldedCreateMigrationsTest` lists the one migration whose name C34 matches). Decision: `knowledge/decisions/2026-12-27-excubia-additive-migrations` (the maintainer, 2026-12-27). Instituta has the same exception for the same reason.
+**Recorded in.** `qiick-standards.json` → `divergences.C34` (`FoldedCreateMigrationsTest` lists the migrations whose name C34 matches). Decision: `knowledge/decisions/2026-12-27-excubia-additive-migrations` (the maintainer, 2026-12-27). Instituta has the same exception for the same reason.
 
 **Ends.** At the first stable tag the fleet freeze covers the same ground, and `migrations-frozen` enforces it. Until then no CI check blocks an in-place edit: review catches it.

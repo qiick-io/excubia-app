@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Actions\RotateProjectTokenAction;
-use App\Actions\StoreScheduleInventoryAction;
 use App\Enums\RoleEnum;
 use App\Models\ExceptionGroup;
 use App\Models\Project;
@@ -247,20 +246,33 @@ it('leaves a taskId whose entries differ unjudged, warns about it and keeps the 
         ->and($project->healthReports()->sole()->report['checks'][0]['findings'][0]['subject'])->toBe('maintenance-mode')
         ->and(ScheduledTaskRun::query()->where('task_id', scheduleTaskId('Closure', '0 9 * * *'))->exists())->toBeTrue()
         ->and(scheduleAlerts())->not->toContain('schedule.failed')
-        ->and(ProjectIngestRejection::query()->where('project_id', $project->id)->get(['endpoint', 'status', 'reason', 'count'])->toArray())
-        ->toBe([['endpoint' => 'reports', 'status' => 201, 'reason' => StoreScheduleInventoryAction::AMBIGUOUS_REASON, 'count' => 1]]);
+        // An accepted report: a warning on the project, never counted as a rejection.
+        ->and(ProjectIngestRejection::query()->count())->toBe(0)
+        ->and($project->refresh()->ambiguous_schedule_task_ids)->toBe(1);
 
     $this->seed(PermissionSeeder::class);
     $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
-    $this->actingAs($admin)->get(route('projects.show', $project->slug))
-        ->assertInertia(fn (Assert $page) => $page->where('ingestRejections.0.reason', StoreScheduleInventoryAction::AMBIGUOUS_REASON));
-    $this->actingAs($admin)->get(route('system.index'))
-        ->assertInertia(fn (Assert $page) => $page->where('rejections.projects', [['name' => $project->name, 'slug' => $project->slug, 'count' => 0, 'warnings' => 1]]));
+    $assertWarning = function (int $count) use ($admin, $project): void {
+        $this->actingAs($admin)->get(route('projects.show', $project->slug))
+            ->assertInertia(fn (Assert $page) => $page->where('ambiguousScheduleTaskIds', $count)->where('ingestRejections', []));
+        $this->actingAs($admin)->get(route('system.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('rejections.total', 0)
+                ->where('rejections.rows', [])
+                ->where('rejections.projects', [])
+                ->where('rejections.ambiguousSchedules', $count === 0 ? [] : [['name' => $project->name, 'slug' => $project->slug, 'count' => $count]]));
+    };
+    $assertWarning(1);
 
-    // Once the tasks have explicit names, the warning stops and the task is judged again.
+    // The warning lasts while the applied schedule is ambiguous, also past a day and a report without a schedule.
+    Date::setTestNow('2026-11-06 10:30:00');
+    pushSchedule($project, $token, null)->assertCreated();
+    $assertWarning(1);
+
+    // Once the tasks have explicit names, the warning ends and the task is judged again.
     pushSchedule($project, $token, [...defaultSchedule(), scheduleEntry('Closure', '0 9 * * *')])->assertCreated();
-    expect($project->scheduledTasks()->where('task', 'Closure')->exists())->toBeTrue()
-        ->and(ProjectIngestRejection::query()->sum('count'))->toEqual(1);
+    expect($project->scheduledTasks()->where('task', 'Closure')->exists())->toBeTrue();
+    $assertWarning(0);
 });
 
 it('stores runs by taskId, bucket and outcome, additive, and ignores aggregates without a taskId', function () {

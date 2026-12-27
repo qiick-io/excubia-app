@@ -787,7 +787,8 @@ Pushes the app answered with a 4xx in the last 24 hours, per endpoint and reason
 - `too_large` (413): the body is above `EXCUBIA_PUSH_MAX_KILOBYTES`. Raise it, or push runtime more often.
 - `throttled` (429): more than `EXCUBIA_PUSH_REQUESTS_PER_MINUTE` pushes per minute for one token.
 - A field name (422): the push does not match the schema, usually a core that is too old or too new. See [compatibility.md](./compatibility.md).
-- `schedule.ambiguous_task_ids` (201, a warning): the report was accepted, but its schedule lists different tasks under the same task id (the same name and expression, such as two unnamed `Schedule::call` closures with different timezones or environments). Excubia does not judge those tasks as late or failed until each one has an explicit name (`->name()` or `->description()`). Identical repeats are one task and raise no warning. The project page shows the warning too.
+
+Below the table, apart from the rejections, the System page lists projects whose last applied schedule has ambiguous task ids: the report was accepted, but its schedule lists different tasks under the same task id (the same name and expression, such as two unnamed `Schedule::call` closures with different timezones or environments). Excubia does not judge those tasks as late or failed until each one has an explicit name (`->name()` or `->description()`). Identical repeats are one task and raise no warning. The project overview shows the same warning, as long as the last report with a schedule has the ambiguity.
 
 ### Unknown runtime types
 

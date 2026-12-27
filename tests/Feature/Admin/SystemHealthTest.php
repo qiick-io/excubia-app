@@ -174,7 +174,7 @@ it('counts the rejected pushes of a known project and shows them on its page and
     $admin = systemPageUser(RoleEnum::SuperAdmin);
     $this->actingAs($admin)
         ->get(route('system.index'))
-        ->assertInertia(fn (Assert $page) => $page->where('rejections.projects', [['name' => 'Rejected', 'slug' => $project->slug, 'count' => 2, 'warnings' => 0]]));
+        ->assertInertia(fn (Assert $page) => $page->where('rejections.projects', [['name' => 'Rejected', 'slug' => $project->slug, 'count' => 2]]));
     $this->actingAs($admin)
         ->get(route('projects.show', $project->slug))
         ->assertInertia(fn (Assert $page) => $page->has('ingestRejections', 2)->where('ingestRejections', fn ($rejections): bool => collect($rejections)->pluck('reason')->contains('too_large')));

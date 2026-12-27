@@ -1396,7 +1396,8 @@
             "row_one": "/api/v1/{{endpoint}} answered {{status}} ({{reason}}) {{count}} time",
             "row_other": "/api/v1/{{endpoint}} answered {{status}} ({{reason}}) {{count}} times",
             "ambiguousTitle": "Ambiguous scheduled tasks",
-            "ambiguous": "The latest report's schedule lists different tasks under the same id (the same name and expression, such as unnamed Schedule::call closures). Excubia does not judge those tasks as late or failed. Give each one an explicit name with ->name() or ->description()."
+            "ambiguous_one": "The latest schedule lists different tasks under the same id ({{count}} id), such as unnamed Schedule::call closures with different settings. Excubia does not judge them as late or failed. Give each one an explicit name with ->name() or ->description().",
+            "ambiguous_other": "The latest schedule lists different tasks under the same id ({{count}} ids), such as unnamed Schedule::call closures with different settings. Excubia does not judge them as late or failed. Give each one an explicit name with ->name() or ->description()."
         }
     },
     "assistant": {
@@ -1521,7 +1522,8 @@
             "empty": "No rejected pushes in the last 24 hours.",
             "project_one": "{{project}}: {{count}} rejected push",
             "project_other": "{{project}}: {{count}} rejected pushes",
-            "ambiguousSchedule": "{{project}}: ambiguous schedule task ids, the tasks need explicit names"
+            "ambiguousSchedule_one": "{{project}}: {{count}} ambiguous schedule task id, the tasks need explicit names",
+            "ambiguousSchedule_other": "{{project}}: {{count}} ambiguous schedule task ids, the tasks need explicit names"
         },
         "skippedRuntime": {
             "title": "Unknown runtime types skipped",

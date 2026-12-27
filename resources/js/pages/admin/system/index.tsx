@@ -55,6 +55,7 @@ type SystemHealthProps = {
             count: number;
         }[];
         projects: RejectionProject[];
+        ambiguousSchedules: RejectionProject[];
     };
     skippedRuntime: HealthItem & {
         projects: { name: string; slug: string; count: number }[];
@@ -418,7 +419,12 @@ export default function SystemIndex(props: SystemHealthProps) {
                                     </span>
                                 }
                             />
-                            <RejectionProjects projects={rejections.projects} />
+                            <RejectionProjects
+                                projects={rejections.projects}
+                                ambiguousSchedules={
+                                    rejections.ambiguousSchedules
+                                }
+                            />
                         </HealthSection>
 
                         <HealthSection
