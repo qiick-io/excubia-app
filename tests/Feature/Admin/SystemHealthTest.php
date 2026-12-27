@@ -9,6 +9,7 @@ use App\Jobs\RecordQueueHeartbeatJob;
 use App\Models\AlertLog;
 use App\Models\IngestRejection;
 use App\Models\Project;
+use App\Models\ProjectIngestRejection;
 use App\Models\PushedBatch;
 use App\Models\Role;
 use App\Models\RuntimeAggregate;
@@ -25,7 +26,7 @@ use Qiick\Excubia\Laravel\ExcubiaHeartbeatCommand;
 
 /**
  * The System page (#117) at `/settings/system`, behind `can-show-system`, and the push
- * rejection counters it reads, recorded without body, token or project.
+ * rejection counters it reads, recorded without body or token, per project once the token is known.
  */
 beforeEach(function () {
     Http::preventStrayRequests();
@@ -154,6 +155,34 @@ it('counts push rejections per endpoint, status and reason, without body, token 
             ->where('rejections.rows.0', ['endpoint' => 'runtime', 'status' => 401, 'reason' => 'token', 'count' => 2]));
 });
 
+it('counts the rejected pushes of a known project and shows them on its page and the System page', function () {
+    config(['excubia.push_max_kilobytes' => 1]);
+    $project = Project::factory()->create(['name' => 'Rejected']);
+    $other = Project::factory()->create();
+    $token = app(RotateProjectTokenAction::class)->execute($project);
+
+    $this->postJson('/api/reports', ['protocolVersion' => 1, 'secret' => 'payload-value'], ['Authorization' => "Bearer {$token}"])->assertUnprocessable();
+    $this->postJson('/api/reports', ['padding' => str_repeat('x', 2048)], ['Authorization' => "Bearer {$token}"])->assertStatus(413);
+    $this->postJson('/api/reports', [], ['Authorization' => 'Bearer wrong-token'])->assertUnauthorized();
+
+    $rows = ProjectIngestRejection::query()->orderBy('id')->get(['project_id', 'endpoint', 'status', 'reason', 'count'])->toArray();
+    expect($rows)->toHaveCount(2)
+        ->and($rows[0]['status'])->toBe(422)
+        ->and($rows[1])->toBe(['project_id' => $project->id, 'endpoint' => 'reports', 'status' => 413, 'reason' => 'too_large', 'count' => 1])
+        ->and(json_encode($rows))->not->toContain('payload-value');
+
+    $admin = systemPageUser(RoleEnum::SuperAdmin);
+    $this->actingAs($admin)
+        ->get(route('system.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('rejections.projects', [['name' => 'Rejected', 'slug' => $project->slug, 'count' => 2]]));
+    $this->actingAs($admin)
+        ->get(route('projects.show', $project->slug))
+        ->assertInertia(fn (Assert $page) => $page->has('ingestRejections', 2)->where('ingestRejections', fn ($rejections): bool => collect($rejections)->pluck('reason')->contains('too_large')));
+    $this->actingAs($admin)
+        ->get(route('projects.show', $other->slug))
+        ->assertInertia(fn (Assert $page) => $page->where('ingestRejections', []));
+});
+
 it('counts throttled pushes, which the rate limit answers before the token check (#244)', function () {
     config(['excubia.push_requests_per_minute' => 1]);
     $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
@@ -169,10 +198,12 @@ it('counts throttled pushes, which the rate limit answers before the token check
 it('prunes rejection counters older than two days and reads only the last 24 hours', function () {
     IngestRejection::query()->create(['endpoint' => 'reports', 'status' => 401, 'reason' => 'token', 'bucket' => Date::now()->subDays(3), 'count' => 7]);
     IngestRejection::query()->create(['endpoint' => 'reports', 'status' => 401, 'reason' => 'token', 'bucket' => Date::now()->subHours(30), 'count' => 2]);
+    ProjectIngestRejection::query()->create(['project_id' => Project::factory()->create()->id, 'endpoint' => 'reports', 'status' => 422, 'reason' => 'report', 'bucket' => Date::now()->subDays(3), 'count' => 1]);
 
     $this->artisan('excubia:prune-telemetry')->assertSuccessful();
 
-    expect((int) IngestRejection::query()->sum('count'))->toBe(2);
+    expect((int) IngestRejection::query()->sum('count'))->toBe(2)
+        ->and(ProjectIngestRejection::query()->count())->toBe(0);
 
     $this->actingAs(systemPageUser(RoleEnum::SuperAdmin))
         ->get(route('system.index'))

@@ -17,6 +17,7 @@ use App\Mail\AlertMail;
 use App\Models\AlertLog;
 use App\Models\IngestRejection;
 use App\Models\Project;
+use App\Models\ProjectIngestRejection;
 use App\Models\User;
 use App\Services\AlertDispatcherService;
 use App\Services\AlertSuppressionService;
@@ -418,6 +419,27 @@ it('raises push.rejected once per burst of token rejections, without keeping the
     }
 
     expect(AlertLog::query()->where('event', AlertEventEnum::PushRejected->value)->count())->toBe(3);
+});
+
+it('raises push.rejected on the project for its first invalid push, then once a day while they continue', function () {
+    $project = Project::factory()->create();
+    $token = app(RotateProjectTokenAction::class)->execute($project);
+    clearEventsQueue();
+
+    pushWithToken($token);
+    pushWithToken($token);
+
+    $alerts = AlertLog::query()->where('event', AlertEventEnum::PushRejected->value)->get();
+    expect($alerts->map(fn (AlertLog $alert): array => [$alert->project_id, $alert->subject])->all())->toBe([[$project->id, 'content:reports']])
+        ->and(json_decode((string) WebhookDelivery::query()->firstOrFail()->payload, true)['data']['data'])
+        ->toEqual(['reason' => 'protocolVersion', 'status' => 422, 'endpoint' => 'reports'])
+        ->and(ProjectIngestRejection::query()->where('project_id', $project->id)->sum('count'))->toEqual(2);
+
+    // The next daily push, still rejected.
+    Date::setTestNow(Date::now()->addDay()->addMinute());
+    pushWithToken($token);
+
+    expect(AlertLog::query()->where('event', AlertEventEnum::PushRejected->value)->count())->toBe(2);
 });
 
 it('raises no push.rejected for unknown tokens when there is no system project', function () {

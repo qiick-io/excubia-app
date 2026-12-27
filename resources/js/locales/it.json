@@ -602,7 +602,7 @@
                 "health.recovered": "Un controllo fallito dei campioni di salute non fallisce più su nessun server.",
                 "health.stale": "Un server che inviava campioni di salute non ne invia da cinque minuti. Gli avvisi di salute lo ignorano finché non riprende.",
                 "report.checks_skipped": "Un controllo è stato saltato perché una fonte dati non ha risposto: il report è incompleto.",
-                "push.rejected": "Push rifiutati più volte in un'ora per un token mancante, sconosciuto, revocato o di un progetto disattivato. Un token trapelato o dimenticato?",
+                "push.rejected": "Push rifiutati: più volte in un'ora per un token mancante, sconosciuto, revocato o di un progetto disattivato, oppure, per un progetto, perché troppo grandi o non validi (subito, poi ogni giorno). Un token trapelato o dimenticato, o un core che invia ciò che l'app rifiuta?",
                 "project.created": "È stato creato un progetto.",
                 "project.deleted": "È stato eliminato un progetto.",
                 "project.disabled": "È stato disattivato un progetto.",
@@ -1417,6 +1417,13 @@
             "more_many": "Altri {{count}} nella scheda Problemi",
             "more_other": "Altri {{count}} nella scheda Problemi",
             "upgradePlan": "Piano di aggiornamento in Fleet"
+        },
+        "ingestRejections": {
+            "title": "Push rifiutati nelle ultime 24 ore",
+            "description": "Excubia ha rifiutato questi push, quindi i loro dati mancano. Un nome di campo indica che il push non corrisponde allo schema: controlla la versione di excubia-core del progetto.",
+            "row_one": "/api/{{endpoint}} ha risposto {{status}} ({{reason}}) {{count}} volta",
+            "row_other": "/api/{{endpoint}} ha risposto {{status}} ({{reason}}) {{count}} volte",
+            "row_many": "/api/{{endpoint}} ha risposto {{status}} ({{reason}}) {{count}} volte"
         }
     },
     "assistant": {
@@ -1541,7 +1548,10 @@
             "endpoint": "Endpoint",
             "status": "Stato",
             "reason": "Motivo",
-            "empty": "Nessun invio rifiutato nelle ultime 24 ore."
+            "empty": "Nessun invio rifiutato nelle ultime 24 ore.",
+            "project_one": "{{project}}: {{count}} push rifiutato",
+            "project_other": "{{project}}: {{count}} push rifiutati",
+            "project_many": "{{project}}: {{count}} push rifiutati"
         },
         "skippedRuntime": {
             "title": "Tipi di runtime sconosciuti ignorati",

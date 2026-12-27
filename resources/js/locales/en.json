@@ -645,7 +645,7 @@
                 "health.recovered": "A failing check of the health samples no longer fails on any server.",
                 "health.stale": "A server that was sending health samples sent none for five minutes. The health alerts ignore it until it sends again.",
                 "report.checks_skipped": "A check was skipped because a data source failed, so the report is incomplete.",
-                "push.rejected": "Pushes were rejected for a missing, unknown, revoked or disabled token, again and again within an hour. A leaked or forgotten token?",
+                "push.rejected": "Pushes were rejected: for a missing, unknown, revoked or disabled token again and again within an hour, or, for a project, as too large or invalid (at once, then daily). A leaked or forgotten token, or a core that sends what the app refuses?",
                 "project.created": "A project was created.",
                 "project.deleted": "A project was deleted.",
                 "project.disabled": "A project was disabled.",
@@ -1389,6 +1389,12 @@
             "more_one": "{{count}} more on the Findings tab",
             "more_other": "{{count}} more on the Findings tab",
             "upgradePlan": "Upgrade plan in Fleet"
+        },
+        "ingestRejections": {
+            "title": "Pushes rejected in the last 24 hours",
+            "description": "Excubia refused these pushes, so their data is missing. A field name means the push does not match the schema: check the excubia-core version of the project.",
+            "row_one": "/api/{{endpoint}} answered {{status}} ({{reason}}) {{count}} time",
+            "row_other": "/api/{{endpoint}} answered {{status}} ({{reason}}) {{count}} times"
         }
     },
     "assistant": {
@@ -1510,7 +1516,9 @@
             "endpoint": "Endpoint",
             "status": "Status",
             "reason": "Reason",
-            "empty": "No rejected pushes in the last 24 hours."
+            "empty": "No rejected pushes in the last 24 hours.",
+            "project_one": "{{project}}: {{count}} rejected push",
+            "project_other": "{{project}}: {{count}} rejected pushes"
         },
         "skippedRuntime": {
             "title": "Unknown runtime types skipped",

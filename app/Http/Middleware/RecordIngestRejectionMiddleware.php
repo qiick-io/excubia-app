@@ -6,6 +6,7 @@ namespace App\Http\Middleware;
 
 use App\Actions\RecordIngestRejectionAction;
 use App\Enums\AlertEventEnum;
+use App\Models\Project;
 use App\Services\AlertDispatcherService;
 use App\Services\ProjectPerimeterService;
 use Closure;
@@ -26,9 +27,19 @@ use Throwable;
  * of them come within an hour: per project for a disabled one (403), per client for a missing,
  * unknown or revoked token (401), which has no project and so alerts on the system project
  * (#70). The client is only a hashed cache key that expires with the hour: no IP is stored.
+ *
+ * A push whose token was accepted is also counted for its project. A 413 or 422 of such a push
+ * is lost data the client does not send again, and a daily report has one chance a day, so the
+ * first one raises `push.rejected` on the project at once, then at most once a day per endpoint
+ * while the pushes keep being rejected.
  */
 class RecordIngestRejectionMiddleware
 {
+    /** Rejections of the content of a push from a known project: too large or invalid. */
+    private const array CONTENT_REJECTIONS = [Response::HTTP_REQUEST_ENTITY_TOO_LARGE, Response::HTTP_UNPROCESSABLE_ENTITY];
+
+    private const int CONTENT_ALERT_SECONDS = 86400;
+
     /**
      * @param  Closure(Request): (Response)  $next
      */
@@ -39,12 +50,17 @@ class RecordIngestRejectionMiddleware
 
         if ($status >= 400 && $status < 500) {
             try {
-                app(RecordIngestRejectionAction::class)->execute(
-                    (string) $request->segment(2),
-                    $status,
-                    $this->reason($response),
-                );
+                // Set by AuthenticateProjectTokenMiddleware once the token names an enabled project.
+                $project = $request->attributes->get('project');
+                $project = $project instanceof Project ? $project : null;
+                $reason = $this->reason($response);
+
+                app(RecordIngestRejectionAction::class)->execute((string) $request->segment(2), $status, $reason, $project);
                 $this->alertTokenRejections($request, $status);
+
+                if ($project !== null) {
+                    $this->alertContentRejections($project, (string) $request->segment(2), $status, $reason);
+                }
             } catch (Throwable $exception) {
                 report($exception);
             }
@@ -90,6 +106,24 @@ class RecordIngestRejectionMiddleware
             'count' => $threshold,
             'endpoint' => (string) $request->segment(2),
         ], subject: $isDisabled ? 'disabled' : 'token');
+    }
+
+    /**
+     * Raises `push.rejected` for the first too large or invalid push of a project to one endpoint,
+     * then again only after a day, so a push every minute alerts once a day, not every minute.
+     */
+    private function alertContentRejections(Project $project, string $endpoint, int $status, string $reason): void
+    {
+        if (! in_array($status, self::CONTENT_REJECTIONS, true)
+            || RateLimiter::hit("push-rejected:content:{$project->id}:{$endpoint}", self::CONTENT_ALERT_SECONDS) !== 1) {
+            return;
+        }
+
+        app(AlertDispatcherService::class)->dispatch(AlertEventEnum::PushRejected, $project, "a push to /api/{$endpoint} was rejected ({$status}: {$reason})", [
+            'reason' => $reason,
+            'status' => $status,
+            'endpoint' => $endpoint,
+        ], subject: "content:{$endpoint}");
     }
 
     private function reason(Response $response): string
