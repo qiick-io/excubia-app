@@ -41,7 +41,7 @@ it('marks rejected alias pushes as deprecated and counts them under the endpoint
 
     expect($response->headers->all('link'))->toContain('</api/v1/runtime>; rel="successor-version"');
     $this->postJson('/api/v1/runtime')->assertUnauthorized();
-    expect(IngestRejection::query()->where('endpoint', 'runtime')->sum('count'))->toBe(2);
+    expect((int) IngestRejection::query()->where('endpoint', 'runtime')->sum('count'))->toBe(2);
 });
 
 it('applies the same body limit on the alias and answers 413 like v1', function (string $resource): void {

@@ -597,7 +597,7 @@
                 "health.recovered": "Eine fehlschlagende Prüfung der Zustandsproben schlägt auf keinem Server mehr fehl.",
                 "health.stale": "Ein Server, der Zustandsproben sendete, hat seit fünf Minuten keine gesendet. Die Zustandsalarme ignorieren ihn, bis er wieder sendet.",
                 "report.checks_skipped": "Eine Prüfung wurde übersprungen, weil eine Datenquelle ausfiel: Der Bericht ist unvollständig.",
-                "push.rejected": "Pushes wurden innerhalb einer Stunde wiederholt wegen eines fehlenden, unbekannten, widerrufenen oder deaktivierten Tokens abgelehnt. Ein geleaktes oder vergessenes Token?",
+                "push.rejected": "Pushes wurden abgelehnt: innerhalb einer Stunde wiederholt wegen eines fehlenden, unbekannten, widerrufenen oder deaktivierten Tokens oder, für ein Projekt, als zu groß oder ungültig (sofort, dann täglich). Ein geleaktes oder vergessenes Token oder ein Core, der sendet, was die App ablehnt?",
                 "project.created": "Ein Projekt wurde angelegt.",
                 "project.deleted": "Ein Projekt wurde gelöscht.",
                 "project.disabled": "Ein Projekt wurde deaktiviert.",
@@ -1433,6 +1433,15 @@
             "more_one": "{{count}} weiterer im Tab Befunde",
             "more_other": "{{count}} weitere im Tab Befunde",
             "upgradePlan": "Upgrade-Plan in Fleet"
+        },
+        "ingestRejections": {
+            "title": "In den letzten 24 Stunden abgelehnte Pushes",
+            "description": "Excubia hat diese Pushes abgelehnt, ihre Daten fehlen daher. Ein Feldname bedeutet, dass der Push nicht zum Schema passt: Prüfe die excubia-core-Version des Projekts.",
+            "row_one": "/api/v1/{{endpoint}} antwortete {{count}} Mal mit {{status}} ({{reason}})",
+            "row_other": "/api/v1/{{endpoint}} antwortete {{count}} Mal mit {{status}} ({{reason}})",
+            "ambiguousTitle": "Mehrdeutige geplante Aufgaben",
+            "ambiguous_one": "Der letzte Zeitplan führt verschiedene Aufgaben unter derselben ID ({{count}} ID), etwa unbenannte Schedule::call-Closures mit unterschiedlichen Einstellungen. Excubia bewertet sie nicht als verspätet oder fehlgeschlagen. Gib jeder einen eindeutigen Namen mit ->name() oder ->description().",
+            "ambiguous_other": "Der letzte Zeitplan führt verschiedene Aufgaben unter derselben ID ({{count}} IDs), etwa unbenannte Schedule::call-Closures mit unterschiedlichen Einstellungen. Excubia bewertet sie nicht als verspätet oder fehlgeschlagen. Gib jeder einen eindeutigen Namen mit ->name() oder ->description()."
         }
     },
     "assistant": {
@@ -1554,7 +1563,11 @@
             "endpoint": "Endpunkt",
             "status": "Status",
             "reason": "Grund",
-            "empty": "Keine abgelehnten Pushes in den letzten 24 Stunden."
+            "empty": "Keine abgelehnten Pushes in den letzten 24 Stunden.",
+            "project_one": "{{project}}: {{count}} abgelehnter Push",
+            "project_other": "{{project}}: {{count}} abgelehnte Pushes",
+            "ambiguousSchedule_one": "{{project}}: {{count}} mehrdeutige Aufgaben-ID im Zeitplan, die Aufgaben brauchen eindeutige Namen",
+            "ambiguousSchedule_other": "{{project}}: {{count}} mehrdeutige Aufgaben-IDs im Zeitplan, die Aufgaben brauchen eindeutige Namen"
         },
         "skippedRuntime": {
             "title": "Übersprungene unbekannte Runtime-Typen",

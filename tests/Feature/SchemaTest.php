@@ -60,4 +60,5 @@ it('indexes the columns the daily retention prune deletes by', function (string 
     ['failed_jobs', 'failed_at'],
     ['ai_usage_days', 'day'],
     ['ingest_rejections', 'bucket'],
+    ['project_ingest_rejections', 'bucket'],
 ]);

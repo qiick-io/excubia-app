@@ -41,6 +41,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $environment Laravel `app.env` last reported by a report or runtime batch (core #203)
  * @property Carbon|null $stale_alerted_at
  * @property int $skipped_runtime_aggregates runtime entries of unknown types skipped on ingest (#111)
+ * @property int $ambiguous_schedule_task_ids task ids of the last applied schedule left out as ambiguous
  * @property string|null $logo_path uploaded logo on the files disk (#287, #312); null shows the initials avatar
  * @property float|null $ai_monthly_budget estimated AI spend per month (USD) that alerts at 80 % and 100 % (#129)
  * @property Carbon|null $created_at
@@ -84,7 +85,7 @@ class Project extends Model
      */
     public function getActivitylogOptions(): LogOptions
     {
-        return $this->auditActivityLogOptions()->logExcept(['push_token_hash', 'last_report_at', 'environment', 'stale_alerted_at', 'skipped_runtime_aggregates']);
+        return $this->auditActivityLogOptions()->logExcept(['push_token_hash', 'last_report_at', 'environment', 'stale_alerted_at', 'skipped_runtime_aggregates', 'ambiguous_schedule_task_ids']);
     }
 
     /**
@@ -229,6 +230,7 @@ class Project extends Model
             'last_report_at' => 'datetime',
             'stale_alerted_at' => 'datetime',
             'ai_monthly_budget' => 'float',
+            'ambiguous_schedule_task_ids' => 'integer',
         ];
     }
 }
