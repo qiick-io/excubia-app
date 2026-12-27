@@ -66,7 +66,7 @@ it('names the page language, and never reads Accept-Language on web pages', func
 });
 
 it('answers the API in the Accept-Language of the caller', function () {
-    $this->postJson('/api/reports', [], ['Accept-Language' => 'de'])
+    $this->postJson('/api/v1/reports', [], ['Accept-Language' => 'de'])
         ->assertUnauthorized()
         ->assertHeader('Content-Language', 'de');
 });

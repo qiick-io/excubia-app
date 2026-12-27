@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\AddSuccessorVersionLinkMiddleware;
 use App\Http\Middleware\BindWebAccessActorMiddleware;
 use App\Http\Middleware\EnforceAbsoluteSessionLifetimeMiddleware;
 use App\Http\Middleware\EnsureUserIsActiveMiddleware;
@@ -29,6 +30,7 @@ use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Qiick\Access\ExclusiveSuperAdminException;
 use Qiick\Access\Http\Middleware\EnsureTwoFactorIsEnabledMiddleware;
+use Qiick\HttpBasics\Http\SetDeprecationHeadersMiddleware;
 use Qiick\HttpBasics\Locale\SetLocaleMiddleware;
 use Qiick\HttpBasics\RequestId\AssignRequestIdMiddleware;
 use Qiick\HttpBasics\Security\SetSecurityHeadersMiddleware;
@@ -65,6 +67,9 @@ $application = Application::configure(basePath: dirname(__DIR__))
         // recorder, so its 429s were never counted (#244). Rate-limited pushes still cost one
         // counter upsert per endpoint, status, reason and hour, never a row per request.
         $middleware->prependToPriorityList(ThrottleRequests::class, RecordIngestRejectionMiddleware::class);
+        // The deprecated push aliases mark their 429s too, so their headers sort ahead of the throttle.
+        $middleware->prependToPriorityList(RecordIngestRejectionMiddleware::class, SetDeprecationHeadersMiddleware::class);
+        $middleware->prependToPriorityList(RecordIngestRejectionMiddleware::class, AddSuccessorVersionLinkMiddleware::class);
         $middleware->appendToPriorityList(StartSession::class, EnforceAbsoluteSessionLifetimeMiddleware::class);
         $middleware->appendToPriorityList(EnforceAbsoluteSessionLifetimeMiddleware::class, BindWebAccessActorMiddleware::class);
 

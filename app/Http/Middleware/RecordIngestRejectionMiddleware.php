@@ -40,7 +40,7 @@ class RecordIngestRejectionMiddleware
         if ($status >= 400 && $status < 500) {
             try {
                 app(RecordIngestRejectionAction::class)->execute(
-                    (string) $request->segment(2),
+                    $this->endpoint($request),
                     $status,
                     $this->reason($response),
                 );
@@ -88,8 +88,14 @@ class RecordIngestRejectionMiddleware
         app(AlertDispatcherService::class)->dispatch(AlertEventEnum::PushRejected, $project, $summary, [
             'reason' => $isDisabled ? 'disabled' : 'token',
             'count' => $threshold,
-            'endpoint' => (string) $request->segment(2),
+            'endpoint' => $this->endpoint($request),
         ], subject: $isDisabled ? 'disabled' : 'token');
+    }
+
+    /** The last path segment (`reports`, `runtime`, `exceptions`) on `/api/v1/…` and the deprecated unversioned aliases alike. */
+    private function endpoint(Request $request): string
+    {
+        return (string) $request->segment(count($request->segments()));
     }
 
     private function reason(Response $response): string

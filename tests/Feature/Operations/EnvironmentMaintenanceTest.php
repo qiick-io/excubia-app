@@ -11,7 +11,7 @@ it('keeps every request out while the secret is set, except through its bypass',
     config(['excubia.maintenance_secret' => 'cutover-0f8c2a7d4e']);
 
     $this->get('/login')->assertServiceUnavailable();
-    $this->postJson('/api/reports')->assertServiceUnavailable();
+    $this->postJson('/api/v1/reports')->assertServiceUnavailable();
     // The probes answer, so the platform keeps the closed deploy running.
     $this->get('/health/live')->assertOk();
     expect(app()->isDownForMaintenance())->toBeTrue();

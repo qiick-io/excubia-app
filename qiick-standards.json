@@ -2484,9 +2484,9 @@
             "review_by": "2027-01-15"
         },
         "C34": {
-            "reason": "additive column on a live production database that cannot be reset. FoldedCreateMigrationsTest allows this one migration, 2026_12_23_080000_add_identifier_dates_to_users.php, by exact filename.",
-            "decision": "https://github.com/qiick-io/excubia-app/pull/835",
-            "review_by": "2027-01-19"
+            "reason": "Production holds real data and is never reset, so migrations are never edited in place from 2026-12-27, before 1.0 too. 2026_11_24_105000, 2026_12_02_100000, 2026_12_14_190000 and 2026_12_23_080000 stay additive and are not folded into create_. FoldedCreateMigrationsTest allows the one whose name C34 matches, 2026_12_23_080000_add_identifier_dates_to_users.php, by exact filename. See docs/convention-exceptions.md.",
+            "decision": "knowledge/decisions/2026-12-27-excubia-additive-migrations",
+            "review_by": "2027-04-30"
         }
     },
     "requiredItems": [
@@ -2584,11 +2584,6 @@
             "F26": {
                 "reason": "excubia-app is Excubia's own dashboard: self-check packaging (excubia.json + scheduled excubia:check) is a dedicated adoption, not this upgrade-standard PR.",
                 "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
-                "review_by": "2027-05-01"
-            },
-            "F27": {
-                "reason": "The OpenAPI file and its route test are in place (#378). The push routes have no v1 in their path: the body carries protocolVersion, and excubia-core 1.x freezes /api/reports, /api/runtime and /api/exceptions in its docs/CONTRACTS.md.",
-                "decision": "knowledge/decisions/2026-11-20-core-hardening",
                 "review_by": "2027-05-01"
             },
             "F48": {

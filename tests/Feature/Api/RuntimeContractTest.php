@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
- * Contract of `POST /api/runtime` with excubia-core (#111): one entry of every core runtime type,
+ * Contract of `POST /api/v1/runtime` with excubia-core (#111): one entry of every core runtime type,
  * with every optional field, is checked against core's `docs/runtime-schema.json` and must be
  * stored; a type the app does not know is skipped and counted, never rejected, and neither is a
  * value core may add to an enumerated field (#169).
@@ -151,7 +151,7 @@ it('builds test payloads that match the core runtime schema', function (string $
 it('stores an entry of every core type with its dimensions, metrics and optional fields', function () {
     [$project, $headers] = contractProject();
 
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope(array_values(coreRuntimeAggregates())), $headers)
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope(array_values(coreRuntimeAggregates())), $headers)
         ->assertCreated()
         ->assertJson(['status' => 'stored']);
 
@@ -199,8 +199,8 @@ it('merges entries of the same series across batches by each metric rule', funct
         [...$aggregates['pennant'], 'count' => 3, 'activeCount' => 0, 'inactiveCount' => 1, 'resolvedCount' => 0, 'unknownCount' => 2],
     ];
 
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope(array_values($aggregates)), $headers)->assertCreated();
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope($second), $headers)->assertCreated();
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope(array_values($aggregates)), $headers)->assertCreated();
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope($second), $headers)->assertCreated();
 
     $row = fn (string $type): RuntimeAggregate => $project->runtimeAggregates()->where('type', $type)->sole();
 
@@ -248,8 +248,8 @@ it('keeps gauges null when every entry is null and reads a missing isContainer a
     [$project, $headers] = contractProject();
     $server = array_diff_key([...coreRuntimeAggregates()['server'], 'cpuCores' => null, 'memoryUsedMb' => null, 'memoryTotalMb' => null], ['cpuLimit' => true, 'isContainer' => true]);
 
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([$server]), $headers)->assertCreated();
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([$server]), $headers)->assertCreated();
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([$server]), $headers)->assertCreated();
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([$server]), $headers)->assertCreated();
 
     expect($project->runtimeAggregates()->sole()->metrics)->toMatchArray(['cpuCores' => null, 'cpuLimit' => null, 'memoryUsedMb' => null, 'isContainer' => false, 'loadAverage1' => 0.52]);
 });
@@ -258,10 +258,10 @@ it('keeps releases apart and stores entries without a release as before', functi
     [$project, $headers] = contractProject();
     $request = coreRuntimeAggregates()['request'];
 
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([$request], 'v1'), $headers)->assertCreated();
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([$request], 'v2'), $headers)->assertCreated();
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([$request], null), $headers)->assertCreated();
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([$request], null), $headers)->assertCreated();
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([$request], 'v1'), $headers)->assertCreated();
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([$request], 'v2'), $headers)->assertCreated();
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([$request], null), $headers)->assertCreated();
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([$request], null), $headers)->assertCreated();
 
     expect($project->runtimeAggregates()->orderBy('id')->get()->map(fn (RuntimeAggregate $row): array => [$row->release, $row->count])->all())
         ->toBe([['v1', 4], ['v2', 4], [null, 8]]);
@@ -272,8 +272,8 @@ it('skips and counts entries of an unknown type and stores the rest of the batch
     $unknown = ['type' => 'gpu', 'bucket' => '2026-11-06T11:58:00Z', 'sampleRate' => 1, 'device' => 'cuda0', 'count' => 1, 'errorCount' => 0, 'utilisation' => 0.9];
     $envelope = coreRuntimeEnvelope([coreRuntimeAggregates()['request'], $unknown, [...$unknown, 'type' => 'futureType', 'whatever' => ['nested' => true]]]);
 
-    $this->postJson(route('api.runtime.store'), $envelope, $headers)->assertCreated()->assertJson(['status' => 'stored']);
-    $this->postJson(route('api.runtime.store'), $envelope, $headers)->assertOk()->assertJson(['status' => 'duplicate']);
+    $this->postJson(route('api.v1.runtime.store'), $envelope, $headers)->assertCreated()->assertJson(['status' => 'stored']);
+    $this->postJson(route('api.v1.runtime.store'), $envelope, $headers)->assertOk()->assertJson(['status' => 'duplicate']);
 
     expect($project->runtimeAggregates()->pluck('type')->map->value->all())->toBe(['request'])
         ->and($project->fresh()?->skipped_runtime_aggregates)->toBe(2);
@@ -282,7 +282,7 @@ it('skips and counts entries of an unknown type and stores the rest of the batch
 it('still rejects a known type that breaks its own contract', function (string $type, string $field, mixed $value) {
     [$project, $headers] = contractProject();
 
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([[...coreRuntimeAggregates()[$type], $field => $value]]), $headers)
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([[...coreRuntimeAggregates()[$type], $field => $value]]), $headers)
         ->assertUnprocessable()
         ->assertJsonValidationErrors("runtime.aggregates.0.{$field}");
 
@@ -328,8 +328,8 @@ it('stores a Scout search entry without durations and keeps it apart from the in
         ->and(coreSchemaErrors($index, $schema['$defs']['scout']['else'], $schema))->toBe([])
         ->and(coreSchemaErrors($search, $schema['$defs']['scout']['else'], $schema))->not->toBe([]);
 
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([$search, $index]), $headers)->assertCreated();
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([$search]), $headers)->assertCreated();
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([$search, $index]), $headers)->assertCreated();
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([$search]), $headers)->assertCreated();
 
     $searchRow = $project->runtimeAggregates()->get()->sole(fn (RuntimeAggregate $row): bool => $row->dimensions['operation'] === 'search');
 
@@ -346,7 +346,7 @@ it('stores a classification entry of the Laravel AI SDK (core #212)', function (
 
     expect(coreSchemaErrors($classification, $schema['$defs']['ai'], $schema))->toBe([]);
 
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([$classification]), $headers)->assertCreated();
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([$classification]), $headers)->assertCreated();
 
     // MySQL's JSON column reorders keys: compare them, not their order.
     expect($project->runtimeAggregates()->sole()->dimensions)->toEqualCanonicalizing(['operation' => 'classification', 'provider' => 'openai', 'model' => 'gpt-5-mini'])
@@ -357,7 +357,7 @@ it('stores a value core may add to an enumerated dimension instead of rejecting 
     [$project, $headers] = contractProject();
     $future = [...coreRuntimeAggregates()[$type], $dimension => 'futureValue'];
 
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([$future, coreRuntimeAggregates()['mail']]), $headers)
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([$future, coreRuntimeAggregates()['mail']]), $headers)
         ->assertCreated()
         ->assertJson(['status' => 'stored']);
 
@@ -388,7 +388,7 @@ it('stores a value core may add to an enumerated dimension instead of rejecting 
 it('keeps a scheduled task outcome it does not know out of the schedule monitoring', function () {
     [$project, $headers] = contractProject();
 
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([[...coreRuntimeAggregates()['scheduledTask'], 'outcome' => 'futureValue'], coreRuntimeAggregates()['scheduledTask']]), $headers)
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([[...coreRuntimeAggregates()['scheduledTask'], 'outcome' => 'futureValue'], coreRuntimeAggregates()['scheduledTask']]), $headers)
         ->assertCreated();
 
     expect(ScheduledTaskRun::query()->pluck('outcome')->all())->toBe(['finished'])
@@ -398,7 +398,7 @@ it('keeps a scheduled task outcome it does not know out of the schedule monitori
 it('skips and counts health samples with a status or severity it does not know', function (string $metric) {
     [$project, $headers] = contractProject();
 
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([[...coreRuntimeAggregates()['health'], $metric => 'futureValue'], coreRuntimeAggregates()['mail']]), $headers)
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([[...coreRuntimeAggregates()['health'], $metric => 'futureValue'], coreRuntimeAggregates()['mail']]), $headers)
         ->assertCreated();
 
     expect($project->runtimeAggregates()->pluck('type')->map->value->all())->toBe(['mail'])
@@ -408,7 +408,7 @@ it('skips and counts health samples with a status or severity it does not know',
 it('rejects a bad list element or entry with the same error key when the valid ones skip the wildcard rules (#195)', function (array $entry, string $error) {
     [, $headers] = contractProject();
 
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([coreRuntimeAggregates()['request'], $entry]), $headers)
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([coreRuntimeAggregates()['request'], $entry]), $headers)
         ->assertUnprocessable()
         ->assertJsonValidationErrors($error)
         ->assertJsonMissingValidationErrors('runtime.aggregates.0.histogram.0');
@@ -439,8 +439,8 @@ it('merges entries of the same series within one batch as across batches (#195)'
         array_diff_key([...$aggregates['queueWait'], 'count' => 1, 'totalMs' => 10, 'maxMs' => 10], ['histogram' => true]),
     ];
 
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([...array_values($aggregates), ...$again]), $headers)->assertCreated();
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([$aggregates['request']]), $headers)->assertCreated();
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([...array_values($aggregates), ...$again]), $headers)->assertCreated();
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([$aggregates['request']]), $headers)->assertCreated();
 
     $row = fn (string $type): RuntimeAggregate => $project->runtimeAggregates()->where('type', $type)->sole();
 
@@ -458,7 +458,7 @@ it('stores a runtime batch with the same number of queries whatever its size (#1
         $aggregates = array_map(fn (int $index): array => [...coreRuntimeAggregates()['request'], 'route' => "route-{$index}", 'bucket' => '2026-11-06T11:'.(10 + $series % 50).':00Z'], range(1, $series));
         DB::flushQueryLog();
         DB::enableQueryLog();
-        $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope($aggregates), $headers)->assertCreated();
+        $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope($aggregates), $headers)->assertCreated();
 
         return count(DB::getQueryLog());
     };
@@ -487,8 +487,8 @@ it('runs a batch again when a concurrent batch created one of its series first, 
     });
     $envelope = coreRuntimeEnvelope([coreRuntimeAggregates()['request']]);
 
-    $this->postJson(route('api.runtime.store'), $envelope, $headers)->assertCreated();
-    $this->postJson(route('api.runtime.store'), $envelope, $headers)->assertOk()->assertJson(['status' => 'duplicate']);
+    $this->postJson(route('api.v1.runtime.store'), $envelope, $headers)->assertCreated();
+    $this->postJson(route('api.v1.runtime.store'), $envelope, $headers)->assertOk()->assertJson(['status' => 'duplicate']);
 
     expect($project->runtimeAggregates()->sole()->count)->toBe(4)
         ->and(RuntimeHourlyRollup::query()->sole()->count)->toBe(4);
@@ -498,7 +498,7 @@ it('shows a route pushed as a URI template in the runtime summary, next to a nam
     [$project, $headers] = contractProject();
     $request = coreRuntimeAggregates()['request'];
 
-    $this->postJson(route('api.runtime.store'), coreRuntimeEnvelope([
+    $this->postJson(route('api.v1.runtime.store'), coreRuntimeEnvelope([
         $request,
         [...$request, 'route' => '/mcp/{server}', 'method' => 'POST'],
     ]), $headers)->assertCreated();

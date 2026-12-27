@@ -6,7 +6,7 @@ namespace App\Traits;
 
 /**
  * Builds the rules of the pushed lists (`report.checks`, `exceptions.groups`) per index, as
- * `/api/runtime` does since #195 (#238). The validator expands a wildcard rule over the whole
+ * `/api/v1/runtime` does since #195 (#238). The validator expands a wildcard rule over the whole
  * flattened subtree it covers, so unknown fields a later excubia-core nests inside a check or a
  * group (core 1.1 may add any) were walked once per rule: about 0.4 s for 1 MB.
  *
