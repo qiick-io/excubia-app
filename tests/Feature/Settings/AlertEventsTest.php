@@ -11,6 +11,7 @@ use App\Actions\UpdateProjectAction;
 use App\Enums\AlertEventEnum;
 use App\Enums\RoleEnum;
 use App\Enums\SeverityEnum;
+use App\Http\Middleware\RecordIngestRejectionMiddleware;
 use App\Jobs\DeliverAlertJob;
 use App\Jobs\SendAlertWebhooksJob;
 use App\Mail\AlertMail;
@@ -24,6 +25,7 @@ use App\Services\AlertSuppressionService;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -440,6 +442,31 @@ it('raises push.rejected on the project for its first invalid push, then once a 
     pushWithToken($token);
 
     expect(AlertLog::query()->where('event', AlertEventEnum::PushRejected->value)->count())->toBe(2);
+});
+
+it('lets only the process that claims the day atomically raise the content alert, also on the file cache', function () {
+    config(['cache.default' => 'file']);
+    $project = Project::factory()->create();
+    $token = app(RotateProjectTokenAction::class)->execute($project);
+    $claim = RecordIngestRejectionMiddleware::CONTENT_ALERT_KEY.":{$project->id}:reports";
+    clearEventsQueue();
+
+    try {
+        // Another worker answered a concurrent first rejection and holds the claim.
+        expect(Cache::add($claim, true, 60))->toBeTrue();
+        pushWithToken($token);
+
+        expect(AlertLog::query()->where('event', AlertEventEnum::PushRejected->value)->count())->toBe(0)
+            ->and(ProjectIngestRejection::query()->where('project_id', $project->id)->sum('count'))->toEqual(1);
+
+        Cache::forget($claim);
+        pushWithToken($token);
+        pushWithToken($token);
+
+        expect(AlertLog::query()->where('event', AlertEventEnum::PushRejected->value)->count())->toBe(1);
+    } finally {
+        Cache::forget($claim);
+    }
 });
 
 it('raises no push.rejected for unknown tokens when there is no system project', function () {

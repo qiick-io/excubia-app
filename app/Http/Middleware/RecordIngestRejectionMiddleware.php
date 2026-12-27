@@ -12,6 +12,7 @@ use App\Services\ProjectPerimeterService;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -39,6 +40,8 @@ class RecordIngestRejectionMiddleware
     private const array CONTENT_REJECTIONS = [Response::HTTP_REQUEST_ENTITY_TOO_LARGE, Response::HTTP_UNPROCESSABLE_ENTITY];
 
     private const int CONTENT_ALERT_SECONDS = 86400;
+
+    public const string CONTENT_ALERT_KEY = 'push-rejected:content';
 
     /**
      * @param  Closure(Request): (Response)  $next
@@ -111,11 +114,13 @@ class RecordIngestRejectionMiddleware
     /**
      * Raises `push.rejected` for the first too large or invalid push of a project to one endpoint,
      * then again only after a day, so a push every minute alerts once a day, not every minute.
+     * The day is claimed with Cache::add, which every supported store does atomically (the file
+     * store under an exclusive lock): of two concurrent first rejections only one alerts.
      */
     private function alertContentRejections(Project $project, string $endpoint, int $status, string $reason): void
     {
         if (! in_array($status, self::CONTENT_REJECTIONS, true)
-            || RateLimiter::hit("push-rejected:content:{$project->id}:{$endpoint}", self::CONTENT_ALERT_SECONDS) !== 1) {
+            || ! Cache::add(self::CONTENT_ALERT_KEY.":{$project->id}:{$endpoint}", true, self::CONTENT_ALERT_SECONDS)) {
             return;
         }
 
