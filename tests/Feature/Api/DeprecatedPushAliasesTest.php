@@ -44,6 +44,35 @@ it('marks rejected alias pushes as deprecated and counts them under the endpoint
     expect(IngestRejection::query()->where('endpoint', 'runtime')->sum('count'))->toBe(2);
 });
 
+it('applies the same body limit on the alias and answers 413 like v1', function (string $resource): void {
+    config(['excubia.push_max_kilobytes' => 1]);
+    $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
+    $body = [...deprecatedAliasExample($resource), 'padding' => str_repeat('x', 1024)];
+    $headers = ['Authorization' => 'Bearer '.$token];
+
+    $versioned = $this->postJson('/api/v1/'.$resource, $body, $headers)->assertStatus(413);
+    $alias = $this->postJson('/api/'.$resource, $body, $headers)->assertStatus(413)
+        ->assertExactJson($versioned->json())
+        ->assertHeader('Deprecation', DEPRECATED_ALIAS_DEPRECATION);
+
+    expect($alias->headers->all('link'))->toContain(DEPRECATED_ALIAS_GUIDE, '</api/v1/'.$resource.'>; rel="successor-version"');
+})->with(['reports', 'runtime', 'exceptions']);
+
+it('declares the Deprecation and Link headers on every alias response that passes the route', function (): void {
+    $specification = json_decode((string) file_get_contents(resource_path('openapi/ingest-v1.json')), true, flags: JSON_THROW_ON_ERROR);
+
+    foreach (['/api/reports' => 'post', '/api/runtime' => 'post', '/api/exceptions' => 'post', '/api/openapi.json' => 'get'] as $path => $method) {
+        foreach ($specification['paths'][$path][$method]['responses'] as $status => $response) {
+            if ($status === 405) {
+                continue; // Route matching answers a wrong method before the alias middleware runs.
+            }
+
+            $response = isset($response['$ref']) ? $specification['components']['responses'][basename($response['$ref'])] : $response;
+            expect(array_keys($response['headers'] ?? []))->toContain('Deprecation', 'Link');
+        }
+    }
+});
+
 it('shares one rate limit between the alias and the v1 path', function (): void {
     config(['excubia.push_requests_per_minute' => 1]);
     $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());

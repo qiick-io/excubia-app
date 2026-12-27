@@ -204,7 +204,7 @@ Link: <https://github.com/qiick-io/excubia-app/blob/develop/docs/API.md#deprecat
 Link: </api/v1/reports>; rel="successor-version"
 ```
 
-`Deprecation` (RFC 9745) is the date of the decision, 2026-12-27. The `successor-version` link (RFC 5829) names the `/api/v1` path of the same endpoint. There is no `Sunset` header yet: the aliases go only with a major release, and a `Sunset` date (RFC 8594) is announced at least six months before it. Point a client at `/api/v1`: an excubia-core release that does so is listed in [compatibility.md](./compatibility.md).
+`Deprecation` (RFC 9745) is the date of the decision, 2026-12-27. The `successor-version` link (RFC 5829) names the `/api/v1` path of the same endpoint. A `405` (wrong method) is answered before the route is matched, so it carries neither header. There is no `Sunset` header yet: the aliases go only with a major release, and a `Sunset` date (RFC 8594) is announced at least six months before it. Point a client at `/api/v1`: an excubia-core release that does so is listed in [compatibility.md](./compatibility.md).
 
 ## Versioning policy
 

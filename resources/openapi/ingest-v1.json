@@ -524,6 +524,12 @@
                                     "const": "true"
                                 },
                                 "description": "Present with value true when a keyed retry replays this stored response."
+                            },
+                            "Deprecation": {
+                                "$ref": "#/components/headers/Deprecation"
+                            },
+                            "Link": {
+                                "$ref": "#/components/headers/Link"
                             }
                         },
                         "content": {
@@ -555,6 +561,12 @@
                                     "const": "true"
                                 },
                                 "description": "Present with value true when a keyed retry replays this stored response."
+                            },
+                            "Deprecation": {
+                                "$ref": "#/components/headers/Deprecation"
+                            },
+                            "Link": {
+                                "$ref": "#/components/headers/Link"
                             }
                         },
                         "content": {
@@ -566,37 +578,37 @@
                         }
                     },
                     "400": {
-                        "$ref": "#/components/responses/InvalidRequest"
+                        "$ref": "#/components/responses/DeprecatedInvalidRequest"
                     },
                     "401": {
-                        "$ref": "#/components/responses/InvalidCredential"
+                        "$ref": "#/components/responses/DeprecatedInvalidCredential"
                     },
                     "403": {
-                        "$ref": "#/components/responses/DisabledProject"
+                        "$ref": "#/components/responses/DeprecatedDisabledProject"
                     },
                     "405": {
                         "$ref": "#/components/responses/MethodNotAllowed"
                     },
                     "409": {
-                        "$ref": "#/components/responses/RequestInProgress"
+                        "$ref": "#/components/responses/DeprecatedRequestInProgress"
                     },
                     "413": {
-                        "$ref": "#/components/responses/PayloadTooLarge"
+                        "$ref": "#/components/responses/DeprecatedPayloadTooLarge"
                     },
                     "415": {
-                        "$ref": "#/components/responses/UnsupportedMedia"
+                        "$ref": "#/components/responses/DeprecatedUnsupportedMedia"
                     },
                     "422": {
-                        "$ref": "#/components/responses/InvalidPayload"
+                        "$ref": "#/components/responses/DeprecatedInvalidPayload"
                     },
                     "429": {
-                        "$ref": "#/components/responses/Throttled"
+                        "$ref": "#/components/responses/DeprecatedThrottled"
                     },
                     "503": {
-                        "$ref": "#/components/responses/Unavailable"
+                        "$ref": "#/components/responses/DeprecatedUnavailable"
                     },
                     "default": {
-                        "$ref": "#/components/responses/UnexpectedError"
+                        "$ref": "#/components/responses/DeprecatedUnexpectedError"
                     }
                 }
             }
@@ -665,6 +677,12 @@
                                     "const": "true"
                                 },
                                 "description": "Present with value true when a keyed retry replays this stored response."
+                            },
+                            "Deprecation": {
+                                "$ref": "#/components/headers/Deprecation"
+                            },
+                            "Link": {
+                                "$ref": "#/components/headers/Link"
                             }
                         },
                         "content": {
@@ -696,6 +714,12 @@
                                     "const": "true"
                                 },
                                 "description": "Present with value true when a keyed retry replays this stored response."
+                            },
+                            "Deprecation": {
+                                "$ref": "#/components/headers/Deprecation"
+                            },
+                            "Link": {
+                                "$ref": "#/components/headers/Link"
                             }
                         },
                         "content": {
@@ -707,37 +731,37 @@
                         }
                     },
                     "400": {
-                        "$ref": "#/components/responses/InvalidRequest"
+                        "$ref": "#/components/responses/DeprecatedInvalidRequest"
                     },
                     "401": {
-                        "$ref": "#/components/responses/InvalidCredential"
+                        "$ref": "#/components/responses/DeprecatedInvalidCredential"
                     },
                     "403": {
-                        "$ref": "#/components/responses/DisabledProject"
+                        "$ref": "#/components/responses/DeprecatedDisabledProject"
                     },
                     "405": {
                         "$ref": "#/components/responses/MethodNotAllowed"
                     },
                     "409": {
-                        "$ref": "#/components/responses/RequestInProgress"
+                        "$ref": "#/components/responses/DeprecatedRequestInProgress"
                     },
                     "413": {
-                        "$ref": "#/components/responses/PayloadTooLarge"
+                        "$ref": "#/components/responses/DeprecatedPayloadTooLarge"
                     },
                     "415": {
-                        "$ref": "#/components/responses/UnsupportedMedia"
+                        "$ref": "#/components/responses/DeprecatedUnsupportedMedia"
                     },
                     "422": {
-                        "$ref": "#/components/responses/InvalidPayload"
+                        "$ref": "#/components/responses/DeprecatedInvalidPayload"
                     },
                     "429": {
-                        "$ref": "#/components/responses/Throttled"
+                        "$ref": "#/components/responses/DeprecatedThrottled"
                     },
                     "503": {
-                        "$ref": "#/components/responses/Unavailable"
+                        "$ref": "#/components/responses/DeprecatedUnavailable"
                     },
                     "default": {
-                        "$ref": "#/components/responses/UnexpectedError"
+                        "$ref": "#/components/responses/DeprecatedUnexpectedError"
                     }
                 }
             }
@@ -821,6 +845,12 @@
                                     "const": "true"
                                 },
                                 "description": "Present with value true when a keyed retry replays this stored response."
+                            },
+                            "Deprecation": {
+                                "$ref": "#/components/headers/Deprecation"
+                            },
+                            "Link": {
+                                "$ref": "#/components/headers/Link"
                             }
                         },
                         "content": {
@@ -852,6 +882,12 @@
                                     "const": "true"
                                 },
                                 "description": "Present with value true when a keyed retry replays this stored response."
+                            },
+                            "Deprecation": {
+                                "$ref": "#/components/headers/Deprecation"
+                            },
+                            "Link": {
+                                "$ref": "#/components/headers/Link"
                             }
                         },
                         "content": {
@@ -863,37 +899,37 @@
                         }
                     },
                     "400": {
-                        "$ref": "#/components/responses/InvalidRequest"
+                        "$ref": "#/components/responses/DeprecatedInvalidRequest"
                     },
                     "401": {
-                        "$ref": "#/components/responses/InvalidCredential"
+                        "$ref": "#/components/responses/DeprecatedInvalidCredential"
                     },
                     "403": {
-                        "$ref": "#/components/responses/DisabledProject"
+                        "$ref": "#/components/responses/DeprecatedDisabledProject"
                     },
                     "405": {
                         "$ref": "#/components/responses/MethodNotAllowed"
                     },
                     "409": {
-                        "$ref": "#/components/responses/RequestInProgress"
+                        "$ref": "#/components/responses/DeprecatedRequestInProgress"
                     },
                     "413": {
-                        "$ref": "#/components/responses/PayloadTooLarge"
+                        "$ref": "#/components/responses/DeprecatedPayloadTooLarge"
                     },
                     "415": {
-                        "$ref": "#/components/responses/UnsupportedMedia"
+                        "$ref": "#/components/responses/DeprecatedUnsupportedMedia"
                     },
                     "422": {
-                        "$ref": "#/components/responses/InvalidPayload"
+                        "$ref": "#/components/responses/DeprecatedInvalidPayload"
                     },
                     "429": {
-                        "$ref": "#/components/responses/Throttled"
+                        "$ref": "#/components/responses/DeprecatedThrottled"
                     },
                     "503": {
-                        "$ref": "#/components/responses/Unavailable"
+                        "$ref": "#/components/responses/DeprecatedUnavailable"
                     },
                     "default": {
-                        "$ref": "#/components/responses/UnexpectedError"
+                        "$ref": "#/components/responses/DeprecatedUnexpectedError"
                     }
                 }
             }
@@ -912,6 +948,14 @@
                                 "schema": {
                                     "type": "object"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "Deprecation": {
+                                "$ref": "#/components/headers/Deprecation"
+                            },
+                            "Link": {
+                                "$ref": "#/components/headers/Link"
                             }
                         }
                     }
@@ -1419,6 +1463,21 @@
                     "type": "string"
                 },
                 "description": "Remaining ingest quota and window."
+            },
+            "Deprecation": {
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "const": "@1798329600"
+                },
+                "description": "RFC 9745: this unversioned path is deprecated since 2026-12-27 and is removed in Excubia 2.0."
+            },
+            "Link": {
+                "required": true,
+                "schema": {
+                    "type": "string"
+                },
+                "description": "RFC 8288 links: rel=\"deprecation\" to the API documentation and rel=\"successor-version\" (RFC 5829) to the /api/v1 path of this endpoint."
             }
         },
         "parameters": {
@@ -1850,6 +1909,437 @@
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            },
+            "DeprecatedInvalidRequest": {
+                "description": "The optional Idempotency-Key header was supplied with an invalid value.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    },
+                    "Deprecation": {
+                        "$ref": "#/components/headers/Deprecation"
+                    },
+                    "Link": {
+                        "$ref": "#/components/headers/Link"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["idempotency_key_invalid"]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "DeprecatedInvalidCredential": {
+                "description": "Missing, invalid or revoked project token.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    },
+                    "Deprecation": {
+                        "$ref": "#/components/headers/Deprecation"
+                    },
+                    "Link": {
+                        "$ref": "#/components/headers/Link"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["unauthenticated"]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "DeprecatedDisabledProject": {
+                "description": "The project is disabled.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    },
+                    "Deprecation": {
+                        "$ref": "#/components/headers/Deprecation"
+                    },
+                    "Link": {
+                        "$ref": "#/components/headers/Link"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["forbidden"]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "DeprecatedRequestInProgress": {
+                "description": "A matching keyed request is still in progress (with Retry-After), or a prior response cannot be replayed.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    },
+                    "Retry-After": {
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "description": "Wait time in seconds when provided."
+                    },
+                    "Deprecation": {
+                        "$ref": "#/components/headers/Deprecation"
+                    },
+                    "Link": {
+                        "$ref": "#/components/headers/Link"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": [
+                                                "idempotency_in_progress",
+                                                "idempotency_not_replayable"
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "DeprecatedPayloadTooLarge": {
+                "description": "Body exceeds the configured push limit.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    },
+                    "Deprecation": {
+                        "$ref": "#/components/headers/Deprecation"
+                    },
+                    "Link": {
+                        "$ref": "#/components/headers/Link"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["http_error"]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "DeprecatedUnsupportedMedia": {
+                "description": "A request with an Idempotency-Key must use a JSON Content-Type. With no key, a non-JSON push fails body validation with 422.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    },
+                    "Deprecation": {
+                        "$ref": "#/components/headers/Deprecation"
+                    },
+                    "Link": {
+                        "$ref": "#/components/headers/Link"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": [
+                                                "idempotency_unsupported_media"
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "DeprecatedInvalidPayload": {
+                "description": "Body validation failed, or this idempotency key was used with a different payload.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    },
+                    "Deprecation": {
+                        "$ref": "#/components/headers/Deprecation"
+                    },
+                    "Link": {
+                        "$ref": "#/components/headers/Link"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": [
+                                                "validation_failed",
+                                                "idempotency_payload_mismatch"
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "DeprecatedThrottled": {
+                "description": "The request exceeds the rate limit.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    },
+                    "Retry-After": {
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "description": "Wait time in seconds when provided."
+                    },
+                    "Deprecation": {
+                        "$ref": "#/components/headers/Deprecation"
+                    },
+                    "Link": {
+                        "$ref": "#/components/headers/Link"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": ["too_many_requests"]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "DeprecatedUnavailable": {
+                "description": "The application is temporarily unavailable, or the idempotency store cannot accept a keyed request (with Retry-After).",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    },
+                    "Retry-After": {
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "description": "Wait time in seconds when provided."
+                    },
+                    "Deprecation": {
+                        "$ref": "#/components/headers/Deprecation"
+                    },
+                    "Link": {
+                        "$ref": "#/components/headers/Link"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                {
+                                    "properties": {
+                                        "error": {
+                                            "enum": [
+                                                "idempotency_unavailable",
+                                                "service_unavailable"
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "DeprecatedUnexpectedError": {
+                "description": "Unexpected error.",
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    },
+                    "Content-Language": {
+                        "$ref": "#/components/headers/Content-Language"
+                    },
+                    "RateLimit-Policy": {
+                        "$ref": "#/components/headers/RateLimit-Policy"
+                    },
+                    "RateLimit": {
+                        "$ref": "#/components/headers/RateLimit"
+                    },
+                    "Deprecation": {
+                        "$ref": "#/components/headers/Deprecation"
+                    },
+                    "Link": {
+                        "$ref": "#/components/headers/Link"
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
                         }
                     }
                 }
