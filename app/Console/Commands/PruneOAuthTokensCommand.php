@@ -28,7 +28,7 @@ final class PruneOAuthTokensCommand extends Command
 
     protected $signature = 'excubia:prune-oauth-tokens {--dry-run : Count rows without deleting them}';
 
-    protected $description = 'Prune OAuth tokens and authorization codes that expired at least 30 days ago';
+    protected $description = 'Prune OAuth tokens and authorization codes that expired more than 30 days ago';
 
     public function handle(): int
     {
