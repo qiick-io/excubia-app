@@ -249,6 +249,26 @@ it('expects a repeated taskId wherever any of its entries runs, so a failure is 
         ->and($task->status->value)->toBe('failed');
 });
 
+it('keeps a failure of a repeated taskId in another timezone visible, before and after the other entry runs', function () {
+    $project = Project::factory()->create();
+    $token = app(RotateProjectTokenAction::class)->execute($project);
+    // The same id: 14:00 in Berlin is 13:00 UTC, an hour before the first entry is due.
+    pushSchedule($project, $token, [...defaultSchedule(), scheduleEntry('Closure', '0 14 * * *'), scheduleEntry('Closure', '0 14 * * *', ['timezone' => 'Europe/Berlin'])])->assertCreated();
+    Date::setTestNow('2026-11-05 13:10:00');
+    pushRuns($token, [...heartbeats('2026-11-05 08:00:00', '2026-11-05 13:08:00'), ['Closure', '0 14 * * *', '2026-11-05 13:00:00', 'failed']])->assertCreated();
+    $this->artisan('excubia:evaluate-schedules')->assertSuccessful();
+
+    expect(taskStatus($project, 'Closure'))->toBe('failed')
+        ->and(ScheduledTask::query()->where('project_id', $project->id)->where('task', 'Closure')->value('timezone'))->toBe('Europe/Berlin');
+
+    // The UTC entry then runs fine: the Berlin failure of the same cycle stays visible.
+    Date::setTestNow('2026-11-05 14:30:00');
+    pushRuns($token, [...heartbeats('2026-11-05 13:09:00', '2026-11-05 14:28:00'), ['Closure', '0 14 * * *', '2026-11-05 14:00:00', 'finished']])->assertCreated();
+    $this->artisan('excubia:evaluate-schedules')->assertSuccessful();
+
+    expect(taskStatus($project, 'Closure'))->toBe('failed');
+});
+
 it('stores runs by taskId, bucket and outcome, additive, and ignores aggregates without a taskId', function () {
     $project = Project::factory()->create();
     $token = app(RotateProjectTokenAction::class)->execute($project);
