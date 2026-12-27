@@ -19,6 +19,7 @@ use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\AiConversations\Erasure\AiConversationsEraser;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
+use Qiick\Audit\Audit;
 use Qiick\Audit\Erasure\AuditEraser;
 use Qiick\HttpBasics\Erasure\HttpBasicsEraser;
 use Qiick\McpOAuth\Erasure\McpOAuthEraser;
@@ -43,9 +44,8 @@ use Throwable;
  *    identifiers, emails and phone numbers replaced by the constant tombstone;
  * 6. settings: SettingsEraser, `delete` (qiick/laravel-settings): every user-scoped settings row
  *    for the person (Excubia's product settings are instance-scoped today; the step stays ready);
- * 7. product: assistant chats, passkeys, reset tokens, notifications, and what only Excubia
- *    knows in the activity log: old values of the user's own model events (`last_login_ip`
- *    included), failed logins under their email or username, and the alerts that name them;
+ * 7. product: assistant chats, passkeys, reset tokens, notifications, alerts that name the person,
+ *    and anonymous failed sign-ins linked by the typed identifier, with their own audit proof;
  * 8. access: the user row becomes an anonymised, soft-deleted tombstone, the principal stays
  *    erased with an anonymised name;
  * 9. close: one `erasure_completed` activity entry (case id and counts), then `completed` with
@@ -69,10 +69,7 @@ class ErasureOrchestratorService
 
     private const ERASED_TEXT = '[erased]';
 
-    /** Attribute names whose values are personal wherever an activity payload holds them, old values included. */
-    private const PERSONAL_ATTRIBUTES = ['first_name', 'last_name', 'name', 'email', 'username', 'last_login_ip'];
-
-    /** The request data every activity records (AppServiceProvider): the person's own when they caused it. */
+    /** Request data attached to an anonymous failed sign-in. */
     private const REQUEST_ATTRIBUTES = ['ip', 'user_agent', 'identifier'];
 
     public function __construct(
@@ -119,7 +116,7 @@ class ErasureOrchestratorService
                 'publicIds' => [$principal->id, ...array_keys($apiKeyIdsByPublicId)],
                 // Only values specific enough to search free text everywhere: a lone first name
                 // would match other people's text ("Ann" in "Annual"). The user's own activity
-                // rows lose their name columns by key (PERSONAL_ATTRIBUTES) instead.
+                // rows lose their name columns by key in the audit package instead.
                 'identifiers' => array_values(array_unique(array_filter(
                     [$user->email, $user->username, $user->name, $user->last_login_ip],
                     fn (mixed $identifier): bool => is_string($identifier) && mb_strlen(trim($identifier)) >= 3,
@@ -362,10 +359,8 @@ class ErasureOrchestratorService
     }
 
     /**
-     * Assistant chats, pinned projects, passkeys, reset tokens and notifications go; activity rows stay, with the
-     * person's values replaced in their payloads: their own model events and the rows they caused
-     * (with the request IP and user agent), failed logins under their email or username, and the
-     * alerts that name them (scrubAlertTraces()).
+     * Removes product data and scrubs failed sign-ins whose only link is the typed identifier.
+     * The audit package handles user-linked activity rows and their proof in the audit step.
      *
      * @param  list<string>  $identifiers
      */
@@ -381,44 +376,48 @@ class ErasureOrchestratorService
             + ($email === null ? 0 : DB::table('password_reset_tokens')->where('email', $email)->delete())
             + DB::table('notifications')->where('notifiable_type', $morphClass)->where('notifiable_id', $userId)->delete();
 
-        $activities = Activity::query()->where(fn ($query) => $query
-            ->where(fn ($subjectQuery) => $subjectQuery->where('subject_type', $morphClass)->where('subject_id', $userId))
-            ->orWhere(fn ($causerQuery) => $causerQuery->where('causer_type', $morphClass)->where('causer_id', $userId)));
-
-        foreach ($activities->cursor() as $activity) {
-            // Only the user's own model events hold their attributes; a row they caused about a
-            // project keeps the project's `name`.
-            $isAboutUser = $activity->subject_type === $morphClass && (string) $activity->subject_id === $userId;
-            $isCausedByUser = $activity->causer_type === $morphClass && (string) $activity->causer_id === $userId;
-            $properties = $this->scrub($activity->properties?->toArray() ?? [], $identifiers, $isAboutUser, $isCausedByUser);
-            $attributeChanges = $this->scrub($activity->attribute_changes?->toArray() ?? [], $identifiers, $isAboutUser, false);
-
-            if ($properties !== ($activity->properties?->toArray() ?? []) || $attributeChanges !== ($activity->attribute_changes?->toArray() ?? [])) {
-                // Query builder: saving the activity model would log nothing, but stays explicit.
-                DB::table($activity->getTable())->where('id', $activity->id)->update([
-                    'properties' => json_encode($properties, JSON_THROW_ON_ERROR),
-                    'attribute_changes' => $activity->attribute_changes === null ? null : json_encode($attributeChanges, JSON_THROW_ON_ERROR),
-                ]);
-                $changed++;
-            }
-        }
-
-        // Failed logins are anonymous rows: the typed email or username is their only link.
         $loginIdentifiers = array_values(array_filter([$email, ...$identifiers], is_string(...)));
-        $failedLogins = Activity::query()->where('event', 'failed')->whereNull('causer_id');
 
-        foreach ($failedLogins->cursor() as $failedLogin) {
+        return $changed + $this->scrubFailedSignIns($loginIdentifiers) + $this->scrubAlertTraces($userPublicId);
+    }
+
+    /**
+     * Keep each failed sign-in and record its redaction in the same transaction as the write.
+     *
+     * @param  list<string>  $identifiers
+     */
+    private function scrubFailedSignIns(array $identifiers): int
+    {
+        $foldedIdentifiers = array_map(mb_strtolower(...), $identifiers);
+        $anonymisedIds = [];
+        $failedLogins = Activity::query()->where('log_name', 'auth')->where('event', 'failed')->whereNull('causer_id')
+            ->where(fn ($query) => $query->whereNull('retain_until')->orWhere('retain_until', '<=', now('UTC')));
+
+        foreach ($failedLogins->lazyById() as $failedLogin) {
             $typedIdentifier = $failedLogin->properties?->get('identifier');
 
-            if (is_string($typedIdentifier) && in_array(mb_strtolower($typedIdentifier), array_map(mb_strtolower(...), $loginIdentifiers), true)) {
-                DB::table($failedLogin->getTable())->where('id', $failedLogin->id)->update([
-                    'properties' => json_encode($this->scrub($failedLogin->properties->toArray(), $loginIdentifiers, false, true), JSON_THROW_ON_ERROR),
-                ]);
-                $changed++;
+            if (! is_string($typedIdentifier) || ! in_array(mb_strtolower($typedIdentifier), $foldedIdentifiers, true)) {
+                continue;
             }
+
+            // Recheck the identifier and legal hold after taking the row lock.
+            $lockedLogin = (clone $failedLogins)->whereKey($failedLogin->id)->lockForUpdate()->first();
+
+            if ($lockedLogin === null || $lockedLogin->properties?->get('identifier') !== $typedIdentifier) {
+                continue;
+            }
+
+            DB::table($lockedLogin->getTable())->where('id', $lockedLogin->id)->update([
+                'properties' => json_encode($this->scrub($lockedLogin->properties->toArray(), $identifiers, shouldScrubRequest: true), JSON_THROW_ON_ERROR),
+            ]);
+            $anonymisedIds[] = $lockedLogin->public_id;
         }
 
-        return $changed + $this->scrubAlertTraces($userPublicId);
+        if ($anonymisedIds !== []) {
+            Audit::recordErasure($anonymisedIds);
+        }
+
+        return count($anonymisedIds);
     }
 
     /**
@@ -460,7 +459,7 @@ class ErasureOrchestratorService
 
                 $scrubbedData = $name === null
                     ? [...$data, 'body' => self::ERASED_TEXT]
-                    : $this->scrub($data, [$name], false, false);
+                    : $this->scrub($data, [$name]);
 
                 if ($scrubbedData !== $data) {
                     $changed += DB::table('notifications')->where('id', $notification->id)->update(['data' => json_encode($scrubbedData, JSON_THROW_ON_ERROR)]);
@@ -472,22 +471,18 @@ class ErasureOrchestratorService
     }
 
     /**
-     * Every identifier in a string becomes `[erased]`, at any depth, and so does every
-     * value of a personal attribute of the user's own model events (an old name the snapshot no
-     * longer knows).
+     * Scrubs matching text at any depth and, for failed sign-ins, the top-level request data.
      *
      * @param  array<array-key, mixed>  $payload
      * @param  list<string>  $identifiers
      * @return array<array-key, mixed>
      */
-    private function scrub(array $payload, array $identifiers, bool $isAboutUser, bool $isCausedByUser): array
+    private function scrub(array $payload, array $identifiers, bool $shouldScrubRequest = false): array
     {
         foreach ($payload as $key => $value) {
             if (is_array($value)) {
-                $payload[$key] = $this->scrub($value, $identifiers, $isAboutUser, false);
-            } elseif ($isCausedByUser && in_array($key, self::REQUEST_ATTRIBUTES, true) && $value !== null && $value !== self::ERASED_TEXT) {
-                $payload[$key] = self::ERASED_TEXT;
-            } elseif ($isAboutUser && in_array($key, self::PERSONAL_ATTRIBUTES, true) && $value !== null && $value !== self::ERASED_TEXT) {
+                $payload[$key] = $this->scrub($value, $identifiers);
+            } elseif ($shouldScrubRequest && in_array($key, self::REQUEST_ATTRIBUTES, true) && $value !== null) {
                 $payload[$key] = self::ERASED_TEXT;
             } elseif (is_string($value) && $identifiers !== [] && Str::contains($value, $identifiers, ignoreCase: true)) {
                 $payload[$key] = str_ireplace($identifiers, self::ERASED_TEXT, $value);

@@ -11,6 +11,7 @@ use App\Enums\AlertEventEnum;
 use App\Enums\ApiKeyScopeEnum;
 use App\Enums\RoleEnum;
 use App\Jobs\DeliverAlertJob;
+use App\Models\Activity as AuditActivity;
 use App\Models\AlertLog;
 use App\Models\ApiKey;
 use App\Models\ErasureRequest;
@@ -240,8 +241,11 @@ it('keeps one open case per user', function () {
 
 it('replaces the person\'s values in the activity log, and keeps the rows', function () {
     $user = erasableUser();
-    $user->update(['first_name' => 'Erasmus2']);
+    $user->forceFill(['first_name' => 'Erasmus2', 'last_login_ip' => '198.51.100.27'])->save();
+    $user->forceFill(['last_login_ip' => '198.51.100.28'])->save();
     $activityIds = Activity::query()->where('subject_type', $user->getMorphClass())->where('subject_id', $user->id)->pluck('id');
+
+    expect(json_encode(Activity::query()->whereKey($activityIds)->pluck('attribute_changes')))->toContain('198.51.100.27');
 
     app(DeleteUserAction::class)->execute($user);
 
@@ -249,10 +253,37 @@ it('replaces the person\'s values in the activity log, and keeps the rows', func
         $payload = json_encode([$activity->properties, $activity->attribute_changes]);
 
         expect($payload)->not->toContain('erase-me@example.test')
-            ->and($payload)->not->toContain('Erasmus');
+            ->and($payload)->not->toContain('Erasmus')
+            ->and($payload)->not->toContain('198.51.100.27');
     }
 
     expect(Activity::query()->whereKey($activityIds)->count())->toBe($activityIds->count());
+});
+
+it('verifies the audit chain after erasure and reports a later changed entry', function () {
+    $user = erasableUser();
+    $user->update(['first_name' => 'Erasmus2']);
+    $this->post('/login', ['email' => $user->email, 'password' => 'wrong-password']);
+    $failedLogin = AuditActivity::query()->where('log_name', 'auth')->where('event', 'failed')->sole();
+    $laterEntry = activity('auth')->causedByAnonymous()->log('Later audit entry');
+
+    // Let the entries age past the seal delay used for concurrent audit writers.
+    $this->travel(6)->minutes();
+    $this->artisan('audit:seal')->assertSuccessful();
+    expect($failedLogin->fresh()->content_hash)->not->toBeNull()
+        ->and($laterEntry->fresh()->content_hash)->not->toBeNull();
+
+    app(DeleteUserAction::class)->execute($user);
+
+    expect($failedLogin->fresh()->properties->get('identifier'))->toBe('[erased]');
+    $this->artisan('audit:verify')->assertSuccessful();
+    $this->travel(6)->minutes();
+    $this->artisan('audit:seal')->assertSuccessful();
+    $this->artisan('audit:verify')->assertSuccessful();
+
+    DB::table($laterEntry->getTable())->where('id', $laterEntry->id)->update(['description' => 'Changed audit entry']);
+
+    $this->artisan('audit:verify')->expectsOutputToContain('row '.$laterEntry->public_id.':')->assertFailed();
 });
 
 it('keeps the project names in the activity the person caused', function () {

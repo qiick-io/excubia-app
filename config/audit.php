@@ -12,6 +12,11 @@ declare(strict_types=1);
  * the keyed chain.
  */
 return [
+    'erasure_tombstone' => '[erased]',
+
+    // Historical user events can contain sign-in addresses no longer on the user row.
+    'personal_keys' => ['last_login_ip'],
+
     'prune' => [
         // routes/console.php schedules the purge instead, to record the result of each run.
         'schedule' => false,
