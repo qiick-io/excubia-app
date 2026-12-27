@@ -11,6 +11,10 @@ use App\Models\ScheduledTask;
  * Replaces a project's schedule inventory (#110) with the `schedule` of a report push, keyed by
  * `taskId`: a task that left the schedule is no longer expected, a task that stays keeps its
  * status and `created_at` (first seen). Called inside the report transaction.
+ *
+ * Entries with the same `taskId` (the same task name and expression, such as two unnamed
+ * closures) merge into the first one: their runtime runs carry that same id, so separate
+ * entries could not be told apart and a suffixed copy would never match a run.
  */
 class StoreScheduleInventoryAction
 {
@@ -23,6 +27,11 @@ class StoreScheduleInventoryAction
 
         foreach (array_values(array_filter($schedule, is_array(...))) as $position => $entry) {
             $taskId = (string) $entry['taskId'];
+
+            if (in_array($taskId, $taskIds, true)) {
+                continue;
+            }
+
             $taskIds[] = $taskId;
 
             ScheduledTask::query()->updateOrCreate(['project_id' => $project->id, 'task_id' => $taskId], [

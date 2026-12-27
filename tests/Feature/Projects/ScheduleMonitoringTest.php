@@ -212,6 +212,17 @@ it('rejects an invalid schedule inventory', function () {
         ->assertJsonValidationErrors(['report.schedule.0.taskId', 'report.schedule.0.expression', 'report.schedule.0.environments']);
 });
 
+it('accepts a schedule with a repeated taskId and keeps one task for it', function () {
+    $project = Project::factory()->create();
+    $token = app(RotateProjectTokenAction::class)->execute($project);
+    $closure = scheduleEntry('Closure', '0 3 * * *');
+
+    pushSchedule($project, $token, [...defaultSchedule(), $closure, $closure])->assertCreated();
+
+    expect($project->scheduledTasks()->pluck('task')->all())->toBe([ScheduledTask::HEARTBEAT_TASK, 'artisan reports:send', 'Closure'])
+        ->and($project->healthReports()->count())->toBe(1);
+});
+
 it('stores runs by taskId, bucket and outcome, additive, and ignores aggregates without a taskId', function () {
     $project = Project::factory()->create();
     $token = app(RotateProjectTokenAction::class)->execute($project);
