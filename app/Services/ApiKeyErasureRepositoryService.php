@@ -11,8 +11,8 @@ use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
 use Qiick\ApiKeys\Contracts\ApiKeyExportRepositoryContract;
+use Qiick\ApiKeys\Contracts\ApiKeyLinkedTextErasureRepositoryContract;
 use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
 use RuntimeException;
@@ -34,7 +34,7 @@ use stdClass;
  * It also serves the read side for ApiKeysExporter (the personal data export): the same owner
  * matching, read in one query, without writing.
  */
-class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract, ApiKeyExportRepositoryContract
+class ApiKeyErasureRepositoryService implements ApiKeyExportRepositoryContract, ApiKeyLinkedTextErasureRepositoryContract
 {
     private const ERASED_TEXT = '[erased]';
 
