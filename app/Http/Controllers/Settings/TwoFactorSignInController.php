@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Settings;
 use App\Models\User;
 use App\Services\StepUp\RecoveredFactorService;
 use App\Services\StepUp\StepUpFactorsService;
+use App\Services\StepUp\StepUpOidcService;
 use Laravel\Fortify\Contracts\FailedTwoFactorLoginResponse;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
@@ -15,6 +16,7 @@ use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest;
 use Qiick\Access\Enums\StepUpMethodEnum;
 use Qiick\Access\StepUp\StepUpService;
+use Qiick\Oidc\Services\IdentitySessionService;
 
 /** Preserves the Fortify sign-in responder while sharing atomic factor claims with step-up. */
 final class TwoFactorSignInController extends TwoFactorAuthenticatedSessionController
@@ -35,10 +37,21 @@ final class TwoFactorSignInController extends TwoFactorAuthenticatedSessionContr
             return app(FailedTwoFactorLoginResponse::class)->toResponse($request);
         }
 
-        $stepUp->resetAuthenticator((string) $user->id, $recovered ? StepUpMethodEnum::RecoveryCode : StepUpMethodEnum::Totp);
         $request->session()->forget('login.id');
+        $hasPendingIdentity = $request->session()->has(IdentitySessionService::PENDING_SESSION_KEY);
+        $previousIdentity = $request->session()->get(IdentitySessionService::SESSION_KEY);
         event(new ValidTwoFactorAuthenticationCodeProvided($user));
         $this->guard->login($user, ! $recovered && $request->remember());
+        $userId = (string) $user->id;
+        $stepUp->resetAuthenticator($userId, $recovered ? StepUpMethodEnum::RecoveryCode : StepUpMethodEnum::Totp);
+        if ($request->session()->pull(StepUpFactorsService::VERIFIED_PASSWORD_USER) === $userId) {
+            $stepUp->resetAuthenticator($userId, StepUpMethodEnum::Password);
+        }
+
+        if ($hasPendingIdentity && $request->session()->get(IdentitySessionService::SESSION_KEY) !== $previousIdentity) {
+            app(StepUpOidcService::class)->restoreAfterSignIn($request, $user);
+        }
+
         $request->session()->regenerate();
         if ($recovered) {
             $request->session()->put(StepUpFactorsService::RECOVERED_SIGN_IN, $recoveryVersion);
