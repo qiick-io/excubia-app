@@ -18,8 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
- * Counts the 4xx answers of the push endpoints (#117) for the System page, around the throttle
- * and the token check, so 429, 401, 403, 413 and 422 are all seen. The reason is a fixed word
+ * Counts the 4xx answers of admitted pushes (#117) for the System page. The reason is a fixed word
  * or, for a 422, the first invalid field with list indexes as `*`
  * (`runtime.aggregates.*.count`): field names come from the push schema, never values, the body
  * or the token. Recording never changes the answer.
@@ -51,7 +50,7 @@ class RecordIngestRejectionMiddleware
         $response = $next($request);
         $status = $response->getStatusCode();
 
-        if ($status >= 400 && $status < 500) {
+        if ($status >= 400 && $status < 500 && $status !== Response::HTTP_TOO_MANY_REQUESTS) {
             try {
                 // Set by AuthenticateProjectTokenMiddleware once the token names an enabled project.
                 $project = $request->attributes->get('project');
@@ -84,19 +83,24 @@ class RecordIngestRejectionMiddleware
             return;
         }
 
-        $perimeter = app(ProjectPerimeterService::class);
-        $project = $isDisabled
-            ? $perimeter->ingestProject($request->bearerToken())
-            : $perimeter->scheduledProjects()->where('is_system', true)->first();
+        $resolvedProject = $request->attributes->get(Project::class);
 
-        if ($project === null) {
+        if ($isDisabled && ! $resolvedProject instanceof Project) {
             return;
         }
 
         $threshold = max(1, (int) config('excubia.push_rejected_alert_after'));
-        $key = 'push-rejected:'.($isDisabled ? 'project:'.$project->id : 'client:'.hash('sha256', (string) $request->ip()));
+        $key = 'push-rejected:'.($resolvedProject instanceof Project && $isDisabled
+            ? 'project:'.$resolvedProject->id
+            : 'client:'.hash('sha256', (string) $request->ip()));
 
-        if (RateLimiter::hit($key, 3600) !== $threshold) {
+        if (RateLimiter::increment($key, 3600) !== $threshold) {
+            return;
+        }
+
+        $project = $isDisabled ? $resolvedProject : app(ProjectPerimeterService::class)->scheduledProjects()->where('is_system', true)->first();
+
+        if (! $project instanceof Project) {
             return;
         }
 
@@ -143,7 +147,6 @@ class RecordIngestRejectionMiddleware
             Response::HTTP_UNAUTHORIZED => 'token',
             Response::HTTP_FORBIDDEN => 'disabled',
             Response::HTTP_REQUEST_ENTITY_TOO_LARGE => 'too_large',
-            Response::HTTP_TOO_MANY_REQUESTS => 'throttled',
             Response::HTTP_UNPROCESSABLE_ENTITY => $this->invalidField($response),
             default => 'other',
         };

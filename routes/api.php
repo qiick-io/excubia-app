@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Http\Controllers\Api\PushedExceptionsController;
 use App\Http\Controllers\Api\PushedReportController;
 use App\Http\Controllers\Api\PushedRuntimeController;
@@ -12,11 +14,11 @@ use Qiick\HttpBasics\Http\ThrottleRequestsWithRateLimitHeadersMiddleware;
 use Qiick\HttpBasics\Idempotency\HandleIdempotencyMiddleware;
 
 // Push endpoints for qiick/excubia-core, authenticated by the project token (never a session).
-// Rejections (4xx) are counted for the System page (#117). The throttle adds the IETF
+// Admitted requests that are rejected are counted for the System page (#117). The throttle adds the IETF
 // RateLimit-Policy / RateLimit fields next to Laravel's X-RateLimit-* headers.
 $pushMiddleware = [
-    RecordIngestRejectionMiddleware::class,
     ThrottleRequestsWithRateLimitHeadersMiddleware::using('excubia-push'),
+    RecordIngestRejectionMiddleware::class,
     AuthenticateProjectTokenMiddleware::class,
     // Existing excubia-core clients send batchId but do not send this header.
     HandleIdempotencyMiddleware::class.':optional',
