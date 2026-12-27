@@ -23,7 +23,7 @@ Before 1.0 the push API moves to `/api/v1/reports`, `/api/v1/runtime` and `/api/
 
 ## Consequences
 
-The F27 divergence covers only the aliases and ends with 2.0. A newer excubia-core pushes to `/api/v1`; older cores keep working through 1.x and see the `Deprecation` header. The rejection counters on Settings → System count both paths under the same endpoint name.
+The F27 divergence is removed: the conventions check passes with the versioned routes. The OpenAPI document lists the aliases as deprecated operations until 2.0. A newer excubia-core pushes to `/api/v1`; older cores keep working through 1.x and see the `Deprecation` header. The rejection counters on Settings → System count both paths under the same endpoint name.
 
 ## Links
 

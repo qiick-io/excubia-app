@@ -459,6 +459,464 @@
                     }
                 }
             }
+        },
+        "/api/reports": {
+            "post": {
+                "operationId": "storeReportDeprecated",
+                "deprecated": true,
+                "description": "Deprecated alias of POST /api/v1/reports until Excubia 2.0. It answers the same, and every answer adds Deprecation and Link (rel=\"deprecation\", rel=\"successor-version\") headers.",
+                "summary": "Ingest reports",
+                "security": [
+                    {
+                        "projectToken": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AcceptLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/RequestId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReportEnvelope"
+                            },
+                            "example": {
+                                "protocolVersion": 1,
+                                "batchId": "6f1c2b8e-4d3a-4f5b-9c7d-1e2f3a4b5c6d",
+                                "sentAt": "2026-11-07T08:00:00Z",
+                                "report": {
+                                    "schemaVersion": 1,
+                                    "checks": [],
+                                    "upgradePlan": []
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "This batch was already received.",
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            },
+                            "Content-Language": {
+                                "$ref": "#/components/headers/Content-Language"
+                            },
+                            "RateLimit-Policy": {
+                                "$ref": "#/components/headers/RateLimit-Policy"
+                            },
+                            "RateLimit": {
+                                "$ref": "#/components/headers/RateLimit"
+                            },
+                            "Idempotent-Replayed": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "true"
+                                },
+                                "description": "Present with value true when a keyed retry replays this stored response."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "The batch was stored.",
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            },
+                            "Content-Language": {
+                                "$ref": "#/components/headers/Content-Language"
+                            },
+                            "RateLimit-Policy": {
+                                "$ref": "#/components/headers/RateLimit-Policy"
+                            },
+                            "RateLimit": {
+                                "$ref": "#/components/headers/RateLimit"
+                            },
+                            "Idempotent-Replayed": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "true"
+                                },
+                                "description": "Present with value true when a keyed retry replays this stored response."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/InvalidRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/InvalidCredential"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/DisabledProject"
+                    },
+                    "405": {
+                        "$ref": "#/components/responses/MethodNotAllowed"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/RequestInProgress"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMedia"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/InvalidPayload"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Unavailable"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/UnexpectedError"
+                    }
+                }
+            }
+        },
+        "/api/runtime": {
+            "post": {
+                "operationId": "storeRuntimeDeprecated",
+                "deprecated": true,
+                "description": "Deprecated alias of POST /api/v1/runtime until Excubia 2.0. It answers the same, and every answer adds Deprecation and Link (rel=\"deprecation\", rel=\"successor-version\") headers.",
+                "summary": "Ingest runtime",
+                "security": [
+                    {
+                        "projectToken": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AcceptLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/RequestId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RuntimeEnvelope"
+                            },
+                            "example": {
+                                "protocolVersion": 1,
+                                "batchId": "6f1c2b8e-4d3a-4f5b-9c7d-1e2f3a4b5c6d",
+                                "sentAt": "2026-11-07T08:00:00Z",
+                                "type": "runtime",
+                                "runtime": {
+                                    "bucketSeconds": 60,
+                                    "aggregates": []
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "This batch was already received.",
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            },
+                            "Content-Language": {
+                                "$ref": "#/components/headers/Content-Language"
+                            },
+                            "RateLimit-Policy": {
+                                "$ref": "#/components/headers/RateLimit-Policy"
+                            },
+                            "RateLimit": {
+                                "$ref": "#/components/headers/RateLimit"
+                            },
+                            "Idempotent-Replayed": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "true"
+                                },
+                                "description": "Present with value true when a keyed retry replays this stored response."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TelemetryReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "The batch was stored.",
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            },
+                            "Content-Language": {
+                                "$ref": "#/components/headers/Content-Language"
+                            },
+                            "RateLimit-Policy": {
+                                "$ref": "#/components/headers/RateLimit-Policy"
+                            },
+                            "RateLimit": {
+                                "$ref": "#/components/headers/RateLimit"
+                            },
+                            "Idempotent-Replayed": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "true"
+                                },
+                                "description": "Present with value true when a keyed retry replays this stored response."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TelemetryReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/InvalidRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/InvalidCredential"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/DisabledProject"
+                    },
+                    "405": {
+                        "$ref": "#/components/responses/MethodNotAllowed"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/RequestInProgress"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMedia"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/InvalidPayload"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Unavailable"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/UnexpectedError"
+                    }
+                }
+            }
+        },
+        "/api/exceptions": {
+            "post": {
+                "operationId": "storeExceptionsDeprecated",
+                "deprecated": true,
+                "description": "Deprecated alias of POST /api/v1/exceptions until Excubia 2.0. It answers the same, and every answer adds Deprecation and Link (rel=\"deprecation\", rel=\"successor-version\") headers.",
+                "summary": "Ingest exceptions",
+                "security": [
+                    {
+                        "projectToken": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AcceptLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/RequestId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ExceptionsEnvelope"
+                            },
+                            "example": {
+                                "protocolVersion": 1,
+                                "batchId": "6f1c2b8e-4d3a-4f5b-9c7d-1e2f3a4b5c6d",
+                                "sentAt": "2026-11-07T08:00:00Z",
+                                "type": "exceptions",
+                                "exceptions": {
+                                    "groups": [
+                                        {
+                                            "class": "RuntimeException",
+                                            "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                            "message": "Payment could not be completed.",
+                                            "frames": [],
+                                            "previous": [],
+                                            "context": {
+                                                "kind": "request",
+                                                "name": "checkout.store"
+                                            },
+                                            "environment": "production",
+                                            "count": 1,
+                                            "firstSeen": "2026-11-07T07:59:00Z",
+                                            "lastSeen": "2026-11-07T07:59:00Z"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "This batch was already received.",
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            },
+                            "Content-Language": {
+                                "$ref": "#/components/headers/Content-Language"
+                            },
+                            "RateLimit-Policy": {
+                                "$ref": "#/components/headers/RateLimit-Policy"
+                            },
+                            "RateLimit": {
+                                "$ref": "#/components/headers/RateLimit"
+                            },
+                            "Idempotent-Replayed": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "true"
+                                },
+                                "description": "Present with value true when a keyed retry replays this stored response."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TelemetryReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "The batch was stored.",
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            },
+                            "Content-Language": {
+                                "$ref": "#/components/headers/Content-Language"
+                            },
+                            "RateLimit-Policy": {
+                                "$ref": "#/components/headers/RateLimit-Policy"
+                            },
+                            "RateLimit": {
+                                "$ref": "#/components/headers/RateLimit"
+                            },
+                            "Idempotent-Replayed": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "true"
+                                },
+                                "description": "Present with value true when a keyed retry replays this stored response."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TelemetryReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/InvalidRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/InvalidCredential"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/DisabledProject"
+                    },
+                    "405": {
+                        "$ref": "#/components/responses/MethodNotAllowed"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/RequestInProgress"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMedia"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/InvalidPayload"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Unavailable"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/UnexpectedError"
+                    }
+                }
+            }
+        },
+        "/api/openapi.json": {
+            "get": {
+                "operationId": "readOpenApiDeprecated",
+                "deprecated": true,
+                "description": "Deprecated alias of GET /api/v1/openapi.json until Excubia 2.0. It answers the same, and every answer adds Deprecation and Link (rel=\"deprecation\", rel=\"successor-version\") headers.",
+                "summary": "Read the OpenAPI 3.1 document",
+                "responses": {
+                    "200": {
+                        "description": "The current ingest API contract.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     },
     "components": {
