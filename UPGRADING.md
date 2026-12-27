@@ -9,12 +9,13 @@ The push endpoints are now `/api/v1/reports`, `/api/v1/runtime` and `/api/v1/exc
 
 ## Qiick package security releases of 2026-12-27
 
-Laravel Access v1.0.0-rc.10 ([GHSA-7rvv-w5rp-w6m2](https://github.com/qiick-io/laravel-access/security/advisories/GHSA-7rvv-w5rp-w6m2)), MCP OAuth v1.0.0-rc.11 ([GHSA-h4cv-jrq6-fh72](https://github.com/qiick-io/laravel-mcp-oauth/security/advisories/GHSA-h4cv-jrq6-fh72)) and Outbound v1.0.0-rc.7 ([GHSA-m74w-v24f-9vjr](https://github.com/qiick-io/laravel-outbound/security/advisories/GHSA-m74w-v24f-9vjr)).
+Laravel Access v1.0.0-rc.10 ([GHSA-7rvv-w5rp-w6m2](https://github.com/qiick-io/laravel-access/security/advisories/GHSA-7rvv-w5rp-w6m2)), MCP OAuth v1.0.0-rc.11 ([GHSA-h4cv-jrq6-fh72](https://github.com/qiick-io/laravel-mcp-oauth/security/advisories/GHSA-h4cv-jrq6-fh72)), Laravel Audit v1.0.0-rc.14 ([GHSA-c6mc-4387-6jgj](https://github.com/qiick-io/laravel-audit/security/advisories/GHSA-c6mc-4387-6jgj)) and Outbound v1.0.0-rc.7 ([GHSA-m74w-v24f-9vjr](https://github.com/qiick-io/laravel-outbound/security/advisories/GHSA-m74w-v24f-9vjr)).
 
 1. Before you deploy, check every process that will run the new version: queue workers, scheduler and, for an auto-deploy, the environment's command runner. Webhook sends resolve DNS through a PHP CLI helper, so `proc_open` must be enabled and a PHP CLI on the `PATH`. `php -r 'var_dump(function_exists("proc_open"));'` must print `bool(true)` and `command -v php` must print a path. The Docker image already meets both. Fix the environment first if either fails, because webhook delivery breaks otherwise.
-2. Put the app in maintenance mode and pause the queue workers and the scheduler, so no scheduled webhook delivery starts. Let active delivery attempts finish. On Laravel Cloud, use `EXCUBIA_MAINTENANCE_SECRET` as in the 2026-12-26 steps below.
+2. Put the app in maintenance mode and pause the queue workers and the scheduler, so no scheduled webhook delivery, audit seal or activity purge starts. Let active delivery attempts finish. On Laravel Cloud, use `EXCUBIA_MAINTENANCE_SECRET` as in the 2026-12-26 steps below.
 3. Deploy and run `php artisan excubia:upgrade --force`. It adds one table, `webhook_encryption_conversions`, which records that the webhook encryption conversion is complete. An install that already ran the 2026-12-26 upgrade needs no further conversion. An install still on Outbound rc.5 follows the 2026-12-26 steps below, using the same command. The deployment's webhook timeout now caps every endpoint's timeout.
-4. Before you reopen traffic, check for MCP OAuth redirect host blocks. Excubia has no screen for them, so the table is normally empty. If `php artisan tinker --execute="echo DB::table('oauth_blocked_redirect_hosts')->where(fn (\$query) => \$query->whereNull('expires_at')->orWhere('expires_at', '>', now()))->count();"` prints more than `0`, reapply the active blocks in `php artisan tinker` so the current policy covers existing clients. Reapplying keeps each block's match mode and reason:
+4. The same run adds `retention_digest` to `activity_log` and creates `audit_chain_evidence`, then records checkpoints and retention signatures for the rows already sealed. Keep the `APP_KEY` and any previous keys that signed retained entries available, and include `audit_chain_evidence` in database backups and restores. Then run `php artisan audit:check --quick`, `php artisan audit:seal` and `php artisan audit:verify --json`. If verification reports a historical gap or break, compare the range with a protected backup or export before a trusted maintenance process records it with `Qiick\Audit\Audit::acknowledgeHistoricalGap()` or `acknowledgeHistoricalBreak()`. Until then, the daily activity purge skips that chain, purges the others, and fails so the scheduler reports it ([Laravel Audit upgrade guide](https://github.com/qiick-io/laravel-audit/blob/v1.0.0-rc.14/UPGRADING.md#from-100-rc13-to-100-rc14)).
+5. Before you reopen traffic, check for MCP OAuth redirect host blocks. Excubia has no screen for them, so the table is normally empty. If `php artisan tinker --execute="echo DB::table('oauth_blocked_redirect_hosts')->where(fn (\$query) => \$query->whereNull('expires_at')->orWhere('expires_at', '>', now()))->count();"` prints more than `0`, reapply the active blocks in `php artisan tinker` so the current policy covers existing clients. Reapplying keeps each block's match mode and reason:
 
     ```php
     Qiick\McpOAuth\Models\OAuthBlockedRedirectHost::query()
@@ -24,9 +25,9 @@ Laravel Access v1.0.0-rc.10 ([GHSA-7rvv-w5rp-w6m2](https://github.com/qiick-io/l
             ->execute($block->host, null, $block->match_mode !== Qiick\McpOAuth\Models\OAuthBlockedRedirectHost::MATCH_MODE_EXACT, $block->reason));
     ```
 
-5. Once `excubia:upgrade` prints "Automated subset done", restart the workers and the scheduler together on the new version and leave maintenance mode.
+6. Once `excubia:upgrade` prints "Automated subset done", restart the workers and the scheduler together on the new version and leave maintenance mode.
 
-Laravel Access needs no step: Excubia already sets `permission.teams` to a boolean and binds `ActiveUsersContract`. A repeated account erasure may report fewer retained principal IDs, because the eraser now uses stored account links.
+The settings change log now records whether a secret was submitted as `secret_update_present`. Older entries keep `secret_keys_updated`. Laravel Access needs no step: Excubia already sets `permission.teams` to a boolean and binds `ActiveUsersContract`. A repeated account erasure may report fewer retained principal IDs, because the eraser now uses stored account links.
 
 ## Qiick package release candidates of 2026-12-26
 
