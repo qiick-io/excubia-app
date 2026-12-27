@@ -2586,11 +2586,6 @@
                 "decision": "knowledge/decisions/2026-11-24-fleet-conventions",
                 "review_by": "2027-05-01"
             },
-            "F27": {
-                "reason": "The OpenAPI file and its route test are in place (#378). The push routes have no v1 in their path: the body carries protocolVersion, and excubia-core 1.x freezes /api/reports, /api/runtime and /api/exceptions in its docs/CONTRACTS.md.",
-                "decision": "knowledge/decisions/2026-11-20-core-hardening",
-                "review_by": "2027-05-01"
-            },
             "F48": {
                 "reason": "No native date or time input is left. The check cannot read the type of the TextField helper in settings/integrations.tsx, which only allows text, url, password and number.",
                 "decision": "https://github.com/qiick-io/app-ui/pull/397",

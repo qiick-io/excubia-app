@@ -107,7 +107,7 @@
             "wrong_method": {
                 "status": 405,
                 "body": {
-                    "message": "The GET method is not supported for route api/reports. Supported methods: POST.",
+                    "message": "The GET method is not supported for route api/v1/reports. Supported methods: POST.",
                     "error": "method_not_allowed"
                 }
             },
@@ -319,7 +319,7 @@
             "wrong_method": {
                 "status": 405,
                 "body": {
-                    "message": "The GET method is not supported for route api/runtime. Supported methods: POST.",
+                    "message": "The GET method is not supported for route api/v1/runtime. Supported methods: POST.",
                     "error": "method_not_allowed"
                 }
             },
@@ -488,7 +488,7 @@
             "wrong_method": {
                 "status": 405,
                 "body": {
-                    "message": "The GET method is not supported for route api/exceptions. Supported methods: POST.",
+                    "message": "The GET method is not supported for route api/v1/exceptions. Supported methods: POST.",
                     "error": "method_not_allowed"
                 }
             },
