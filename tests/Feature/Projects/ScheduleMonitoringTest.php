@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Actions\RotateProjectTokenAction;
+use App\Actions\StoreScheduleInventoryAction;
 use App\Enums\RoleEnum;
 use App\Models\ExceptionGroup;
 use App\Models\Project;
+use App\Models\ProjectIngestRejection;
 use App\Models\ScheduledTask;
 use App\Models\ScheduledTaskRun;
 use App\Models\User;
@@ -212,7 +214,7 @@ it('rejects an invalid schedule inventory', function () {
         ->assertJsonValidationErrors(['report.schedule.0.taskId', 'report.schedule.0.expression', 'report.schedule.0.environments']);
 });
 
-it('accepts a schedule with a repeated taskId and keeps one task for it', function () {
+it('accepts a schedule with an identical repeated taskId and keeps one task for it, without a warning', function () {
     $project = Project::factory()->create();
     $token = app(RotateProjectTokenAction::class)->execute($project);
     $closure = scheduleEntry('Closure', '0 3 * * *');
@@ -220,53 +222,45 @@ it('accepts a schedule with a repeated taskId and keeps one task for it', functi
     pushSchedule($project, $token, [...defaultSchedule(), $closure, $closure])->assertCreated();
 
     expect($project->scheduledTasks()->pluck('task')->all())->toBe([ScheduledTask::HEARTBEAT_TASK, 'artisan reports:send', 'Closure'])
-        ->and($project->healthReports()->count())->toBe(1);
+        ->and($project->healthReports()->count())->toBe(1)
+        ->and(ProjectIngestRejection::query()->count())->toBe(0);
 });
 
-it('expects a repeated taskId wherever any of its entries runs, so a failure is not hidden', function () {
-    $closure = fn (array $overrides): array => scheduleEntry('Closure', '0 * * * *', $overrides);
+it('leaves a taskId whose entries differ unjudged, warns about it and keeps the rest of the report', function () {
+    $project = Project::factory()->create();
+    $token = app(RotateProjectTokenAction::class)->execute($project);
     $schedule = [
         ...defaultSchedule(),
-        $closure(['environments' => ['staging'], 'lateAfterMinutes' => 5]),
-        $closure(['environments' => [], 'runsInMaintenanceMode' => true, 'lateAfterMinutes' => 20]),
+        scheduleEntry('Closure', '0 9 * * *'),
+        scheduleEntry('Closure', '0 9 * * *', ['timezone' => 'Europe/Berlin']),
     ];
-    $project = Project::factory()->create();
-    ExceptionGroup::query()->create([
-        'project_id' => $project->id, 'fingerprint' => str_repeat('a', 64), 'environment' => 'production', 'class' => 'RuntimeException',
-        'message' => 'x', 'frames' => [], 'previous' => [], 'context_kind' => 'request', 'context_name' => 'home', 'count' => 1,
-        'first_seen_at' => Date::now(), 'last_seen_at' => Date::now(), 'status' => 'open',
-    ]);
-    $token = app(RotateProjectTokenAction::class)->execute($project);
-    pushSchedule($project, $token, $schedule)->assertCreated();
-    Date::setTestNow('2026-11-05 09:10:00');
-    pushRuns($token, [...heartbeats('2026-11-05 08:00:00', '2026-11-05 09:08:00'), ['Closure', '0 * * * *', '2026-11-05 09:00:00', 'failed']])->assertCreated();
+
+    pushSchedule($project, $token, $schedule, isInMaintenanceMode: true)->assertCreated();
+    Date::setTestNow('2026-11-05 09:30:00');
+    pushRuns($token, [...heartbeats('2026-11-05 08:00:00', '2026-11-05 09:28:00'), ['Closure', '0 9 * * *', '2026-11-05 09:00:00', 'failed']])->assertCreated();
     $this->artisan('excubia:evaluate-schedules')->assertSuccessful();
 
-    $task = ScheduledTask::query()->where('project_id', $project->id)->where('task', 'Closure')->sole();
-    expect($task->environments)->toBe([])
-        ->and($task->can_run_in_maintenance_mode)->toBeTrue()
-        ->and($task->late_after_minutes)->toBe(20)
-        ->and($task->status->value)->toBe('failed');
-});
+    // The other tasks, the checks and their findings are stored as usual.
+    expect($project->scheduledTasks()->pluck('task')->all())->toBe([ScheduledTask::HEARTBEAT_TASK, 'artisan reports:send'])
+        ->and($project->healthReports()->count())->toBe(1)
+        ->and($project->healthReports()->sole()->report['schedule'])->toHaveCount(4)
+        ->and($project->healthReports()->sole()->report['checks'][0]['findings'][0]['subject'])->toBe('maintenance-mode')
+        ->and(ScheduledTaskRun::query()->where('task_id', scheduleTaskId('Closure', '0 9 * * *'))->exists())->toBeTrue()
+        ->and(scheduleAlerts())->not->toContain('schedule.failed')
+        ->and(ProjectIngestRejection::query()->where('project_id', $project->id)->get(['endpoint', 'status', 'reason', 'count'])->toArray())
+        ->toBe([['endpoint' => 'reports', 'status' => 201, 'reason' => StoreScheduleInventoryAction::AMBIGUOUS_REASON, 'count' => 1]]);
 
-it('keeps a failure of a repeated taskId in another timezone visible, before and after the other entry runs', function () {
-    $project = Project::factory()->create();
-    $token = app(RotateProjectTokenAction::class)->execute($project);
-    // The same id: 14:00 in Berlin is 13:00 UTC, an hour before the first entry is due.
-    pushSchedule($project, $token, [...defaultSchedule(), scheduleEntry('Closure', '0 14 * * *'), scheduleEntry('Closure', '0 14 * * *', ['timezone' => 'Europe/Berlin'])])->assertCreated();
-    Date::setTestNow('2026-11-05 13:10:00');
-    pushRuns($token, [...heartbeats('2026-11-05 08:00:00', '2026-11-05 13:08:00'), ['Closure', '0 14 * * *', '2026-11-05 13:00:00', 'failed']])->assertCreated();
-    $this->artisan('excubia:evaluate-schedules')->assertSuccessful();
+    $this->seed(PermissionSeeder::class);
+    $admin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+    $this->actingAs($admin)->get(route('projects.show', $project->slug))
+        ->assertInertia(fn (Assert $page) => $page->where('ingestRejections.0.reason', StoreScheduleInventoryAction::AMBIGUOUS_REASON));
+    $this->actingAs($admin)->get(route('system.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('rejections.projects', [['name' => $project->name, 'slug' => $project->slug, 'count' => 0, 'warnings' => 1]]));
 
-    expect(taskStatus($project, 'Closure'))->toBe('failed')
-        ->and(ScheduledTask::query()->where('project_id', $project->id)->where('task', 'Closure')->value('timezone'))->toBe('Europe/Berlin');
-
-    // The UTC entry then runs fine: the Berlin failure of the same cycle stays visible.
-    Date::setTestNow('2026-11-05 14:30:00');
-    pushRuns($token, [...heartbeats('2026-11-05 13:09:00', '2026-11-05 14:28:00'), ['Closure', '0 14 * * *', '2026-11-05 14:00:00', 'finished']])->assertCreated();
-    $this->artisan('excubia:evaluate-schedules')->assertSuccessful();
-
-    expect(taskStatus($project, 'Closure'))->toBe('failed');
+    // Once the tasks have explicit names, the warning stops and the task is judged again.
+    pushSchedule($project, $token, [...defaultSchedule(), scheduleEntry('Closure', '0 9 * * *')])->assertCreated();
+    expect($project->scheduledTasks()->where('task', 'Closure')->exists())->toBeTrue()
+        ->and(ProjectIngestRejection::query()->sum('count'))->toEqual(1);
 });
 
 it('stores runs by taskId, bucket and outcome, additive, and ignores aggregates without a taskId', function () {

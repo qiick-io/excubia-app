@@ -40,22 +40,29 @@ class IngestRejectionService
     }
 
     /**
-     * The projects the viewer may see that had rejections, most rejections first.
+     * The projects the viewer may see that had rejections (`count`, 4xx) or accepted pushes with a
+     * warning (`warnings`, such as ambiguous schedule task ids), most rejections first.
      *
-     * @return list<array{name: string, slug: string, count: int}>
+     * @return list<array{name: string, slug: string, count: int, warnings: int}>
      */
     public function perProject(User $viewer): array
     {
         $totals = ProjectIngestRejection::query()->toBase()
             ->where('bucket', '>=', Date::now()->subDay()->startOfHour())
             ->whereIn('project_id', Project::query()->visibleTo($viewer)->select('id'))
-            ->select(['project_id', DB::raw('sum(count) as total')])
+            ->select(['project_id', DB::raw('sum(case when status >= 400 then count else 0 end) as rejected'), DB::raw('sum(case when status < 400 then count else 0 end) as warned')])
             ->groupBy('project_id')
-            ->pluck('total', 'project_id');
+            ->get()
+            ->keyBy('project_id');
         $projects = Project::query()->whereIn('id', $totals->keys())->get(['id', 'name', 'slug']);
 
         return array_values($projects
-            ->map(fn (Project $project): array => ['name' => $project->name, 'slug' => $project->slug, 'count' => (int) $totals[$project->id]])
+            ->map(fn (Project $project): array => [
+                'name' => $project->name,
+                'slug' => $project->slug,
+                'count' => (int) $totals[$project->id]->rejected,
+                'warnings' => (int) $totals[$project->id]->warned,
+            ])
             ->sortByDesc('count')
             ->values()
             ->all());

@@ -1,3 +1,7 @@
+import {
+    RejectionProjects,
+    type RejectionProject,
+} from '@/components/admin/rejection-projects';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Head, Link } from '@inertiajs/react';
 import { ExternalLink } from 'lucide-react';
@@ -50,7 +54,7 @@ type SystemHealthProps = {
             reason: string;
             count: number;
         }[];
-        projects: { name: string; slug: string; count: number }[];
+        projects: RejectionProject[];
     };
     skippedRuntime: HealthItem & {
         projects: { name: string; slug: string; count: number }[];
@@ -414,18 +418,7 @@ export default function SystemIndex(props: SystemHealthProps) {
                                     </span>
                                 }
                             />
-                            {rejections.projects.length > 0 ? (
-                                <ul className="mt-3 space-y-1 text-sm">
-                                    {rejections.projects.map((project) => (
-                                        <li key={project.slug}>
-                                            {t('system.rejections.project', {
-                                                project: project.name,
-                                                count: project.count,
-                                            })}
-                                        </li>
-                                    ))}
-                                </ul>
-                            ) : null}
+                            <RejectionProjects projects={rejections.projects} />
                         </HealthSection>
 
                         <HealthSection

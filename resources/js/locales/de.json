@@ -1394,7 +1394,9 @@
             "title": "In den letzten 24 Stunden abgelehnte Pushes",
             "description": "Excubia hat diese Pushes abgelehnt, ihre Daten fehlen daher. Ein Feldname bedeutet, dass der Push nicht zum Schema passt: Prüfe die excubia-core-Version des Projekts.",
             "row_one": "/api/v1/{{endpoint}} antwortete {{count}} Mal mit {{status}} ({{reason}})",
-            "row_other": "/api/v1/{{endpoint}} antwortete {{count}} Mal mit {{status}} ({{reason}})"
+            "row_other": "/api/v1/{{endpoint}} antwortete {{count}} Mal mit {{status}} ({{reason}})",
+            "ambiguousTitle": "Mehrdeutige geplante Aufgaben",
+            "ambiguous": "Der Zeitplan des letzten Berichts führt verschiedene Aufgaben unter derselben ID (gleicher Name und Ausdruck, etwa unbenannte Schedule::call-Closures). Excubia bewertet diese Aufgaben nicht als verspätet oder fehlgeschlagen. Gib jeder einen eindeutigen Namen mit ->name() oder ->description()."
         }
     },
     "assistant": {
@@ -1518,7 +1520,8 @@
             "reason": "Grund",
             "empty": "Keine abgelehnten Pushes in den letzten 24 Stunden.",
             "project_one": "{{project}}: {{count}} abgelehnter Push",
-            "project_other": "{{project}}: {{count}} abgelehnte Pushes"
+            "project_other": "{{project}}: {{count}} abgelehnte Pushes",
+            "ambiguousSchedule": "{{project}}: mehrdeutige Aufgaben-IDs im Zeitplan, die Aufgaben brauchen eindeutige Namen"
         },
         "skippedRuntime": {
             "title": "Übersprungene unbekannte Runtime-Typen",
