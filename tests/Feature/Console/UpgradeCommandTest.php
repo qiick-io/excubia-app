@@ -114,8 +114,9 @@ function storeLegacyWebhookHeaders(WebhookEndpoint $endpoint, array $headers): s
 }
 
 it('converts rc.5 webhook headers once and refuses legacy headers on the next upgrade', function (): void {
-    // The marker is absent when the migration first encounters old encrypted rows.
+    // Both markers are absent when the migrations first encounter old encrypted rows.
     DB::table('upgrade_steps')->where('name', 'outbound-row-bound-encryption')->delete();
+    DB::table('webhook_encryption_conversions')->delete();
     $endpoint = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/excubia']);
     $headers = ['Authorization' => 'Bearer webhook-fixture'];
     $legacyHeaders = storeLegacyWebhookHeaders($endpoint, $headers);
@@ -131,10 +132,11 @@ it('converts rc.5 webhook headers once and refuses legacy headers on the next up
         ->and($endpoint->refresh()->headers)->toBe($headers)
         ->and($endpoint->getRawOriginal('headers'))->not->toBe($legacyHeaders);
 
+    $this->assertDatabaseHas('webhook_encryption_conversions', ['format' => 'v2']);
     $unexpectedHeaders = storeLegacyWebhookHeaders($endpoint, ['Authorization' => 'Bearer stale-fixture']);
 
     $this->artisan(UpgradeCommand::class, $options)
-        ->expectsOutputToContain('refused while outbound.encryption.should_accept_legacy is off')
+        ->expectsOutputToContain('refused because this database already completed its conversion')
         ->assertFailed();
 
     $this->assertDatabaseHas('upgrade_steps', ['name' => 'outbound-row-bound-encryption']);
@@ -144,6 +146,7 @@ it('converts rc.5 webhook headers once and refuses legacy headers on the next up
 
 it('rolls back valid webhook rows and the upgrade marker when another row cannot be converted', function (): void {
     DB::table('upgrade_steps')->where('name', 'outbound-row-bound-encryption')->delete();
+    DB::table('webhook_encryption_conversions')->delete();
     $valid = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/excubia']);
     $invalid = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/invalid']);
     $legacyHeaders = storeLegacyWebhookHeaders($valid, ['Authorization' => 'Bearer webhook-fixture']);
@@ -164,16 +167,18 @@ it('rolls back valid webhook rows and the upgrade marker when another row cannot
 
 it('rolls back the webhook cutover when outbound validation fails', function (): void {
     DB::table('upgrade_steps')->where('name', 'outbound-row-bound-encryption')->delete();
+    DB::table('webhook_encryption_conversions')->delete();
     $endpoint = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/excubia']);
     $legacyHeaders = storeLegacyWebhookHeaders($endpoint, ['Authorization' => 'Bearer webhook-fixture']);
     config(['outbound.webhooks.scope_column' => 'missing_scope']);
 
     $this->artisan('excubia:upgrade-outbound')
         ->expectsOutputToContain('Re-encrypted 1 rows of webhook_endpoints.headers.')
-        ->expectsOutputToContain('Running outbound:check')
+        ->expectsOutputToContain('The legacy conversion did not complete')
         ->assertFailed();
 
     $this->assertDatabaseMissing('upgrade_steps', ['name' => 'outbound-row-bound-encryption']);
+    $this->assertDatabaseMissing('webhook_encryption_conversions', ['format' => 'v2']);
     expect(config('outbound.encryption.should_accept_legacy'))->toBeFalse()
         ->and($endpoint->refresh()->getRawOriginal('headers'))->toBe($legacyHeaders);
 });
@@ -184,7 +189,7 @@ it('rejects legacy webhook headers on a fresh install and refuses persistent leg
     $legacyHeaders = storeLegacyWebhookHeaders($endpoint, ['Authorization' => 'Bearer stale-fixture']);
 
     $this->artisan('excubia:upgrade-outbound')
-        ->expectsOutputToContain('refused while outbound.encryption.should_accept_legacy is off')
+        ->expectsOutputToContain('refused because this database already completed its conversion')
         ->assertFailed();
 
     config(['outbound.encryption.should_accept_legacy' => true]);
