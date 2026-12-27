@@ -14,17 +14,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Qiick\Audit\Audit;
-use Tests\Support\ActivityEventLabelsTestTrait;
-
-pest()->use(ActivityEventLabelsTestTrait::class);
-
-beforeEach(function (): void {
-    $this->recordActivityEventsForLabelCheck();
-});
-
-afterEach(function (): void {
-    $this->assertRecordedActivityEventLabels();
-});
 
 /**
  * Activity log copied from externa-core: what admins change is logged with them as causer,

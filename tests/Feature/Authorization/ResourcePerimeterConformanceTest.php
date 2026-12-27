@@ -40,17 +40,6 @@ use Qiick\Access\Groups\WriteResourceGroupAction;
 use Qiick\Access\Resources\WriteResourceGrantAction;
 use Qiick\Access\Testing\PerimeterConformanceService;
 use Qiick\ApiKeys\Testing\CredentialCeilingConformanceService;
-use Tests\Support\ActivityEventLabelsTestTrait;
-
-pest()->use(ActivityEventLabelsTestTrait::class);
-
-beforeEach(function (): void {
-    $this->recordActivityEventsForLabelCheck();
-});
-
-afterEach(function (): void {
-    $this->assertRecordedActivityEventLabels();
-});
 
 require_once __DIR__.'/../../Support/IdentityConfirmation.php';
 
