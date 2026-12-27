@@ -86,6 +86,22 @@ class UserIdentifierDatesService
     }
 
     /**
+     * Password sign-in uses email. Verification proves the account can claim its anonymous failures.
+     *
+     * @return list<array{value: string, since: string}>
+     */
+    public function verifiedFailedSignInIdentifiers(User $user): array
+    {
+        if (! $user->hasVerifiedEmail() || filter_var($user->email, FILTER_VALIDATE_EMAIL) === false || ! $this->isKept()) {
+            return [];
+        }
+
+        $since = $this->identifierSince($user, 'email');
+
+        return $since === null ? [] : [['value' => mb_strtolower($user->email), 'since' => $since]];
+    }
+
+    /**
      * Anonymous auth failures are linked by the typed login field and its ownership date.
      *
      * @param  list<array{value: string, since: string}>  $identifiers

@@ -321,7 +321,7 @@ it('keeps profile text in project activity while erasing a recorded IP', functio
     expect($subject['identifiers'])->toBe(['192.0.2.10']);
 
     if ($isLegacy) {
-        unset($subject['loginIdentifiers']);
+        unset($subject['verifiedLoginIdentifiers']);
         $subject['identifiers'] = [$user->email, $user->username, $user->name, '192.0.2.10'];
         $request->forceFill(['subject' => $subject])->save();
     }
@@ -333,13 +333,14 @@ it('keeps profile text in project activity while erasing a recorded IP', functio
             ->where('event', 'created')->sole()->attribute_changes->get('attributes')['name'])->toBe($projectName);
 })->with(['current snapshot' => false, 'older snapshot' => true]);
 
-it('redacts anonymous auth failures only for the exact login field after each assignment', function () {
+it('redacts anonymous auth failures only for the current verified email after assignment', function (bool $isVerified, bool $isLegacy) {
     $user = erasableUser();
     $now = now('UTC')->startOfSecond();
     DB::table('users')->where('id', $user->id)->update([
         'created_at' => $now->subMinutes(30),
         'email_set_at' => $now->subMinutes(20),
         'username_set_at' => $now->subMinutes(10),
+        'email_verified_at' => $isVerified ? $now->subMinutes(20) : null,
     ]);
     DB::table('activity_log')->where('subject_type', $user->getMorphClass())->where('subject_id', $user->id)
         ->update(['created_at' => $now->subMinutes(30)]);
@@ -355,12 +356,12 @@ it('redacts anonymous auth failures only for the exact login field after each as
         ]);
     };
     $currentEmail = $log('ERASE-ME@EXAMPLE.TEST', 15);
-    $currentUsername = $log('Erase-Me', 5);
     $heldFailure = $log('erase-me@example.test', 4);
     DB::table('activity_log')->where('id', $heldFailure->id)->update(['retain_until' => $now->addDay()]);
     $unrelated = [
         $heldFailure,
         $log('erase-me@example.test', 21),
+        $log('Erase-Me', 5),
         $log('erase-me', 10),
         $log('erase-me', 15),
         $log('Erasmus Gone', 5),
@@ -368,19 +369,64 @@ it('redacts anonymous auth failures only for the exact login field after each as
         $log('other-erase-me', 5),
     ];
 
+    if (! $isVerified) {
+        $unrelated[] = $currentEmail;
+    }
+
     foreach ($unrelated as $entry) {
         $entry->refresh();
     }
 
-    app(DeleteUserAction::class)->execute($user);
+    if ($isLegacy) {
+        $orchestrator = app(ErasureOrchestratorService::class);
+        $request = DB::transaction(fn () => $orchestrator->begin($user));
+        $subject = $request->readSubject();
+        unset($subject['verifiedLoginIdentifiers']);
+        $subject['loginIdentifiers'] = [
+            ['value' => $user->email, 'since' => $now->subMinutes(20)->toDateTimeString()],
+            ['value' => $user->username, 'since' => $now->subMinutes(10)->toDateTimeString()],
+        ];
+        $request->forceFill(['subject' => $subject])->save();
+        expect($orchestrator->run($request))->toBeTrue();
+    } else {
+        app(DeleteUserAction::class)->execute($user);
+    }
 
-    foreach ([$currentEmail, $currentUsername] as $entry) {
-        expect($entry->fresh()->properties->sortKeys()->all())->toBe(['identifier' => '[erased]', 'ip' => '[erased]']);
+    if ($isVerified) {
+        expect($currentEmail->fresh()->properties->sortKeys()->all())->toBe(['identifier' => '[erased]', 'ip' => '[erased]']);
     }
 
     foreach ($unrelated as $entry) {
         expect($entry->fresh()->getRawOriginal('properties'))->toBe($entry->getRawOriginal('properties'));
     }
+})->with([
+    'verified email' => [true, false],
+    'unverified email' => [false, false],
+    'legacy snapshot with a verified email' => [true, true],
+    'legacy snapshot with an unverified email' => [false, true],
+]);
+
+it('preserves audit verification after erasing sealed activity and an anonymous failed sign-in', function () {
+    $user = erasableUser();
+    $this->travel(2)->seconds();
+    $this->post('/login', ['email' => $user->email, 'password' => 'wrong-password']);
+    $failedLogin = Activity::query()->where('log_name', 'auth')->where('event', 'failed')->sole();
+    $action = activity()->causedBy($user)->withProperties(['identifier' => 'request detail'])->log('Project action');
+
+    $this->travel(6)->minutes();
+    $this->artisan('audit:seal')->assertSuccessful();
+    expect($failedLogin->fresh()->getAttribute('content_hash'))->not->toBeNull()
+        ->and($action->fresh()->getAttribute('content_hash'))->not->toBeNull();
+    $this->artisan('audit:verify')->assertSuccessful();
+
+    app(DeleteUserAction::class)->execute($user);
+
+    expect($failedLogin->fresh()->properties->get('identifier'))->toBe('[erased]')
+        ->and($action->fresh()->properties->get('identifier'))->toBe('[erased]');
+    $this->artisan('audit:verify')->assertSuccessful();
+    $this->travel(6)->minutes();
+    $this->artisan('audit:seal')->assertSuccessful();
+    $this->artisan('audit:verify')->assertSuccessful();
 });
 
 it('scrubs failed logins, the request data of the rows they caused and the alert history that names them', function () {

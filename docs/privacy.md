@@ -197,8 +197,9 @@ qiick fleet [erasure standard](agents/erasure.md) through `ErasureOrchestratorSe
    deleted across every organisation, including legacy history. Passkeys, the user's reset token
    and notifications are deleted;
    `[erased]` replaces what only Excubia knows in the activity log (old values of their own model
-   events, `last_login_ip` included, and anonymous failed sign-ins whose typed login exactly matches
-   their email or username after the account acquired that value), and the
+   events, `last_login_ip` included, and anonymous failed sign-ins whose typed email matches
+   the account's verified email after the account acquired that address). The product records
+   these activity changes through the audit erasure API. The product also clears
    alerts that name them, found by their public id (history, other users' notifications; a
    queued message redacts the name when it runs, on any queue; failed alert jobs are deleted).
 8. Access: the user row becomes an anonymised, soft-deleted tombstone (`deleted+<public id>@…`,

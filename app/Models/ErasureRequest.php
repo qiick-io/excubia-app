@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 /**
  * One user erasure case (#381), driven by ErasureOrchestratorService.
  *
- * @phpstan-type ErasureSubject array{userId: string, userPublicId: string, publicIds: list<string>, identifiers: list<string>, apiKeyIdsByPublicId: array<string, int>, email?: string, loginIdentifiers?: list<array{value: string, since: string}>}
+ * @phpstan-type ErasureSubject array{userId: string, userPublicId: string, publicIds: list<string>, identifiers: list<string>, apiKeyIdsByPublicId: array<string, int>, email?: string, verifiedLoginIdentifiers?: list<array{value: string, since: string}>}
  *
  * @property string $id
  * @property string $mode

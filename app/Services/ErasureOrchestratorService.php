@@ -19,6 +19,7 @@ use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\AiConversations\Erasure\AiConversationsEraser;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
+use Qiick\Audit\Audit;
 use Qiick\Audit\Erasure\AuditEraser;
 use Qiick\HttpBasics\Erasure\HttpBasicsEraser;
 use Qiick\McpOAuth\Erasure\McpOAuthEraser;
@@ -45,7 +46,7 @@ use Throwable;
  *    for the person (Excubia's product settings are instance-scoped today; the step stays ready);
  * 7. product: assistant chats, passkeys, reset tokens, notifications, and what only Excubia
  *    knows in the activity log: old values of the user's own model events (`last_login_ip`
- *    included), failed logins under their email or username, and the alerts that name them;
+ *    included), anonymous failed logins under their verified email, and the alerts that name them;
  * 8. access: the user row becomes an anonymised, soft-deleted tombstone, the principal stays
  *    erased with an anonymised name;
  * 9. close: one `erasure_completed` activity entry (case id and counts), then `completed` with
@@ -120,7 +121,7 @@ class ErasureOrchestratorService
                 'userPublicId' => $user->public_id,
                 'publicIds' => [$principal->id, ...array_keys($apiKeyIdsByPublicId)],
                 'identifiers' => $this->verifiedIdentifiers($user),
-                'loginIdentifiers' => app(UserIdentifierDatesService::class)->failedSignInIdentifiers($user),
+                'verifiedLoginIdentifiers' => app(UserIdentifierDatesService::class)->verifiedFailedSignInIdentifiers($user),
                 'email' => $user->email,
                 'apiKeyIdsByPublicId' => $apiKeyIdsByPublicId,
             ],
@@ -343,14 +344,14 @@ class ErasureOrchestratorService
     private function runStep(string $step, array $subject): int
     {
         ['userId' => $userId, 'userPublicId' => $userPublicId, 'publicIds' => $publicIds, 'identifiers' => $identifiers] = $subject;
-        $loginIdentifiers = $subject['loginIdentifiers'] ?? null;
+        $loginIdentifiers = $subject['verifiedLoginIdentifiers'] ?? null;
 
         if ($loginIdentifiers === null) {
             // Older cases mixed profile text into this list. Rebuild it from the locked-out
             // account, whose attribution fields cannot be edited once erasure has begun.
             $user = User::query()->useWritePdo()->whereKey($userId)->first();
             $identifiers = $user === null ? [] : $this->verifiedIdentifiers($user);
-            $loginIdentifiers = $user === null || $step !== 'product' ? [] : app(UserIdentifierDatesService::class)->failedSignInIdentifiers($user);
+            $loginIdentifiers = $user === null || $step !== 'product' ? [] : app(UserIdentifierDatesService::class)->verifiedFailedSignInIdentifiers($user);
         }
 
         return match ($step) {
@@ -392,7 +393,7 @@ class ErasureOrchestratorService
     /**
      * Assistant chats, pinned projects, passkeys, reset tokens and notifications go; activity rows stay, with the
      * person's values replaced in their payloads: their own model events and the rows they caused
-     * (with the request IP and user agent), failed logins under their email or username, and the
+     * (with the request IP and user agent), failed logins under their verified email, and the
      * alerts that name them (scrubAlertTraces()).
      *
      * @param  list<array{value: string, since: string}>  $loginIdentifiers
@@ -410,13 +411,14 @@ class ErasureOrchestratorService
             + DB::table('notifications')->where('notifiable_type', $morphClass)->where('notifiable_id', $userId)->delete();
 
         $now = now('UTC');
+        $redactedEntries = [];
         $activities = Activity::query()
             ->where(fn ($query) => $query->whereNull('retain_until')->orWhere('retain_until', '<=', $now))
             ->where(fn ($query) => $query
                 ->where(fn ($subjectQuery) => $subjectQuery->where('subject_type', $morphClass)->where('subject_id', $userId))
                 ->orWhere(fn ($causerQuery) => $causerQuery->where('causer_type', $morphClass)->where('causer_id', $userId)));
 
-        foreach ($activities->cursor() as $activity) {
+        foreach ($activities->lockForUpdate()->lazyById() as $activity) {
             // Only the user's own model events hold their attributes; a row they caused about a
             // project keeps the project's `name`.
             $isAboutUser = $activity->subject_type === $morphClass && (string) $activity->subject_id === $userId;
@@ -426,24 +428,36 @@ class ErasureOrchestratorService
 
             if ($properties !== ($activity->properties?->toArray() ?? []) || $attributeChanges !== ($activity->attribute_changes?->toArray() ?? [])) {
                 // Query builder: saving the activity model would log nothing, but stays explicit.
-                $changed += DB::table($activity->getTable())->where('id', $activity->id)
-                    ->where(fn ($query) => $query->whereNull('retain_until')->orWhere('retain_until', '<=', $now))
-                    ->update([
-                        'properties' => json_encode($properties, JSON_THROW_ON_ERROR),
-                        'attribute_changes' => $activity->attribute_changes === null ? null : json_encode($attributeChanges, JSON_THROW_ON_ERROR),
-                    ]);
+                DB::table($activity->getTable())->where('id', $activity->id)->update([
+                    'properties' => json_encode($properties, JSON_THROW_ON_ERROR),
+                    'attribute_changes' => $activity->attribute_changes === null ? null : json_encode($attributeChanges, JSON_THROW_ON_ERROR),
+                ]);
+                $redactedEntries[] = $activity->public_id;
             }
         }
 
         foreach (app(UserIdentifierDatesService::class)->failedSignIns($loginIdentifiers) as $failedLogin) {
-            /** @var array<array-key, mixed> $properties */
-            $properties = json_decode((string) $failedLogin->properties, true, flags: JSON_THROW_ON_ERROR);
-            $changed += DB::table('activity_log')->where('id', $failedLogin->id)
+            $lockedLogin = Activity::query()->whereKey($failedLogin->id)
+                ->where('log_name', 'auth')->where('event', 'failed')->whereNull('causer_id')
                 ->where(fn ($query) => $query->whereNull('retain_until')->orWhere('retain_until', '<=', $now))
-                ->update(['properties' => json_encode($this->scrub($properties, false, true), JSON_THROW_ON_ERROR)]);
+                ->lockForUpdate()->first();
+            $typed = json_decode((string) $failedLogin->properties, true)['identifier'] ?? null;
+
+            if ($lockedLogin === null || $lockedLogin->properties?->get('identifier') !== $typed) {
+                continue;
+            }
+
+            DB::table($lockedLogin->getTable())->where('id', $lockedLogin->id)->update([
+                'properties' => json_encode($this->scrub($lockedLogin->properties?->toArray() ?? [], false, true), JSON_THROW_ON_ERROR),
+            ]);
+            $redactedEntries[] = $lockedLogin->public_id;
         }
 
-        return $changed + $this->scrubAlertTraces($userPublicId);
+        if ($redactedEntries !== []) {
+            Audit::recordErasure($redactedEntries);
+        }
+
+        return $changed + count($redactedEntries) + $this->scrubAlertTraces($userPublicId);
     }
 
     /**
