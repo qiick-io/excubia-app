@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted, amended on 2026-12-27 (see Amendment).
 
 ## Date
 
@@ -25,6 +25,11 @@ Migrations freeze at the first stable release (`v1.0.0` without a pre-release su
 
 Pre-1.0 dogfood databases may be wiped on schema change. Post-1.0 features such as OpenTelemetry ingest must be additive (see [0007](0007-opentelemetry-ingest-after-1-0.md)).
 
+## Amendment (2026-12-27)
+
+The production installation holds real data and is never reset, so from 2026-12-27 migrations are never edited in place, before 1.0 too. The four migrations `2026_11_24_105000`, `2026_12_02_100000`, `2026_12_14_190000` and `2026_12_23_080000` stay additive and are not folded into the `create_` set. Folding them would need a production reset, so that alternative was rejected. Local databases stay disposable. The exception is written down in [docs/convention-exceptions.md](../convention-exceptions.md) and in `qiick-standards.json` (C34). It ends at the first stable tag, when the fleet freeze covers the same ground. Instituta has the same exception for the same reason.
+
 ## Links
 
 - Product guidance: [docs/agents](../agents)
+- [Convention exceptions](../convention-exceptions.md)

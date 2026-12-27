@@ -34,6 +34,7 @@ The facts: contracts, data and assessments.
 - [Accessibility conformance report](accessibility/acr-vpat-int.md)
 - [Known accessibility issues](accessibility/known-issues.md)
 - [Beta readiness checklist](beta-readiness.md)
+- [Convention exceptions](convention-exceptions.md)
 
 ## Explanation
 
