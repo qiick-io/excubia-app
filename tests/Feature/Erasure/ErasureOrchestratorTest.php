@@ -113,6 +113,17 @@ it('runs the qiick/laravel-audit eraser as its own step', function () {
         ->and(json_encode(Activity::query()->where('subject_id', $project->id)->where('subject_type', $project->getMorphClass())->value('attribute_changes')))->toContain('Shop');
 });
 
+it('uses the package default tombstone during account erasure', function () {
+    $user = User::factory()->create(['first_name' => 'erased', 'last_name' => null, 'username' => 'erased']);
+
+    app(DeleteUserAction::class)->execute($user);
+
+    $erasureRequest = ErasureRequest::query()->sole();
+    expect($erasureRequest->status)->toBe(ErasureRequest::STATUS_COMPLETED)
+        ->and($erasureRequest->steps['audit']['status'])->toBe('done')
+        ->and(User::withTrashed()->findOrFail($user->id)->trashed())->toBeTrue();
+});
+
 it('runs the qiick/laravel-settings eraser as its own step', function () {
     $user = erasableUser();
 
@@ -324,8 +335,8 @@ it('scrubs failed logins, the request data of the rows they caused and the alert
     app(DeleteUserAction::class)->execute($user);
 
     expect($failedLogin->fresh()->properties->get('identifier'))->toBe('[erased]')
-        ->and($causedRow->fresh()->properties->get('ip'))->toBe('[erased]')
-        ->and($causedRow->fresh()->properties->get('user_agent'))->toBe('[erased]')
+        ->and($causedRow->fresh()->properties->get('ip'))->toBe('erased')
+        ->and($causedRow->fresh()->properties->get('user_agent'))->toBe('erased')
         ->and($alertLog->fresh()->summary)->toBe('vendor/package: CVE (assigned to [erased])')
         ->and($alertLog->fresh()->subject_public_id)->toBeNull()
         ->and($otherAlertLog->fresh()->summary)->toBe('Erasmus Old% (assigned to Someone)')
