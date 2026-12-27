@@ -4,30 +4,12 @@ import type { useTranslation } from 'react-i18next';
 import { dataTableExpandColumn } from '@/components/admin/data-table';
 import { TruncatedText } from '@/components/admin/truncated-text';
 import { Badge } from '@/components/ui/badge';
+import { activityEventLabel as eventLabel } from '@/lib/activity-event-label';
 import type { useDateFormat } from '@/lib/date-format';
 import type { AdminActivityLogRow } from '@/types';
 
 type Translate = ReturnType<typeof useTranslation>['t'];
 type Dates = ReturnType<typeof useDateFormat>;
-
-/**
- * Humanises Spatie event names for the action badge and description fallback.
- */
-export function eventLabel(
-    t: Translate,
-    eventName: string | null | undefined,
-): string {
-    if (!eventName) {
-        return '—';
-    }
-
-    // An event without its own label still reads as words: `status_changed` → "Status changed".
-    const humanized = eventName.replaceAll('_', ' ');
-
-    return t(`activityLog.events.${eventName}`, {
-        defaultValue: humanized.charAt(0).toUpperCase() + humanized.slice(1),
-    });
-}
 
 export function logNameLabel(t: Translate, name: string): string {
     return t(`activityLog.logs.${name}`, { defaultValue: name });
@@ -101,16 +83,34 @@ export function activityLogColumns({
             id: 'description',
             header: t('activityLog.columns.description'),
             meta: { cellClassName: 'max-w-xs text-sm' },
-            cell: ({ row }) => (
-                <TruncatedText
-                    text={
-                        // Model events store their event name as the description ("created").
-                        row.original.description === row.original.event
-                            ? eventLabel(t, row.original.event)
-                            : row.original.description || '—'
-                    }
-                />
-            ),
+            cell: ({ row }) => {
+                const { description, event, log_name } = row.original;
+
+                if (
+                    event &&
+                    log_name === 'settings' &&
+                    description === `settings.${event}`
+                ) {
+                    return (
+                        <TruncatedText
+                            text={t(
+                                `activityLog.descriptions.settings.${event}`,
+                                { defaultValue: eventLabel(t, event) },
+                            )}
+                        />
+                    );
+                }
+
+                return (
+                    <TruncatedText
+                        text={
+                            description === event
+                                ? eventLabel(t, event)
+                                : description || '—'
+                        }
+                    />
+                );
+            },
         },
         {
             id: 'subject',

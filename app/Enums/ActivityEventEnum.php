@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use Qiick\Settings\Data\SettingChangeData;
+
 /**
  * Activity-log event names offered by the activity log filter: Spatie's model events plus the
  * manual events written for auth, settings, role, member and permission syncs, push tokens and
@@ -19,6 +21,7 @@ enum ActivityEventEnum: string
     case BrowserSessionsRevoked = 'browser_sessions_revoked';
     case Failed = 'failed';
     case SettingsUpdated = 'settings_updated';
+    case SettingsCleared = SettingChangeData::CLEARED;
     case PermissionsSynced = 'permissions_synced';
     case RolesSynced = 'roles_synced';
     case MembersSynced = 'members_synced';
@@ -48,6 +51,49 @@ enum ActivityEventEnum: string
     case StatusChanged = 'status_changed';
     case Assigned = 'assigned';
     case Unassigned = 'unassigned';
+    case ActivateRegistry = 'activate-registry';
+    case AiConversationCreated = 'ai_conversation_created';
+    case AiConversationDeleted = 'ai_conversation_deleted';
+    case AiConversationPruned = 'ai_conversation_pruned';
+    case AiConversationTurn = 'ai_conversation_turn';
+    case AiTool = 'ai_tool';
+    case AiToolApproval = 'ai_tool_approval';
+    case Anonymised = 'anonymised';
+    case Bypass = 'bypass';
+    case Create = 'create';
+    case Erase = 'erase';
+    case GroupDelete = 'group-delete';
+    case GroupForceDelete = 'group-force-delete';
+    case GroupGrantRemoval = 'group-grant-removal';
+    case GroupMemberRemoval = 'group-member-removal';
+    case GroupMembership = 'group-membership';
+    case GroupRestore = 'group-restore';
+    case GroupRoleSync = 'group-role-sync';
+    case IdentityConfirmation = 'identity_confirmation';
+    case LegacyChainCheckpoint = 'legacy_chain_checkpoint';
+    case McpCimdDisabled = 'mcp_cimd_disabled';
+    case McpCimdEnabled = 'mcp_cimd_enabled';
+    case McpOauthDisabled = 'mcp_oauth_disabled';
+    case McpOauthEnabled = 'mcp_oauth_enabled';
+    case OauthCimdCredentialsRevoked = 'oauth_cimd_credentials_revoked';
+    case OauthClientBlocked = 'oauth_client_blocked';
+    case OauthClientOrganisationReassigned = 'oauth_client_organisation_reassigned';
+    case OauthConsentApproved = 'oauth_consent_approved';
+    case OauthConsentDenied = 'oauth_consent_denied';
+    case OauthGrantRevoked = 'oauth_grant_revoked';
+    case OauthRedirectHostBlocked = 'oauth_redirect_host_blocked';
+    case OauthRedirectHostUnblocked = 'oauth_redirect_host_unblocked';
+    case OauthRefreshTokenReused = 'oauth_refresh_token_reused';
+    case OauthStepUp = 'oauth_step_up';
+    case OrganisationSettingsDeleted = 'organisation_settings_deleted';
+    case PrincipalActivation = 'principal-activation';
+    case ProjectGroupsSynced = 'project_groups_synced';
+    case ProjectsSynced = 'projects_synced';
+    case Prune = 'prune';
+    case Restored = 'restored';
+    case Revoke = 'revoke';
+    case RoleSync = 'role-sync';
+    case TwoFactorChanged = 'two_factor_changed';
 
     /**
      * @return list<string>
