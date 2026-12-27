@@ -18,6 +18,7 @@ use Qiick\Outbound\Http\PinnedHttpClient;
 use Qiick\Outbound\Models\WebhookDelivery;
 use Qiick\Outbound\Ssrf\RemoteUrlGuard;
 use Qiick\Outbound\Testing\FakeOutboundHttpFactory;
+use Tests\Support\ActivityEventLabelsTestTrait;
 use Tests\TestCase;
 
 require_once __DIR__.'/Support/AccessFixtures.php';
@@ -34,7 +35,13 @@ require_once __DIR__.'/Support/AccessFixtures.php';
 */
 
 pest()->extend(TestCase::class)
-    ->use(RefreshDatabase::class)
+    ->use(RefreshDatabase::class, ActivityEventLabelsTestTrait::class)
+    ->beforeEach(function (): void {
+        $this->recordActivityEventsForLabelCheck();
+    })
+    ->afterEach(function (): void {
+        $this->assertRecordedActivityEventLabels();
+    })
     ->in('Feature');
 
 // Races between processes need committed rows, so they run without RefreshDatabase.
