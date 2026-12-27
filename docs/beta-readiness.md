@@ -40,14 +40,14 @@ The fleet checklist for deciding when a qiick **product** (a self-hosted app, no
 
 ## 3. Contract and schema
 
-| #   | Item                                                                                                                      | Gate   | Status |
-| --- | ------------------------------------------------------------------------------------------------------------------------- | ------ | ------ |
-| 3.1 | Every wire contract is written down: protocol profile, REST API (OpenAPI), webhooks, and what a client library relies on. | Beta   |        |
-| 3.2 | The fleet schema decisions are applied in the `create_` migrations while the product is unreleased.                       | Beta   |        |
-| 3.3 | One `create_` migration per table: the `add_` / `alter_` migrations of the betas are folded in.                           | Stable |        |
-| 3.4 | Personal-data erasure works with unique tombstones (GDPR erasure without breaking unique keys).                           | Stable |        |
-| 3.5 | After the first stable tag, migrations are forward-only; `migrations-frozen` guards it.                                   | Stable |        |
-| 3.6 | Every version has upgrade notes; a beta that needs a fresh database says so.                                              | Beta   |        |
+| #   | Item                                                                                                                      | Gate   | Status                                                                                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| 3.1 | Every wire contract is written down: protocol profile, REST API (OpenAPI), webhooks, and what a client library relies on. | Beta   |                                                                                                                                 |
+| 3.2 | The fleet schema decisions are applied in the `create_` migrations while the product is unreleased.                       | Beta   |                                                                                                                                 |
+| 3.3 | One `create_` migration per table: the `add_` / `alter_` migrations of the betas are folded in.                           | Stable | ➖ production holds real data: four additive migrations stay ([convention-exceptions.md](convention-exceptions.md), 2026-12-27) |
+| 3.4 | Personal-data erasure works with unique tombstones (GDPR erasure without breaking unique keys).                           | Stable |                                                                                                                                 |
+| 3.5 | After the first stable tag, migrations are forward-only; `migrations-frozen` guards it.                                   | Stable |                                                                                                                                 |
+| 3.6 | Every version has upgrade notes; a beta that needs a fresh database says so.                                              | Beta   |                                                                                                                                 |
 
 ## 4. Supply chain
 

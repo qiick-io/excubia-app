@@ -9,7 +9,7 @@ beforeEach(function (): void {
 });
 
 it('does not leak a stack trace on api errors with APP_DEBUG disabled', function (): void {
-    $response = test()->call('POST', '/api/reports', [], [], [], [
+    $response = test()->call('POST', '/api/v1/reports', [], [], [], [
         'CONTENT_TYPE' => 'application/json',
         'HTTP_ACCEPT' => 'application/json',
     ], '{}');

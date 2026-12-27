@@ -54,7 +54,6 @@ it('connects a CIMD client and lists tools as the first owner', function (bool $
         config([
             'passkeys.relying_party_id' => 'localhost',
             'passkeys.allowed_origins' => [$origin],
-            'mcp-oauth.bind_consent_to_browser' => true,
         ]);
 
         $setupLink = new BufferedOutput;

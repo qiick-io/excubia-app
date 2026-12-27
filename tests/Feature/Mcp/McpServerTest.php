@@ -38,6 +38,7 @@ use Qiick\McpOAuth\Data\ClientMetadataDocumentData;
 use Qiick\McpOAuth\Enums\ClientMetadataFetchStatusEnum;
 use Qiick\McpOAuth\Enums\RevocationReasonEnum;
 use Qiick\McpOAuth\Testing\FakeAdminSwitch;
+use Tests\TestCase;
 
 /**
  * MCP over HTTP with a delegated OAuth credential or an owned API key. The write tools (#320) are in AiWriteToolsTest.
@@ -70,6 +71,24 @@ function mcpKey(User $user, ?array $scopes = null): string
         ApiKeyScopeEnum::ExceptionsRead,
         ApiKeyScopeEnum::RuntimeRead,
     ], null));
+}
+
+/** Follow the consent continuation and keep the cookie for the browser's later decision. */
+function mcpConsentPage(TestCase $test, string $authorization, array $headers = []): TestResponse
+{
+    $cookieName = '__Host-mcp-oauth-consent';
+    $first = $test->get($authorization, $headers)->assertRedirect();
+    $cookie = $first->getCookie($cookieName, false);
+    expect($cookie)->not->toBeNull();
+    $test->withCredentials()->withUnencryptedCookie($cookieName, $cookie->getValue());
+    $page = $test->get($first->headers->get('Location'), $headers);
+    $cookie = $page->getCookie($cookieName, false);
+
+    if ($cookie !== null) {
+        $test->withUnencryptedCookie($cookieName, $cookie->getValue());
+    }
+
+    return $page;
 }
 
 /**
@@ -385,7 +404,8 @@ it('renders the CIMD metadata host and honours the audited administrator switch'
         'code_challenge_method' => 'S256',
         'scope' => 'mcp:use',
     ]);
-    $this->actingAs(mcpUser())->get($authorization)
+    $this->actingAs(mcpUser());
+    mcpConsentPage($this, $authorization)
         ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->where('client.metadataDocumentHost', 'metadata.example.com')
         ->where('client.redirectHost', 'return.example.com'));
@@ -420,7 +440,7 @@ it('persists the authorization code before redirecting an Inertia consent approv
         'token_endpoint_auth_method' => 'none',
     ])->assertCreated()->json('client_id');
 
-    $this->get('/oauth/authorize?'.http_build_query([
+    mcpConsentPage($this, '/oauth/authorize?'.http_build_query([
         'response_type' => 'code',
         'client_id' => $client,
         'redirect_uri' => $callback,
@@ -505,7 +525,7 @@ it('connects a new client without key provisioning and blocks its token while th
     ])->save();
     signInForConfirmation($this, $owner);
     $assetVersion = app(HandleInertiaRequests::class)->version(Request::create($authorizationUrl));
-    $page = $this->get($authorizationUrl, ['X-Inertia' => 'true', 'X-Inertia-Version' => $assetVersion ?? ''])->assertOk()
+    $page = mcpConsentPage($this, $authorizationUrl, ['X-Inertia' => 'true', 'X-Inertia-Version' => $assetVersion ?? ''])->assertOk()
         ->assertJsonPath('component', 'oauth/authorize')
         ->assertJsonPath('props.isApprovalStepUpRequired', true)
         ->assertJsonPath('props.options.canGrant', true)

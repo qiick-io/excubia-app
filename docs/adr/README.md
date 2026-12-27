@@ -21,6 +21,7 @@ Format: [MADR-light](https://github.com/adr/madr/blob/main/docs/madr-light/templ
 | 0011 | Project group and project navigation              | 2026-12-16 | Accepted |
 | 0012 | Adopt admin UI interaction rules                  | 2026-12-16 | Accepted |
 | 0013 | Internally scrolling card tables sticky header    | 2026-12-16 | Accepted |
+| 0014 | Push API under `/api/v1` with deprecated aliases  | 2026-12-27 | Accepted |
 
 ## How to add a new ADR
 

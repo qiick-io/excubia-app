@@ -63,7 +63,7 @@ function aiEntry(array $overrides = []): array
  */
 function pushAiRuntime(array $aggregates): void
 {
-    test()->postJson(route('api.runtime.store'), [
+    test()->postJson(route('api.v1.runtime.store'), [
         'protocolVersion' => 1, 'type' => 'runtime', 'batchId' => (string) Str::uuid(), 'sentAt' => '2026-11-20T12:29:00Z',
         'runtime' => ['bucketSeconds' => 60, 'aggregates' => $aggregates],
     ], ['Authorization' => 'Bearer '.test()->token])->assertCreated();

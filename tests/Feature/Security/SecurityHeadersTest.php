@@ -125,13 +125,13 @@ it('sends HSTS behind the Laravel Cloud load balancer without TRUSTED_PROXIES', 
 
 it('gives every response a request id, an error and a machine door too', function () {
     $this->get('/no-such-page')->assertNotFound()->assertHeader('X-Request-Id');
-    $this->postJson('/api/reports')->assertUnauthorized()->assertHeader('X-Request-Id');
+    $this->postJson('/api/v1/reports')->assertUnauthorized()->assertHeader('X-Request-Id');
 });
 
 it('keeps X-Frame-Options off JSON responses and gives the HTML health check the web set', function () {
     // /up is an HTML page, not a machine door: since qiick/laravel-http-basics it gets the web set.
     $this->get('/up')->assertOk()->assertHeader('X-Frame-Options', 'DENY')->assertHeader('X-Content-Type-Options', 'nosniff');
-    $this->postJson('/api/reports')->assertUnauthorized()
+    $this->postJson('/api/v1/reports')->assertUnauthorized()
         ->assertHeaderMissing('X-Frame-Options')
         ->assertHeader('X-Content-Type-Options', 'nosniff')
         ->assertHeaderContains('Cache-Control', 'no-store');

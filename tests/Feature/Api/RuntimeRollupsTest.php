@@ -30,7 +30,7 @@ function pushRollupBatch(Project $project, array $entries, ?string $batchId = nu
 {
     $token = app(RotateProjectTokenAction::class)->execute($project);
 
-    test()->postJson(route('api.runtime.store'), [
+    test()->postJson(route('api.v1.runtime.store'), [
         'protocolVersion' => 1,
         'type' => 'runtime',
         'batchId' => $batchId ?? (string) Str::uuid(),

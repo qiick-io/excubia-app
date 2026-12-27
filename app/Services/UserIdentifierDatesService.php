@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\User;
+use Generator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 
 /**
  * The database keeps `users.email_set_at` and `users.username_set_at`, so writes of a release that
@@ -55,6 +58,92 @@ class UserIdentifierDatesService
         // Triggers first: before the migration there is no table to ask.
         return $this->isKept = $installed->useWritePdo()->count() === count($triggers)
             && DB::table(self::INSTALLATIONS_TABLE)->useWritePdo()->exists();
+    }
+
+    /**
+     * The current login fields and the times after which failed attempts can belong to the account.
+     *
+     * @return list<array{value: string, since: string}>
+     */
+    public function failedSignInIdentifiers(User $user): array
+    {
+        if (! $this->isKept()) {
+            return [];
+        }
+
+        $identifiers = [];
+
+        foreach (['email', 'username'] as $field) {
+            $value = $user->getAttribute($field);
+            $since = $this->identifierSince($user, $field);
+
+            if (is_string($value) && $since !== null) {
+                $identifiers[] = ['value' => mb_strtolower($value), 'since' => $since];
+            }
+        }
+
+        return $identifiers;
+    }
+
+    /**
+     * Password sign-in uses email. Verification proves the account can claim its anonymous failures.
+     *
+     * @return list<array{value: string, since: string}>
+     */
+    public function verifiedFailedSignInIdentifiers(User $user): array
+    {
+        if (! $user->hasVerifiedEmail() || filter_var($user->email, FILTER_VALIDATE_EMAIL) === false || ! $this->isKept()) {
+            return [];
+        }
+
+        $since = $this->identifierSince($user, 'email');
+
+        return $since === null ? [] : [['value' => mb_strtolower($user->email), 'since' => $since]];
+    }
+
+    /**
+     * Anonymous auth failures are linked by the typed login field and its ownership date.
+     *
+     * @param  list<array{value: string, since: string}>  $identifiers
+     * @return Generator<int, stdClass>
+     */
+    public function failedSignIns(array $identifiers): Generator
+    {
+        if ($identifiers === []) {
+            return;
+        }
+
+        foreach (DB::table('activity_log')->where('log_name', 'auth')->where('event', 'failed')->whereNull('causer_id')
+            ->where('created_at', '>', min(array_column($identifiers, 'since')))
+            ->select(['id', 'properties', 'created_at'])->lazyById() as $activity) {
+            $typed = json_decode((string) $activity->properties, true)['identifier'] ?? null;
+
+            if (is_string($typed) && array_any($identifiers, static fn (array $identifier): bool => mb_strtolower($typed) === $identifier['value']
+                && $activity->created_at > $identifier['since'])) {
+                yield $activity;
+            }
+        }
+    }
+
+    /**
+     * Times have whole seconds, so activity in the same second cannot prove who owned the login.
+     *
+     * @param  'email'|'username'  $field
+     */
+    private function identifierSince(User $user, string $field): ?string
+    {
+        $setAt = $user->getRawOriginal("{$field}_set_at");
+
+        if (! is_string($setAt)) {
+            return null;
+        }
+
+        $lastEntryAt = DB::table('activity_log')->whereIn('event', ['created', 'updated'])
+            ->where('subject_type', $user->getMorphClass())->where('subject_id', (string) $user->id)
+            ->whereNotNull("attribute_changes->attributes->{$field}")
+            ->max('created_at');
+
+        return max($setAt, (string) $user->getRawOriginal('created_at'), (string) $lastEntryAt);
     }
 
     /**

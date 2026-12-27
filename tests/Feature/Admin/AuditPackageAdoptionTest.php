@@ -56,16 +56,18 @@ it('drops a caller-supplied api_key_id on a web request', function () {
     expect(Activity::query()->where('description', 'forged')->sole()->properties)->not->toHaveKey('api_key_id');
 });
 
-it('erases a deleted user from the activity log, keeping the events', function () {
+it('erases structured personal fields while keeping the activity description', function () {
     assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $user = User::factory()->create(['first_name' => 'Grace', 'last_name' => 'Hopper', 'email' => 'grace.hopper@example.com']);
-    activity()->causedBy($user)->withProperties(['email' => 'grace.hopper@example.com'])->log('Grace Hopper changed the alert settings');
+    activity()->causedBy($user)->withProperties(['name' => $user->name, 'email' => $user->email])
+        ->log('Grace Hopper changed the alert settings');
 
     app(DeleteUserAction::class)->execute($user);
 
     $row = Activity::query()->where('event', null)->where('causer_id', (string) $user->id)->sole();
 
     expect($row->anonymised_at)->not->toBeNull()
-        ->and($row->description)->not->toContain('Grace')->not->toContain('Hopper')
-        ->and(json_encode($row->properties))->not->toContain('grace.hopper@example.com');
+        ->and($row->description)->toBe('Grace Hopper changed the alert settings')
+        ->and($row->properties['name'])->toBe('erased')
+        ->and($row->properties['email'])->toBe('erased');
 });

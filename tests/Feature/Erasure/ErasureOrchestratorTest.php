@@ -270,9 +270,169 @@ it('keeps the project names in the activity the person caused', function () {
     }
 });
 
+it('keeps unrelated credentials and redacts whole verified identifiers on keys with attribution', function () {
+    $user = erasableUser();
+    $user->forceFill(['last_login_ip' => '192.0.2.10'])->saveQuietly();
+    $other = User::factory()->create();
+    $keyAction = app(CreateApiKeyAction::class);
+    $keyAction->execute($other, new ApiKeyData('Unlinked erase-me@example.test', [ApiKeyScopeEnum::ProjectsRead], null));
+    $keyAction->execute($other, new ApiKeyData('Attributed Erasmus Gone', [ApiKeyScopeEnum::ProjectsRead], null));
+    $unlinked = ApiKey::query()->where('name', 'Unlinked erase-me@example.test')->sole();
+    $attributed = ApiKey::query()->where('name', 'Attributed Erasmus Gone')->sole();
+    $description = 'ERASE-ME@EXAMPLE.TEST. ops.erase-me@example.test 192.0.2.10 192.0.2.100 erase-me Erasmus Gone.';
+    DB::table('api_keys')->where('id', $attributed->id)->update([
+        'created_by' => $user->id,
+        'revoked_by' => $user->id,
+        'revocation_note' => 'Owner request',
+        'description' => $description,
+        'metadata' => json_encode(['contact' => [$user->public_id], 'erase-me@example.test' => 'personal'], JSON_THROW_ON_ERROR),
+    ]);
+    $originalUnlinked = $unlinked->getRawOriginal();
+
+    app(DeleteUserAction::class)->execute($user);
+
+    expect($unlinked->refresh()->getRawOriginal())->toBe($originalUnlinked)
+        ->and($attributed->refresh()->name)->toBe('Attributed Erasmus Gone')
+        ->and($attributed->created_by)->toBeNull()
+        ->and($attributed->revoked_by)->toBeNull()
+        ->and($attributed->revocation_note)->toBeNull()
+        ->and($attributed->description)->toBe('[erased]. ops.erase-me@example.test [erased] 192.0.2.100 erase-me Erasmus Gone.')
+        ->and($attributed->metadata)->toBe(['contact' => ['[erased]']]);
+});
+
+it('keeps profile text in project activity while erasing a recorded IP', function (bool $isLegacy) {
+    $user = User::factory()->unverified()->create([
+        'first_name' => 'North',
+        'last_name' => null,
+        'username' => 'north-team',
+        'email' => 'north@example.test',
+        'last_login_ip' => '192.0.2.10',
+    ]);
+    $projectName = 'North Northbound north-team north@example.test';
+    $this->actingAs($user);
+    $project = Project::factory()->create(['name' => $projectName]);
+    activity()->performedOn($project)->causedBy($user)->event('assigned')
+        ->withProperties(['detail' => 'North Northbound north-team north@example.test.'])
+        ->log('North north-team north@example.test, address 192.0.2.10');
+    $activity = Activity::query()->where('event', 'assigned')->sole();
+    $orchestrator = app(ErasureOrchestratorService::class);
+    $request = DB::transaction(fn () => $orchestrator->begin($user));
+    $subject = $request->readSubject();
+    expect($subject['identifiers'])->toBe(['192.0.2.10']);
+
+    if ($isLegacy) {
+        unset($subject['verifiedLoginIdentifiers']);
+        $subject['identifiers'] = [$user->email, $user->username, $user->name, '192.0.2.10'];
+        $request->forceFill(['subject' => $subject])->save();
+    }
+
+    expect($orchestrator->run($request))->toBeTrue()
+        ->and($activity->refresh()->description)->toBe('North north-team erased, address erased')
+        ->and($activity->properties->get('detail'))->toBe('North Northbound north-team erased.')
+        ->and(Activity::query()->where('subject_type', $project->getMorphClass())->where('subject_id', $project->id)
+            ->where('event', 'created')->sole()->attribute_changes->get('attributes')['name'])->toBe($projectName);
+})->with(['current snapshot' => false, 'older snapshot' => true]);
+
+it('redacts anonymous auth failures only for the current verified email after assignment', function (bool $isVerified, bool $isLegacy) {
+    $user = erasableUser();
+    $now = now('UTC')->startOfSecond();
+    DB::table('users')->where('id', $user->id)->update([
+        'created_at' => $now->subMinutes(30),
+        'email_set_at' => $now->subMinutes(20),
+        'username_set_at' => $now->subMinutes(10),
+        'email_verified_at' => $isVerified ? $now->subMinutes(20) : null,
+    ]);
+    DB::table('activity_log')->where('subject_type', $user->getMorphClass())->where('subject_id', $user->id)
+        ->update(['created_at' => $now->subMinutes(30)]);
+
+    $log = function (string $identifier, int $minutesAgo, string $logName = 'auth') use ($now): Activity {
+        return Activity::query()->create([
+            'public_id' => (string) Str::uuid7(),
+            'log_name' => $logName,
+            'description' => 'Authentication result',
+            'event' => 'failed',
+            'created_at' => $now->subMinutes($minutesAgo),
+            'properties' => ['identifier' => $identifier, 'ip' => '192.0.2.11'],
+        ]);
+    };
+    $currentEmail = $log('ERASE-ME@EXAMPLE.TEST', 15);
+    $heldFailure = $log('erase-me@example.test', 4);
+    DB::table('activity_log')->where('id', $heldFailure->id)->update(['retain_until' => $now->addDay()]);
+    $unrelated = [
+        $heldFailure,
+        $log('erase-me@example.test', 21),
+        $log('Erase-Me', 5),
+        $log('erase-me', 10),
+        $log('erase-me', 15),
+        $log('Erasmus Gone', 5),
+        $log('erase-me@example.test', 5, 'default'),
+        $log('other-erase-me', 5),
+    ];
+
+    if (! $isVerified) {
+        $unrelated[] = $currentEmail;
+    }
+
+    foreach ($unrelated as $entry) {
+        $entry->refresh();
+    }
+
+    if ($isLegacy) {
+        $orchestrator = app(ErasureOrchestratorService::class);
+        $request = DB::transaction(fn () => $orchestrator->begin($user));
+        $subject = $request->readSubject();
+        unset($subject['verifiedLoginIdentifiers']);
+        $subject['loginIdentifiers'] = [
+            ['value' => $user->email, 'since' => $now->subMinutes(20)->toDateTimeString()],
+            ['value' => $user->username, 'since' => $now->subMinutes(10)->toDateTimeString()],
+        ];
+        $request->forceFill(['subject' => $subject])->save();
+        expect($orchestrator->run($request))->toBeTrue();
+    } else {
+        app(DeleteUserAction::class)->execute($user);
+    }
+
+    if ($isVerified) {
+        expect($currentEmail->fresh()->properties->sortKeys()->all())->toBe(['identifier' => '[erased]', 'ip' => '[erased]']);
+    }
+
+    foreach ($unrelated as $entry) {
+        expect($entry->fresh()->getRawOriginal('properties'))->toBe($entry->getRawOriginal('properties'));
+    }
+})->with([
+    'verified email' => [true, false],
+    'unverified email' => [false, false],
+    'legacy snapshot with a verified email' => [true, true],
+    'legacy snapshot with an unverified email' => [false, true],
+]);
+
+it('preserves audit verification after erasing sealed activity and an anonymous failed sign-in', function () {
+    $user = erasableUser();
+    $this->travel(2)->seconds();
+    $this->post('/login', ['email' => $user->email, 'password' => 'wrong-password']);
+    $failedLogin = Activity::query()->where('log_name', 'auth')->where('event', 'failed')->sole();
+    $action = activity()->causedBy($user)->withProperties(['identifier' => 'request detail'])->log('Project action');
+
+    $this->travel(6)->minutes();
+    $this->artisan('audit:seal')->assertSuccessful();
+    expect($failedLogin->fresh()->getAttribute('content_hash'))->not->toBeNull()
+        ->and($action->fresh()->getAttribute('content_hash'))->not->toBeNull();
+    $this->artisan('audit:verify')->assertSuccessful();
+
+    app(DeleteUserAction::class)->execute($user);
+
+    expect($failedLogin->fresh()->properties->get('identifier'))->toBe('[erased]')
+        ->and($action->fresh()->properties->get('identifier'))->toBe('[erased]');
+    $this->artisan('audit:verify')->assertSuccessful();
+    $this->travel(6)->minutes();
+    $this->artisan('audit:seal')->assertSuccessful();
+    $this->artisan('audit:verify')->assertSuccessful();
+});
+
 it('scrubs failed logins, the request data of the rows they caused and the alert history that names them', function () {
     $user = erasableUser();
     $project = Project::factory()->create();
+    $this->travel(2)->seconds();
     $this->post('/login', ['email' => 'erase-me@example.test', 'password' => 'wrong-password']);
     $failedLogin = Activity::query()->where('event', 'failed')->latest('id')->firstOrFail();
     $this->actingAs($user)->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])->get(route('dashboard'));
@@ -288,7 +448,7 @@ it('scrubs failed logins, the request data of the rows they caused and the alert
         'summary' => 'Erasmus Old% (assigned to Someone)', 'status' => AlertLog::QUEUED, 'deliveries' => [],
     ]);
     $reader = User::factory()->create();
-    $reader->notifyNow(new AlertNotification(['id' => $alertLog->uuid, 'event' => 'finding.new', 'severity' => 'high', 'data' => ['assignee' => 'Erasmus Old']], 'vendor/package (assigned to Erasmus Old)'));
+    $reader->notifyNow(new AlertNotification(['id' => $alertLog->uuid, 'event' => 'finding.new', 'severity' => 'high', 'data' => ['assignee' => 'Erasmus Old']], 'Erasmus Old package (assigned to Erasmus Old)'));
 
     app(DeleteUserAction::class)->execute($user);
 
@@ -298,7 +458,7 @@ it('scrubs failed logins, the request data of the rows they caused and the alert
         ->and($alertLog->fresh()->summary)->toBe('vendor/package: CVE (assigned to [erased])')
         ->and($alertLog->fresh()->subject_public_id)->toBeNull()
         ->and($otherAlertLog->fresh()->summary)->toBe('Erasmus Old% (assigned to Someone)')
-        ->and(json_encode($reader->notifications()->sole()->data))->not->toContain('Erasmus Old')
+        ->and($reader->notifications()->sole()->data['body'])->toBe('Erasmus Old package (assigned to [erased])')
         ->and(User::withTrashed()->findOrFail($user->id)->locale)->toBe('en');
 });
 
