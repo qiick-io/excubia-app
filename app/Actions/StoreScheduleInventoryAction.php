@@ -13,8 +13,11 @@ use App\Models\ScheduledTask;
  * status and `created_at` (first seen). Called inside the report transaction.
  *
  * Entries with the same `taskId` (the same task name and expression, such as two unnamed
- * closures) merge into the first one: their runtime runs carry that same id, so separate
- * entries could not be told apart and a suffixed copy would never match a run.
+ * closures) become one task: their runtime runs carry that same id, so separate entries could
+ * not be told apart and a suffixed copy would never match a run. The merged task is expected
+ * wherever any of them is (environments joined, an empty list meaning every one; allowed in
+ * maintenance if any is; the longest grace), so a failure of one entry is never hidden behind
+ * another entry's narrower conditions. The first entry keeps its name, timezone and position.
  */
 class StoreScheduleInventoryAction
 {
@@ -23,18 +26,12 @@ class StoreScheduleInventoryAction
      */
     public function execute(Project $project, array $schedule): void
     {
-        $taskIds = [];
+        /** @var array<string, array<string, mixed>> $tasks */
+        $tasks = [];
 
         foreach (array_values(array_filter($schedule, is_array(...))) as $position => $entry) {
             $taskId = (string) $entry['taskId'];
-
-            if (in_array($taskId, $taskIds, true)) {
-                continue;
-            }
-
-            $taskIds[] = $taskId;
-
-            ScheduledTask::query()->updateOrCreate(['project_id' => $project->id, 'task_id' => $taskId], [
+            $attributes = [
                 'task' => mb_substr((string) $entry['task'], 0, 255),
                 'expression' => (string) $entry['expression'],
                 'timezone' => (string) $entry['timezone'],
@@ -44,9 +41,23 @@ class StoreScheduleInventoryAction
                 'environments' => array_values(array_map(strval(...), (array) $entry['environments'])),
                 'late_after_minutes' => min((int) ($entry['lateAfterMinutes'] ?? 5), 65535),
                 'position' => $position,
-            ]);
+            ];
+            $first = $tasks[$taskId] ?? null;
+
+            $tasks[$taskId] = $first === null ? $attributes : [
+                ...$first,
+                'can_run_in_maintenance_mode' => $first['can_run_in_maintenance_mode'] || $attributes['can_run_in_maintenance_mode'],
+                'environments' => $first['environments'] === [] || $attributes['environments'] === []
+                    ? []
+                    : array_values(array_unique([...$first['environments'], ...$attributes['environments']])),
+                'late_after_minutes' => max($first['late_after_minutes'], $attributes['late_after_minutes']),
+            ];
         }
 
-        ScheduledTask::query()->where('project_id', $project->id)->whereNotIn('task_id', $taskIds)->delete();
+        foreach ($tasks as $taskId => $attributes) {
+            ScheduledTask::query()->updateOrCreate(['project_id' => $project->id, 'task_id' => (string) $taskId], $attributes);
+        }
+
+        ScheduledTask::query()->where('project_id', $project->id)->whereNotIn('task_id', array_map(strval(...), array_keys($tasks)))->delete();
     }
 }

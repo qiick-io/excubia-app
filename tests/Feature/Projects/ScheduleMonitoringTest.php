@@ -223,6 +223,32 @@ it('accepts a schedule with a repeated taskId and keeps one task for it', functi
         ->and($project->healthReports()->count())->toBe(1);
 });
 
+it('expects a repeated taskId wherever any of its entries runs, so a failure is not hidden', function () {
+    $closure = fn (array $overrides): array => scheduleEntry('Closure', '0 * * * *', $overrides);
+    $schedule = [
+        ...defaultSchedule(),
+        $closure(['environments' => ['staging'], 'lateAfterMinutes' => 5]),
+        $closure(['environments' => [], 'runsInMaintenanceMode' => true, 'lateAfterMinutes' => 20]),
+    ];
+    $project = Project::factory()->create();
+    ExceptionGroup::query()->create([
+        'project_id' => $project->id, 'fingerprint' => str_repeat('a', 64), 'environment' => 'production', 'class' => 'RuntimeException',
+        'message' => 'x', 'frames' => [], 'previous' => [], 'context_kind' => 'request', 'context_name' => 'home', 'count' => 1,
+        'first_seen_at' => Date::now(), 'last_seen_at' => Date::now(), 'status' => 'open',
+    ]);
+    $token = app(RotateProjectTokenAction::class)->execute($project);
+    pushSchedule($project, $token, $schedule)->assertCreated();
+    Date::setTestNow('2026-11-05 09:10:00');
+    pushRuns($token, [...heartbeats('2026-11-05 08:00:00', '2026-11-05 09:08:00'), ['Closure', '0 * * * *', '2026-11-05 09:00:00', 'failed']])->assertCreated();
+    $this->artisan('excubia:evaluate-schedules')->assertSuccessful();
+
+    $task = ScheduledTask::query()->where('project_id', $project->id)->where('task', 'Closure')->sole();
+    expect($task->environments)->toBe([])
+        ->and($task->can_run_in_maintenance_mode)->toBeTrue()
+        ->and($task->late_after_minutes)->toBe(20)
+        ->and($task->status->value)->toBe('failed');
+});
+
 it('stores runs by taskId, bucket and outcome, additive, and ignores aggregates without a taskId', function () {
     $project = Project::factory()->create();
     $token = app(RotateProjectTokenAction::class)->execute($project);
