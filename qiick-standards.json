@@ -1,6 +1,6 @@
 {
-    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/00a954830ee8582dbccb8657659db59c3218b73f/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
-    "ref": "00a954830ee8582dbccb8657659db59c3218b73f",
+    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/75bc346a003e610193036aad64afff86f941337f/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
+    "ref": "75bc346a003e610193036aad64afff86f941337f",
     "uiPreset": "Genziana",
     "php": true,
     "frontendRoots": ["resources/js"],
