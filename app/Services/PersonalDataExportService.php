@@ -214,64 +214,14 @@ class PersonalDataExportService
      */
     private function failedSignIns(User $user): array
     {
-        if (! app(UserIdentifierDatesService::class)->isKept()) {
-            return [];
-        }
-
-        $identifiers = [];
-
-        foreach (['email', 'username'] as $field) {
-            $value = $user->getAttribute($field);
-            $since = $this->identifierSince($user, $field);
-
-            if (is_string($value) && $since !== null) {
-                $identifiers[] = ['value' => mb_strtolower($value), 'since' => $since];
-            }
-        }
-
-        if ($identifiers === []) {
-            return [];
-        }
-
+        $dates = app(UserIdentifierDatesService::class);
         $rows = [];
 
-        foreach (DB::table('activity_log')->where('log_name', 'auth')->where('event', 'failed')->whereNull('causer_id')
-            ->where('created_at', '>', min(array_column($identifiers, 'since')))
-            ->select(['id', 'properties', 'created_at'])->lazyById() as $activity) {
-            $typed = json_decode((string) $activity->properties, true)['identifier'] ?? null;
-
-            $isTheirs = is_string($typed) && array_any($identifiers, static fn (array $identifier): bool => mb_strtolower($typed) === $identifier['value']
-                && $activity->created_at > $identifier['since']);
-
-            if ($isTheirs) {
-                $rows[] = ['event' => 'failed', 'at' => $this->instant($activity->created_at)];
-            }
+        foreach ($dates->failedSignIns($dates->failedSignInIdentifiers($user)) as $activity) {
+            $rows[] = ['event' => 'failed', 'at' => $this->instant($activity->created_at)];
         }
 
         return $rows;
-    }
-
-    /**
-     * The stored time after which attempts on the current email or username concern this person.
-     * Times have whole seconds, so attempts in that second itself stay out: some can be earlier.
-     *
-     * @param  'email'|'username'  $field
-     * @return string|null null when it is unknown since when the account has the value
-     */
-    private function identifierSince(User $user, string $field): ?string
-    {
-        $setAt = $user->getRawOriginal("{$field}_set_at");
-
-        if (! is_string($setAt)) {
-            return null;
-        }
-
-        $lastEntryAt = DB::table('activity_log')->whereIn('event', ['created', 'updated'])
-            ->where('subject_type', $user->getMorphClass())->where('subject_id', (string) $user->id)
-            ->whereNotNull("attribute_changes->attributes->{$field}")
-            ->max('created_at');
-
-        return max($setAt, (string) $user->getRawOriginal('created_at'), (string) $lastEntryAt);
     }
 
     /**
