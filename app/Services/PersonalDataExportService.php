@@ -207,8 +207,7 @@ class PersonalDataExportService
     }
 
     /**
-     * Attempts on the person's email and username since each became theirs: earlier ones can belong
-     * to somebody else who used the same value.
+     * Anonymous attempts on the account's verified email since the account acquired the address.
      *
      * @return list<ExportRow>
      */
@@ -217,7 +216,7 @@ class PersonalDataExportService
         $dates = app(UserIdentifierDatesService::class);
         $rows = [];
 
-        foreach ($dates->failedSignIns($dates->failedSignInIdentifiers($user)) as $activity) {
+        foreach ($dates->failedSignIns($dates->verifiedFailedSignInIdentifiers($user)) as $activity) {
             $rows[] = ['event' => 'failed', 'at' => $this->instant($activity->created_at)];
         }
 

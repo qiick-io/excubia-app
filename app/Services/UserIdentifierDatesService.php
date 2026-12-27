@@ -61,31 +61,6 @@ class UserIdentifierDatesService
     }
 
     /**
-     * The current login fields and the times after which failed attempts can belong to the account.
-     *
-     * @return list<array{value: string, since: string}>
-     */
-    public function failedSignInIdentifiers(User $user): array
-    {
-        if (! $this->isKept()) {
-            return [];
-        }
-
-        $identifiers = [];
-
-        foreach (['email', 'username'] as $field) {
-            $value = $user->getAttribute($field);
-            $since = $this->identifierSince($user, $field);
-
-            if (is_string($value) && $since !== null) {
-                $identifiers[] = ['value' => mb_strtolower($value), 'since' => $since];
-            }
-        }
-
-        return $identifiers;
-    }
-
-    /**
      * Password sign-in uses email. Verification proves the account can claim its anonymous failures.
      *
      * @return list<array{value: string, since: string}>
@@ -96,7 +71,7 @@ class UserIdentifierDatesService
             return [];
         }
 
-        $since = $this->identifierSince($user, 'email');
+        $since = $this->emailSince($user);
 
         return $since === null ? [] : [['value' => mb_strtolower($user->email), 'since' => $since]];
     }
@@ -127,12 +102,10 @@ class UserIdentifierDatesService
 
     /**
      * Times have whole seconds, so activity in the same second cannot prove who owned the login.
-     *
-     * @param  'email'|'username'  $field
      */
-    private function identifierSince(User $user, string $field): ?string
+    private function emailSince(User $user): ?string
     {
-        $setAt = $user->getRawOriginal("{$field}_set_at");
+        $setAt = $user->getRawOriginal('email_set_at');
 
         if (! is_string($setAt)) {
             return null;
@@ -140,7 +113,7 @@ class UserIdentifierDatesService
 
         $lastEntryAt = DB::table('activity_log')->whereIn('event', ['created', 'updated'])
             ->where('subject_type', $user->getMorphClass())->where('subject_id', (string) $user->id)
-            ->whereNotNull("attribute_changes->attributes->{$field}")
+            ->whereNotNull('attribute_changes->attributes->email')
             ->max('created_at');
 
         return max($setAt, (string) $user->getRawOriginal('created_at'), (string) $lastEntryAt);
