@@ -50,6 +50,7 @@ type SystemHealthProps = {
             reason: string;
             count: number;
         }[];
+        projects: { name: string; slug: string; count: number }[];
     };
     skippedRuntime: HealthItem & {
         projects: { name: string; slug: string; count: number }[];
@@ -413,6 +414,18 @@ export default function SystemIndex(props: SystemHealthProps) {
                                     </span>
                                 }
                             />
+                            {rejections.projects.length > 0 ? (
+                                <ul className="mt-3 space-y-1 text-sm">
+                                    {rejections.projects.map((project) => (
+                                        <li key={project.slug}>
+                                            {t('system.rejections.project', {
+                                                project: project.name,
+                                                count: project.count,
+                                            })}
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : null}
                         </HealthSection>
 
                         <HealthSection
