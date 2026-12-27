@@ -15,7 +15,7 @@ use Qiick\Excubia\Services\RuntimeBufferService;
 
 /**
  * Moves the runtime and exception batches the core buffered on this app into the system project
- * (#84), through the same actions as `/api/runtime` and `/api/exceptions`. A batch file is
+ * (#84), through the same actions as `/api/v1/runtime` and `/api/v1/exceptions`. A batch file is
  * deleted only after it is stored, and its id keeps a retry idempotent. With no enabled system
  * project nothing is claimed, so the buffers wait (capped by the core).
  *

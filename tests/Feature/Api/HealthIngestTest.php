@@ -83,7 +83,7 @@ function healthProject(): array
  */
 function pushHealth(array $headers, array $entries): TestResponse
 {
-    return test()->postJson(route('api.runtime.store'), [
+    return test()->postJson(route('api.v1.runtime.store'), [
         'protocolVersion' => 1,
         'type' => 'runtime',
         'batchId' => (string) Str::uuid(),
@@ -154,7 +154,7 @@ it('accepts unknown check ids, skips and counts unknown statuses and severities,
         ->and($project->fresh()?->skipped_runtime_aggregates)->toBe(2);
 
     foreach ([['checkId', 'Laravel Database'], ['fingerprints', ['nope']], ['findingCount', -1]] as [$field, $value]) {
-        $this->postJson(route('api.runtime.store'), [
+        $this->postJson(route('api.v1.runtime.store'), [
             'protocolVersion' => 1, 'type' => 'runtime', 'batchId' => (string) Str::uuid(), 'sentAt' => '2026-11-07T10:00:00Z',
             'runtime' => ['bucketSeconds' => 60, 'aggregates' => [healthEntry('2026-11-07T09:59:00Z', 'pass', [$field => $value])]],
         ], $headers)->assertUnprocessable();

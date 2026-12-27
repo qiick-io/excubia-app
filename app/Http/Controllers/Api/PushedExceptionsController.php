@@ -12,7 +12,7 @@ use App\Traits\AnswersPushedBatchTrait;
 use Illuminate\Http\JsonResponse;
 
 /**
- * `POST /api/exceptions`: receives the masked exception groups pushed by `excubia:push-runtime`
+ * `POST /api/v1/exceptions`: receives the masked exception groups pushed by `excubia:push-runtime`
  * (qiick/excubia-core). Answers 201 for a new batch and 200 for a repeated `batchId`, both with
  * the app's capabilities. A valid group is always stored, so nothing is skipped.
  */

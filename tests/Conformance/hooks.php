@@ -290,7 +290,7 @@ return [
     'assertErrorContract' => static function (): void {
         config(['app.debug' => false]);
 
-        $unauthorized = test()->call('POST', '/api/reports', [], [], [], [
+        $unauthorized = test()->call('POST', '/api/v1/reports', [], [], [], [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json',
         ], '{}');
@@ -310,7 +310,7 @@ return [
         // Validation errors include a stable code and keep the field-level details.
         $project = Project::factory()->create();
         $token = app(RotateProjectTokenAction::class)->execute($project);
-        $invalid = test()->postJson('/api/reports', ['protocolVersion' => 1], ['Authorization' => 'Bearer '.$token]);
+        $invalid = test()->postJson('/api/v1/reports', ['protocolVersion' => 1], ['Authorization' => 'Bearer '.$token]);
 
         expect($invalid->getStatusCode())->toBe(422)
             ->and($invalid->json('error'))->toBe('validation_failed');
@@ -320,7 +320,7 @@ return [
         test()->getJson('/up')->assertOk()->assertHeader('Content-Language', 'en');
         $project = Project::factory()->create();
         $token = app(RotateProjectTokenAction::class)->execute($project);
-        $response = test()->postJson('/api/runtime', [
+        $response = test()->postJson('/api/v1/runtime', [
             'protocolVersion' => 1,
             'batchId' => (string) Str::uuid(),
             'sentAt' => '2026-11-22T08:00:00Z',
@@ -353,7 +353,7 @@ return [
         $token = app(RotateProjectTokenAction::class)->execute($project);
 
         $post = static function () use ($token): TestResponse {
-            return test()->call('POST', '/api/reports', [], [], [], [
+            return test()->call('POST', '/api/v1/reports', [], [], [], [
                 'CONTENT_TYPE' => 'application/json',
                 'HTTP_ACCEPT' => 'application/json',
                 'HTTP_AUTHORIZATION' => 'Bearer '.$token,
@@ -408,9 +408,9 @@ return [
         ];
         $headers = ['Authorization' => 'Bearer '.$token, 'Idempotency-Key' => (string) Str::uuid()];
 
-        $first = test()->postJson('/api/reports', $envelope, $headers)->assertCreated();
-        $replay = test()->postJson('/api/reports', $envelope, $headers);
-        $mismatch = test()->postJson('/api/reports', [...$envelope, 'batchId' => (string) Str::uuid()], $headers);
+        $first = test()->postJson('/api/v1/reports', $envelope, $headers)->assertCreated();
+        $replay = test()->postJson('/api/v1/reports', $envelope, $headers);
+        $mismatch = test()->postJson('/api/v1/reports', [...$envelope, 'batchId' => (string) Str::uuid()], $headers);
 
         $replay->assertCreated()->assertExactJson($first->json())->assertHeader('Idempotent-Replayed', 'true');
         $mismatch->assertUnprocessable()->assertJsonPath('error', 'idempotency_payload_mismatch');
