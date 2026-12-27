@@ -841,6 +841,7 @@
         }
     },
     "activityLog": {
+        "unknownEvent": "Evento sconosciuto",
         "title": "Activity Log",
         "searchPlaceholder": "Cerca descrizione o soggetto…",
         "allUsers": "Tutti gli utenti",
@@ -913,10 +914,10 @@
             "oauth_step_up": "Conferma dell’identità OAuth",
             "two_factor_changed": "Autenticazione a due fattori modificata",
             "activate-registry": "Regole di accesso attivate",
-            "ai_conversation_created": "Conversazione IA avviata",
-            "ai_conversation_deleted": "Conversazione IA eliminata",
-            "ai_conversation_pruned": "Conversazione IA scaduta rimossa",
-            "ai_conversation_turn": "Turno della conversazione IA registrato",
+            "ai_conversation_created": "Conversazione AI avviata",
+            "ai_conversation_deleted": "Conversazione AI eliminata",
+            "ai_conversation_pruned": "Conversazione AI scaduta rimossa",
+            "ai_conversation_turn": "Turno della conversazione AI registrato",
             "anonymised": "Attività anonimizzata",
             "bypass": "Controllo di accesso ignorato",
             "create": "Accesso concesso",

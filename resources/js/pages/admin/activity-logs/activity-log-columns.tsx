@@ -4,30 +4,12 @@ import type { useTranslation } from 'react-i18next';
 import { dataTableExpandColumn } from '@/components/admin/data-table';
 import { TruncatedText } from '@/components/admin/truncated-text';
 import { Badge } from '@/components/ui/badge';
+import { activityEventLabel as eventLabel } from '@/lib/activity-event-label';
 import type { useDateFormat } from '@/lib/date-format';
 import type { AdminActivityLogRow } from '@/types';
 
 type Translate = ReturnType<typeof useTranslation>['t'];
 type Dates = ReturnType<typeof useDateFormat>;
-
-/**
- * Humanises Spatie event names for the action badge and description fallback.
- */
-export function eventLabel(
-    t: Translate,
-    eventName: string | null | undefined,
-): string {
-    if (!eventName) {
-        return '—';
-    }
-
-    // An event without its own label still reads as words: `status_changed` → "Status changed".
-    const humanized = eventName.replaceAll('_', ' ');
-
-    return t(`activityLog.events.${eventName}`, {
-        defaultValue: humanized.charAt(0).toUpperCase() + humanized.slice(1),
-    });
-}
 
 export function logNameLabel(t: Translate, name: string): string {
     return t(`activityLog.logs.${name}`, { defaultValue: name });

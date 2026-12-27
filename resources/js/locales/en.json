@@ -836,6 +836,7 @@
         }
     },
     "activityLog": {
+        "unknownEvent": "Unknown event",
         "title": "Activity Log",
         "searchPlaceholder": "Search description or subject…",
         "allUsers": "All users",

@@ -836,6 +836,7 @@
         }
     },
     "activityLog": {
+        "unknownEvent": "Unbekanntes Ereignis",
         "title": "Aktivitätsprotokoll",
         "searchPlaceholder": "Beschreibung oder Subjekt suchen…",
         "allUsers": "Alle Benutzer",
