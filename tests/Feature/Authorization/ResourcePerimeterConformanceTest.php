@@ -135,7 +135,9 @@ it('uses the issuing organisation for MCP keys and refuses a foreign request bou
 
 it('keeps hidden projects unobservable across the production surfaces', function (): void {
     $other = perimeterOtherOrganisation();
-    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    // No in-app alert subscription: the invalid push below raises push.rejected on the visible
+    // project, and the notifications surface compares only the alerts this test sends.
+    $reader = assignTestRole(User::factory()->create(['has_alert_in_app' => false]), RoleEnum::Reader->value);
     $reader->givePermissionTo(PermissionEnum::CanUseAi->value);
     $visible = Project::factory()->create(['name' => 'Perimeter Front', 'slug' => 'perimeter-front']);
     $hidden = Project::factory()->create(['name' => 'Perimeter Hidden', 'slug' => 'perimeter-hidden', 'visibility' => ProjectVisibilityEnum::Admins]);
