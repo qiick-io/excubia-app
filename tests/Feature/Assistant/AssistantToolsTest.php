@@ -29,6 +29,7 @@ use App\Models\Project;
 use App\Models\RuntimeAggregate;
 use App\Models\ScheduledTask;
 use App\Models\User;
+use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -453,6 +454,7 @@ function writeToolCalls(Project $shop): array
 
 it('never puts tokens, API keys, user data or file paths in what the write tools return, in the assistant and over MCP', function () {
     config(['excubia.mcp_enabled' => true]);
+    app(SettingsRepositoryService::class)->save(['ai_disabled_tools' => []]);
     Queue::fake();
     ['project' => $shop, 'token' => $token, 'assignee' => $assignee] = leakyProject();
     assignTestRole($assignee, RoleEnum::Reader->value);
@@ -483,9 +485,10 @@ it('never puts tokens, API keys, user data or file paths in what the write tools
     expectNoLeaks(implode("\n", $outputs), $shop, $token, $assignee, $apiKey);
 });
 
-it('gives the agent the ten read tools and the write tools (#320) of the user who asks', function () {
+it('gives the agent the read tools and default write tools of the user who asks', function () {
     $tools = collect((new ExcubiaAssistantAgent(toolUser()))->tools())->map(fn (object $tool): string => $tool::class)->all();
+    $writeTools = array_diff(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Write), ['unmute-alert']);
 
     expect(array_slice($tools, 0, 10))->toBe(ALL_ASSISTANT_TOOLS)
-        ->and(array_slice($tools, 10))->toBe(array_values(array_intersect_key(ExcubiaAssistantAgent::TOOLS, array_flip(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Write)))));
+        ->and(array_slice($tools, 10))->toBe(array_values(array_intersect_key(ExcubiaAssistantAgent::TOOLS, array_flip($writeTools))));
 });

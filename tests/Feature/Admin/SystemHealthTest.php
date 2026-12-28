@@ -183,16 +183,18 @@ it('counts the rejected pushes of a known project and shows them on its page and
         ->assertInertia(fn (Assert $page) => $page->where('ingestRejections', []));
 });
 
-it('counts throttled pushes, which the rate limit answers before the token check (#244)', function () {
+it('skips rejection counters when push requests are throttled', function () {
     config(['excubia.push_requests_per_minute' => 1]);
     $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
 
     $this->postJson('/api/v1/runtime', [], ['Authorization' => "Bearer {$token}"])->assertUnprocessable();
     $this->postJson('/api/v1/runtime', [], ['Authorization' => "Bearer {$token}"])->assertTooManyRequests();
     $this->postJson('/api/v1/runtime', [], ['Authorization' => "Bearer {$token}"])->assertTooManyRequests();
+    $this->postJson('/api/v1/runtime')->assertUnauthorized();
+    $this->postJson('/api/v1/runtime')->assertTooManyRequests();
 
-    expect(IngestRejection::query()->where('reason', 'throttled')->get(['endpoint', 'status', 'reason', 'count'])->toArray())
-        ->toBe([['endpoint' => 'runtime', 'status' => 429, 'reason' => 'throttled', 'count' => 2]]);
+    expect(IngestRejection::query()->where('status', 429)->exists())->toBeFalse()
+        ->and(IngestRejection::query()->where('status', 401)->sole()->count)->toBe(1);
 });
 
 it('prunes rejection counters older than two days and reads only the last 24 hours', function () {

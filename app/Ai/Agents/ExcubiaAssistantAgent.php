@@ -224,8 +224,7 @@ class ExcubiaAssistantAgent implements Agent, Conversational, HasTools
     ];
 
     /**
-     * The tools enabled in Settings → AI (all by default); each write tool asks for approval
-     * unless approved "always".
+     * The tools enabled in Settings → AI. An eligible write tool can reuse a conversation approval.
      *
      * @return list<Tool>
      */

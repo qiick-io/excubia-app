@@ -141,6 +141,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // Override only the opt-in flag after Inertia registers its defaults, including redaction.
+        config(['inertia.devtools.enabled' => config('inertia.devtools_enabled') === true]);
+
         $this->app->extend(ResumeCommand::class, fn (): ResumeCommand => new QueueResumeCommand);
         $this->app->extend(WorkCommand::class, fn (): WorkCommand => new ResilientQueueWorkCommand(
             $this->app->make('queue.worker'), $this->app->make('cache.store'),
@@ -384,11 +387,11 @@ class AppServiceProvider extends ServiceProvider
     protected function configureRateLimiting(): void
     {
         RateLimiter::for('excubia-push', function (Request $request): Limit {
-            $token = $request->bearerToken();
-            $projectId = app(ProjectPerimeterService::class)->ingestProject($token)?->id;
+            $project = app(ProjectPerimeterService::class)->ingestProject($request->bearerToken());
+            $request->attributes->set(Project::class, $project);
 
             return Limit::perMinute(config('excubia.push_requests_per_minute'))
-                ->by($projectId === null ? 'ip:'.$request->ip() : 'project:'.$projectId);
+                ->by($project === null ? 'ip:'.$request->ip() : 'project:'.$project->id);
         });
     }
 

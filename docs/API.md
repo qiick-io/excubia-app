@@ -54,42 +54,45 @@ Older excubia-core clients that omit the header continue to deduplicate by `batc
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
 | Body size     | `EXCUBIA_PUSH_MAX_KILOBYTES` (default 1024 KB), checked after the token. PHP's `post_max_size` caps it first (16 MB in the Docker image).                                      | `413`  |
 | JSON depth    | PHP's default decoding depth (512). A deeper body or malformed JSON fails validation.                                                                                          | `422`  |
+| Batch size    | Up to 100 exception groups per push. The collector splits the batch and retries smaller batches.                                                                               | `413`  |
+| Report lists  | Up to 100 checks, 2000 findings across all checks, 1000 upgrade steps, 500 schedule entries and 50 environments per schedule entry.                                            | `422`  |
 | Field lengths | Per field in the request validators (for example an exception message of at most 1000 characters, at most 50 frames, runtime dimensions of at most 2000 characters).           | `422`  |
 | Rate          | `EXCUBIA_PUSH_REQUESTS_PER_MINUTE` (default 30) per minute, per project for a valid token, per client IP for a missing or unknown token. The three endpoints share the bucket. | `429`  |
 
-The rate limit runs before the token check, so a throttled client gets `429` whatever its token. Every response carries `RateLimit-Policy` and `RateLimit` (draft-ietf-httpapi-ratelimit-headers-12, for example `RateLimit-Policy: "excubia-push";q=30;w=60` and `RateLimit: "excubia-push";a=29;w=60`). A `429` also carries `Retry-After` (seconds). `X-RateLimit-Limit` / `X-RateLimit-Remaining` are still sent but deprecated, and will be removed with laravel-http-basics 1.1; excubia-core retries it with backoff and, for batches, keeps the data for the next run.
+The request limit runs before the token check. An authenticated push also uses one unit of the project's shared body budget for each started 64 KiB, with a minimum of one unit. The per-minute budget is four units per configured request and always fits at least one maximum-size body. Every response carries `RateLimit-Policy` and `RateLimit` for the request limit (draft-ietf-httpapi-ratelimit-headers-12, for example `RateLimit-Policy: "excubia-push";q=30;w=60` and `RateLimit: "excubia-push";a=29;w=60`). A `429` also carries `Retry-After` (seconds). `X-RateLimit-Limit` / `X-RateLimit-Remaining` are deprecated and will be removed with laravel-http-basics 1.1. Excubia-core retries throttled requests with backoff and keeps batches for the next run.
 
 ### Order of the checks
 
 1. Rate limit → `429`
 2. Token: missing, unknown or revoked → `401`; the project is disabled → `403`
 3. Body size → `413`
-4. With `Idempotency-Key`, validate the key and media type, then check for an existing request.
-5. Validation of the envelope and the payload → `422`
-6. Store, or find the `batchId` → `201` or `200`
+4. Project body budget → `429`
+5. With `Idempotency-Key`, validate the key and media type, then check for an existing request.
+6. Validation of the envelope and the payload → `422`; exception batch size → `413`
+7. Store, or find the `batchId` → `201` or `200`
 
-Every 4xx is counted per hour on Settings → System (endpoint, status and a reason: `token`, `disabled`, `too_large`, `throttled`, or the first invalid field such as `runtime.aggregates.*.count`). The body, the token and the IP are never kept.
+Settings → System counts rejected requests per hour after throttling. Counters include the endpoint, status and a reason such as `token`, `disabled`, `too_large`, or the first invalid field such as `runtime.aggregates.*.count`. The body, the token and the IP are never kept.
 
 ### Status codes and bodies
 
 Success bodies are JSON objects; excubia-core decodes them and fails a push whose 2xx body is not a JSON object or list.
 
-| Status | When                                       | Body                                                                                                                                                 |
-| ------ | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `201`  | new `batchId`, stored                      | `{"status": "stored"}`; `/api/v1/reports` adds `"reportId": "<UUID>"`, `/api/v1/runtime` and `/api/v1/exceptions` add `capabilities`                 |
-| `200`  | `batchId` already received                 | `{"status": "duplicate"}`; `/api/v1/reports` adds the `reportId` of the stored report, `/api/v1/runtime` and `/api/v1/exceptions` add `capabilities` |
-| `400`  | malformed idempotency key                  | `idempotency_key_invalid`                                                                                                                            |
-| `401`  | missing, unknown or revoked token          | `{"error": "unauthenticated", "message": "Missing, unknown or revoked project token."}`                                                              |
-| `403`  | the project is disabled in the app         | `{"error": "forbidden", "message": "This project is disabled in Excubia."}`                                                                          |
-| `405`  | unsupported HTTP method                    | `{"error": "method_not_allowed", "message": "The GET method is not supported for route api/v1/reports. Supported methods: POST."}`                   |
-| `409`  | keyed duplicate in flight or sealed        | `idempotency_in_progress` with `Retry-After`, or `idempotency_not_replayable`                                                                        |
-| `413`  | body above `EXCUBIA_PUSH_MAX_KILOBYTES`    | `{"error": "http_error", "message": "The body is larger than 1024 KB."}` (the configured value)                                                      |
-| `415`  | keyed request with a non-JSON Content-Type | `idempotency_unsupported_media`                                                                                                                      |
-| `422`  | invalid envelope or payload, invalid JSON  | `{"error": "validation_failed", "message": "<first error>[ (and N more errors)]", "errors": {"<field path>": ["<message>", …]}}`                     |
-| `422`  | same key and different payload             | `idempotency_payload_mismatch`                                                                                                                       |
-| `429`  | rate limit                                 | `{"error": "too_many_requests", "message": "Too Many Attempts."}` with `Retry-After`                                                                 |
-| `503`  | application or replay store unavailable    | `service_unavailable` or `idempotency_unavailable`, with `Retry-After` on a replay store failure                                                     |
-| `5xx`  | server error                               | `{"error": "server_error", "message": "Server Error"}` (with `APP_DEBUG` off); excubia-core keeps batches and retries                                |
+| Status | When                                       | Body                                                                                                                                                                  |
+| ------ | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `201`  | new `batchId`, stored                      | `{"status": "stored"}`; `/api/v1/reports` adds `"reportId": "<UUID>"`, `/api/v1/runtime` and `/api/v1/exceptions` add `capabilities`                                  |
+| `200`  | `batchId` already received                 | `{"status": "duplicate"}`; `/api/v1/reports` adds the `reportId` of the stored report, `/api/v1/runtime` and `/api/v1/exceptions` add `capabilities`                  |
+| `400`  | malformed idempotency key                  | `idempotency_key_invalid`                                                                                                                                             |
+| `401`  | missing, unknown or revoked token          | `{"error": "unauthenticated", "message": "Missing, unknown or revoked project token."}`                                                                               |
+| `403`  | the project is disabled in the app         | `{"error": "forbidden", "message": "This project is disabled in Excubia."}`                                                                                           |
+| `405`  | unsupported HTTP method                    | `{"error": "method_not_allowed", "message": "The GET method is not supported for route api/v1/reports. Supported methods: POST."}`                                    |
+| `409`  | keyed duplicate in flight or sealed        | `idempotency_in_progress` with `Retry-After`, or `idempotency_not_replayable`                                                                                         |
+| `413`  | body or exception batch above its limit    | `{"error": "http_error", "message": "The body is larger than 1024 KB."}` or `{"error": "http_error", "message": "An exception push may contain at most 100 groups."}` |
+| `415`  | keyed request with a non-JSON Content-Type | `idempotency_unsupported_media`                                                                                                                                       |
+| `422`  | invalid envelope or payload, invalid JSON  | `{"error": "validation_failed", "message": "<first error>[ (and N more errors)]", "errors": {"<field path>": ["<message>", …]}}`                                      |
+| `422`  | same key and different payload             | `idempotency_payload_mismatch`                                                                                                                                        |
+| `429`  | rate limit                                 | `{"error": "too_many_requests", "message": "Too Many Attempts."}` with `Retry-After`                                                                                  |
+| `503`  | application or replay store unavailable    | `service_unavailable` or `idempotency_unavailable`, with `Retry-After` on a replay store failure                                                                      |
+| `5xx`  | server error                               | `{"error": "server_error", "message": "Server Error"}` (with `APP_DEBUG` off); excubia-core keeps batches and retries                                                 |
 
 Clients must ignore keys of a success body they do not know: within 1.x the app may add keys to success bodies (see the versioning policy). excubia-core decodes the body as a JSON object and reads no key of it up to 1.0.
 

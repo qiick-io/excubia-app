@@ -94,6 +94,9 @@ function ToolApprovals({
     const { t } = useTranslation();
     const alwaysId = useId();
     const [isAlways, setAlways] = useState(false);
+    const canApproveAlways = approvals.every(
+        (approval) => approval.can_approve_always,
+    );
 
     return (
         <div className="grid w-full gap-2" data-test="assistant-approvals">
@@ -121,20 +124,22 @@ function ToolApprovals({
                     </span>
                 }
                 disabled={isResolving}
-                onApprove={() => onResolve(true, isAlways)}
+                onApprove={() => onResolve(true, canApproveAlways && isAlways)}
                 onDeny={() => onResolve(false, false)}
             />
-            <Field orientation="horizontal">
-                <Checkbox
-                    id={alwaysId}
-                    checked={isAlways}
-                    disabled={isResolving}
-                    onCheckedChange={(value) => setAlways(value === true)}
-                />
-                <FieldLabel htmlFor={alwaysId} className="font-normal">
-                    {t('assistant.approval.always')}
-                </FieldLabel>
-            </Field>
+            {canApproveAlways ? (
+                <Field orientation="horizontal">
+                    <Checkbox
+                        id={alwaysId}
+                        checked={isAlways}
+                        disabled={isResolving}
+                        onCheckedChange={(value) => setAlways(value === true)}
+                    />
+                    <FieldLabel htmlFor={alwaysId} className="font-normal">
+                        {t('assistant.approval.always')}
+                    </FieldLabel>
+                </Field>
+            ) : null}
         </div>
     );
 }

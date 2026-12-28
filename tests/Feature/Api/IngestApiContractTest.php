@@ -136,6 +136,59 @@ it('answers every documented case of the endpoint as frozen in the snapshot', fu
     expect(ingestContractAnswers($endpoint))->toBe(ingestContractSnapshot()['endpoints'][$endpoint]);
 })->with(['reports', 'runtime', 'exceptions']);
 
+it('answers oversized exception batches with the status the collector can split and retry', function (): void {
+    $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
+    $envelope = ingestContractEnvelope('exceptions');
+    $envelope['exceptions']['groups'] = array_fill(0, 101, []);
+
+    ingestContractPost('exceptions', $token, json_encode($envelope, JSON_THROW_ON_ERROR))
+        ->assertStatus(413);
+});
+
+it('validates oversized report lists at the list boundary', function (string $list, int $count): void {
+    config(['excubia.push_max_kilobytes' => 32]);
+    $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
+    $envelope = ingestContractEnvelope('reports');
+    $envelope['report'][$list] = array_fill(0, $count, []);
+
+    ingestContractPost('reports', $token, json_encode($envelope, JSON_THROW_ON_ERROR))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['report.'.$list])
+        ->assertJsonCount(1, 'errors');
+})->with([['checks', 101], ['upgradePlan', 1001]]);
+
+it('counts report findings across checks before validating individual findings', function (): void {
+    config(['excubia.push_max_kilobytes' => 32]);
+    $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
+    $envelope = ingestContractEnvelope('reports');
+    $envelope['report']['checks'] = [
+        ['findings' => array_fill(0, 1000, [])],
+        ['findings' => array_fill(0, 1001, [])],
+    ];
+
+    ingestContractPost('reports', $token, json_encode($envelope, JSON_THROW_ON_ERROR))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['report.checks'])
+        ->assertJsonCount(1, 'errors');
+});
+
+it('charges the authenticated body budget by size across endpoints', function (): void {
+    config(['excubia.push_max_kilobytes' => 512, 'excubia.push_requests_per_minute' => 3]);
+    $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
+    $secondToken = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
+    $padding = ['padding' => str_repeat('a', 400 * 1024)];
+    $report = json_encode(ingestContractEnvelope('reports') + $padding, JSON_THROW_ON_ERROR);
+    $invalidRuntime = json_encode(['protocolVersion' => 2] + ingestContractEnvelope('runtime') + $padding, JSON_THROW_ON_ERROR);
+
+    ingestContractPost('runtime', $token, $invalidRuntime)->assertUnprocessable();
+    ingestContractPost('reports', $token, $report)->assertTooManyRequests()->assertHeader('Retry-After')
+        ->assertJsonPath('error', 'too_many_requests');
+    ingestContractPost('reports', $secondToken, $report)->assertCreated();
+
+    $this->travel(61)->seconds();
+    ingestContractPost('reports', $token, $report)->assertCreated();
+});
+
 it('replays a keyed ingest only for the same body and credential', function (string $endpoint) {
     $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
     $otherToken = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());

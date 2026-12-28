@@ -13,7 +13,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * The user's decision on the write calls an assistant turn waits on (#320): approve or reject
- * them all, and with `always` stop asking for those tools in this conversation. Only in the
+ * them all, and with `always` remember the approval for eligible tools. Only in the
  * user's own conversations, while the assistant is on and the user has `can-use-ai`.
  */
 class ResolveAssistantApprovalsRequest extends FormRequest

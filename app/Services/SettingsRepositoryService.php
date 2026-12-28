@@ -587,8 +587,8 @@ class SettingsRepositoryService
     }
 
     /**
-     * Assistant tools enabled in Settings → AI: every tool that is not switched off, so a tool
-     * added by an upgrade (such as the write tools of #320) is on.
+     * Assistant tools enabled in Settings → AI. Ending alert mutes or maintenance windows
+     * requires opt-in when an administrator has not saved tool settings.
      *
      * Settings saved before #320 kept the enabled tools (`ai_enabled_tools`), all of them read
      * tools; until the page is saved again, the read tools missing from that list stay off.
@@ -600,11 +600,15 @@ class SettingsRepositoryService
         $values = $this->all();
         $disabled = $values['ai_disabled_tools'];
 
-        if (! is_array($disabled) && is_array($values['ai_enabled_tools'])) {
-            $disabled = array_diff(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Read), $values['ai_enabled_tools']);
+        if (! is_array($disabled)) {
+            $disabled = ['unmute-alert'];
+
+            if (is_array($values['ai_enabled_tools'])) {
+                $disabled = [...$disabled, ...array_diff(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Read), $values['ai_enabled_tools'])];
+            }
         }
 
-        return array_values(array_diff(array_keys(ExcubiaAssistantAgent::TOOLS), (array) $disabled));
+        return array_values(array_diff(array_keys(ExcubiaAssistantAgent::TOOLS), $disabled));
     }
 
     /** Whether the AI assistant is on (Settings → AI → Models). */
