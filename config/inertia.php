@@ -1,6 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 return [
+
+    'devtools_enabled' => (bool) env('INERTIA_DEVTOOLS_ENABLED', false),
 
     /*
     |--------------------------------------------------------------------------
