@@ -2,16 +2,18 @@
 
 declare(strict_types=1);
 
+use App\Console\Commands\UpgradeCommand;
 use App\Models\Project;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 
-it('runs the same guarded outbound conversion after other Docker package checks', function (): void {
+it('runs every package check of the upgrade command in the Docker entrypoint', function (): void {
     $entrypoint = File::get(base_path('docker/entrypoint.sh'));
 
-    expect($entrypoint)->toContain("php artisan mcp-oauth:check --no-interaction\n    php artisan excubia:upgrade-outbound --no-interaction\nfi\n\nexec")
-        ->not->toContain('OUTBOUND_ACCEPT_LEGACY_ENCRYPTION');
+    foreach (UpgradeCommand::PACKAGE_CHECKS as $packageCheck) {
+        expect($entrypoint)->toContain("php artisan {$packageCheck} --no-interaction");
+    }
 });
 
 it('purges legacy branding through the Docker migration path before startup', function (): void {

@@ -5,4 +5,4 @@
 
 ### Upgrade notes
 
-- Back up the database and application key, then stop the queue workers and scheduler before deploying. The CLI upgrade and Docker app record the one-time webhook conversion after it passes validation. API key quota windows start again at cutover. Review the [26 December upgrade steps](UPGRADING.md#qiick-package-release-candidates-of-2026-12-26) for Cloud maintenance, webhook rollback and affected erasures.
+- API key quota windows start again at cutover. The upgrade stops when it finds webhook values in the old encryption, which only development versions from before 26 December can hold. Review the [26 December upgrade steps](UPGRADING.md#qiick-package-release-candidates-of-2026-12-26) for the conversion and for affected erasures.

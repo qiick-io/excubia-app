@@ -2,7 +2,7 @@
 # Entrypoint of the Excubia image (#116). Prepares /app/storage, generates and keeps an APP_KEY
 # when none is set, migrates the database (only where EXCUBIA_RUN_MIGRATIONS is not "false"),
 # removes legacy vector branding, seeds the permissions and the system project, caches the config,
-# checks the packages and upgrades webhook encryption before starting the service.
+# and checks the packages before starting the service.
 set -eu
 
 cd /app
@@ -45,13 +45,13 @@ if [ "${EXCUBIA_RUN_MIGRATIONS:-true}" != "false" ]; then
     # cached and the migrated schema: a broken config or schema stops the container before it serves.
     php artisan access:check --no-interaction
     php artisan api-keys:check --no-interaction
+    php artisan excubia:check-outbound --no-interaction
     php artisan oidc:check --no-interaction
     php artisan http-basics:check --no-interaction
     php artisan audit:check --no-interaction
     php artisan settings:check --no-interaction
     php artisan ai-conversations:check --no-interaction
     php artisan mcp-oauth:check --no-interaction
-    php artisan excubia:upgrade-outbound --no-interaction
 fi
 
 exec "$@"
