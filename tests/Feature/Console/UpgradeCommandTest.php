@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Storage;
 use Qiick\Audit\Audit;
 use Qiick\Outbound\Models\WebhookEndpoint;
 use Spatie\Permission\Models\Permission;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
  * F35 always clears configuration through a Process child (`config:clear`), even when no cache
@@ -116,11 +117,12 @@ it('finishes the upgrade after a purge of the previous audit release and prints 
     DB::table('activity_log')->where('description', 'purge history 2')->delete();
     (require base_path('vendor/qiick/laravel-audit/database/migrations/2026_12_27_000000_create_audit_chain_evidence_table.php'))->up();
 
-    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
-        ->expectsOutputToContain('Automated subset done')
-        ->expectsOutputToContain("chain instance: seal positions {$purgedPosition}-{$purgedPosition}")
-        ->expectsOutputToContain("acknowledgeHistoricalGaps(null, [{$purgedPosition}], '', App\\Models\\User::findOrFail(''));")
-        ->assertSuccessful();
+    // Artisan::call, not $this->artisan(): a command under test hides the output of the commands it calls.
+    $upgradeOutput = new BufferedOutput;
+    expect(Artisan::call(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true], $upgradeOutput))->toBe(0);
+    expect($upgradeOutput->fetch())->toContain('Automated subset done')
+        ->toContain("chain instance: seal positions {$purgedPosition}-{$purgedPosition}")
+        ->toContain("acknowledgeHistoricalGaps(null, [{$purgedPosition}], '', App\\Models\\User::findOrFail(''));");
 
     $this->artisan('audit:verify')->assertFailed();
     Artisan::call('audit:verify', ['--json' => true]);

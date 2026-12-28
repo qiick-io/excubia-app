@@ -7,7 +7,6 @@ namespace App\Services\Upgrade;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Qiick\Audit\Services\ActivityChainService;
 use RuntimeException;
 
 /**
@@ -130,14 +129,22 @@ class LegacyAuditChainCheckpointService
             throw new RuntimeException($sealOutput !== '' ? $sealOutput : 'audit:seal failed during the legacy chain checkpoint.');
         }
 
-        // The report audit:verify prints, typed: its console output is not readable from a nested call.
-        $report = app(ActivityChainService::class)->verify(app('config'));
-
-        if ($report['breaks'] !== []) {
-            throw new RuntimeException('audit:verify failed after the legacy chain checkpoint: '.json_encode($report['breaks'], JSON_THROW_ON_ERROR));
+        // The public report of audit:verify: the package keeps its verifier internal.
+        if (Artisan::call('audit:verify', ['--json' => true]) === 0) {
+            return [];
         }
 
-        return $report['reviews'];
+        $verifyOutput = trim((string) Artisan::output());
+        $report = json_decode($verifyOutput, true);
+
+        if (is_array($report) && ($report['breaks'] ?? null) === [] && is_array($report['reviews'] ?? null) && $report['reviews'] !== []) {
+            /** @var array<string, list<array{organisation_id: ?string, first_position: int, last_position: int, predates_retention_floors: bool}>> $reviews the documented audit:verify --json format */
+            $reviews = $report['reviews'];
+
+            return $reviews;
+        }
+
+        throw new RuntimeException($verifyOutput !== '' ? $verifyOutput : 'audit:verify failed after the legacy chain checkpoint.');
     }
 
     public function clearIncompleteSeals(): int
