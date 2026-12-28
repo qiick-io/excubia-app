@@ -203,16 +203,17 @@ it('uses only the tools enabled in Settings → AI', function () {
 });
 
 it('shows the AI models and tools to project settings managers only', function () {
+    $administrator = assistantUser(RoleEnum::SuperAdmin);
     app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     config(['ai.default' => 'ollama']);
 
-    $this->actingAs(assistantUser(RoleEnum::SuperAdmin))->get(route('ai-settings.edit'))
+    $this->actingAs($administrator)->get(route('ai-settings.edit'))
         ->assertInertia(fn (Assert $page) => $page->component('settings/models')
             ->where('canManageTools', true)
             ->where('isEnabled', true)
             ->where('provider', 'ollama'));
 
-    $this->actingAs(assistantUser(RoleEnum::SuperAdmin))->get(route('ai-tools.edit'))
+    $this->actingAs($administrator)->get(route('ai-tools.edit'))
         ->assertInertia(fn (Assert $page) => $page->component('settings/tools')
             ->has('tools', count(ExcubiaAssistantAgent::TOOLS))
             ->where('enabledTools', array_keys(array_diff_key(ExcubiaAssistantAgent::TOOLS, ['unmute-alert' => true]))));
@@ -225,7 +226,7 @@ it('shows the AI models and tools to project settings managers only', function (
     $this->actingAs(assistantUser())->get(route('ai-tools.edit'))->assertForbidden();
     $this->actingAs(assistantUser())->put(route('ai-tools.update'), ['tools' => []])->assertForbidden();
     $this->actingAs(assistantUser(RoleEnum::Reader))->get(route('ai-settings.edit'))->assertForbidden();
-    $this->actingAs(assistantUser(RoleEnum::SuperAdmin))
+    $this->actingAs($administrator)
         ->put(route('ai-tools.update'), ['tools' => ['delete-everything']])
         ->assertSessionHasErrors('tools.0');
 });

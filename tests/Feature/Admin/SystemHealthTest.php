@@ -213,10 +213,11 @@ it('prunes rejection counters older than two days and reads only the last 24 hou
 });
 
 it('shows the self-monitoring runtime types and warns about unknown names (#219)', function () {
+    $administrator = systemPageUser(RoleEnum::SuperAdmin);
     app(SettingsRepositoryService::class)->setMany(['self_monitoring' => true]);
     config(['excubia.self_monitoring_types' => null]);
 
-    $this->actingAs(systemPageUser(RoleEnum::SuperAdmin))
+    $this->actingAs($administrator)
         ->get(route('system.index'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('selfMonitoring.status', 'ok')
@@ -229,7 +230,7 @@ it('shows the self-monitoring runtime types and warns about unknown names (#219)
 
     config(['excubia.self_monitoring_types' => 'server,health,queuewait']);
 
-    $this->actingAs(systemPageUser(RoleEnum::SuperAdmin))
+    $this->actingAs($administrator)
         ->get(route('system.index'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('selfMonitoring.status', 'warning')
