@@ -8,6 +8,7 @@ use App\Services\Upgrade\ConfigurationCache;
 use App\Services\Upgrade\UpgradeCacheWorkflow;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Process;
+use Symfony\Component\Process\Exception\ProcessSignaledException;
 
 /**
  * Clear-first configuration handling for `<app>:upgrade`. Never trusts a config cache this
@@ -30,7 +31,7 @@ use Illuminate\Support\Facades\Process;
  */
 trait EnsuresFreshConfigurationForUpgradeTrait
 {
-    /** Exit codes above this one mean the child process was stopped by a signal. */
+    /** A process stopped by a signal exits with this base plus the signal number. */
     private const int SIGNAL_EXIT_CODE_BASE = 128;
 
     /**
@@ -213,17 +214,39 @@ trait EnsuresFreshConfigurationForUpgradeTrait
             $process = $process->env($environment);
         }
 
-        $result = $process->run($command);
+        try {
+            $result = $process->run($command);
+        } catch (ProcessSignaledException $signaled) {
+            // Symfony throws instead of returning when a signal stops the child.
+            $this->output->write($signaled->getProcess()->getOutput());
+            $this->output->getErrorStyle()->write($signaled->getProcess()->getErrorOutput());
+            $exitCode = self::SIGNAL_EXIT_CODE_BASE + $signaled->getSignal();
+            $this->line($stepName.' exited '.$exitCode.'.');
+            $this->printSignalRerunGuidance($stepName, $signaled->getSignal());
+
+            return $exitCode;
+        }
+
         $this->output->write($result->output());
         $this->output->getErrorStyle()->write($result->errorOutput());
         $exitCode = UpgradeCacheWorkflow::preserveExitCode($result->exitCode() ?? 1);
         $this->line($stepName.' exited '.$exitCode.'.');
 
-        // Symfony reports a child stopped by a signal as 128 + the signal number.
-        if ($exitCode > self::SIGNAL_EXIT_CODE_BASE) {
-            $this->error($stepName.' was stopped by a signal before it finished. Keep maintenance mode on and run php artisan '.$this->upgradeCommandName().' --force again: its steps are safe to repeat.');
-        }
-
         return $exitCode;
+    }
+
+    /** The rerun keeps the target environment and the options of this run. */
+    private function printSignalRerunGuidance(string $stepName, int $signal): void
+    {
+        $rerun = UpgradeCacheWorkflow::buildUpgradeCommand(
+            'php',
+            $this->upgradeCommandName(),
+            $this->upgradeRerunOptionNames(),
+            fn (string $option) => $this->option($option),
+            $this->targetEnvironmentForUpgrade(),
+        );
+
+        $this->error("{$stepName} was stopped by signal {$signal} before it finished. Keep maintenance mode on and run the upgrade again, its steps are safe to repeat:");
+        $this->line('  '.implode(' ', $rerun));
     }
 }

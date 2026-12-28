@@ -10,8 +10,10 @@ use App\Models\User;
 use App\Services\SettingsRepositoryService;
 use App\Services\Upgrade\UpgradeCacheWorkflow;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Console\OutputStyle;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Process\Factory as ProcessFactory;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -24,6 +26,7 @@ use Illuminate\Support\Facades\Storage;
 use Qiick\Audit\Audit;
 use Qiick\Outbound\Models\WebhookEndpoint;
 use Spatie\Permission\Models\Permission;
+use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
@@ -344,21 +347,24 @@ it('clears a boot-time configuration cache and finishes the upgrade in a fresh p
     ]);
 });
 
-it('tells the operator to rerun the upgrade when a signal stops the fresh-process rerun', function () {
-    app()->instance('config_loaded_from_cache', true);
-    Process::preventStrayProcesses();
-    Process::fake(function (PendingProcess $process) {
-        // 128 + SIGTERM, the exit code Symfony Process reports for a terminated child.
-        $isUpgrade = str_contains(implode(' ', (array) $process->command), 'excubia:upgrade');
+it('tells the operator how to rerun the upgrade when a real signal stops a child step', function () {
+    // A real process, not the file's fake: the signal has to reach Symfony Process.
+    Process::swap(new ProcessFactory);
+    $command = app(UpgradeCommand::class);
+    $command->setLaravel(app());
+    $output = new BufferedOutput;
+    $command->setInput(new ArrayInput(['--force' => true, '--no-permissions' => true], $command->getDefinition()));
+    $command->setOutput(new OutputStyle(new ArrayInput([]), $output));
+    $runChildStep = new ReflectionMethod($command, 'runChildArtisanStep');
 
-        return $isUpgrade ? Process::result('Running migrate --force…', exitCode: 143) : Process::result('ok');
-    });
+    // A real child that SIGTERM stops, as a deploy timeout or an operator would.
+    $exitCode = $runChildStep->invoke($command, 'excubia:upgrade', ['sh', '-c', 'echo "Running migrate --force…"; kill -TERM $$; sleep 5']);
 
-    $this->artisan(UpgradeCommand::class, ['--force' => true])
-        ->expectsOutputToContain('excubia:upgrade exited 143.')
-        ->expectsOutputToContain('stopped by a signal')
-        ->expectsOutputToContain('php artisan excubia:upgrade --force')
-        ->assertExitCode(143);
+    expect($exitCode)->toBe(143)
+        ->and($output->fetch())->toContain('Running migrate --force…')
+        ->toContain('excubia:upgrade exited 143.')
+        ->toContain('stopped by signal 15')
+        ->toContain('php artisan excubia:upgrade --no-interaction --env=testing --force --no-permissions');
 });
 
 it('reports a failed fresh-process rerun as a failed upgrade and never calls config:cache', function () {
