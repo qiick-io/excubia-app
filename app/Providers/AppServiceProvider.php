@@ -387,11 +387,11 @@ class AppServiceProvider extends ServiceProvider
     protected function configureRateLimiting(): void
     {
         RateLimiter::for('excubia-push', function (Request $request): Limit {
-            $token = $request->bearerToken();
-            $projectId = app(ProjectPerimeterService::class)->ingestProject($token)?->id;
+            $project = app(ProjectPerimeterService::class)->ingestProject($request->bearerToken());
+            $request->attributes->set(Project::class, $project);
 
             return Limit::perMinute(config('excubia.push_requests_per_minute'))
-                ->by($projectId === null ? 'ip:'.$request->ip() : 'project:'.$projectId);
+                ->by($project === null ? 'ip:'.$request->ip() : 'project:'.$project->id);
         });
     }
 

@@ -1072,12 +1072,15 @@
                     },
                     "checks": {
                         "type": "array",
+                        "maxItems": 100,
+                        "description": "A report may contain up to 2000 findings across its checks.",
                         "items": {
                             "$ref": "#/components/schemas/Check"
                         }
                     },
                     "upgradePlan": {
                         "type": "array",
+                        "maxItems": 1000,
                         "items": {
                             "$ref": "#/components/schemas/UpgradeStep"
                         }
@@ -1197,6 +1200,7 @@
                     },
                     "environments": {
                         "type": "array",
+                        "maxItems": 50,
                         "items": {
                             "type": "string",
                             "maxLength": 64
@@ -1261,6 +1265,7 @@
                     },
                     "groups": {
                         "type": "array",
+                        "maxItems": 100,
                         "items": {
                             "$ref": "#/components/schemas/ExceptionGroup"
                         }
@@ -1661,7 +1666,7 @@
                 }
             },
             "PayloadTooLarge": {
-                "description": "Body exceeds the configured push limit.",
+                "description": "The body exceeds the configured push limit or the exception batch exceeds its group limit.",
                 "headers": {
                     "X-Request-Id": {
                         "$ref": "#/components/headers/X-Request-Id"
@@ -2088,7 +2093,7 @@
                 }
             },
             "DeprecatedPayloadTooLarge": {
-                "description": "Body exceeds the configured push limit.",
+                "description": "The body exceeds the configured push limit or the exception batch exceeds its group limit.",
                 "headers": {
                     "X-Request-Id": {
                         "$ref": "#/components/headers/X-Request-Id"
