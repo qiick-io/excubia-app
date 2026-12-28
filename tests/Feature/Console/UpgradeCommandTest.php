@@ -119,17 +119,56 @@ it('finishes the upgrade after a purge of the previous audit release and prints 
     $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
         ->expectsOutputToContain('Automated subset done')
         ->expectsOutputToContain("chain instance: seal positions {$purgedPosition}-{$purgedPosition}")
-        ->expectsOutputToContain("acknowledgeHistoricalGaps(null, [{$purgedPosition}], '<reason>'")
+        ->expectsOutputToContain("acknowledgeHistoricalGaps(null, [{$purgedPosition}], '', App\\Models\\User::findOrFail(''));")
         ->assertSuccessful();
 
+    $this->artisan('audit:verify')->assertFailed();
     Artisan::call('audit:verify', ['--json' => true]);
     $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
     expect($report['breaks'])->toBe([])
         ->and($report['reviews']['instance'][0]['first_position'])->toBe($purgedPosition);
 
-    Audit::acknowledgeHistoricalGaps(null, [$purgedPosition], 'Purged by the previous retention job; matches the snapshot taken before the upgrade.', User::factory()->create());
+    // The printed command, with only the reviewer filled in, is refused until a reason is written.
+    $reviewer = User::factory()->create();
+    expect(fn () => Audit::acknowledgeHistoricalGaps(null, [$purgedPosition], '', $reviewer))->toThrow(InvalidArgumentException::class);
+    $this->artisan('audit:verify')->assertFailed();
 
+    $reason = 'Purged by the previous retention job; matches the snapshot taken before the upgrade.';
+    Audit::acknowledgeHistoricalGaps(null, [$purgedPosition], $reason, $reviewer);
+
+    $acknowledgement = DB::table('activity_log')->where('event', 'historical-gaps-acknowledged')->sole();
+    expect(json_decode($acknowledgement->properties, true, flags: JSON_THROW_ON_ERROR)['reason'])->toBe($reason)
+        ->and((string) $acknowledgement->causer_id)->toBe((string) $reviewer->getKey())
+        ->and($acknowledgement->causer_type)->toBe($reviewer->getMorphClass());
     $this->artisan('audit:verify')->assertSuccessful();
+});
+
+it('upgrades sealed audit rows of the previous release without changing them', function (): void {
+    foreach (range(1, 5) as $index) {
+        activity()->log("retained {$index}");
+    }
+    $this->travel(10)->minutes();
+    $this->artisan('audit:seal')->assertSuccessful();
+    // The previous release: sealed rows, without retention evidence or its migration.
+    Schema::drop('audit_chain_evidence');
+    Schema::table('activity_log', fn (Blueprint $table) => $table->dropColumn('retention_digest'));
+    DB::table('migrations')->where('migration', '2026_12_27_000000_create_audit_chain_evidence_table')->delete();
+    $before = DB::table('activity_log')->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all();
+    expect(collect($before)->whereNotNull('content_hash'))->not->toBeEmpty();
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-permissions' => true])
+        ->expectsOutputToContain('Automated subset done')
+        ->doesntExpectOutputToContain('Review step')
+        ->assertSuccessful();
+
+    $after = DB::table('activity_log')->whereIn('id', array_column($before, 'id'))->orderBy('id')->get()
+        ->map(fn (object $row): array => array_diff_key((array) $row, ['retention_digest' => true]))->all();
+    expect($after)->toBe($before)
+        ->and(DB::table('activity_log')->whereNotNull('content_hash')->whereNull('retention_digest')->exists())->toBeFalse()
+        ->and(DB::table('audit_chain_evidence')->exists())->toBeTrue()
+        ->and(DB::table('migrations')->where('migration', '2026_12_27_000000_create_audit_chain_evidence_table')->exists())->toBeTrue();
+    Artisan::call('audit:verify', ['--json' => true]);
+    expect(json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR))->toMatchArray(['historical_gaps' => 0, 'breaks' => [], 'reviews' => []]);
 });
 
 it('still fails the upgrade when the audit chain has a break', function (): void {

@@ -214,13 +214,13 @@ class UpgradeCommand extends Command
         }
 
         $this->line('1. Compare each range with the database snapshot, exports or purge records from before the upgrade.');
-        $this->line('2. For each confirmed chain, acknowledge its gaps with a reason and your stored user as reviewer:');
+        $this->line('2. For each confirmed chain, acknowledge its gaps. Write the reason for your review between the first pair of empty quotes and your stored user ID between the second. The call is refused while the reason is empty:');
 
         foreach ($reviews as $gaps) {
             $organisationId = $gaps[0]['organisation_id'] ?? null;
             $organisationArgument = $organisationId === null ? 'null' : "'{$organisationId}'";
             $firstPositions = implode(', ', array_map(static fn (array $gap): int => $gap['first_position'], $gaps));
-            $this->line("   php artisan tinker --execute=\"Qiick\\Audit\\Audit::acknowledgeHistoricalGaps({$organisationArgument}, [{$firstPositions}], '<reason>', App\\Models\\User::findOrFail('<your user ID>'));\"");
+            $this->line("   php artisan tinker --execute=\"Qiick\\Audit\\Audit::acknowledgeHistoricalGaps({$organisationArgument}, [{$firstPositions}], '', App\\Models\\User::findOrFail(''));\"");
         }
 
         $this->line('3. Run php artisan audit:verify --json again: it must exit 0.');
