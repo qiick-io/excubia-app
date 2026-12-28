@@ -192,7 +192,7 @@ it('deletes only the selected conversations of the user', function () {
 it('uses only the tools enabled in Settings → AI', function () {
     $admin = assistantUser();
 
-    expect(collect((new ExcubiaAssistantAgent($admin))->tools())->count())->toBe(count(ExcubiaAssistantAgent::TOOLS));
+    expect(collect((new ExcubiaAssistantAgent($admin))->tools())->count())->toBe(count(ExcubiaAssistantAgent::TOOLS) - 1);
 
     $this->actingAs(assistantUser(RoleEnum::SuperAdmin))
         ->put(route('ai-tools.update'), ['tools' => ['list-projects', 'search-findings']])
@@ -215,7 +215,7 @@ it('shows the AI models and tools to project settings managers only', function (
     $this->actingAs(assistantUser(RoleEnum::SuperAdmin))->get(route('ai-tools.edit'))
         ->assertInertia(fn (Assert $page) => $page->component('settings/tools')
             ->has('tools', count(ExcubiaAssistantAgent::TOOLS))
-            ->where('enabledTools', array_keys(ExcubiaAssistantAgent::TOOLS)));
+            ->where('enabledTools', array_keys(array_diff_key(ExcubiaAssistantAgent::TOOLS, ['unmute-alert' => true]))));
 
     // An admin manages alerts but not project settings: Models opens on its prices section only (#331).
     $this->actingAs(assistantUser())->get(route('ai-settings.edit'))

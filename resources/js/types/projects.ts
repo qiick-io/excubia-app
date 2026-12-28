@@ -250,6 +250,7 @@ export type AssistantPendingApproval = {
     id: string;
     tool: string;
     arguments: Record<string, unknown>;
+    can_approve_always: boolean;
 };
 
 export type AssistantMessage = {

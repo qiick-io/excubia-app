@@ -375,10 +375,13 @@ it('serves the write tools over MCP only with their resource scope', function ()
     $readKey = writerKey($admin, array_values(array_filter(ApiKeyScopeEnum::cases(), fn (ApiKeyScopeEnum $scope): bool => ! $scope->isWrite())));
     $writeKey = writerKey($admin);
 
+    expect(writerMcpToolNames($writeKey))->not->toContain('unmute-alert');
+    app(SettingsRepositoryService::class)->save(['ai_disabled_tools' => []]);
     $tools = collect(writerMcp($writeKey, 'tools/list')->assertOk()->json('result.tools'))->keyBy('name');
 
     expect($tools->keys()->all())->toBe(array_keys(ExcubiaAssistantAgent::TOOLS))
         ->and($tools['update-exception-status']['annotations'])->toMatchArray(['readOnlyHint' => false, 'destructiveHint' => false])
+        ->and($tools['unmute-alert']['annotations'])->toMatchArray(['readOnlyHint' => false, 'destructiveHint' => true])
         ->and($tools['list-projects']['annotations'])->toMatchArray(['readOnlyHint' => true, 'idempotentHint' => true])
         // The one read tool behind a write scope: only who may end a mute can list them.
         ->and(writerMcpToolNames($readKey))->toBe(array_values(array_diff(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Read), ['list-alert-mutes'])));
@@ -426,6 +429,7 @@ it('runs every write tool over MCP with its resource write scope', function (str
     $placeholders = ['{group}' => $group->public_id, '{fingerprint}' => $finding->fingerprint, '{window}' => $window->public_id];
     $arguments = array_map(fn (mixed $value): mixed => is_array($value) ? array_map(fn (mixed $item): mixed => $placeholders[$item] ?? $item, $value) : ($placeholders[$value] ?? $value), $arguments);
 
+    app(SettingsRepositoryService::class)->save(['ai_disabled_tools' => []]);
     writerMcp(writerKey(writerUser()), 'tools/call', ['name' => $name, 'arguments' => $arguments], $name)
         ->assertOk()
         ->assertJsonPath('result.isError', false);
@@ -606,10 +610,40 @@ it('stops asking for a tool approved "always" in the same conversation only', fu
         ->and(ConversationContext::query()->where('conversation_id', $conversationId)->exists())->toBeFalse();
 });
 
-it('keeps the write tools on after an upgrade that kept an older tool list, and lets Settings → AI switch one off', function () {
+it('asks for fresh approval for alert changes even with an older remembered approval', function (string $tool, string $toolClass, array $arguments): void {
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true, 'ai_disabled_tools' => []]);
+    Project::factory()->create(['slug' => 'shop']);
+    ExcubiaAssistantAgent::fake([
+        new ToolCall('first_alert_call', $toolClass, $arguments),
+        'Done.',
+        new ToolCall('second_alert_call', $toolClass, $arguments),
+    ]);
+
+    $this->actingAs(writerUser())->postJson(route('ai.store'), ['message' => 'Update the alert settings for Shop'])
+        ->assertOk()
+        ->assertJsonPath('messages.1.pending_approvals.0.can_approve_always', false);
+
+    $conversationId = Conversation::query()->sole()->getKey();
+    $this->postJson(route('ai.approvals', $conversationId), ['approved' => true, 'always' => true])->assertOk();
+    $context = ConversationContext::query()->where('conversation_id', $conversationId)->sole();
+
+    expect($context->metadata['always_approved_tools'] ?? [])->toBe([])
+        ->and(Activity::query()->where('event', 'ai_tool_approval')->sole()->properties['isAlways'])->toBeFalse();
+
+    $context->forceFill(['metadata' => ['always_approved_tools' => [$tool]]])->save();
+    $this->postJson(route('ai.store'), ['message' => 'Update the alert settings again', 'conversation_id' => $conversationId])
+        ->assertOk()
+        ->assertJsonPath('messages.3.pending_approvals.0.id', 'second_alert_call');
+})->with([
+    'mute' => ['mute-alert', 'MuteAlertTool', ['project' => 'shop', 'target' => 'rule', 'event' => 'project.stale', 'duration' => '1h']],
+    'unmute' => ['unmute-alert', 'UnmuteAlertTool', ['project' => 'shop', 'target' => 'rule', 'event' => 'project.stale']],
+]);
+
+it('keeps the existing read tool choices and defaults only eligible write tools on', function () {
     app(SettingsRepositoryService::class)->save(['ai_enabled_tools' => ['list-projects']]);
 
-    expect(app(SettingsRepositoryService::class)->aiEnabledTools())->toBe(['list-projects', ...ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Write)]);
+    $writeTools = array_values(array_diff(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Write), ['unmute-alert']));
+    expect(app(SettingsRepositoryService::class)->aiEnabledTools())->toBe(['list-projects', ...$writeTools]);
 
     $this->actingAs(writerUser(RoleEnum::SuperAdmin))
         ->put(route('ai-tools.update'), ['tools' => ['list-projects', 'assign-items']])

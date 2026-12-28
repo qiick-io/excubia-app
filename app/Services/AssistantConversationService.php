@@ -55,7 +55,7 @@ class AssistantConversationService
      * server, except the write calls the latest turn waits on (#320): the user approves or rejects
      * them under that message (`pending_approvals`).
      *
-     * @return list<array{id: string, role: string, content: string, is_failed: bool, created_at: string|null, pending_approvals: list<array{id: string, tool: string, arguments: array<string, mixed>}>}>
+     * @return list<array{id: string, role: string, content: string, is_failed: bool, created_at: string|null, pending_approvals: list<array{id: string, tool: string, arguments: array<string, mixed>, can_approve_always: bool}>}>
      */
     public function messages(User $user, string $conversationId): array
     {
