@@ -1,6 +1,6 @@
 ### Security
 
-- **Dependencies.** Updated Laravel Access to v1.0.0-rc.10 (GHSA-7rvv-w5rp-w6m2), MCP OAuth to v1.0.0-rc.11 (GHSA-h4cv-jrq6-fh72), Laravel Audit to v1.0.0-rc.14 (GHSA-c6mc-4387-6jgj) and Outbound to v1.0.0-rc.7 (GHSA-m74w-v24f-9vjr).
+- **Dependencies.** Updated Laravel Access to v1.0.0-rc.10 (GHSA-7rvv-w5rp-w6m2), MCP OAuth to v1.0.0-rc.11 (GHSA-h4cv-jrq6-fh72), Laravel Audit to v1.0.0-rc.15 (GHSA-c6mc-4387-6jgj) and Outbound to v1.0.0-rc.7 (GHSA-m74w-v24f-9vjr).
 
 ### Changed
 
