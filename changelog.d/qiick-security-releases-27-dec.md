@@ -9,4 +9,4 @@
 
 ### Upgrade notes
 
-- Run `php artisan excubia:upgrade --force` with the queue workers and scheduler paused. It adds the `webhook_encryption_conversions` and `audit_chain_evidence` tables and the `activity_log.retention_digest` column. Then run `audit:check --quick`, `audit:seal` and `audit:verify --json`. Webhook sends now need `proc_open` and the PHP CLI on the worker's `PATH`. Reapply any MCP OAuth redirect host blocks you added yourself. See [UPGRADING.md](UPGRADING.md#qiick-package-security-releases-of-2026-12-27).
+- Run `php artisan excubia:upgrade --force` with the queue workers and scheduler paused. It adds the `webhook_encryption_conversions` and `audit_chain_evidence` tables and the `activity_log.retention_digest` column. Run `audit:verify --json` on the old version first and keep a snapshot. The upgrade then verifies the audit chain itself and stops at historical gaps from earlier purges until you review and acknowledge them. Webhook sends now need `proc_open` and the PHP CLI on the worker's `PATH`. Reapply any MCP OAuth redirect host blocks you added yourself. See [UPGRADING.md](UPGRADING.md#qiick-package-security-releases-of-2026-12-27).
