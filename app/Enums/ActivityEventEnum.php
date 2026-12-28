@@ -69,6 +69,7 @@ enum ActivityEventEnum: string
     case GroupMembership = 'group-membership';
     case GroupRestore = 'group-restore';
     case GroupRoleSync = 'group-role-sync';
+    case HistoricalGapsAcknowledged = 'historical-gaps-acknowledged';
     case IdentityConfirmation = 'identity_confirmation';
     case LegacyChainCheckpoint = 'legacy_chain_checkpoint';
     case McpCimdDisabled = 'mcp_cimd_disabled';

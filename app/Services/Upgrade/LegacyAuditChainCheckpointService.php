@@ -105,13 +105,16 @@ class LegacyAuditChainCheckpointService
 
     /**
      * Clear leftover incomplete seals if any remain, then seal and verify under the keyed chain.
+     * Historical gaps that await a trusted review do not stop the upgrade: they are returned, by
+     * chain, so the operator can review them. A break still throws.
      *
      * @param  list<array{chain_key: string|null, public_id: string, content_hash: string}>  $heads
+     * @return array<string, list<array{organisation_id: ?string, first_position: int, last_position: int, predates_retention_floors: bool}>>
      */
-    public function finishAfterSchemaExpand(array $heads = []): void
+    public function finishAfterSchemaExpand(array $heads = []): array
     {
         if (! $this->hasActivityLogTable()) {
-            return;
+            return [];
         }
 
         $clearedRows = $this->clearIncompleteSeals();
@@ -126,11 +129,22 @@ class LegacyAuditChainCheckpointService
             throw new RuntimeException($sealOutput !== '' ? $sealOutput : 'audit:seal failed during the legacy chain checkpoint.');
         }
 
-        if (Artisan::call('audit:verify') !== 0) {
-            $verifyOutput = trim((string) Artisan::output());
-
-            throw new RuntimeException($verifyOutput !== '' ? $verifyOutput : 'audit:verify failed after the legacy chain checkpoint.');
+        // The public report of audit:verify: the package keeps its verifier internal.
+        if (Artisan::call('audit:verify', ['--json' => true]) === 0) {
+            return [];
         }
+
+        $verifyOutput = trim((string) Artisan::output());
+        $report = json_decode($verifyOutput, true);
+
+        if (is_array($report) && ($report['breaks'] ?? null) === [] && is_array($report['reviews'] ?? null) && $report['reviews'] !== []) {
+            /** @var array<string, list<array{organisation_id: ?string, first_position: int, last_position: int, predates_retention_floors: bool}>> $reviews the documented audit:verify --json format */
+            $reviews = $report['reviews'];
+
+            return $reviews;
+        }
+
+        throw new RuntimeException($verifyOutput !== '' ? $verifyOutput : 'audit:verify failed after the legacy chain checkpoint.');
     }
 
     public function clearIncompleteSeals(): int

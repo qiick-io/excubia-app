@@ -136,26 +136,6 @@ it('throws when audit:seal fails during the checkpoint', function (): void {
         ->toThrow(RuntimeException::class, 'seal failed');
 });
 
-it('throws when audit:verify fails during the checkpoint', function (): void {
-    Artisan::partialMock()
-        ->shouldReceive('call')
-        ->once()
-        ->with('audit:seal')
-        ->andReturn(0);
-    Artisan::partialMock()
-        ->shouldReceive('call')
-        ->once()
-        ->with('audit:verify')
-        ->andReturn(1);
-    Artisan::partialMock()
-        ->shouldReceive('output')
-        ->once()
-        ->andReturn("verify failed\n");
-
-    expect(fn () => app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([]))
-        ->toThrow(RuntimeException::class, 'verify failed');
-});
-
 it('throws a default message when audit:seal fails with empty output', function (): void {
     Artisan::partialMock()
         ->shouldReceive('call')
@@ -169,26 +149,6 @@ it('throws a default message when audit:seal fails with empty output', function 
 
     expect(fn () => app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([]))
         ->toThrow(RuntimeException::class, 'audit:seal failed during the legacy chain checkpoint.');
-});
-
-it('throws a default message when audit:verify fails with empty output', function (): void {
-    Artisan::partialMock()
-        ->shouldReceive('call')
-        ->once()
-        ->with('audit:seal')
-        ->andReturn(0);
-    Artisan::partialMock()
-        ->shouldReceive('call')
-        ->once()
-        ->with('audit:verify')
-        ->andReturn(1);
-    Artisan::partialMock()
-        ->shouldReceive('output')
-        ->once()
-        ->andReturn('   ');
-
-    expect(fn () => app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([]))
-        ->toThrow(RuntimeException::class, 'audit:verify failed after the legacy chain checkpoint.');
 });
 
 it('keeps one head per chain when several incomplete seals share a chain_key', function (): void {

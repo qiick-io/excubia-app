@@ -236,12 +236,12 @@ it('never logs the OIDC client secret', function () {
 
     $activity = latestActivity('settings_updated');
 
-    expect($activity->properties['secret_keys_updated'])->toBeTrue()
+    expect($activity->properties['secret_update_present'])->toBeTrue()
         ->and(json_encode(Activity::query()->get()->toArray()))->not->toContain('super-secret-value');
 
     $this->actingAs($owner)->put(route('project.security.update'), [...$payload, 'oidc_client_secret' => '']);
 
-    expect(latestActivity('settings_updated')->properties['secret_keys_updated'])->toBeFalse();
+    expect(latestActivity('settings_updated')->properties['secret_update_present'])->toBeFalse();
 });
 
 it('logs logins, logouts and failed logins', function () {
