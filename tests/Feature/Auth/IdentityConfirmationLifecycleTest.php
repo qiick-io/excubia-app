@@ -22,14 +22,14 @@ use Laravel\Passkeys\Events\PasskeyVerified;
 use Laravel\Passkeys\Exceptions\InvalidPasskeyException;
 use Laravel\Passkeys\Passkey;
 use PragmaRX\Google2FA\Google2FA;
-use Qiick\Access\StepUp\StepUpStateService;
-use Qiick\Access\StepUp\StepUpStoreService;
+use Qiick\Access\Enums\StepUpMethodEnum;
 use Qiick\Oidc\Models\UserIdentity;
 use Tests\TestCase;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
 
 require_once __DIR__.'/../../Support/IdentityConfirmation.php';
+require_once __DIR__.'/../../Support/StepUpFactorLockout.php';
 
 /** Test encodings for the typed WebAuthn adapter. The framework verifier is mocked in these tests. */
 function confirmationCredential(string $credentialId, string $challenge): array
@@ -65,7 +65,7 @@ it('restores a lost authenticator app from a recovery-code sign-in and keeps oth
     $this->freezeSecond();
     $user = User::factory()->create();
     $oldCodes = signInWithSavedCode($this, $user);
-    app(StepUpStoreService::class)->write((string) $user->id, fn (StepUpStateService $state) => $state->put('factor:totp', 100));
+    $readFailures = seedLockedStepUpFactors($user, StepUpMethodEnum::Totp);
     Notification::fake();
     expect($user->fresh()->recoveryCodes())->not->toContain($oldCodes[0]);
     $this->get(route('identity-confirmation.recover-passkey'))->assertOk()
@@ -82,7 +82,7 @@ it('restores a lost authenticator app from a recovery-code sign-in and keeps oth
     $secret = $this->postJson($begin)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->json('secret_key');
     $this->postJson($complete, ['code' => 'invalid'])->assertUnprocessable();
     expect(Fortify::currentEncrypter()->decrypt($user->fresh()->two_factor_secret))->toBe('JBSWY3DPEHPK3PXP');
-    expect(app(StepUpStoreService::class)->write((string) $user->id, fn (StepUpStateService $state) => $state->get('factor:totp')))->toBe(100);
+    expect($readFailures())->toBe([LOCKED_AUTHENTICATOR_FAILURES]);
     $code = (new Google2FA)->oathTotp($secret, intdiv(now()->unix(), 30));
     $restored = $this->postJson($complete, ['code' => $code])->assertOk()->assertJsonCount(8, 'recovery_codes');
     useRecoveryBrowserCookie($this, $restored);

@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use App\Actions\SaveUserGroupAction;
+use App\Actions\SyncUserRolesAction;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Services\ProjectPerimeterService;
 use App\Services\SuperAdminGuardService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Str;
@@ -133,7 +135,9 @@ it('never removes the last super-admin through a group', function () {
     expect($group->fresh()->users()->count())->toBe(1)
         ->and($owner->fresh()->can(PermissionEnum::CanManageProjectSettings->value))->toBeTrue();
 
-    groupMember(RoleEnum::SuperAdmin);
+    $successor = groupMember();
+    app(ProjectPerimeterService::class)->asRecipient($owner, fn () => app(SyncUserRolesAction::class)
+        ->execute($successor, [RoleEnum::SuperAdmin->value]));
 
     $this->actingAs($owner)->delete(route('groups.destroy', $group))->assertSessionHasNoErrors();
 
@@ -201,6 +205,7 @@ it('keeps super-admin alone through group roles too', function () {
     // #474: the exclusive super-admin rule applied only to a user's direct roles.
     $superAdmin = groupMember(RoleEnum::SuperAdmin);
     $reader = groupMember(RoleEnum::Reader);
+    $member = groupMember(RoleEnum::SuperAdmin);
 
     $this->actingAs($superAdmin)->post(route('groups.store'), [
         'name' => 'mixed', 'roles' => [RoleEnum::SuperAdmin->value, RoleEnum::Reader->value], 'users' => [],
@@ -212,7 +217,6 @@ it('keeps super-admin alone through group roles too', function () {
     ])->assertSessionHasErrors('users.0');
 
     // A super-admin group's member cannot get other direct roles.
-    $member = groupMember(RoleEnum::SuperAdmin);
     $this->actingAs($superAdmin)->post(route('groups.store'), [
         'name' => 'admins', 'roles' => [RoleEnum::SuperAdmin->value], 'users' => [$member->id],
     ])->assertSessionHasNoErrors();

@@ -29,7 +29,7 @@ use Qiick\McpOAuth\Data\AdminGrantOverviewData;
 use Qiick\McpOAuth\Data\ConsentDecisionData;
 use Qiick\McpOAuth\Data\GrantRecordData;
 use Qiick\McpOAuth\Enums\RevocationReasonEnum;
-use Qiick\McpOAuth\Services\PendingRevocationsService;
+use Qiick\McpOAuth\Services\ConnectedAppsService;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use WeakMap;
 
@@ -194,7 +194,8 @@ final class McpOAuthGrantService implements AccountGrantStoreContract, AdminGran
             ->forPage($filters->page, AdminGrantFiltersData::pageSize())->get();
         $clientNames = Passport::client()->newQuery()->whereKey($page->pluck('oauth_client_id')->filter()->unique()->values()->all())
             ->pluck('name', 'id');
-        $pending = $this->pendingRevocations(array_values($page->pluck('public_id')->all()));
+        // ConnectedAppsService resolves this store, so look it up only once the store exists.
+        $pending = app(ConnectedAppsService::class)->pendingRevocationsOf(array_values($page->pluck('public_id')->all()));
 
         $summaries = [];
         foreach ($page as $credential) {
@@ -229,15 +230,6 @@ final class McpOAuthGrantService implements AccountGrantStoreContract, AdminGran
             active: $active,
             revoked: $revoked,
         );
-    }
-
-    /**
-     * @param  list<string>  $grantIds  already limited to the caller's grant perimeter
-     * @return list<string>
-     */
-    public function pendingRevocations(array $grantIds): array
-    {
-        return array_values(PendingRevocationsService::query()->whereIn('grant_id', $grantIds)->pluck('grant_id')->all());
     }
 
     public function findInOrganisation(string $organisationId, string $grantId): ?GrantRecordData

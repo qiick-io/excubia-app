@@ -21,9 +21,6 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Inertia;
 use Laravel\Fortify\Fortify;
 use PragmaRX\Google2FA\Google2FA;
-use Qiick\Access\StepUp\StepUpSessionService;
-use Qiick\Access\StepUp\StepUpStateService;
-use Qiick\Access\StepUp\StepUpStoreService;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
@@ -159,13 +156,20 @@ it('ends the confirmations of a browser that signs itself out inside a confirmed
     $user = User::factory()->create();
     signInForConfirmation($this, $user);
     identityProof($this, 'recent');
-    $prefix = StepUpSessionService::prefix(session()->getId());
-    $state = fn (string $key): mixed => app(StepUpStoreService::class)->write((string) $user->id, fn (StepUpStateService $state) => $state->get($prefix.$key));
-    expect($state('recent'))->not->toBeNull();
+    $this->getJson(route('security.edit'))->assertOk();
+    $attempt = $this->postJson(route('access.step-up.begin'), ['context' => 'recent', 'method' => 'password'])
+        ->assertOk()->json('attempt');
+    $sessionId = session()->getId();
 
     confirmedRequest($this, 'DELETE', route('browser-sessions.destroy'), from: route('browser-sessions.index'))->assertRedirect(route('login'));
     $this->assertGuest();
-    expect($state('recent'))->toBeNull()->and($state('terminated'))->toBeTrue();
+
+    // Let an authenticated request reach Access with the prior session ID despite the registry revocation.
+    session()->setId($sessionId);
+    signInForConfirmation($this, $user);
+    $this->getJson(route('security.edit'))->assertStatus(423);
+    $this->postJson(route('access.step-up.verify'), ['attempt' => $attempt, 'password' => 'password'])
+        ->assertForbidden()->assertJsonPath('code', 'step_up_verify_caller_denied');
 });
 
 it('no longer accepts a role assignment proof after the role is replaced or grants something else', function (bool $isReplaced) {

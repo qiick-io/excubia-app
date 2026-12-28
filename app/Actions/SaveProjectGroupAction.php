@@ -11,7 +11,7 @@ use App\Services\EffectivePermissionResolverService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Qiick\Access\SuperAdminMutex;
+use Qiick\Access\AccessAuthorityLockService;
 
 /**
  * Creates or updates a project group and replaces the projects the actor can see. Projects
@@ -32,7 +32,7 @@ class SaveProjectGroupAction
     public function execute(ProjectGroup $projectGroup, ?User $actor, string $name, ?string $description, array $projectIds): ProjectGroup
     {
         return DB::transaction(function () use ($projectGroup, $actor, $name, $description, $projectIds): ProjectGroup {
-            SuperAdminMutex::acquire(DB::connection());
+            AccessAuthorityLockService::acquire(DB::connection());
             if (! $projectGroup->exists && $actor !== null) {
                 $projectGroup->forceFill(['organisation_id' => $actor->organisation_id]);
             }
@@ -75,7 +75,7 @@ class SaveProjectGroupAction
     {
         DB::transaction(function () use ($projectGroup, $actor): void {
             // Authorize while grant writes are locked so a new grant cannot slip in before deletion.
-            SuperAdminMutex::acquire(DB::connection(), shouldAdvance: false);
+            AccessAuthorityLockService::acquire(DB::connection(), shouldAdvance: false);
             Gate::forUser($actor)->authorize('delete', $projectGroup);
 
             $this->grants->execute($projectGroup->organisation_id, 'project-group', $projectGroup->public_id);

@@ -197,7 +197,7 @@ it('drops the access when the user group is deleted or the membership has expire
     expect(Project::query()->visibleTo($reader)->pluck('name')->all())->toBe(['Shared'])
         ->and($reader->can('view', $scoped))->toBeFalse();
 
-    mutateTestGroupLifecycle($userGroup, 'restore');
+    restoreTestGroup($userGroup, assignTestRole(User::factory()->create(), RoleEnum::Admin->value));
     mutateTestGroupAssignment($userGroup->users(), 'updateExistingPivot', $reader->id, ['expires_at' => now()->subMinute()]);
 
     expect(Project::query()->visibleTo($reader)->pluck('name')->all())->toBe(['Shared'])

@@ -103,7 +103,7 @@ return [
 
         expect($resolver->hasPermission($member, $permission))->toBeTrue();
 
-        mutateTestGroupLifecycle($group, 'delete');
+        deleteTestGroup($group);
 
         expect($resolver->hasPermission($member, $permission))->toBeFalse();
     },
