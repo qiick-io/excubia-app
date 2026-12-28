@@ -28,6 +28,18 @@ test('settings repository writes instance settings and advances their revision',
     expect($store->revision(SettingsRepositoryService::GROUP_APP, $scope))->toBeGreaterThan($revision)
         ->and($store->string('app_name', $scope))->toBe('Scoped Instance')
         ->and($store->int('login_max_attempts', $scope))->toBe(7);
+
+    expect($settings->all()['app_name'])->toBe('Scoped Instance')
+        ->and($settings->all()['login_max_attempts'])->toBe(7);
+
+    $row = Setting::query()
+        ->where('scope', SettingsRepositoryService::SCOPE_INSTANCE)
+        ->where('group', SettingsRepositoryService::GROUP_APP)
+        ->where('key', 'app_name')
+        ->sole();
+
+    expect($row->scope_id)->toBe('')
+        ->and($row->value)->toBe('Scoped Instance');
 });
 
 test('a duplicate instance key is refused on postgresql and mysql', function (): void {

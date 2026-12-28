@@ -11,13 +11,20 @@ use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
 use Symfony\Component\Finder\Finder;
 
-it('uses only public classes from the adopted package APIs', function (): void {
+it('allows only public Qiick package classes and explicitly deferred uses', function (): void {
+    // Remove these entries when the corresponding package API is adopted.
+    $deferredUses = [
+        'Http/Controllers/Settings/TwoFactorSignInController.php' => ['Qiick\Oidc\Services\IdentitySessionService'],
+        'Http/Middleware/SetResponseLanguageMiddleware.php' => ['Qiick\HttpBasics\Http\VaryHeaderMerger'],
+        'Services/StepUp/StepUpOidcService.php' => ['Qiick\Oidc\Services\IdentitySessionService'],
+    ];
     $parser = (new ParserFactory)->createForHostVersion();
     $traverser = new NodeTraverser(new NameResolver);
     $finder = new NodeFinder;
     $violations = [];
 
     foreach (Finder::create()->files()->name('*.php')->in(dirname(__DIR__, 2).'/app') as $file) {
+        $relativePath = $file->getRelativePathname();
         $nodes = $traverser->traverse($parser->parse($file->getContents()) ?? []);
         $references = array_map(static fn (Name\FullyQualified $name): string => $name->toString(), $finder->findInstanceOf($nodes, Name\FullyQualified::class));
 
@@ -35,13 +42,16 @@ it('uses only public classes from the adopted package APIs', function (): void {
         }
 
         foreach (array_unique($references) as $reference) {
-            if (preg_match('/^Qiick\\\\(?:Access|McpOAuth|Settings)\\\\/i', $reference) !== 1
+            if (! str_starts_with(strtolower($reference), 'qiick\\')
                 || ! (class_exists($reference) || interface_exists($reference) || trait_exists($reference))) {
                 continue;
             }
 
-            if (preg_match('~(?:/\*\*|\*)\h*@internal\b~', (new ReflectionClass($reference))->getDocComment() ?: '') === 1) {
-                $violations[] = $file->getRelativePathname().' uses '.$reference;
+            $class = new ReflectionClass($reference);
+
+            if (preg_match('~(?:/\*\*|\*)\h*@internal\b~', $class->getDocComment() ?: '') === 1
+                && ! in_array($class->getName(), $deferredUses[$relativePath] ?? [], true)) {
+                $violations[] = $relativePath.' uses '.$reference;
             }
         }
     }
