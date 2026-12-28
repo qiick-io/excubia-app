@@ -404,6 +404,7 @@ it('renders the CIMD metadata host and honours the audited administrator switch'
         'code_challenge_method' => 'S256',
         'scope' => 'mcp:use',
     ]);
+    $administrator = mcpUser(RoleEnum::SuperAdmin);
     $this->actingAs(mcpUser());
     mcpConsentPage($this, $authorization)
         ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
@@ -411,7 +412,6 @@ it('renders the CIMD metadata host and honours the audited administrator switch'
         ->where('client.redirectHost', 'return.example.com'));
 
     $this->putJson($settings, ['isEnabled' => false])->assertForbidden();
-    $administrator = mcpUser(RoleEnum::SuperAdmin);
     $this->actingAs($administrator)->withSession(['auth.password_confirmed_at' => time()]);
     $this->get(route('project.integrations.edit'))->assertInertia(fn (AssertableInertia $page) => $page
         ->where('mcpOAuth.isCimdEnabled', true));
@@ -498,6 +498,7 @@ it('connects a new client without key provisioning and blocks its token while th
     expect(DB::table('oauth_signing_keys')->count())->toBe(1);
 
     $owner = mcpUser();
+    $admin = mcpUser(RoleEnum::SuperAdmin);
     $client = $this->postJson('/oauth/register', [
         'client_name' => 'Test client',
         'redirect_uris' => [$callback],
@@ -597,7 +598,6 @@ it('connects a new client without key provisioning and blocks its token while th
     $settingsUrl = route('project.integrations.mcp-oauth.update');
     $this->put($settingsUrl, ['isEnabled' => false])->assertForbidden();
 
-    $admin = mcpUser(RoleEnum::SuperAdmin);
     signInForConfirmation($this, $admin);
     $this->put($settingsUrl, ['isEnabled' => false])->assertRedirect();
     expect(Activity::query()->where('event', 'mcp_oauth_disabled')->sole()->causer?->is($admin))->toBeTrue();

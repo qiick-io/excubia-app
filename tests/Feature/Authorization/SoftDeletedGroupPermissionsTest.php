@@ -30,14 +30,14 @@ test('soft-deleting a group drops its members permissions immediately', function
     expect($resolver->roleNamesFor($member))->toContain(RoleEnum::Reader->value)
         ->and($resolver->hasPermission($member, PermissionEnum::CanShowProjects->value))->toBeTrue();
 
-    mutateTestGroupLifecycle($group, 'delete');
+    deleteTestGroup($group);
 
     expect($group->trashed())->toBeTrue()
         ->and(UserGroup::query()->whereKey($group->getKey())->exists())->toBeFalse()
         ->and($resolver->roleNamesFor($member))->not->toContain(RoleEnum::Reader->value)
         ->and($resolver->hasPermission($member, PermissionEnum::CanShowProjects->value))->toBeFalse();
 
-    mutateTestGroupLifecycle($group, 'restore');
+    restoreTestGroup($group, assignTestRole(User::factory()->create(), RoleEnum::Admin->value));
 
     expect($resolver->roleNamesFor($member))->toContain(RoleEnum::Reader->value)
         ->and($resolver->hasPermission($member, PermissionEnum::CanShowProjects->value))->toBeTrue();

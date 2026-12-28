@@ -640,24 +640,25 @@ it('asks for fresh approval for alert changes even with an older remembered appr
 ]);
 
 it('keeps the existing read tool choices and defaults only eligible write tools on', function () {
+    $administrator = writerUser(RoleEnum::SuperAdmin);
     app(SettingsRepositoryService::class)->save(['ai_enabled_tools' => ['list-projects']]);
 
     $writeTools = array_values(array_diff(ExcubiaAssistantAgent::toolNames(AiToolKindEnum::Write), ['unmute-alert']));
     expect(app(SettingsRepositoryService::class)->aiEnabledTools())->toBe(['list-projects', ...$writeTools]);
 
-    $this->actingAs(writerUser(RoleEnum::SuperAdmin))
+    $this->actingAs($administrator)
         ->put(route('ai-tools.update'), ['tools' => ['list-projects', 'assign-items']])
         ->assertRedirect(route('ai-tools.edit'));
 
     expect(collect((new ExcubiaAssistantAgent(writerUser()))->tools())->map(fn (object $tool): string => $tool::class)->all())
         ->toBe([ExcubiaAssistantAgent::TOOLS['list-projects'], ExcubiaAssistantAgent::TOOLS['assign-items']]);
 
-    $this->actingAs(writerUser(RoleEnum::SuperAdmin))->get(route('ai-settings.edit'))
+    $this->actingAs($administrator)->get(route('ai-settings.edit'))
         ->assertInertia(fn (Assert $page) => $page
             ->missing('isWriteEnabled')
             ->missing('isMcpWriteEnabled'));
 
-    $this->actingAs(writerUser(RoleEnum::SuperAdmin))->get(route('ai-tools.edit'))
+    $this->actingAs($administrator)->get(route('ai-tools.edit'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('tools.10.name', 'update-exception-status')
             ->where('tools.10.kind', 'write'));

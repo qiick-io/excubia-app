@@ -30,7 +30,7 @@ use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Actions\DeletePasskey;
 use PragmaRX\Google2FA\Google2FA;
-use Qiick\Access\SuperAdminMutex;
+use Qiick\Access\AccessAuthorityLockService;
 use Tests\TestCase;
 
 require_once __DIR__.'/../../Support/IdentityConfirmation.php';
@@ -168,7 +168,7 @@ it('takes the access mutex before the locks of a proof, as the access writes do'
     $second->beginTransaction();
 
     try {
-        expect(fn () => SuperAdminMutex::acquire($second))->toThrow(QueryException::class);
+        expect(fn () => AccessAuthorityLockService::acquire($second))->toThrow(QueryException::class);
     } finally {
         $second->rollBack();
         DB::purge('second');
@@ -266,7 +266,7 @@ it('no longer accepts a group restore proof after a role the group carries grant
     $group = UserGroup::query()->create(['name' => 'Operators']);
     $role = Role::findByName(RoleEnum::Admin->value, 'web');
     mutateTestGroupAssignment($group->roles(), 'sync', [$role->id]);
-    mutateTestGroupLifecycle($group, 'delete');
+    deleteTestGroup($group);
     $url = route('groups.restore', $group->public_id);
     $proof = accessProof($this, 'POST', $url, []);
 

@@ -6,8 +6,8 @@ namespace App\Actions;
 
 use App\Services\ProjectPerimeterService;
 use Illuminate\Support\Facades\DB;
+use Qiick\Access\AccessAuthorityLockService;
 use Qiick\Access\Resources\WriteResourceGrantAction;
-use Qiick\Access\SuperAdminMutex;
 
 /**
  * Retires every live grant for a project or project group under the same
@@ -19,7 +19,7 @@ class RetireProjectScopeGrantsAction
 
     public function execute(string $organisationId, string $kind, string $publicId): void
     {
-        SuperAdminMutex::acquire(DB::connection());
+        AccessAuthorityLockService::acquire(DB::connection());
         $grantIds = DB::table('resource_grants')->where('organisation_id', $organisationId)
             ->where('resource_type', ProjectPerimeterService::PROJECT)->where('scope_kind', $kind)
             ->where('scope_public_id', $publicId)->whereNull('revoked_at')->orderBy('id')->pluck('public_id');

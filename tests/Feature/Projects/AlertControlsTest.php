@@ -149,13 +149,13 @@ it('refuses alert controls to users who cannot edit the project, and foreign row
     app(AlertDispatcherService::class)->dispatch(AlertEventEnum::ProjectStale, $other, 'no report');
     $foreignMute = AlertMute::query()->create(['project_id' => $other->id, 'event' => 'project.stale']);
     $reader = controlsAdmin(RoleEnum::Reader);
+    $admin = controlsAdmin();
 
     $this->actingAs($reader)
         ->post(route('projects.maintenance-windows.store', $project), ['name' => 'x', 'recurrence' => 'weekly', 'timezone' => 'UTC', 'weekdays' => [1], 'start_time' => '02:00', 'duration_minutes' => 30])
         ->assertForbidden();
     $this->actingAs($reader)->delete(route('projects.alert-mutes.destroy', [$other, $foreignMute]))->assertForbidden();
 
-    $admin = controlsAdmin();
     $this->actingAs($admin)->delete(route('projects.alert-mutes.destroy', [$project, $foreignMute]))->assertNotFound();
     // The alert belongs to another project, and a rule-level alert has no issue to mute.
     $this->actingAs($admin)
@@ -209,12 +209,13 @@ it('stores maintenance windows in UTC and suppresses alerts while one is in forc
 
 it('validates weekly maintenance windows', function () {
     $project = Project::factory()->create();
+    $administrator = controlsAdmin();
 
-    $this->actingAs(controlsAdmin())
+    $this->actingAs($administrator)
         ->post(route('projects.maintenance-windows.store', $project), ['name' => 'Nightly', 'recurrence' => 'weekly', 'timezone' => 'Mars/Olympus', 'weekdays' => [8], 'start_time' => '25:00', 'duration_minutes' => 20000])
         ->assertSessionHasErrors(['timezone', 'weekdays.0', 'start_time', 'duration_minutes']);
 
-    $this->actingAs(controlsAdmin())
+    $this->actingAs($administrator)
         ->post(route('projects.maintenance-windows.store', $project), ['name' => 'Nightly', 'recurrence' => 'weekly', 'timezone' => 'Asia/Tokyo', 'weekdays' => [1, 2], 'start_time' => '23:00', 'duration_minutes' => 120])
         ->assertSessionHasNoErrors();
 
@@ -290,10 +291,11 @@ it('shows the history, mutes and windows on the Alerts tab', function () {
 });
 
 it('saves the runtime alert rules in Settings → Integrations', function () {
+    $administrator = controlsAdmin();
     $filter = ['minimum_severity' => 'high', 'event_types' => ['finding.new']];
     $channels = ['channels' => ['webhook' => $filter, 'slack' => $filter, 'telegram' => $filter]];
 
-    $this->actingAs(controlsAdmin())->put(route('project.integrations.update'), [
+    $this->actingAs($administrator)->put(route('project.integrations.update'), [
         ...$channels,
         'alert_cache_hit_ratio_below' => '80',
         'alert_delivery_failures_enabled' => '1',
@@ -305,12 +307,12 @@ it('saves the runtime alert rules in Settings → Integrations', function () {
         ->and($settings->shouldAlertDeliveryFailures())->toBeTrue()
         ->and($settings->alertLogSpikePerHour())->toBeNull();
 
-    $this->actingAs(controlsAdmin())->get(route('project.integrations.edit'))
+    $this->actingAs($administrator)->get(route('project.integrations.edit'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('project.alert_cache_hit_ratio_below', 80)
             ->where('events', fn ($events): bool => collect($events)->contains('runtime.log_spike')));
 
-    $this->actingAs(controlsAdmin())->put(route('project.integrations.update'), [...$channels, 'alert_cache_hit_ratio_below' => '150'])
+    $this->actingAs($administrator)->put(route('project.integrations.update'), [...$channels, 'alert_cache_hit_ratio_below' => '150'])
         ->assertSessionHasErrors('alert_cache_hit_ratio_below');
 });
 
@@ -376,6 +378,7 @@ it('cools down a runtime alert whose subject is longer than the column (#193)', 
 });
 
 it('saves the billing webhook rules in Settings → Integrations, off by default (#178)', function () {
+    $administrator = controlsAdmin();
     $filter = ['minimum_severity' => 'high', 'event_types' => ['finding.new']];
     $channels = ['channels' => ['webhook' => $filter, 'slack' => $filter, 'telegram' => $filter]];
     $settings = app(SettingsRepositoryService::class);
@@ -383,7 +386,7 @@ it('saves the billing webhook rules in Settings → Integrations, off by default
     expect($settings->alertBillingWebhookFailuresPerHour())->toBeNull()
         ->and($settings->shouldAlertBillingPaymentFailures())->toBeFalse();
 
-    $this->actingAs(controlsAdmin())->put(route('project.integrations.update'), [
+    $this->actingAs($administrator)->put(route('project.integrations.update'), [
         ...$channels,
         'alert_billing_webhook_failures_per_hour' => '5',
         'alert_billing_payment_failed_enabled' => '1',
@@ -392,13 +395,13 @@ it('saves the billing webhook rules in Settings → Integrations, off by default
     expect($settings->alertBillingWebhookFailuresPerHour())->toBe(5)
         ->and($settings->shouldAlertBillingPaymentFailures())->toBeTrue();
 
-    $this->actingAs(controlsAdmin())->get(route('project.integrations.edit'))
+    $this->actingAs($administrator)->get(route('project.integrations.edit'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('project.alert_billing_webhook_failures_per_hour', 5)
             ->where('project.alert_billing_payment_failed_enabled', true)
             ->where('events', fn ($events): bool => collect($events)->contains('billing.webhook_failures') && collect($events)->contains('billing.payment_failed')));
 
-    $this->actingAs(controlsAdmin())->put(route('project.integrations.update'), [...$channels, 'alert_billing_webhook_failures_per_hour' => '0'])
+    $this->actingAs($administrator)->put(route('project.integrations.update'), [...$channels, 'alert_billing_webhook_failures_per_hour' => '0'])
         ->assertSessionHasErrors('alert_billing_webhook_failures_per_hour');
 });
 
@@ -425,26 +428,27 @@ it('raises the billing webhook rules per provider once per hour, only when they 
 });
 
 it('saves the failed-login rule in Settings → Integrations, off by default (#180)', function () {
+    $administrator = controlsAdmin();
     $filter = ['minimum_severity' => 'high', 'event_types' => ['finding.new']];
     $channels = ['channels' => ['webhook' => $filter, 'slack' => $filter, 'telegram' => $filter]];
     $settings = app(SettingsRepositoryService::class);
 
     expect($settings->alertAuthFailedLoginsPerHour())->toBeNull();
 
-    $this->actingAs(controlsAdmin())->put(route('project.integrations.update'), [...$channels, 'alert_auth_failed_logins_per_hour' => '50'])
+    $this->actingAs($administrator)->put(route('project.integrations.update'), [...$channels, 'alert_auth_failed_logins_per_hour' => '50'])
         ->assertSessionHasNoErrors();
 
     expect($settings->alertAuthFailedLoginsPerHour())->toBe(50);
 
-    $this->actingAs(controlsAdmin())->get(route('project.integrations.edit'))
+    $this->actingAs($administrator)->get(route('project.integrations.edit'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('project.alert_auth_failed_logins_per_hour', 50)
             ->where('events', fn ($events): bool => collect($events)->contains('auth.failed_login_spike')));
 
-    $this->actingAs(controlsAdmin())->put(route('project.integrations.update'), [...$channels, 'alert_auth_failed_logins_per_hour' => '0'])
+    $this->actingAs($administrator)->put(route('project.integrations.update'), [...$channels, 'alert_auth_failed_logins_per_hour' => '0'])
         ->assertSessionHasErrors('alert_auth_failed_logins_per_hour');
 
-    $this->actingAs(controlsAdmin())->put(route('project.integrations.update'), [...$channels, 'alert_auth_failed_logins_per_hour' => ''])
+    $this->actingAs($administrator)->put(route('project.integrations.update'), [...$channels, 'alert_auth_failed_logins_per_hour' => ''])
         ->assertSessionHasNoErrors();
 
     expect($settings->alertAuthFailedLoginsPerHour())->toBeNull();
@@ -470,26 +474,27 @@ it('raises the failed-login rule per guard once per hour, only when it is on (#1
 });
 
 it('saves the Scout index failure rule in Settings → Integrations, off by default (#184)', function () {
+    $administrator = controlsAdmin();
     $filter = ['minimum_severity' => 'high', 'event_types' => ['finding.new']];
     $channels = ['channels' => ['webhook' => $filter, 'slack' => $filter, 'telegram' => $filter]];
     $settings = app(SettingsRepositoryService::class);
 
     expect($settings->alertScoutIndexFailuresPerHour())->toBeNull();
 
-    $this->actingAs(controlsAdmin())->put(route('project.integrations.update'), [...$channels, 'alert_scout_index_failures_per_hour' => '3'])
+    $this->actingAs($administrator)->put(route('project.integrations.update'), [...$channels, 'alert_scout_index_failures_per_hour' => '3'])
         ->assertSessionHasNoErrors();
 
     expect($settings->alertScoutIndexFailuresPerHour())->toBe(3);
 
-    $this->actingAs(controlsAdmin())->get(route('project.integrations.edit'))
+    $this->actingAs($administrator)->get(route('project.integrations.edit'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('project.alert_scout_index_failures_per_hour', 3)
             ->where('events', fn ($events): bool => collect($events)->contains('scout.index_failures')));
 
-    $this->actingAs(controlsAdmin())->put(route('project.integrations.update'), [...$channels, 'alert_scout_index_failures_per_hour' => '0'])
+    $this->actingAs($administrator)->put(route('project.integrations.update'), [...$channels, 'alert_scout_index_failures_per_hour' => '0'])
         ->assertSessionHasErrors('alert_scout_index_failures_per_hour');
 
-    $this->actingAs(controlsAdmin())->put(route('project.integrations.update'), [...$channels, 'alert_scout_index_failures_per_hour' => ''])
+    $this->actingAs($administrator)->put(route('project.integrations.update'), [...$channels, 'alert_scout_index_failures_per_hour' => ''])
         ->assertSessionHasNoErrors();
 
     expect($settings->alertScoutIndexFailuresPerHour())->toBeNull();

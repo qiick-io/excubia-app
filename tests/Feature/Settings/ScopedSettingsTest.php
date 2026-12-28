@@ -7,6 +7,8 @@ use App\Services\SettingsRepositoryService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Qiick\Settings\Contracts\SettingsContract;
+use Qiick\Settings\ScopeRef;
 
 /**
  * Fleet core schema: settings are scoped; instance rows use scope_id='' so the
@@ -16,23 +18,28 @@ test('settings table has the scoped shape', function (): void {
     expect(Schema::hasColumns('settings', ['scope', 'scope_id', 'group', 'key', 'value']))->toBeTrue();
 });
 
-test('settings repository stores instance keys under scope instance and empty scope_id', function (): void {
+test('settings repository writes instance settings and advances their revision', function (): void {
     $settings = app(SettingsRepositoryService::class);
+    $store = app(SettingsContract::class);
+    $scope = ScopeRef::instance();
+    $revision = $store->revision(SettingsRepositoryService::GROUP_APP, $scope);
     $settings->setMany(['app_name' => 'Scoped Instance', 'login_max_attempts' => 7]);
+
+    expect($store->revision(SettingsRepositoryService::GROUP_APP, $scope))->toBeGreaterThan($revision)
+        ->and($store->string('app_name', $scope))->toBe('Scoped Instance')
+        ->and($store->int('login_max_attempts', $scope))->toBe(7);
 
     expect($settings->all()['app_name'])->toBe('Scoped Instance')
         ->and($settings->all()['login_max_attempts'])->toBe(7);
 
     $row = Setting::query()
         ->where('scope', SettingsRepositoryService::SCOPE_INSTANCE)
-        ->where('scope_id', SettingsRepositoryService::SCOPE_ID_INSTANCE)
         ->where('group', SettingsRepositoryService::GROUP_APP)
         ->where('key', 'app_name')
-        ->first();
+        ->sole();
 
-    expect($row)->not->toBeNull()
-        ->and($row?->scope_id)->toBe('')
-        ->and($row?->value)->toBe('Scoped Instance');
+    expect($row->scope_id)->toBe('')
+        ->and($row->value)->toBe('Scoped Instance');
 });
 
 test('a duplicate instance key is refused on postgresql and mysql', function (): void {

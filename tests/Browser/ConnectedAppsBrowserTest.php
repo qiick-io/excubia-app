@@ -6,12 +6,13 @@ use App\Enums\RoleEnum;
 use App\Models\ApiKey;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
 use Qiick\ApiKeys\Enums\CredentialKindEnum;
+use Qiick\McpOAuth\Enums\RevocationReasonEnum;
 
 require_once __DIR__.'/BrowserIdentityConfirmation.php';
+require_once __DIR__.'/../Support/PendingMcpRevocation.php';
 
 it('shows a pending revocation until refresh and offers confirmation for admin revocation', function (): void {
     $this->seed(PermissionSeeder::class);
@@ -33,15 +34,12 @@ it('shows a pending revocation until refresh and offers confirmation for admin r
 
     $page = visit('/settings/connected-apps')->waitForText('Monitoring client');
     $page->page()->getByRole('button', ['name' => 'Revoke access'])->click();
-    DB::table('oauth_pending_revocations')->insert([
-        'id' => (string) Str::uuid(), 'grant_id' => $grant->public_id, 'client_id' => $client->getKey(),
-        'user_identifier' => (string) $admin->id, 'reason' => 'user', 'leased_until' => now()->addMinute(), 'created_at' => now(),
-    ]);
+    holdTestMcpRevocation($grant, $admin, RevocationReasonEnum::User);
     $page->page()->getByRole('alertdialog')->getByRole('button', ['name' => 'Revoke access'])->click();
     confirmBrowserIdentity($page)->waitForText('Revocation pending')->assertSee('Credentials are disabled.');
     $page->press('Refresh list')->waitForText('Revocation is pending.');
 
-    $this->travel(2)->minutes();
+    $this->travel(6)->minutes();
     $this->artisan('mcp-oauth:complete-revocations')->assertSuccessful();
     $page->press('Refresh list')->waitForText('Revoked by you')->assertDontSee('Revocation pending');
 

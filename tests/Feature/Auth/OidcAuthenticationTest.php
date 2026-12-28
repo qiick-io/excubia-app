@@ -26,8 +26,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Passkeys;
 use PragmaRX\Google2FA\Google2FA;
-use Qiick\Access\StepUp\StepUpStateService;
-use Qiick\Access\StepUp\StepUpStoreService;
+use Qiick\Access\Enums\StepUpMethodEnum;
 use Qiick\Oidc\Contracts\SsoSettingsContract;
 use Qiick\Oidc\Factories\OidcOutboundStackFactory;
 use Qiick\Oidc\Models\UserIdentity;
@@ -35,6 +34,8 @@ use Qiick\Oidc\Services\RpInitiatedLogoutService;
 use Qiick\Oidc\Testing\FakeIdentityProvider;
 use Qiick\Outbound\Testing\FakeHostResolver;
 use Tests\TestCase;
+
+require_once __DIR__.'/../../Support/StepUpFactorLockout.php';
 
 /*
  * SSO through qiick/laravel-oidc (#356): Excubia's settings, linking, provisioning, second
@@ -394,16 +395,7 @@ it('restores provider confirmation only after fresh linked SSO sign-in commits',
         : User::factory()->create();
     linkIdentity($user, 'linked-account');
 
-    $store = app(StepUpStoreService::class);
-    $userId = (string) $user->id;
-    $lockoutFailures = 100;
-    $store->write($userId, function (StepUpStateService $state) use ($lockoutFailures): void {
-        $state->put('factor:identity_provider', $lockoutFailures);
-        $state->put('factor:password', $lockoutFailures);
-    });
-    $readFailures = fn (): array => $store->write($userId, fn (StepUpStateService $state): array => [
-        $state->get('factor:identity_provider'), $state->get('factor:password'),
-    ]);
+    $readFailures = seedLockedStepUpFactors($user, StepUpMethodEnum::IdentityProvider, StepUpMethodEnum::Password);
 
     if ($requiresLocalTotp) {
         $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
@@ -411,23 +403,23 @@ it('restores provider confirmation only after fresh linked SSO sign-in commits',
     }
 
     $authenticationTime = $isFresh ? now()->unix() : now()->subSeconds(config()->integer('oidc.id_token.leeway_seconds') + 1)->unix();
-    DB::transaction(function () use ($identityProvider, $authenticationTime, $requiresLocalTotp, $secret, $readFailures, $lockoutFailures): void {
+    DB::transaction(function () use ($identityProvider, $authenticationTime, $requiresLocalTotp, $secret, $readFailures): void {
         $response = signInThroughSso($this, $identityProvider, ['sub' => 'linked-account', 'auth_time' => $authenticationTime]);
 
         if ($requiresLocalTotp) {
             $response->assertRedirect(route('two-factor.login'));
             $this->assertGuest();
-            expect($readFailures())->toBe([$lockoutFailures, $lockoutFailures]);
+            expect($readFailures())->toBe([LOCKED_AUTHENTICATOR_FAILURES, LOCKED_AUTHENTICATOR_FAILURES]);
             $this->post(route('two-factor.login.store'), ['code' => (new Google2FA)->getCurrentOtp($secret)])->assertRedirect();
         } else {
             $response->assertRedirect('/dashboard');
         }
 
-        expect($readFailures())->toBe([$lockoutFailures, $lockoutFailures]);
+        expect($readFailures())->toBe([LOCKED_AUTHENTICATOR_FAILURES, LOCKED_AUTHENTICATOR_FAILURES]);
     });
 
     $this->assertAuthenticatedAs($user);
-    expect($readFailures())->toBe([$isFresh ? null : $lockoutFailures, $lockoutFailures]);
+    expect($readFailures())->toBe([$isFresh ? null : LOCKED_AUTHENTICATOR_FAILURES, LOCKED_AUTHENTICATOR_FAILURES]);
 })->with([
     'fresh provider authentication' => [true, false],
     'reused provider session' => [false, false],
