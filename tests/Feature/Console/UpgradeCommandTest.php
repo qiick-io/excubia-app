@@ -347,9 +347,11 @@ it('clears a boot-time configuration cache and finishes the upgrade in a fresh p
     ]);
 });
 
-it('tells the operator how to rerun the upgrade when a real signal stops a child step', function () {
+it('tells the operator how to rerun the upgrade when a real signal stops a child step', function (string $environment, string $expectedRerun) {
     // A real process, not the file's fake: the signal has to reach Symfony Process.
     Process::swap(new ProcessFactory);
+    $previousEnvironment = $_ENV['APP_ENV'] ?? null;
+    $_ENV['APP_ENV'] = $environment;
     $command = app(UpgradeCommand::class);
     $command->setLaravel(app());
     $output = new BufferedOutput;
@@ -358,14 +360,22 @@ it('tells the operator how to rerun the upgrade when a real signal stops a child
     $runChildStep = new ReflectionMethod($command, 'runChildArtisanStep');
 
     // A real child that SIGTERM stops, as a deploy timeout or an operator would.
-    $exitCode = $runChildStep->invoke($command, 'excubia:upgrade', ['sh', '-c', 'echo "Running migrate --force…"; kill -TERM $$; sleep 5']);
+    try {
+        $exitCode = $runChildStep->invoke($command, 'excubia:upgrade', ['sh', '-c', 'echo "Running migrate --force…"; kill -TERM $$; sleep 5']);
+    } finally {
+        $_ENV['APP_ENV'] = $previousEnvironment;
+    }
 
     expect($exitCode)->toBe(143)
         ->and($output->fetch())->toContain('Running migrate --force…')
         ->toContain('excubia:upgrade exited 143.')
         ->toContain('stopped by signal 15')
-        ->toContain('php artisan excubia:upgrade --no-interaction --env=testing --force --no-permissions');
-});
+        ->toContain($expectedRerun);
+})->with([
+    'a plain environment' => ['testing', 'php artisan excubia:upgrade --no-interaction --env=testing --force --no-permissions'],
+    // Quoted, so the copied command keeps it as one argument.
+    'an environment with a space' => ['staging eu', "php artisan excubia:upgrade --no-interaction '--env=staging eu' --force --no-permissions"],
+]);
 
 it('reports a failed fresh-process rerun as a failed upgrade and never calls config:cache', function () {
     app()->instance('config_loaded_from_cache', true);

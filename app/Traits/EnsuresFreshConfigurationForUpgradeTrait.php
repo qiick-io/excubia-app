@@ -247,6 +247,10 @@ trait EnsuresFreshConfigurationForUpgradeTrait
         );
 
         $this->error("{$stepName} was stopped by signal {$signal} before it finished. Keep maintenance mode on and run the upgrade again, its steps are safe to repeat:");
-        $this->line('  '.implode(' ', $rerun));
+        // Quote what a shell would split, so a copied command keeps an --env value with a space whole.
+        $this->line('  '.implode(' ', array_map(
+            static fn (string $argument): string => preg_match('/\A[\w.\/:=-]+\z/', $argument) === 1 ? $argument : escapeshellarg($argument),
+            $rerun,
+        )));
     }
 }
