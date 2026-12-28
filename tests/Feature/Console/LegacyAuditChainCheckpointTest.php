@@ -136,6 +136,16 @@ it('throws when audit:seal fails during the checkpoint', function (): void {
         ->toThrow(RuntimeException::class, 'seal failed');
 });
 
+it('fails when audit:verify reports reviews with an exit code other than 1', function (): void {
+    $reviews = '{"breaks":{},"reviews":{"instance":[{"organisation_id":null,"first_position":2,"last_position":2,"predates_retention_floors":false}]}}';
+    Artisan::partialMock()->shouldReceive('call')->once()->with('audit:seal')->andReturn(0);
+    Artisan::partialMock()->shouldReceive('call')->once()->with('audit:verify', ['--json' => true])->andReturn(2);
+    Artisan::partialMock()->shouldReceive('output')->andReturn($reviews);
+
+    expect(fn () => app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([]))
+        ->toThrow(RuntimeException::class, 'exited 2');
+});
+
 it('throws a default message when audit:seal fails with empty output', function (): void {
     Artisan::partialMock()
         ->shouldReceive('call')

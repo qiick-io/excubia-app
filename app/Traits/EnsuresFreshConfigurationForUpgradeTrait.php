@@ -30,6 +30,9 @@ use Illuminate\Support\Facades\Process;
  */
 trait EnsuresFreshConfigurationForUpgradeTrait
 {
+    /** Exit codes above this one mean the child process was stopped by a signal. */
+    private const int SIGNAL_EXIT_CODE_BASE = 128;
+
     /**
      * Artisan name of this upgrade command (for example `excubia:upgrade`).
      */
@@ -215,6 +218,11 @@ trait EnsuresFreshConfigurationForUpgradeTrait
         $this->output->getErrorStyle()->write($result->errorOutput());
         $exitCode = UpgradeCacheWorkflow::preserveExitCode($result->exitCode() ?? 1);
         $this->line($stepName.' exited '.$exitCode.'.');
+
+        // Symfony reports a child stopped by a signal as 128 + the signal number.
+        if ($exitCode > self::SIGNAL_EXIT_CODE_BASE) {
+            $this->error($stepName.' was stopped by a signal before it finished. Keep maintenance mode on and run php artisan '.$this->upgradeCommandName().' --force again: its steps are safe to repeat.');
+        }
 
         return $exitCode;
     }

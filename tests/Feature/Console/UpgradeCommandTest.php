@@ -344,6 +344,23 @@ it('clears a boot-time configuration cache and finishes the upgrade in a fresh p
     ]);
 });
 
+it('tells the operator to rerun the upgrade when a signal stops the fresh-process rerun', function () {
+    app()->instance('config_loaded_from_cache', true);
+    Process::preventStrayProcesses();
+    Process::fake(function (PendingProcess $process) {
+        // 128 + SIGTERM, the exit code Symfony Process reports for a terminated child.
+        $isUpgrade = str_contains(implode(' ', (array) $process->command), 'excubia:upgrade');
+
+        return $isUpgrade ? Process::result('Running migrate --force…', exitCode: 143) : Process::result('ok');
+    });
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true])
+        ->expectsOutputToContain('excubia:upgrade exited 143.')
+        ->expectsOutputToContain('stopped by a signal')
+        ->expectsOutputToContain('php artisan excubia:upgrade --force')
+        ->assertExitCode(143);
+});
+
 it('reports a failed fresh-process rerun as a failed upgrade and never calls config:cache', function () {
     app()->instance('config_loaded_from_cache', true);
     $commands = new ArrayObject;

@@ -19,6 +19,9 @@ use RuntimeException;
  */
 class LegacyAuditChainCheckpointService
 {
+    /** audit:verify exits 1 when it finished and found breaks or gaps that await review. */
+    private const int VERIFY_FINDINGS_EXIT_CODE = 1;
+
     public const string CHECKPOINT_EVENT = 'legacy_chain_checkpoint';
 
     public const string CHECKPOINT_LOG_NAME = 'audit';
@@ -130,12 +133,19 @@ class LegacyAuditChainCheckpointService
         }
 
         // The public report of audit:verify: the package keeps its verifier internal.
-        if (Artisan::call('audit:verify', ['--json' => true]) === 0) {
+        $verifyExitCode = Artisan::call('audit:verify', ['--json' => true]);
+
+        if ($verifyExitCode === 0) {
             return [];
         }
 
         $verifyOutput = trim((string) Artisan::output());
         $report = json_decode($verifyOutput, true);
+
+        // Only exit 1 is a completed verification: any other code is a crash, whatever it printed.
+        if ($verifyExitCode !== self::VERIFY_FINDINGS_EXIT_CODE) {
+            throw new RuntimeException("audit:verify exited {$verifyExitCode} after the legacy chain checkpoint: {$verifyOutput}");
+        }
 
         if (is_array($report) && ($report['breaks'] ?? null) === [] && is_array($report['reviews'] ?? null) && $report['reviews'] !== []) {
             /** @var array<string, list<array{organisation_id: ?string, first_position: int, last_position: int, predates_retention_floors: bool}>> $reviews the documented audit:verify --json format */
