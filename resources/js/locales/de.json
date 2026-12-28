@@ -924,6 +924,7 @@
             "group-membership": "Gruppenmitglied hinzugefügt",
             "group-restore": "Gruppe wiederhergestellt",
             "group-role-sync": "Gruppenrollen aktualisiert",
+            "historical-gaps-acknowledged": "Historische Lücken im Audit-Log bestätigt",
             "identity_confirmation": "Identitätsbestätigung",
             "legacy_chain_checkpoint": "Prüfpunkt der bisherigen Audit-Kette erfasst",
             "mcp_cimd_disabled": "Metadatendokumente für MCP-Clients deaktiviert",

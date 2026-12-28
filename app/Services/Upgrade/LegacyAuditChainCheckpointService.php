@@ -7,6 +7,7 @@ namespace App\Services\Upgrade;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Qiick\Audit\Services\ActivityChainService;
 use RuntimeException;
 
 /**
@@ -105,13 +106,16 @@ class LegacyAuditChainCheckpointService
 
     /**
      * Clear leftover incomplete seals if any remain, then seal and verify under the keyed chain.
+     * Historical gaps that await a trusted review do not stop the upgrade: they are returned, by
+     * chain, so the operator can review them. A break still throws.
      *
      * @param  list<array{chain_key: string|null, public_id: string, content_hash: string}>  $heads
+     * @return array<string, list<array{organisation_id: ?string, first_position: int, last_position: int, predates_retention_floors: bool}>>
      */
-    public function finishAfterSchemaExpand(array $heads = []): void
+    public function finishAfterSchemaExpand(array $heads = []): array
     {
         if (! $this->hasActivityLogTable()) {
-            return;
+            return [];
         }
 
         $clearedRows = $this->clearIncompleteSeals();
@@ -126,11 +130,14 @@ class LegacyAuditChainCheckpointService
             throw new RuntimeException($sealOutput !== '' ? $sealOutput : 'audit:seal failed during the legacy chain checkpoint.');
         }
 
-        if (Artisan::call('audit:verify') !== 0) {
-            $verifyOutput = trim((string) Artisan::output());
+        // The report audit:verify prints, typed: its console output is not readable from a nested call.
+        $report = app(ActivityChainService::class)->verify(app('config'));
 
-            throw new RuntimeException($verifyOutput !== '' ? $verifyOutput : 'audit:verify failed after the legacy chain checkpoint.');
+        if ($report['breaks'] !== []) {
+            throw new RuntimeException('audit:verify failed after the legacy chain checkpoint: '.json_encode($report['breaks'], JSON_THROW_ON_ERROR));
         }
+
+        return $report['reviews'];
     }
 
     public function clearIncompleteSeals(): int

@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Qiick\Audit\Audit;
 use Qiick\Outbound\Models\WebhookEndpoint;
 use Spatie\Permission\Models\Permission;
 
@@ -100,6 +101,47 @@ it('runs the qiick package checks', function () {
         ->expectsOutputToContain('Running mcp-oauth:check')
         ->expectsOutputToContain('Running outbound:check')
         ->assertSuccessful();
+});
+
+it('finishes the upgrade after a purge of the previous audit release and prints the review of its gap', function (): void {
+    foreach (range(1, 5) as $index) {
+        activity()->log("purge history {$index}");
+    }
+    $this->travel(10)->minutes();
+    $this->artisan('audit:seal')->assertSuccessful();
+    // The previous release: no retention evidence, and its purge removed a sealed row without a receipt.
+    Schema::drop('audit_chain_evidence');
+    Schema::table('activity_log', fn (Blueprint $table) => $table->dropColumn('retention_digest'));
+    $purgedPosition = DB::table('activity_log')->whereNull('organisation_id')->where('description', 'purge history 2')->value('chain_position');
+    DB::table('activity_log')->where('description', 'purge history 2')->delete();
+    (require base_path('vendor/qiick/laravel-audit/database/migrations/2026_12_27_000000_create_audit_chain_evidence_table.php'))->up();
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
+        ->expectsOutputToContain('Automated subset done')
+        ->expectsOutputToContain("chain instance: seal positions {$purgedPosition}-{$purgedPosition}")
+        ->expectsOutputToContain("acknowledgeHistoricalGaps(null, [{$purgedPosition}], '<reason>'")
+        ->assertSuccessful();
+
+    Artisan::call('audit:verify', ['--json' => true]);
+    $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+    expect($report['breaks'])->toBe([])
+        ->and($report['reviews']['instance'][0]['first_position'])->toBe($purgedPosition);
+
+    Audit::acknowledgeHistoricalGaps(null, [$purgedPosition], 'Purged by the previous retention job; matches the snapshot taken before the upgrade.', User::factory()->create());
+
+    $this->artisan('audit:verify')->assertSuccessful();
+});
+
+it('still fails the upgrade when the audit chain has a break', function (): void {
+    activity()->log('tampered');
+    $this->travel(10)->minutes();
+    $this->artisan('audit:seal')->assertSuccessful();
+    DB::table('activity_log')->where('description', 'tampered')->update(['description' => 'changed']);
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
+        ->expectsOutputToContain('personal data changed after the row was sealed')
+        ->doesntExpectOutputToContain('Automated subset done')
+        ->assertFailed();
 });
 
 /** @param array<string, string> $headers */
