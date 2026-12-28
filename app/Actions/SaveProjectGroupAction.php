@@ -46,10 +46,19 @@ class SaveProjectGroupAction
             }
 
             $membership = DB::table('project_group_project')->where('project_group_id', $projectGroup->id);
-            $currentIds = array_values((clone $membership)->pluck('project_id')->map(intval(...))->all());
-            $this->assertMayExpandGrantedScope($projectGroup, $actor, $eligibleIds, $currentIds);
-            $membership
-                ->whereIn('project_id', $visibleProjectIds)->whereNotIn('project_id', $eligibleIds)->delete();
+            $removedMemberships = (clone $membership)
+                ->whereIn('project_id', $visibleProjectIds)->whereNotIn('project_id', $eligibleIds);
+
+            // Only admins may change the projects covered by an access grant. Hidden projects
+            // are omitted from the edit form and do not count as removals.
+            if ($actor !== null && ! $this->permissions->isAdmin($actor) && $projectGroup->hasAccessGrants()) {
+                $currentIds = $membership->pluck('project_id')->map(intval(...))->all();
+                if (array_diff($eligibleIds, $currentIds) !== [] || $removedMemberships->exists()) {
+                    throw new AuthorizationException;
+                }
+            }
+
+            $removedMemberships->delete();
             $projectGroup->projects()->syncWithoutDetaching($eligibleIds);
 
             activity()
@@ -60,24 +69,6 @@ class SaveProjectGroupAction
 
             return $projectGroup;
         });
-    }
-
-    /**
-     * Adding a project to an assigned group changes who can access it.
-     * The same admins who manage its grants approve that expansion.
-     *
-     * @param  list<int>  $requested
-     * @param  list<int>  $current
-     */
-    private function assertMayExpandGrantedScope(ProjectGroup $projectGroup, ?User $actor, array $requested, array $current): void
-    {
-        if ($actor === null || $this->permissions->isAdmin($actor) || array_diff($requested, $current) === []) {
-            return;
-        }
-
-        if ($projectGroup->hasAccessGrants()) {
-            throw new AuthorizationException;
-        }
     }
 
     public function delete(ProjectGroup $projectGroup, User $actor): void

@@ -147,6 +147,40 @@ it('keeps admin-only projects when a non-admin edits the group', function () {
     expect($projectGroup->projects()->pluck('projects.id')->all())->toBe([$hidden->id]);
 });
 
+it('reserves membership changes to granted project groups for admins', function () {
+    $manager = projectGroupManager();
+    $project = Project::factory()->create(['visibility' => ProjectVisibilityEnum::Admins]);
+    $hidden = Project::factory()->create(['visibility' => ProjectVisibilityEnum::Admins]);
+    $granted = projectGroupWith('Granted', [$project, $hidden]);
+    $managerGroup = UserGroup::query()->create(['name' => 'Project managers']);
+    syncTestGroupProjectGrants($managerGroup, [projectGroupWith('Managed', [$project])->id]);
+    mutateTestGroupAssignment($managerGroup->users(), 'attach', $manager->id);
+    $team = UserGroup::query()->create(['name' => 'Project readers']);
+    syncTestGroupProjectGrants($team, [$granted->id]);
+    $reader = projectGroupActor(RoleEnum::Reader);
+    mutateTestGroupAssignment($team->users(), 'attach', $reader->id);
+
+    $this->actingAs($manager)->putJson(route('project-groups.update', $granted), [
+        'name' => 'Renamed',
+        'projects' => [$project->public_id],
+    ])->assertRedirect(route('project-groups.index'));
+
+    $this->putJson(route('project-groups.update', $granted), [
+        'name' => 'Granted',
+        'projects' => [],
+    ])->assertForbidden();
+
+    expect($granted->fresh()->name)->toBe('Renamed')
+        ->and(Project::query()->visibleTo($reader)->whereKey($project->id)->exists())->toBeTrue();
+
+    $this->actingAs(projectGroupActor(RoleEnum::Admin))->putJson(route('project-groups.update', $granted), [
+        'name' => 'Renamed',
+        'projects' => [$hidden->public_id],
+    ])->assertRedirect(route('project-groups.index'));
+
+    expect(Project::query()->visibleTo($reader)->whereKey($project->id)->exists())->toBeFalse();
+});
+
 it('answers the project picker with the visible projects as JSON', function () {
     $manager = projectGroupManager();
     $visible = Project::factory()->create(['name' => 'Shop']);
