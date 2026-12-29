@@ -8,15 +8,16 @@ use App\Models\Project;
 use App\Services\SelfMonitoringService;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\SystemProjectSeeder;
+use Illuminate\Foundation\Http\Events\RequestHandled;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Qiick\Excubia\Contracts\DiskSpaceContract;
 use Qiick\Excubia\Contracts\ServerResourcesContract;
-use Qiick\Excubia\Data\RuntimeConfigurationData;
-use Qiick\Excubia\Enums\RuntimeTypeEnum as CoreRuntimeTypeEnum;
-use Qiick\Excubia\Laravel\ExceptionCollectorService;
-use Qiick\Excubia\Services\RuntimeBufferService;
+use Qiick\Excubia\Laravel\LocalTelemetryService;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The system project records this install's own runtime and exceptions (#84): the core's
@@ -39,15 +40,39 @@ afterEach(function () {
 
 function bufferSystemTelemetry(): void
 {
-    (new RuntimeBufferService(storage_path('excubia/runtime'), 1_048_576))->append([
-        ['type' => 'request', 'bucket' => '2026-11-05T11:58:00Z', 'sampleRate' => 1, 'route' => 'dashboard', 'method' => 'GET', 'statusClass' => '2xx', 'count' => 3, 'errorCount' => 0, 'totalMs' => 300, 'maxMs' => 150],
-    ]);
-    (new RuntimeBufferService(storage_path('excubia/exceptions'), 1_048_576))->append([[
-        'class' => 'RuntimeException', 'fingerprint' => str_repeat('e', 64), 'message' => 'Boom for [email]',
-        'frames' => [['file' => 'app/Actions/X.php', 'line' => 3, 'function' => 'X::run', 'inApp' => true]], 'previous' => [],
-        'context' => ['kind' => 'request', 'name' => 'dashboard'], 'environment' => 'production', 'count' => 2,
-        'firstSeen' => '2026-11-05T11:58:00Z', 'lastSeen' => '2026-11-05T11:59:00Z',
-    ]]);
+    $settings = app(SettingsRepositoryService::class);
+    $settings->setMany(['self_monitoring' => true]);
+    app(SelfMonitoringService::class)->register(app());
+
+    $request = Request::create('/dashboard');
+    $request->setRouteResolver(fn () => Route::getRoutes()->getByName('dashboard'));
+
+    for ($requestNumber = 0; $requestNumber < 3; $requestNumber++) {
+        event(new RequestHandled($request, new Response));
+    }
+
+    reportSystemExceptions(2);
+    $settings->setMany(['self_monitoring' => false]);
+}
+
+function reportSystemExceptions(int $count): void
+{
+    for ($occurrence = 0; $occurrence < $count; $occurrence++) {
+        report(new RuntimeException('Boom for someone@example.test'));
+    }
+
+    app()->terminate();
+}
+
+function drainSystemExceptions(): int
+{
+    return app(LocalTelemetryService::class)->drain(
+        app(),
+        app(SelfMonitoringService::class)->options(app()),
+        static fn (): bool => true,
+        static fn (): bool => true,
+        shouldSample: false,
+    )->exceptions;
 }
 
 it('moves the buffered runtime and exceptions into the system project', function () {
@@ -67,32 +92,35 @@ it('moves the buffered runtime and exceptions into the system project', function
 
 it('keeps the buffers while there is no enabled system project', function () {
     $this->seed(SystemProjectSeeder::class);
-    Project::query()->where('is_system', true)->update(['is_enabled' => false]);
+    $project = Project::query()->where('is_system', true)->sole();
+    $project->update(['is_enabled' => false]);
     bufferSystemTelemetry();
 
-    expect(app(StoreSystemTelemetryAction::class)->execute())->toBe(['runtime' => 0, 'exceptions' => 0])
-        ->and(File::exists(storage_path('excubia/runtime/buffer.ndjson')))->toBeTrue();
+    expect(app(StoreSystemTelemetryAction::class)->execute())->toBe(['runtime' => 0, 'exceptions' => 0]);
+
+    $project->update(['is_enabled' => true]);
+    expect(app(StoreSystemTelemetryAction::class)->execute())->toBe(['runtime' => 1, 'exceptions' => 1]);
 });
 
 it('registers the core collectors on the app only when self-monitoring is on', function () {
-    app()->forgetInstance(ExceptionCollectorService::class);
-
     app(SettingsRepositoryService::class)->setMany(['self_monitoring' => false]);
     app(SelfMonitoringService::class)->register(app());
-    expect(app()->bound(ExceptionCollectorService::class))->toBeFalse();
+    reportSystemExceptions(1);
+    expect(drainSystemExceptions())->toBe(0);
 
     app(SettingsRepositoryService::class)->setMany(['self_monitoring' => true]);
     app(SelfMonitoringService::class)->register(app());
-    expect(app()->bound(ExceptionCollectorService::class))->toBeTrue();
+    reportSystemExceptions(1);
+    expect(drainSystemExceptions())->toBe(1);
 });
 
 it('registers no collector before the first migration created the settings table', function () {
-    app()->forgetInstance(ExceptionCollectorService::class);
     Schema::drop('settings');
 
     app(SelfMonitoringService::class)->register(app());
+    reportSystemExceptions(1);
 
-    expect(app()->bound(ExceptionCollectorService::class))->toBeFalse();
+    expect(drainSystemExceptions())->toBe(0);
 });
 
 /**
@@ -151,14 +179,13 @@ it('turns on every type the installed core collects and the app stores by defaul
         ->and($types->every(fn (array $type): bool => $type['isEnabled']))->toBeTrue()
         ->and($types->keys()->all())->toContain('requests', 'queueWait', 'mail', 'notifications', 'logLevels', 'deprecations', 'duplicateQueries', 'commands', 'server', 'health')
         ->and($types['cache']['sampleRate'])->toBe(0.1)
-        ->and($types->count())->toBe(collect(CoreRuntimeTypeEnum::cases())->filter(fn (CoreRuntimeTypeEnum $type): bool => RuntimeTypeEnum::tryFrom($type->value) !== null)->count());
+        ->and($types->count())->toBe(collect(app(LocalTelemetryService::class)->runtimeTypes())
+        ->filter(fn ($type): bool => RuntimeTypeEnum::tryFrom($type->value) !== null)->count());
 
-    $runtime = app(SelfMonitoringService::class)->runtimeConfiguration(app(SelfMonitoringService::class)->configuration(app()));
+    $options = app(SelfMonitoringService::class)->options(app());
 
-    expect($runtime->isTypeEnabled(CoreRuntimeTypeEnum::Server))->toBeTrue()
-        ->and($runtime->isTypeEnabled(CoreRuntimeTypeEnum::Health))->toBeTrue()
-        ->and($runtime->isTypeEnabled(CoreRuntimeTypeEnum::Command))->toBeTrue()
-        ->and($runtime->sampleRate(CoreRuntimeTypeEnum::Cache))->toBe(0.1);
+    expect($options->enabledTypes)->toContain('server', 'health', 'command')
+        ->and($options->sampleRates['cache'])->toBe(0.1);
 });
 
 it('reads the types from EXCUBIA_SELF_MONITORING_TYPES, not from the shipped file an upgrade overwrites', function () {
@@ -169,16 +196,12 @@ it('reads the types from EXCUBIA_SELF_MONITORING_TYPES, not from the shipped fil
     config(['excubia.self_monitoring_types' => ' server, health ,notification, typo ']);
     $service = app(SelfMonitoringService::class);
     $selection = $service->typeSelection();
-    $runtime = $service->runtimeConfiguration($service->configuration(app()));
+    $options = $service->options(app());
 
     expect($selection['source'])->toBe('environment')
         ->and($selection['unknown'])->toBe(['typo'])
         ->and(collect($selection['types'])->where('isEnabled', true)->pluck('type')->all())->toBe(['notifications', 'server', 'health'])
-        ->and($runtime)->toBeInstanceOf(RuntimeConfigurationData::class)
-        ->and($runtime->isTypeEnabled(CoreRuntimeTypeEnum::Server))->toBeTrue()
-        ->and($runtime->isTypeEnabled(CoreRuntimeTypeEnum::Notification))->toBeTrue()
-        // A default-on core type is off when the list leaves it out.
-        ->and($runtime->isTypeEnabled(CoreRuntimeTypeEnum::Request))->toBeFalse();
+        ->and($options->enabledTypes)->toBe(['notification', 'server', 'health']);
 
     config(['excubia.self_monitoring_types' => 'all']);
     expect(collect($service->typeSelection()['types'])->every(fn (array $type): bool => $type['isEnabled']))->toBeTrue();
@@ -217,7 +240,17 @@ it('stores one health sample per check and minute on the system project', functi
 
     $health = $project->runtimeAggregates()->where('type', 'health')->get();
 
-    expect($health->pluck('dimensions.checkId')->sort()->values()->all())->toBe(collect(RuntimeConfigurationData::HEALTH_CHECK_IDS)->sort()->values()->all())
+    expect($health->pluck('dimensions.checkId')->sort()->values()->all())->toBe([
+        'laravel-cache',
+        'laravel-database',
+        'laravel-disk-space',
+        'laravel-maintenance-mode',
+        'laravel-queue-backlog',
+        'laravel-queue-workers',
+        'laravel-redis-memory',
+        'laravel-scheduler-heartbeat',
+        'laravel-storage',
+    ])
         ->and($health->every(fn ($aggregate): bool => $aggregate->count === 1))->toBeTrue()
         ->and($health->pluck('metrics.status')->unique()->diff(['pass', 'warn', 'fail', 'skipped'])->all())->toBe([]);
 });

@@ -1,5 +1,16 @@
 # Upgrading Excubia
 
+## Qiick package release candidates of 2026-12-29
+
+The update includes Excubia Core rc.5, Laravel OIDC and API Keys rc.11, and
+HTTP Basics, Outbound and Settings rc.8. These updates add no database migration.
+Use the normal `excubia:upgrade` flow.
+
+- If this installation has its own `excubia.json`, the local system report now uses any configured queue names when probing queue posture. [Excubia Core Laravel API](https://github.com/qiick-io/excubia-core/blob/v1.0.0-rc.5/docs/public-api.md#local-reports)
+- If a sealed idempotency record cannot be read, the API can return `503 idempotency_unavailable` with `Retry-After`. Retry after that delay using the same key. [HTTP Basics upgrade guide](https://github.com/qiick-io/laravel-http-basics/blob/v1.0.0-rc.8/UPGRADING.md#100-rc8)
+- First-time OIDC linking or provisioning by email requires an ASCII mailbox name. Existing issuer and subject links keep working. [Laravel OIDC upgrade guide](https://github.com/qiick-io/laravel-oidc/blob/v1.0.0-rc.11/UPGRADING.md#100-rc10-from-100-rc9)
+- API keys marked as exposed stop authenticating as soon as the exposure is recorded. Issue replacement credentials for any integrations still using them. [API Keys upgrade guide](https://github.com/qiick-io/laravel-api-keys/blob/v1.0.0-rc.11/UPGRADING.md#100-rc11)
+
 ## Push API under `/api/v1`
 
 The push endpoints are now `/api/v1/reports`, `/api/v1/runtime` and `/api/v1/exceptions`. No step is needed on upgrade: the unversioned paths keep working as deprecated aliases until Excubia 2.0 and answer with a `Deprecation` header and a `Link` to the new path ([API.md](docs/API.md#deprecated-unversioned-paths)).

@@ -113,8 +113,6 @@ use Qiick\ApiKeys\FailedAttemptLimiterService;
 use Qiick\ApiKeys\IpAllowlistService;
 use Qiick\ApiKeys\TokenCodecService;
 use Qiick\Audit\Contracts\OrganisationResolverContract;
-use Qiick\Excubia\Contracts\HttpClientContract;
-use Qiick\Excubia\Services\SymfonyHttpClientService;
 use Qiick\HttpBasics\Contracts\CredentialBucketResolverContract;
 use Qiick\HttpBasics\Contracts\DefaultLocaleResolverContract;
 use Qiick\HttpBasics\Contracts\SupportedLocalesContract;
@@ -167,8 +165,6 @@ class AppServiceProvider extends ServiceProvider
             'excubia',
             fn (): EnvironmentMaintenanceModeService => new EnvironmentMaintenanceModeService(new FileBasedMaintenanceMode),
         ));
-        // The HTTP client excubia-core uses for the system report (#70); tests bind a fake.
-        $this->app->bind(HttpClientContract::class, fn (): HttpClientContract => new SymfonyHttpClientService);
         $this->registerOidcBindings();
         $this->registerApiKeyBindings();
         $this->registerAccessBindings();

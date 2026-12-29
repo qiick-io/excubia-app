@@ -15,8 +15,9 @@ use Database\Seeders\SystemProjectSeeder;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Ai\Tools\Request as ToolRequest;
-use Qiick\Excubia\Contracts\HttpClientContract;
-use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
+use Qiick\Excubia\Laravel\LaravelReportService;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
  * The system project (#70): Excubia watching itself. Seeded, never deleted, visible to everyone
@@ -27,18 +28,9 @@ beforeEach(function () {
     $this->seed(PermissionSeeder::class);
 
     // Every data source is "down": the checks are skipped and nothing leaves the test.
-    app()->bind(HttpClientContract::class, fn (): HttpClientContract => new class implements HttpClientContract
-    {
-        public function getJson(string $url, array $queryParameters = [], array $headers = []): array
-        {
-            throw new DataSourceUnavailableException('test', 'offline in tests');
-        }
-
-        public function postJson(string $url, array $payload, array $headers = []): array
-        {
-            throw new DataSourceUnavailableException('test', 'offline in tests');
-        }
-    });
+    app()->instance(LaravelReportService::class, new LaravelReportService(
+        new MockHttpClient(static fn (): MockResponse => new MockResponse('', ['http_code' => 503])),
+    ));
 });
 
 function systemProject(): Project

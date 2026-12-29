@@ -28,11 +28,9 @@ use Laravel\Passkeys\Passkeys;
 use PragmaRX\Google2FA\Google2FA;
 use Qiick\Access\Enums\StepUpMethodEnum;
 use Qiick\Oidc\Contracts\SsoSettingsContract;
-use Qiick\Oidc\Factories\OidcOutboundStackFactory;
 use Qiick\Oidc\Models\UserIdentity;
 use Qiick\Oidc\Services\RpInitiatedLogoutService;
 use Qiick\Oidc\Testing\FakeIdentityProvider;
-use Qiick\Outbound\Testing\FakeHostResolver;
 use Tests\TestCase;
 
 require_once __DIR__.'/../../Support/StepUpFactorLockout.php';
@@ -349,18 +347,16 @@ it('refuses SSO if the requested authentication time is stale or missing', funct
     $this->assertGuest();
 })->with(['stale' => [86461], 'missing' => [null]]);
 
-it('signs in through an IdP on a private network only with OIDC_ALLOW_PRIVATE_HOSTS', function (bool $isPrivateHostAllowed) {
-    $identityProvider = FakeIdentityProvider::fake();
-    // The IdP's host resolves to a private address, as an internal Keycloak would.
-    app()->instance(OidcOutboundStackFactory::HostResolverBinding, (new FakeHostResolver)->with('idp.example.com', ['10.0.0.5']));
-    config(['oidc.http.allow_private_hosts' => $isPrivateHostAllowed]);
-    enableOidc();
+it('signs in through a private IdP only with the private host opt-in', function (bool $isPrivateHostAllowed) {
+    $issuer = 'https://10.0.0.5/realms/test';
+    $identityProvider = FakeIdentityProvider::fake($issuer, configOverrides: ['http.allow_private_hosts' => $isPrivateHostAllowed]);
+    enableOidc(['oidc_issuer' => $issuer]);
     $user = User::factory()->create();
-    linkIdentity($user, 'sub-private');
+    linkIdentity($user, 'sub-private', $issuer);
 
     if (! $isPrivateHostAllowed) {
         // Discovery is refused before the browser is sent anywhere near the IdP.
-        expect((string) $this->get(route('oidc.redirect'))->headers->get('Location'))->not->toStartWith('https://idp.example.com');
+        expect((string) $this->get(route('oidc.redirect'))->headers->get('Location'))->not->toStartWith($issuer);
         $this->assertGuest();
 
         return;

@@ -16,9 +16,6 @@ use App\Services\ReportFindingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
-use Qiick\Excubia\Data\FindingData;
-use Qiick\Excubia\Enums\FindingStatusEnum as CoreFindingStatusEnum;
-use Qiick\Excubia\Enums\SeverityEnum as CoreSeverityEnum;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)->use(RefreshDatabase::class);
@@ -172,19 +169,10 @@ it('keeps a check with a data-source failure row from resolving, even when the c
 });
 
 it('keys findings on core fingerprint and computes the same recipe for reports without one', function () {
-    $core = new FindingData(
-        checkId: 'composer-audit',
-        severity: CoreSeverityEnum::High,
-        status: CoreFindingStatusEnum::Fail,
-        subject: 'guzzlehttp/guzzle',
-        message: 'Known vulnerability',
-        fixHint: '',
-        evidenceUrl: null,
-        advisoryId: 'GHSA-1234',
-    );
+    $fingerprint = 'f5517d0ee36a7359ed57d969e110bc4185844a3457799e60eef8de2c9bf7462e';
     $service = app(ReportFindingsService::class);
 
-    expect($service->fingerprint(['checkId' => 'composer-audit', 'subject' => 'guzzlehttp/guzzle', 'advisoryId' => 'GHSA-1234']))->toBe($core->fingerprint())
+    expect($service->fingerprint(['checkId' => 'composer-audit', 'subject' => 'guzzlehttp/guzzle', 'advisoryId' => 'GHSA-1234']))->toBe($fingerprint)
         ->and($service->fingerprint(['checkId' => 'x', 'subject' => 'y', 'fingerprint' => str_repeat('a', 64)]))->toBe(str_repeat('a', 64));
 });
 
