@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "55a962d8522314a8076d4268b52deb23",
+    "content-hash": "647442c7ca1ec8d03cc566003e241990",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -5253,16 +5253,16 @@
         },
         {
             "name": "qiick/excubia-core",
-            "version": "v1.0.0-rc.5",
+            "version": "v1.0.0-rc.6",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/excubia-core.git",
-                "reference": "5349c0739503802d5e840264aecb17f829e19465"
+                "reference": "e691d3e016b52a556cc0c06d527deb9983abc7ee"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/excubia-core/zipball/5349c0739503802d5e840264aecb17f829e19465",
-                "reference": "5349c0739503802d5e840264aecb17f829e19465",
+                "url": "https://api.github.com/repos/qiick-io/excubia-core/zipball/e691d3e016b52a556cc0c06d527deb9983abc7ee",
+                "reference": "e691d3e016b52a556cc0c06d527deb9983abc7ee",
                 "shasum": ""
             },
             "require": {
@@ -5328,8 +5328,8 @@
                 "issues": "https://github.com/qiick-io/excubia-core/issues",
                 "source": "https://github.com/qiick-io/excubia-core"
             },
-            "time": "2026-12-28T16:35:15+00:00",
-            "published-time": "2026-12-28T16:35:28+00:00"
+            "time": "2026-12-29T15:15:09+00:00",
+            "published-time": "2026-12-29T15:15:20+00:00"
         },
         {
             "name": "qiick/laravel-access",

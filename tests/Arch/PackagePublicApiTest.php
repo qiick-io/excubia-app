@@ -12,21 +12,11 @@ use PhpParser\ParserFactory;
 use Qiick\Excubia\Laravel\ExcubiaHeartbeatCommand;
 use Symfony\Component\Finder\Finder;
 
-it('allows only public Qiick package classes and explicitly deferred uses', function (): void {
-    $deferredUses = [
-        'app/Services/SelfMonitoringService.php' => [
-            'Qiick\\Excubia\\Configuration\\ExcubiaConfigurationLoader' => 'Needs LocalTelemetryService::validateOptions(Application $application, LocalTelemetryOptionsData $options): void to reject invalid configuration before draining buffers.',
-        ],
-        'tests/Feature/Projects/SystemTelemetryTest.php' => [
-            'Qiick\\Excubia\\Contracts\\DiskSpaceContract' => 'Needs a public DiskSpaceContract exposing usedPercent(string $directory): ?int and usage(string $directory): ?array for deterministic disk samples.',
-            'Qiick\\Excubia\\Contracts\\ServerResourcesContract' => 'Needs a public ServerResourcesContract exposing loadAverages(): ?array, cpuCoreCount(): ?int, memory(): ?array, cpuLimit(): ?float and isContainer(): bool for deterministic host samples.',
-        ],
-    ];
+it('allows only public Qiick package classes', function (): void {
     $parser = (new ParserFactory)->createForHostVersion();
     $traverser = new NodeTraverser(new NameResolver);
     $finder = new NodeFinder;
     $violations = [];
-    $usedDeferrals = [];
     $root = dirname(__DIR__, 2);
     $directories = array_map(static fn (string $directory): string => "$root/$directory", ['app', 'bootstrap', 'config', 'database', 'routes', 'tests']);
 
@@ -67,17 +57,9 @@ it('allows only public Qiick package classes and explicitly deferred uses', func
                 continue;
             }
 
-            if (isset($deferredUses[$relativePath][$className])) {
-                $usedDeferrals[$relativePath][$className] = true;
-            } else {
-                $violations[] = $relativePath.' uses '.$reference;
-            }
+            $violations[] = $relativePath.' uses '.$reference;
         }
     }
 
     expect($violations)->toBe([]);
-
-    foreach ($deferredUses as $path => $classes) {
-        expect(array_diff_key($classes, $usedDeferrals[$path] ?? []))->toBe([]);
-    }
 });

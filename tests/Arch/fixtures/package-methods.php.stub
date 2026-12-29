@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\App;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Oidc\Services\SsoLoginAuthorizationService;
 use Qiick\Oidc\Services\StepUpAuthenticationService;
@@ -13,4 +14,11 @@ function observeSsoLogin(SsoLoginAuthorizationService $authorization, Authentica
     $authorization->hasPromotedPendingSsoIdentity('web', $user);
     EffectivePermissionResolver::flushIfResolved();
     new StepUpAuthenticationService;
+
+    App::make(SsoLoginAuthorizationService::class)->pullCallbackLogin('web', $user);
+    App::make(SsoLoginAuthorizationService::class)->hasPromotedPendingSsoIdentity('web', $user);
+    $resolver = App::get(EffectivePermissionResolver::class);
+    $resolver->isAccountActive($user);
+    App::makeWith(parameters: [], abstract: EffectivePermissionResolver::class)->hasEffectiveSuperAdminAssignment($user);
+    App::build(EffectivePermissionResolver::class)->cachedVerdictCount($user);
 }

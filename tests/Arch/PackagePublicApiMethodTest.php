@@ -26,6 +26,11 @@ use Tests\Support\PackageInternalMethodRule;
  */
 final class PackagePublicApiMethodTest extends RuleTestCase
 {
+    public static function getAdditionalConfigFiles(): array
+    {
+        return [__DIR__.'/package-api-phpstan.neon'];
+    }
+
     protected function getRule(): Rule
     {
         return new PackageInternalMethodRule;
@@ -45,9 +50,13 @@ final class PackagePublicApiMethodTest extends RuleTestCase
         $files = Finder::create()->files()->name('package-methods.php.stub')->in(__DIR__.'/fixtures');
 
         $this->analyse($this->candidateFiles($files), [
-            ['Use of internal Qiick method Qiick\\Oidc\\Services\\SsoLoginAuthorizationService::recordCallbackLogin().', 12],
-            ['Use of internal Qiick method Qiick\\Access\\EffectivePermissionResolver::flushIfResolved().', 14],
-            ['Use of internal Qiick method Qiick\\Oidc\\Services\\StepUpAuthenticationService::__construct().', 15],
+            ['Use of internal Qiick method Qiick\\Oidc\\Services\\SsoLoginAuthorizationService::recordCallbackLogin().', 13],
+            ['Use of internal Qiick method Qiick\\Access\\EffectivePermissionResolver::flushIfResolved().', 15],
+            ['Use of internal Qiick method Qiick\\Oidc\\Services\\StepUpAuthenticationService::__construct().', 16],
+            ['Use of internal Qiick method Qiick\\Oidc\\Services\\SsoLoginAuthorizationService::pullCallbackLogin().', 18],
+            ['Use of internal Qiick method Qiick\\Access\\EffectivePermissionResolver::isAccountActive().', 21],
+            ['Use of internal Qiick method Qiick\\Access\\EffectivePermissionResolver::hasEffectiveSuperAdminAssignment().', 22],
+            ['Use of internal Qiick method Qiick\\Access\\EffectivePermissionResolver::cachedVerdictCount().', 23],
         ]);
     }
 
