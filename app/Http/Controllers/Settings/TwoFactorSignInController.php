@@ -16,8 +16,7 @@ use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest;
 use Qiick\Access\Enums\StepUpMethodEnum;
 use Qiick\Access\StepUp\StepUpService;
-use Qiick\Oidc\Services\IdentitySessionService;
-use Qiick\Oidc\Services\StepUpAuthenticationService;
+use Qiick\Oidc\Services\SsoLoginAuthorizationService;
 
 /** Preserves the Fortify sign-in responder while sharing atomic factor claims with step-up. */
 final class TwoFactorSignInController extends TwoFactorAuthenticatedSessionController
@@ -39,10 +38,6 @@ final class TwoFactorSignInController extends TwoFactorAuthenticatedSessionContr
         }
 
         $request->session()->forget('login.id');
-        $oidc = app(StepUpAuthenticationService::class);
-        $hasPendingIdentity = $oidc->hasPendingSsoSession($request->session());
-        // Two promotions can have identical public identity fields within the same second.
-        $previousIdentity = $hasPendingIdentity ? $request->session()->get(IdentitySessionService::SESSION_KEY) : null;
         event(new ValidTwoFactorAuthenticationCodeProvided($user));
         $this->guard->login($user, ! $recovered && $request->remember());
         $userId = (string) $user->id;
@@ -51,7 +46,7 @@ final class TwoFactorSignInController extends TwoFactorAuthenticatedSessionContr
             $stepUp->resetAuthenticator($userId, StepUpMethodEnum::Password);
         }
 
-        if ($hasPendingIdentity && $request->session()->get(IdentitySessionService::SESSION_KEY) !== $previousIdentity) {
+        if (app(SsoLoginAuthorizationService::class)->hasPromotedPendingSsoIdentity(config()->string('fortify.guard'), $user)) {
             app(StepUpOidcService::class)->restoreAfterSignIn($request, $user);
         }
 

@@ -34,6 +34,7 @@ use Qiick\Oidc\Models\UserIdentity;
 use Qiick\Oidc\Services\RpInitiatedLogoutService;
 use Qiick\Oidc\Services\StepUpAuthenticationService;
 use Qiick\Oidc\Testing\FakeIdentityProvider;
+use Qiick\Outbound\Testing\FakeHostResolver;
 use Tests\TestCase;
 
 require_once __DIR__.'/../../Support/StepUpFactorLockout.php';
@@ -351,8 +352,13 @@ it('refuses SSO if the requested authentication time is stale or missing', funct
 })->with(['stale' => [86461], 'missing' => [null]]);
 
 it('signs in through a private IdP only with the private host opt-in', function (bool $isPrivateHostAllowed) {
-    $issuer = 'https://10.0.0.5/realms/test';
-    $identityProvider = FakeIdentityProvider::fake($issuer, configOverrides: ['http.allow_private_hosts' => $isPrivateHostAllowed]);
+    $host = 'private-idp.example.com';
+    $issuer = "https://{$host}/realms/test";
+    $identityProvider = FakeIdentityProvider::fake(
+        $issuer,
+        configOverrides: ['http.allow_private_hosts' => $isPrivateHostAllowed],
+        hostResolver: (new FakeHostResolver)->with($host, ['10.0.0.5']),
+    );
     enableOidc(['oidc_issuer' => $issuer]);
     $user = User::factory()->create();
     linkIdentity($user, 'sub-private', $issuer);
@@ -468,6 +474,7 @@ it('restores provider confirmation only when the TOTP sign-in promotes the parke
 
     $this->assertAuthenticatedAs($user);
     expect($oidc->hasPendingSsoSession($session))->toBeFalse()
+        ->and($oidc->hasSsoSessionState($session))->toBeTrue()
         ->and($oidc->ssoSessionIdentity($session))->toEqual($previousIdentity)
         ->and($readFailures())->toBe([$isPromoted ? null : LOCKED_AUTHENTICATOR_FAILURES]);
 })->with([

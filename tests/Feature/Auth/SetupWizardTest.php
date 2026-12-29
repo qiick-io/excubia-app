@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\CreateFirstAdminAction;
+use App\Actions\SyncPermissionsAction;
 use App\Enums\RoleEnum;
 use App\Models\Organisation;
 use App\Models\Project;
@@ -12,11 +13,14 @@ use App\Services\SetupTokenService;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\SystemProjectSeeder;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use Qiick\Access\EffectivePermissionResolver;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 
 /**
@@ -92,6 +96,33 @@ it('checks the setup token again under the creation lock and uses it once', func
         ->and(app(SetupTokenService::class)->isValid($token))->toBeFalse();
 });
 
+it('leaves setup unchanged when a user appears as the authority transaction opens', function () {
+    $token = app(SetupTokenService::class)->issue();
+    $organisation = Organisation::query()->findOrFail(Organisation::DEFAULT_ID);
+    $previousName = $organisation->name;
+    $syncPermissions = app(SyncPermissionsAction::class);
+    $lateUser = null;
+
+    $this->mock(SyncPermissionsAction::class)->shouldReceive('execute')->once()->andReturnUsing(function () use ($syncPermissions, &$lateUser): void {
+        $syncPermissions->execute();
+        Event::listen(TransactionBeginning::class, static function () use (&$lateUser): void {
+            if ($lateUser === null) {
+                $lateUser = User::factory()->make();
+                $lateUser->save();
+            }
+        });
+    });
+
+    $admin = app(CreateFirstAdminAction::class)->execute('Ada', null, 'ada@example.com', 'correct-horse-battery', $token, 'First Studio');
+
+    expect($admin)->toBeNull()
+        ->and($lateUser)->not->toBeNull()
+        ->and(User::query()->sole()->id)->toBe($lateUser->id)
+        ->and($organisation->refresh()->name)->toBe($previousName)
+        ->and(app(SetupTokenService::class)->isValid($token))->toBeTrue();
+    $this->assertDatabaseMissing('access_locks', ['name' => 'instance_super_admin_bootstrapped']);
+});
+
 it('issues a setup link only under the creation lock, so a new link cannot race the first admin', function () {
     $creation = Cache::lock('excubia:first-run-setup', 10);
     $creation->get();
@@ -135,7 +166,7 @@ it('redeems the Artisan setup link over HTTP after a fresh deployment', function
     // The owner's session opens the app itself, not the closed setup page.
     $this->get(route('dashboard'))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('dashboard'));
-    expect($user->getRoleNames()->all())->toBe([RoleEnum::SuperAdmin->value])
+    expect(app(EffectivePermissionResolver::class)->roleNamesFor($user))->toBe([RoleEnum::SuperAdmin->value])
         ->and(app(SetupTokenService::class)->isValid($token))->toBeFalse();
     $this->assertDatabaseHas('activity_log', ['event' => 'role-sync', 'organisation_id' => Organisation::DEFAULT_ID]);
     $this->assertDatabaseHas('activity_log', [
@@ -170,7 +201,8 @@ it('creates the first admin as super-admin, logs them in and shows setup-closed 
     $user = User::query()->sole();
 
     expect($user->email)->toBe('ada@example.com')
-        ->and($user->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue()
+        ->and(app(EffectivePermissionResolver::class)->isSuperAdmin($user))->toBeTrue()
+        ->and($user->groups()->where('is_instance', true)->exists())->toBeTrue()
         ->and($user->hasVerifiedEmail())->toBeTrue()
         ->and($user->is_active)->toBeTrue();
     $this->assertAuthenticatedAs($user);

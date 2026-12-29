@@ -41,6 +41,30 @@ it('refuses an admin who creates a super-admin and leaves no user behind', funct
     expect(User::query()->where('email', 'new@example.test')->exists())->toBeFalse();
 });
 
+it('refuses bootstrap options that exceed unattended first-admin creation', function (bool $hasActor, array $roles, bool $isActive, array $groupIds) {
+    $actor = $hasActor ? User::query()->sole() : null;
+
+    expect(fn () => app(CreateUserAction::class)->execute(
+        $actor,
+        'New',
+        null,
+        'new@example.test',
+        null,
+        'secret-password-123',
+        $roles,
+        isActive: $isActive,
+        groupIds: $groupIds,
+        shouldBootstrapSuperAdmin: true,
+    ))->toThrow(LogicException::class, 'Initial super-admin setup requires unattended creation with only the reserved role.');
+
+    expect(User::query()->count())->toBe(1);
+})->with([
+    'acting super-admin' => [true, [RoleEnum::SuperAdmin->value], true, []],
+    'mixed roles' => [false, [RoleEnum::SuperAdmin->value, RoleEnum::Reader->value], true, []],
+    'group assignment' => [false, [RoleEnum::SuperAdmin->value], true, [1]],
+    'inactive account' => [false, [RoleEnum::SuperAdmin->value], false, []],
+]);
+
 it('refuses an admin who promotes a user and keeps the user unchanged', function () {
     $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $target = assignTestRole(User::factory()->create(['first_name' => 'Before']), RoleEnum::Reader->value);

@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\RoleEnum;
+use App\Exceptions\InstanceSuperAdminAlreadyBootstrappedException;
 use App\Http\Requests\StoreUserRequest;
 use App\Models\User;
 use App\Services\SuperAdminGuardService;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 use Qiick\Access\ExclusiveSuperAdmin;
 use Qiick\Access\ExclusiveSuperAdminException;
 use Qiick\Access\Passwords\PasswordPolicyService;
@@ -36,17 +39,23 @@ class CreateUserAction
      * @param  ?User  $actor  the acting user; null only for trusted system writes (CLI, first admin)
      * @param  list<string>  $roles
      * @param  list<int>  $groupIds
+     * @param  bool  $shouldBootstrapSuperAdmin  Only verified setup and operator-controlled initial provisioning opt in.
      *
+     * @throws InstanceSuperAdminAlreadyBootstrappedException when the first-admin assignment is already reserved
      * @throws ExclusiveSuperAdminException after rolling the creation back
      * @throws ValidationException when the password breaks the policy or the change would leave no active super-admin
      */
-    public function execute(?User $actor, string $firstName, ?string $lastName, string $email, ?string $username, #[\SensitiveParameter] string $password, array $roles, bool $isActive = true, string $timezone = 'UTC', array $groupIds = []): User
+    public function execute(?User $actor, string $firstName, ?string $lastName, string $email, ?string $username, #[\SensitiveParameter] string $password, array $roles, bool $isActive = true, string $timezone = 'UTC', array $groupIds = [], bool $shouldBootstrapSuperAdmin = false): User
     {
+        if ($shouldBootstrapSuperAdmin && ($actor !== null || $roles !== [RoleEnum::SuperAdmin->value] || $groupIds !== [] || ! $isActive)) {
+            throw new LogicException('Initial super-admin setup requires unattended creation with only the reserved role.');
+        }
+
         $passwordHash = $this->passwordPolicy->validatedHash($password, User::passwordOwner($firstName, $lastName, $email, $username));
 
         // The row is inserted only after the guard holds every lock (a retried attempt builds a
         // fresh model), then the roles go through ExclusiveSuperAdmin::write() over it.
-        return $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [], function () use ($actor, $firstName, $lastName, $email, $username, $passwordHash, $roles, $isActive, $timezone, $groupIds): User {
+        return $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [], function () use ($actor, $firstName, $lastName, $email, $username, $passwordHash, $roles, $isActive, $timezone, $groupIds, $shouldBootstrapSuperAdmin): User {
             $user = (new User)->forceFill([
                 'first_name' => $firstName,
                 'last_name' => $lastName,
@@ -58,6 +67,12 @@ class CreateUserAction
                 'email_verified_at' => now(),
             ]);
             $user->save();
+
+            if ($shouldBootstrapSuperAdmin) {
+                $this->syncRoles->bootstrapInstanceSuperAdmin($user);
+
+                return $user;
+            }
 
             return $this->exclusiveSuperAdmin->write($user, function () use ($actor, $user, $roles, $groupIds): User {
                 $this->syncRoles->execute($user, $roles);

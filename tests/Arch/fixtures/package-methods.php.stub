@@ -1,0 +1,16 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Contracts\Auth\Authenticatable;
+use Qiick\Access\EffectivePermissionResolver;
+use Qiick\Oidc\Services\SsoLoginAuthorizationService;
+use Qiick\Oidc\Services\StepUpAuthenticationService;
+
+function observeSsoLogin(SsoLoginAuthorizationService $authorization, Authenticatable $user): void
+{
+    $authorization->recordCallbackLogin('web', $user);
+    $authorization->hasPromotedPendingSsoIdentity('web', $user);
+    EffectivePermissionResolver::flushIfResolved();
+    new StepUpAuthenticationService;
+}

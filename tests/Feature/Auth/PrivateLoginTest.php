@@ -43,7 +43,7 @@ it('creates a user from the CLI who can log in after setup is closed', function 
         ->expectsQuestion('Last name', 'Lovelace')
         ->expectsQuestion('Email', 'Ada@Example.com')
         ->expectsQuestion('Password', 'correct-horse-battery')
-        ->expectsChoice('Role', 'reader', ['admin', 'reader', 'super-admin'])
+        ->expectsChoice('Role', 'reader', ['admin', 'reader'])
         ->assertSuccessful();
 
     $user = User::query()->where('email', 'ada@example.com')->firstOrFail();
@@ -64,7 +64,7 @@ it('refuses a duplicate email from the CLI', function () {
 
     $this->artisan('excubia:create-user', ['--first-name' => 'Ada', '--last-name' => 'Lovelace', '--email' => 'ada@example.com'])
         ->expectsQuestion('Password', 'correct-horse-battery')
-        ->expectsChoice('Role', 'reader', ['admin', 'reader', 'super-admin'])
+        ->expectsChoice('Role', 'reader', ['admin', 'reader'])
         ->assertFailed();
 
     expect(User::query()->count())->toBe(1);

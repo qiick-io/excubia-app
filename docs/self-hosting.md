@@ -333,6 +333,21 @@ Open the one-time setup link: `php artisan excubia:setup-link` prints it on the 
 
 `php artisan db:seed` creates the initial super-admin **only in `local` and `testing`**, and only when `INITIAL_SUPER_ADMIN_PASSWORD` is set, is not `password` (any case) and passes the password policy. Outside those environments it skips and points at `excubia:setup-link`. It never rewrites an existing account. `excubia:create-user` refuses a fresh instance (no users yet) with the same setup-link instruction, and applies the same password checks for later accounts. The install paths (`excubia:install`, `excubia:upgrade`, the Docker entrypoint) seed only the permissions and the system project.
 
+### Recover super-admin access
+
+An existing super-admin can grant the role to another user under **Users**. After super-admin setup is complete, the CLI and the initial-admin seeder refuse to create a replacement. Keep the existing role assignments and setup state intact during recovery.
+
+- For a lost local password, use **Forgot password?** on the sign-in page when you can receive mail for the account. If the account has an enrolled second factor, it is still required at sign-in after the reset. If you have a saved recovery code, follow [Confirm your identity](identity-confirmation.md) to enroll a replacement factor.
+- For an SSO outage, an active super-admin can open `/login?local=1` and sign in with an enrolled passkey or with their local password and confirmed authenticator app.
+
+If nobody can recover an existing super-admin account, restore a verified backup.
+
+1. Stop the Compose stack with `docker compose stop`. On a Composer deployment run `php artisan down` and stop the managed queue workers and scheduler. Back up the current database, uploaded files and deployment configuration. Keep the application key in the secret store. See [Backups](#backups).
+2. Select the most recent backup with a super-admin account whose sign-in credentials and factors are available. In a private environment, restore the database and uploaded files using the backup's application version, database engine and original `APP_KEY`. Connect only to the restored database, separate cache and restored file storage. Clear the restored application's caches with `php artisan optimize:clear` and keep background services off while you verify recovery. Follow [Backup and restore](runbooks/backup.md#restore).
+3. Start the restored web app privately, check `/health/ready`, and sign in as that super-admin. Verify the restored data and account access before returning the instance to service. Keep the snapshot of the current database so writes made since the restored backup are preserved for review.
+
+If no backup has a recoverable administrator, keep the current database and contact your deployment maintainer. Excubia has no supported in-place replacement for an established super-admin when every account is unrecoverable.
+
 ## Scheduler and queue
 
 The app runs scheduled tasks:
@@ -808,7 +823,7 @@ The runtime types the system project records ([Excubia watches itself](#excubia-
 
 ### Example admin account
 
-Outside `local` and `testing`, an error when the user `superadmin@example.com` exists with the password `password` (the development seeder's account of earlier `.env.example` files, for example after `migrate --seed` on a server), a warning when that user exists with another password. Log in as another super-admin and delete it under **Users**, or change its email and password under **Settings → Profile**. If it is the only account, create another owner through the UI or `php artisan excubia:create-user --role=super-admin` after setup is closed.
+Outside `local` and `testing`, an error when the user `superadmin@example.com` exists with the password `password` (the development seeder's account of earlier `.env.example` files, for example after `migrate --seed` on a server), a warning when that user exists with another password. Log in as another super-admin and delete it under **Users**, or sign in to the existing account and change its email and password under **Settings → Profile** and **Settings → Security**. If no super-admin can sign in, follow [Recover super-admin access](#recover-super-admin-access).
 
 ### Version and compatibility
 
