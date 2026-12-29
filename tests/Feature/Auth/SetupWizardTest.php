@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use Qiick\Access\EffectivePermissionResolver;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 
 /**
@@ -135,7 +136,7 @@ it('redeems the Artisan setup link over HTTP after a fresh deployment', function
     // The owner's session opens the app itself, not the closed setup page.
     $this->get(route('dashboard'))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('dashboard'));
-    expect($user->getRoleNames()->all())->toBe([RoleEnum::SuperAdmin->value])
+    expect(app(EffectivePermissionResolver::class)->roleNamesFor($user))->toBe([RoleEnum::SuperAdmin->value])
         ->and(app(SetupTokenService::class)->isValid($token))->toBeFalse();
     $this->assertDatabaseHas('activity_log', ['event' => 'role-sync', 'organisation_id' => Organisation::DEFAULT_ID]);
     $this->assertDatabaseHas('activity_log', [
@@ -170,7 +171,8 @@ it('creates the first admin as super-admin, logs them in and shows setup-closed 
     $user = User::query()->sole();
 
     expect($user->email)->toBe('ada@example.com')
-        ->and($user->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue()
+        ->and(app(EffectivePermissionResolver::class)->isSuperAdmin($user))->toBeTrue()
+        ->and($user->groups()->where('is_instance', true)->exists())->toBeTrue()
         ->and($user->hasVerifiedEmail())->toBeTrue()
         ->and($user->is_active)->toBeTrue();
     $this->assertAuthenticatedAs($user);

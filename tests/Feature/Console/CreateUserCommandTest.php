@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Enums\RoleEnum;
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
+use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Http;
 use Laravel\Prompts\Prompt;
 
@@ -87,7 +89,8 @@ it('refuses the new account\'s name from excubia:create-user on a server', funct
 });
 
 it('accepts a strong password from excubia:create-user on a server after setup is closed', function () {
-    User::factory()->create();
+    $this->seed(PermissionSeeder::class);
+    assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     app()['env'] = 'production';
     app(SettingsRepositoryService::class)->save(['password_policy' => 'strong']);
 
@@ -101,4 +104,21 @@ it('accepts a strong password from excubia:create-user on a server after setup i
         ->assertSuccessful();
 
     expect(User::query()->where('email', 'ada@example.com')->exists())->toBeTrue();
+});
+
+it('reports a clean error when asked to provision another super-admin', function () {
+    $this->seed(PermissionSeeder::class);
+    $existingAdmin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+
+    $this->artisan('excubia:create-user', [
+        '--first-name' => 'Ada',
+        '--last-name' => 'Lovelace',
+        '--email' => 'ada@example.com',
+        '--role' => RoleEnum::SuperAdmin->value,
+    ])
+        ->expectsQuestion('Password', 'V3ry-Str0ng-Passphrase-2026')
+        ->expectsOutputToContain('Instance super-admin setup is already complete.')
+        ->assertFailed();
+
+    expect(User::query()->sole()->id)->toBe($existingAdmin->id);
 });

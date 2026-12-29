@@ -150,7 +150,8 @@ return [
 
             $admin = User::query()->where('email', config('super_admin.email'))->sole();
 
-            expect($admin->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue()
+            expect(app(EffectivePermissionResolver::class)->isSuperAdmin($admin))->toBeTrue()
+                ->and($admin->groups()->where('is_instance', true)->exists())->toBeTrue()
                 ->and(Hash::check($strongPassword, $admin->password))->toBeTrue();
 
             $admin->forceFill(['first_name' => 'Existing', 'is_active' => false])->save();
@@ -159,7 +160,7 @@ return [
             expect(User::query()->count())->toBe(1)
                 ->and($admin->refresh()->first_name)->toBe('Existing')
                 ->and($admin->is_active)->toBeFalse()
-                ->and($admin->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue();
+                ->and(app(EffectivePermissionResolver::class)->holdsSuperAdminRole($admin))->toBeTrue();
         } finally {
             app()['env'] = $originalEnvironment;
         }

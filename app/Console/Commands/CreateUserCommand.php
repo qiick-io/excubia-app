@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Actions\CreateUserAction;
 use App\Enums\RoleEnum;
+use App\Exceptions\InstanceSuperAdminAlreadyBootstrappedException;
 use App\Models\User;
 use App\Services\InitialSuperAdminPasswordService;
 use App\Services\SetupTokenService;
@@ -91,7 +92,22 @@ class CreateUserCommand extends Command
 
         $validated = $validator->validated();
 
-        $user = $createUser->execute(null, $validated['first_name'], ($validated['last_name'] ?? '') !== '' ? $validated['last_name'] : null, $validated['email'], null, $validated['password'], [$validated['role']]);
+        try {
+            $user = $createUser->execute(
+                null,
+                $validated['first_name'],
+                ($validated['last_name'] ?? '') !== '' ? $validated['last_name'] : null,
+                $validated['email'],
+                null,
+                $validated['password'],
+                [$validated['role']],
+                shouldBootstrapSuperAdmin: $validated['role'] === RoleEnum::SuperAdmin->value,
+            );
+        } catch (InstanceSuperAdminAlreadyBootstrappedException) {
+            $this->error('Instance super-admin setup is already complete. Sign in as an existing administrator or use account recovery.');
+
+            return self::FAILURE;
+        }
 
         $this->info("Created user {$user->email} with role {$validated['role']}.");
 

@@ -14,15 +14,12 @@ use Symfony\Component\Finder\Finder;
 
 it('allows only public Qiick package classes and explicitly deferred uses', function (): void {
     $deferredUses = [
-        'app/Http/Controllers/Settings/TwoFactorSignInController.php' => [
-            'Qiick\\Oidc\\Services\\IdentitySessionService' => 'laravel-oidc rc.11 cannot distinguish two promotions with identical public identity fields.',
-        ],
         'app/Services/SelfMonitoringService.php' => [
-            'Qiick\\Excubia\\Configuration\\ExcubiaConfigurationLoader' => 'Keep invalid configuration distinct from buffer failures, which must propagate for retry.',
+            'Qiick\\Excubia\\Configuration\\ExcubiaConfigurationLoader' => 'Needs LocalTelemetryService::validateOptions(Application $application, LocalTelemetryOptionsData $options): void to reject invalid configuration before draining buffers.',
         ],
         'tests/Feature/Projects/SystemTelemetryTest.php' => [
-            'Qiick\\Excubia\\Contracts\\DiskSpaceContract' => 'Supply fixed disk readings for exact persisted sample assertions.',
-            'Qiick\\Excubia\\Contracts\\ServerResourcesContract' => 'Supply fixed host readings for exact persisted sample assertions.',
+            'Qiick\\Excubia\\Contracts\\DiskSpaceContract' => 'Needs a public DiskSpaceContract exposing usedPercent(string $directory): ?int and usage(string $directory): ?array for deterministic disk samples.',
+            'Qiick\\Excubia\\Contracts\\ServerResourcesContract' => 'Needs a public ServerResourcesContract exposing loadAverages(): ?array, cpuCoreCount(): ?int, memory(): ?array, cpuLimit(): ?float and isContainer(): bool for deterministic host samples.',
         ],
     ];
     $parser = (new ParserFactory)->createForHostVersion();
@@ -31,8 +28,9 @@ it('allows only public Qiick package classes and explicitly deferred uses', func
     $violations = [];
     $usedDeferrals = [];
     $root = dirname(__DIR__, 2);
+    $directories = array_map(static fn (string $directory): string => "$root/$directory", ['app', 'bootstrap', 'config', 'database', 'routes', 'tests']);
 
-    foreach (Finder::create()->files()->name('*.php')->in(["$root/app", "$root/tests"]) as $file) {
+    foreach (Finder::create()->files()->name('*.php')->exclude('cache')->in($directories) as $file) {
         $relativePath = substr($file->getPathname(), strlen($root) + 1);
         $nodes = $traverser->traverse($parser->parse($file->getContents()) ?? []);
         $references = array_map(static fn (Name\FullyQualified $name): string => $name->toString(), $finder->findInstanceOf($nodes, Name\FullyQualified::class));
