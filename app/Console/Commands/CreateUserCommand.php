@@ -54,7 +54,7 @@ class CreateUserCommand extends Command
         $this->callSilently('db:seed', ['--class' => PermissionSeeder::class, '--force' => true]);
 
         $defaultRole = RoleEnum::Reader->value;
-        $roles = Role::query()->orderBy('name')->pluck('name')->all();
+        $roles = Role::query()->orderBy('name')->get(['name'])->map(static fn (Role $role): string => $role->name)->all();
         $roleChoices = array_values(array_diff($roles, [RoleEnum::SuperAdmin->value]));
 
         $input = [

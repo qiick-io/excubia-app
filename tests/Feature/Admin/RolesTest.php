@@ -174,11 +174,11 @@ it('detects the last active super-admin', function () {
 });
 
 it('defaults CLI users to reader after the first owner exists', function () {
-    User::factory()->create();
+    userWithRole(RoleEnum::SuperAdmin);
 
     $this->artisan('excubia:create-user', ['--first-name' => 'Ada', '--last-name' => 'Lovelace', '--email' => 'ada@example.com'])
         ->expectsQuestion('Password', 'correct-horse-battery')
-        ->expectsChoice('Role', 'reader', ['admin', 'reader', 'super-admin'])
+        ->expectsChoice('Role', 'reader', ['admin', 'reader'])
         ->assertSuccessful();
 
     $this->artisan('excubia:create-user', ['--first-name' => 'Bob', '--last-name' => 'Builder', '--email' => 'bob@example.com', '--role' => 'reader'])
