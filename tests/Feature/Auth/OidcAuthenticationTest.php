@@ -12,8 +12,10 @@ use App\Services\SettingsRepositoryService;
 use App\Services\StepUp\StepUpOidcService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Date;
@@ -28,11 +30,10 @@ use Laravel\Passkeys\Passkeys;
 use PragmaRX\Google2FA\Google2FA;
 use Qiick\Access\Enums\StepUpMethodEnum;
 use Qiick\Oidc\Contracts\SsoSettingsContract;
-use Qiick\Oidc\Factories\OidcOutboundStackFactory;
 use Qiick\Oidc\Models\UserIdentity;
 use Qiick\Oidc\Services\RpInitiatedLogoutService;
+use Qiick\Oidc\Services\StepUpAuthenticationService;
 use Qiick\Oidc\Testing\FakeIdentityProvider;
-use Qiick\Outbound\Testing\FakeHostResolver;
 use Tests\TestCase;
 
 require_once __DIR__.'/../../Support/StepUpFactorLockout.php';
@@ -349,18 +350,16 @@ it('refuses SSO if the requested authentication time is stale or missing', funct
     $this->assertGuest();
 })->with(['stale' => [86461], 'missing' => [null]]);
 
-it('signs in through an IdP on a private network only with OIDC_ALLOW_PRIVATE_HOSTS', function (bool $isPrivateHostAllowed) {
-    $identityProvider = FakeIdentityProvider::fake();
-    // The IdP's host resolves to a private address, as an internal Keycloak would.
-    app()->instance(OidcOutboundStackFactory::HostResolverBinding, (new FakeHostResolver)->with('idp.example.com', ['10.0.0.5']));
-    config(['oidc.http.allow_private_hosts' => $isPrivateHostAllowed]);
-    enableOidc();
+it('signs in through a private IdP only with the private host opt-in', function (bool $isPrivateHostAllowed) {
+    $issuer = 'https://10.0.0.5/realms/test';
+    $identityProvider = FakeIdentityProvider::fake($issuer, configOverrides: ['http.allow_private_hosts' => $isPrivateHostAllowed]);
+    enableOidc(['oidc_issuer' => $issuer]);
     $user = User::factory()->create();
-    linkIdentity($user, 'sub-private');
+    linkIdentity($user, 'sub-private', $issuer);
 
     if (! $isPrivateHostAllowed) {
         // Discovery is refused before the browser is sent anywhere near the IdP.
-        expect((string) $this->get(route('oidc.redirect'))->headers->get('Location'))->not->toStartWith('https://idp.example.com');
+        expect((string) $this->get(route('oidc.redirect'))->headers->get('Location'))->not->toStartWith($issuer);
         $this->assertGuest();
 
         return;
@@ -425,6 +424,55 @@ it('restores provider confirmation only after fresh linked SSO sign-in commits',
     'reused provider session' => [false, false],
     'fresh provider authentication with local TOTP' => [true, true],
     'reused provider session with local TOTP' => [false, true],
+]);
+
+it('restores provider confirmation only when the TOTP sign-in promotes the parked identity', function (bool $isPromoted) {
+    $this->freezeSecond();
+    $identityProvider = FakeIdentityProvider::fake();
+    enableOidc();
+    $secret = (new Google2FA)->generateSecretKey();
+    $user = User::factory()->withTwoFactor()->create([
+        'two_factor_secret' => Fortify::currentEncrypter()->encrypt($secret),
+    ]);
+    linkIdentity($user, 'linked-account');
+
+    $claims = ['sub' => 'linked-account', 'auth_time' => now()->unix()];
+    signInThroughSso($this, $identityProvider, [...$claims, 'acr' => 'urn:qiick:loa:mfa'])
+        ->assertRedirect('/dashboard');
+    $this->assertAuthenticatedAs($user);
+
+    $oidc = app(StepUpAuthenticationService::class);
+    $session = app(Session::class);
+    $previousIdentity = $oidc->ssoSessionIdentity($session);
+    expect($previousIdentity?->subject)->toBe('linked-account');
+
+    // Keep the readable SSO identity in the browser while starting another challenge as a guest.
+    $session->forget(Auth::guard('web')->getName());
+    Auth::forgetGuards();
+    $this->assertGuest();
+
+    if (! $isPromoted) {
+        $otherUser = User::factory()->withTwoFactor()->create();
+        linkIdentity($otherUser, 'other-account');
+    }
+
+    signInThroughSso($this, $identityProvider, [...$claims, 'sub' => $isPromoted ? 'linked-account' : 'other-account'])
+        ->assertRedirect(route('two-factor.login'));
+    expect($oidc->hasPendingSsoSession($session))->toBeTrue();
+
+    // A parked identity for another account must stay distinct from the user completing TOTP.
+    $readFailures = seedLockedStepUpFactors($user, StepUpMethodEnum::IdentityProvider);
+    $this->withSession(['login.id' => $user->id])
+        ->post(route('two-factor.login.store'), ['code' => (new Google2FA)->getCurrentOtp($secret)])
+        ->assertRedirect('/dashboard');
+
+    $this->assertAuthenticatedAs($user);
+    expect($oidc->hasPendingSsoSession($session))->toBeFalse()
+        ->and($oidc->ssoSessionIdentity($session))->toEqual($previousIdentity)
+        ->and($readFailures())->toBe([$isPromoted ? null : LOCKED_AUTHENTICATOR_FAILURES]);
+})->with([
+    'same public identity fields, newly promoted session' => true,
+    'same public identity fields, parked identity discarded' => false,
 ]);
 
 it('links an account created with a mixed-case email to the lower-case SSO email', function () {

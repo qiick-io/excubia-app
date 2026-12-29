@@ -9,9 +9,7 @@ use App\Services\ProjectPerimeterService;
 use App\Services\SelfMonitoringService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
-use Qiick\Excubia\Exceptions\InvalidConfigurationException;
-use Qiick\Excubia\Laravel\ExceptionPayloadService;
-use Qiick\Excubia\Services\RuntimeBufferService;
+use Qiick\Excubia\Laravel\LocalTelemetryService;
 
 /**
  * Moves the runtime and exception batches the core buffered on this app into the system project
@@ -27,6 +25,7 @@ class StoreSystemTelemetryAction
 {
     public function __construct(
         private SelfMonitoringService $selfMonitoring,
+        private LocalTelemetryService $telemetry,
         private StorePushedRuntimeAction $storeRuntime,
         private StorePushedExceptionsAction $storeExceptions,
     ) {}
@@ -36,48 +35,22 @@ class StoreSystemTelemetryAction
      */
     public function execute(): array
     {
-        $stored = ['runtime' => 0, 'exceptions' => 0];
         $project = app(ProjectPerimeterService::class)->scheduledProjects()->where('is_system', true)->where('is_enabled', true)->first();
-        $startedAtMs = SelfMonitoringService::clockMs();
-        $configuration = $this->selfMonitoring->configuration(app());
+        $application = app();
 
-        if ($project === null || $configuration === null) {
-            return $stored;
+        if ($project === null || ! $this->selfMonitoring->hasValidConfiguration($application)) {
+            return ['runtime' => 0, 'exceptions' => 0];
         }
 
-        $runtime = new RuntimeBufferService(storage_path('excubia/runtime'), $configuration->runtime->bufferMaxBytes);
+        $stored = $this->telemetry->drain(
+            $application,
+            $this->selfMonitoring->options($application),
+            fn (string $batchId, array $aggregates): bool => $this->storeRuntime->execute($project, $batchId, $aggregates),
+            fn (string $batchId, array $groups): bool => $this->storeExceptions->execute($project, $batchId, $groups),
+            shouldSample: $this->selfMonitoring->isEnabled(),
+            at: CarbonImmutable::instance(Date::now())->utc(),
+        );
 
-        if ($this->selfMonitoring->isEnabled()) {
-            try {
-                $runtimeConfiguration = $this->selfMonitoring->runtimeConfiguration($configuration);
-                $this->selfMonitoring->sample(app(), $configuration, $runtimeConfiguration, $runtime, CarbonImmutable::instance(Date::now())->utc(), $startedAtMs);
-            } catch (InvalidConfigurationException) {
-                // An invalid shipped runtime section takes no samples; the buffers are still stored.
-            }
-        }
-
-        foreach ($runtime->claimBatches() as $batch) {
-            $aggregates = $runtime->read($batch['path']);
-
-            if ($aggregates !== [] && $this->storeRuntime->execute($project, $batch['batchId'], $aggregates)) {
-                $stored['runtime']++;
-            }
-
-            $runtime->delete($batch['path']);
-        }
-
-        $exceptions = new RuntimeBufferService(storage_path('excubia/exceptions'), $configuration->exceptions->bufferMaxBytes);
-
-        foreach ($exceptions->claimBatches() as $batch) {
-            $groups = ExceptionPayloadService::merge($exceptions->readEntries($batch['path']));
-
-            if ($groups !== [] && $this->storeExceptions->execute($project, $batch['batchId'], $groups)) {
-                $stored['exceptions']++;
-            }
-
-            $exceptions->delete($batch['path']);
-        }
-
-        return $stored;
+        return ['runtime' => $stored->runtime, 'exceptions' => $stored->exceptions];
     }
 }

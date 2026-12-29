@@ -13,7 +13,6 @@ use Qiick\Access\StepUp\StepUpService;
 use Qiick\Oidc\Contracts\ProviderConfigurationRepositoryContract;
 use Qiick\Oidc\Exceptions\OidcException;
 use Qiick\Oidc\Models\UserIdentity;
-use Qiick\Oidc\Services\IdentitySessionService;
 use Qiick\Oidc\Services\StepUpAuthenticationService;
 
 /** Uses the existing registered OIDC callback and validates the package-owned ceremony. */
@@ -45,7 +44,7 @@ final readonly class StepUpOidcService
     /** A completed sign-in may reuse an IdP session. Use the validated auth_time, not the callback time. */
     public function restoreAfterSignIn(Request $request, User $user): void
     {
-        $identity = app(IdentitySessionService::class)->current($request->session());
+        $identity = $this->stepUp->ssoSessionIdentity($request->session());
         $clockLeeway = config()->integer('oidc.id_token.leeway_seconds');
         $now = now()->getTimestamp();
         if ($identity?->authTime === null
