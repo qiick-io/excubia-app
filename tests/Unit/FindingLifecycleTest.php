@@ -15,7 +15,12 @@ use App\Models\User;
 use App\Services\ReportFindingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Qiick\Excubia\Laravel\LaravelReportService;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)->use(RefreshDatabase::class);
@@ -169,10 +174,37 @@ it('keeps a check with a data-source failure row from resolving, even when the c
 });
 
 it('keys findings on core fingerprint and computes the same recipe for reports without one', function () {
-    $fingerprint = 'f5517d0ee36a7359ed57d969e110bc4185844a3457799e60eef8de2c9bf7462e';
+    $directory = sys_get_temp_dir().'/excubia-finding-'.Str::uuid();
+    $basePath = app()->basePath();
+    File::makeDirectory($directory);
+
+    try {
+        File::put($directory.'/composer.lock', json_encode(['packages' => [
+            ['name' => 'example/dependency', 'version' => '1.0.0', 'notification-url' => 'https://packagist.org/downloads/'],
+        ]], JSON_THROW_ON_ERROR));
+        File::put($directory.'/excubia.json', json_encode(['cache' => ['directory' => $directory.'/cache']], JSON_THROW_ON_ERROR));
+        app()->setBasePath($directory);
+
+        $http = new MockHttpClient(static fn (string $method, string $url): MockResponse => str_starts_with($url, 'https://packagist.org/api/security-advisories/')
+            ? new JsonMockResponse(['advisories' => ['example/dependency' => [[
+                'advisoryId' => 'GHSA-test',
+                'packageName' => 'example/dependency',
+                'affectedVersions' => '<2.0',
+            ]]]])
+            : new MockResponse('', ['http_code' => 503]));
+        $report = (new LaravelReportService($http))->report(app())->payload;
+    } finally {
+        app()->setBasePath($basePath);
+        File::deleteDirectory($directory);
+    }
+
+    $check = collect($report['checks'])->firstWhere('checkId', 'composer-advisories');
+    $finding = collect($check['findings'] ?? [])->sole('advisoryId', 'GHSA-test');
+    $fingerprint = $finding['fingerprint'];
+    unset($finding['fingerprint']);
     $service = app(ReportFindingsService::class);
 
-    expect($service->fingerprint(['checkId' => 'composer-audit', 'subject' => 'guzzlehttp/guzzle', 'advisoryId' => 'GHSA-1234']))->toBe($fingerprint)
+    expect($service->fingerprint($finding))->toBe($fingerprint)
         ->and($service->fingerprint(['checkId' => 'x', 'subject' => 'y', 'fingerprint' => str_repeat('a', 64)]))->toBe(str_repeat('a', 64));
 });
 

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\StorePushedRuntimeAction;
 use App\Actions\StoreSystemTelemetryAction;
 use App\Enums\RuntimeTypeEnum;
 use App\Models\Project;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Qiick\Excubia\Contracts\DiskSpaceContract;
 use Qiick\Excubia\Contracts\ServerResourcesContract;
+use Qiick\Excubia\Exceptions\InvalidConfigurationException;
 use Qiick\Excubia\Laravel\LocalTelemetryService;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -99,6 +101,67 @@ it('keeps the buffers while there is no enabled system project', function () {
     expect(app(StoreSystemTelemetryAction::class)->execute())->toBe(['runtime' => 0, 'exceptions' => 0]);
 
     $project->update(['is_enabled' => true]);
+    expect(app(StoreSystemTelemetryAction::class)->execute())->toBe(['runtime' => 1, 'exceptions' => 1]);
+});
+
+it('leaves pending telemetry untouched while the shipped configuration is invalid', function () {
+    $this->seed(SystemProjectSeeder::class);
+    $project = Project::query()->where('is_system', true)->sole();
+    bufferSystemTelemetry();
+
+    $basePath = app()->basePath();
+    $fixture = $this->storage.'/'.SelfMonitoringService::CONFIG_PATH;
+    File::ensureDirectoryExists(dirname($fixture));
+    File::put($fixture, '{"runtime":{"enabled":"invalid"}}');
+
+    app()->setBasePath($this->storage);
+    try {
+        expect(app(StoreSystemTelemetryAction::class)->execute())->toBe(['runtime' => 0, 'exceptions' => 0]);
+    } finally {
+        app()->setBasePath($basePath);
+    }
+
+    expect($project->runtimeAggregates()->exists())->toBeFalse()
+        ->and($project->exceptionGroups()->exists())->toBeFalse()
+        ->and(app(StoreSystemTelemetryAction::class)->execute())->toBe(['runtime' => 1, 'exceptions' => 1]);
+});
+
+it('propagates a storage failure and retries the buffered batches', function () {
+    $this->seed(SystemProjectSeeder::class);
+    $project = Project::query()->where('is_system', true)->sole();
+    bufferSystemTelemetry();
+
+    $storage = app(StorePushedRuntimeAction::class);
+    $failure = new RuntimeException('Runtime storage unavailable');
+    $this->mock(StorePushedRuntimeAction::class)->shouldReceive('execute')->once()->andThrow($failure);
+
+    expect(fn () => app(StoreSystemTelemetryAction::class)->execute())->toThrow($failure);
+    expect($project->runtimeAggregates()->exists())->toBeFalse()
+        ->and($project->exceptionGroups()->exists())->toBeFalse();
+
+    app()->instance(StorePushedRuntimeAction::class, $storage);
+    expect(app(StoreSystemTelemetryAction::class)->execute())->toBe(['runtime' => 1, 'exceptions' => 1])
+        ->and($project->runtimeAggregates()->sole()->count)->toBe(3)
+        ->and($project->exceptionGroups()->sole()->count)->toBe(2)
+        ->and(app(StoreSystemTelemetryAction::class)->execute())->toBe(['runtime' => 0, 'exceptions' => 0]);
+});
+
+it('propagates a core buffer failure even though the shipped configuration is valid', function () {
+    $this->seed(SystemProjectSeeder::class);
+    bufferSystemTelemetry();
+
+    $runtimePath = storage_path('excubia/runtime');
+    $heldBuffer = $this->storage.'/held-runtime';
+    expect(File::moveDirectory($runtimePath, $heldBuffer))->toBeTrue();
+    try {
+        File::put($runtimePath, 'A file is blocking the runtime buffer directory.');
+        expect(fn () => app(StoreSystemTelemetryAction::class)->execute())
+            ->toThrow(InvalidConfigurationException::class, 'The runtime buffer directory could not be created.');
+    } finally {
+        File::delete($runtimePath);
+        File::moveDirectory($heldBuffer, $runtimePath);
+    }
+
     expect(app(StoreSystemTelemetryAction::class)->execute())->toBe(['runtime' => 1, 'exceptions' => 1]);
 });
 

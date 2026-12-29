@@ -13,8 +13,10 @@ use Qiick\Excubia\Laravel\ExcubiaHeartbeatCommand;
 use Symfony\Component\Finder\Finder;
 
 it('allows only public Qiick package classes and explicitly deferred uses', function (): void {
-    // excubia-core rc.5 has no public configuration-only validation or deterministic host sampler fixtures.
     $deferredUses = [
+        'app/Http/Controllers/Settings/TwoFactorSignInController.php' => [
+            'Qiick\\Oidc\\Services\\IdentitySessionService' => 'laravel-oidc rc.11 cannot distinguish two promotions with identical public identity fields.',
+        ],
         'app/Services/SelfMonitoringService.php' => [
             'Qiick\\Excubia\\Configuration\\ExcubiaConfigurationLoader' => 'Keep invalid configuration distinct from buffer failures, which must propagate for retry.',
         ],
