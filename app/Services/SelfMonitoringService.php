@@ -9,7 +9,6 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
-use Qiick\Excubia\Configuration\ExcubiaConfigurationLoader;
 use Qiick\Excubia\Data\LocalTelemetryOptionsData;
 use Qiick\Excubia\Data\RuntimeTypeData;
 use Qiick\Excubia\Exceptions\InvalidConfigurationException;
@@ -94,7 +93,7 @@ class SelfMonitoringService
     public function hasValidConfiguration(Application $application): bool
     {
         try {
-            (new ExcubiaConfigurationLoader)->load($application->basePath(self::CONFIG_PATH), $application->basePath());
+            $this->telemetry->validateOptions($application, $this->options($application));
 
             return true;
         } catch (InvalidConfigurationException) {
