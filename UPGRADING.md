@@ -2,7 +2,7 @@
 
 ## Laravel Access rc.13 and Laravel OIDC rc.12
 
-New first-admin provisioning grants the reserved role through the instance group. Existing assignments keep working. The local seeder warns and skips when instance super-admin setup is complete. `excubia:create-user --role=super-admin` reports an error in the same case. Sign in as an existing administrator to manage other administrators.
+New first-admin provisioning grants the reserved role through the instance group. Existing assignments keep working. The local seeder warns and skips when instance super-admin setup is complete. `excubia:create-user --role=super-admin` reports an error in the same case. Sign in as an existing super-admin to manage other administrators. If nobody can sign in, follow [Recover super-admin access](docs/self-hosting.md#recover-super-admin-access).
 
 Successful bootstrap retains the `role-sync` and `roles_synced` audit rows. Access emits `InstanceSuperAdminBootstrappedEvent` after commit, with no additional audit row in Excubia. The two package upgrades require no migration. [Laravel Access upgrade guide](https://github.com/qiick-io/laravel-access/blob/v1.0.0-rc.13/UPGRADING.md) and [Laravel OIDC upgrade guide](https://github.com/qiick-io/laravel-oidc/blob/v1.0.0-rc.12/UPGRADING.md).
 
