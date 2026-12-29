@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\SuperAdminGuardService;
 use Database\Seeders\PermissionSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
+use Qiick\Access\EffectivePermissionResolver;
 
 beforeEach(function () {
     $this->confirmOrdinarySensitiveRequests();
@@ -33,7 +34,8 @@ it('gives a fresh migrate --seed a super-admin who can log in', function () {
 
     $user = User::query()->sole();
 
-    expect($user->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue()
+    expect(app(EffectivePermissionResolver::class)->isSuperAdmin($user))->toBeTrue()
+        ->and($user->groups()->where('is_instance', true)->exists())->toBeTrue()
         ->and($user->hasVerifiedEmail())->toBeTrue();
 });
 
