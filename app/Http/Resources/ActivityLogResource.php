@@ -6,9 +6,11 @@ namespace App\Http\Resources;
 
 use App\Models\Activity;
 use App\Models\User;
+use App\Models\UserGroup;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
 /**
@@ -75,6 +77,22 @@ class ActivityLogResource extends JsonResource
     }
 
     /**
+     * Keep historical group changes readable without exposing their stored database key.
+     *
+     * @return array<string, mixed>
+     */
+    public static function publicChanges(Activity $activity): array
+    {
+        $changes = $activity->attribute_changes?->toArray() ?? [];
+
+        if ($activity->subject_type === (new UserGroup)->getMorphClass()) {
+            Arr::forget($changes, ['attributes.id', 'old.id']);
+        }
+
+        return $changes;
+    }
+
+    /**
      * @return array{
      *     public_id: string,
      *     event: string|null,
@@ -118,7 +136,7 @@ class ActivityLogResource extends JsonResource
                 'id' => $this->publicIdFor($activity->subject),
                 'label' => $this->subjectLabel($activity->subject),
             ] : null),
-            'changes' => $activity->attribute_changes?->toArray() ?? [],
+            'changes' => self::publicChanges($activity),
             'properties' => self::publicProperties($properties),
         ];
     }

@@ -153,7 +153,10 @@ it('logs group changes with their members and roles', function () {
 
     expect(latestActivity('created', $group->getMorphClass()))
         ->causer_id->toBe((string) $admin->id)
+        ->and(latestActivity('created', $group->getMorphClass())->attribute_changes['attributes'])->not->toHaveKey('id')
+        ->and(latestActivity('group-membership')->properties['public_id'])->toBe($group->public_id)
         ->and(latestActivity('members_synced')->properties['user_public_ids'])->toBe([$member->public_id])
+        ->and(latestActivity('members_synced')->properties['public_id'])->toBe($group->public_id)
         ->and(latestActivity('roles_synced', $group->getMorphClass())->properties['role_names'])->toBe([RoleEnum::Reader->value]);
 
     $this->actingAs($admin)->put(route('groups.update', $group), [
@@ -170,7 +173,9 @@ it('logs group changes with their members and roles', function () {
 
     $this->actingAs($admin)->delete(route('groups.destroy', $group))->assertRedirect(route('groups.index'));
 
-    expect(latestActivity('deleted', $group->getMorphClass())->causer_id)->toBe((string) $admin->id);
+    $deleted = latestActivity('deleted', $group->getMorphClass());
+    expect($deleted->causer_id)->toBe((string) $admin->id)
+        ->and($deleted->properties['public_id'])->toBe($group->public_id);
 });
 
 it('logs role changes with their permissions', function () {

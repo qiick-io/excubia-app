@@ -47,7 +47,7 @@ class UserResource extends JsonResource
                 ->values()
                 ->all()),
             'groups' => $this->whenLoaded('groups', fn (): array => $user->groups
-                ->map(fn (UserGroup $group): array => ['id' => $group->id, 'name' => $group->name])
+                ->map(fn (UserGroup $group): array => ['id' => $group->public_id, 'name' => $group->name])
                 ->values()
                 ->all()),
             'can_update' => $canUpdate,

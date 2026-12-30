@@ -196,7 +196,7 @@ class ActivityLogController extends Controller
         $subject = $activity->subject;
         $isVisibleCauser = $causer instanceof User && ! $causer->trashed();
         $properties = ActivityLogResource::publicProperties($activity->properties?->toArray() ?? []);
-        $changes = $activity->attribute_changes?->toArray() ?? [];
+        $changes = ActivityLogResource::publicChanges($activity);
 
         return [
             'public_id' => $activity->public_id,

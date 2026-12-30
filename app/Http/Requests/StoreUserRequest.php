@@ -11,10 +11,12 @@ use App\Models\UserGroup;
 use App\Services\EffectivePermissionResolverService;
 use App\Services\RoleGrantService;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Qiick\Access\Passwords\PasswordPolicyService;
 use Qiick\Access\Rules\ExclusiveSuperAdminRoleRule;
 use Spatie\Permission\Models\Role;
@@ -45,6 +47,14 @@ class StoreUserRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->prepareUsernameForValidation();
+
+        $groupIds = $this->input('group_ids');
+        if (is_array($groupIds)) {
+            $this->merge(['group_ids' => array_map(
+                static fn (mixed $id): mixed => is_string($id) ? strtolower($id) : $id,
+                $groupIds,
+            )]);
+        }
 
         if (! $this->exists('role_ids')) {
             return;
@@ -119,21 +129,33 @@ class StoreUserRequest extends FormRequest
     }
 
     /**
-     * Groups the actor may assign on the user drawer (`id` + `name` for the multi-select).
+     * Public UUIDs for the drawer's group picker.
      *
-     * @return list<array{id: int, name: string}>
+     * @return list<array{id: string, name: string}>
      */
     public static function assignableGroupOptionsFor(?User $actor): array
     {
+        return array_values(self::assignableGroupsFor($actor)
+            ->map(fn (UserGroup $group): array => ['id' => $group->public_id, 'name' => $group->name])
+            ->all());
+    }
+
+    /**
+     * Use the same assignment perimeter for the picker, form validation and guarded writes.
+     *
+     * @return Collection<int, UserGroup>
+     */
+    public static function assignableGroupsFor(?User $actor): Collection
+    {
         if ($actor === null || ! Gate::forUser($actor)->allows('viewAny', UserGroup::class)) {
-            return [];
+            return new Collection;
         }
 
         $boundary = $actor->organisation_id;
         $permissions = app(EffectivePermissionResolverService::class);
         $isSuperAdmin = $permissions->isActorSuperAdmin($actor);
 
-        return array_values(UserGroup::query()
+        return UserGroup::query()
             ->where(function ($groups) use ($boundary, $isSuperAdmin): void {
                 $groups->where('organisation_id', $boundary);
 
@@ -144,9 +166,7 @@ class StoreUserRequest extends FormRequest
             ->when(! $permissions->isAdmin($actor), fn ($groups) => $groups->whereDoesntHave('projectGroups'))
             ->orderBy('name')
             ->get()
-            ->filter(fn (UserGroup $group): bool => Gate::forUser($actor)->allows('update', $group))
-            ->map(fn (UserGroup $group): array => ['id' => (int) $group->id, 'name' => $group->name])
-            ->all());
+            ->filter(fn (UserGroup $group): bool => Gate::forUser($actor)->allows('update', $group));
     }
 
     /**
@@ -160,17 +180,25 @@ class StoreUserRequest extends FormRequest
     }
 
     /**
-     * The validated group ids to attach; empty when the field was omitted.
+     * Resolve the validated UUIDs inside the identity confirmation transaction.
      *
      * @return list<int>
      */
     public function groupIds(): array
     {
-        if (! $this->exists('group_ids')) {
+        /** @var array<array-key, string> $publicIds */
+        $publicIds = $this->validated('group_ids', []);
+        if ($publicIds === []) {
             return [];
         }
 
-        return array_values(array_map(intval(...), $this->array('group_ids')));
+        $ids = UserGroup::query()->whereIn('public_id', $publicIds)->orderBy('id')->lockForUpdate()->pluck('id');
+
+        if ($ids->count() !== count($publicIds)) {
+            throw ValidationException::withMessages(['group_ids' => __('validation.exists', ['attribute' => 'group_ids'])]);
+        }
+
+        return array_values($ids->map(intval(...))->all());
     }
 
     /**
@@ -208,14 +236,11 @@ class StoreUserRequest extends FormRequest
      */
     protected function groupRules(): array
     {
-        $assignableIds = array_map(
-            static fn (array $group): int => $group['id'],
-            self::assignableGroupOptionsFor($this->user() instanceof User ? $this->user() : null),
-        );
+        $assignableIds = self::assignableGroupsFor($this->user() instanceof User ? $this->user() : null)->pluck('public_id')->all();
 
         return [
             'group_ids' => ['sometimes', 'array'],
-            'group_ids.*' => ['integer', 'distinct', Rule::in($assignableIds)],
+            'group_ids.*' => ['bail', 'required', 'uuid', 'distinct', Rule::in($assignableIds)],
         ];
     }
 }

@@ -162,6 +162,28 @@ it('prefixes CSV cells that look like spreadsheet formulas', function () {
         ->and($csv)->not->toMatch('/(^|,)"?\s+=HYPERLINK/m');
 });
 
+it('keeps legacy group audit changes readable in the list and export', function () {
+    $admin = activityExportAdmin();
+    $group = UserGroup::query()->create(['name' => 'Legacy group']);
+    $logged = activity()->causedBy($admin)->performedOn($group)->event('updated')->log('Legacy group activity');
+    $storedChanges = ['attributes' => ['id' => $group->id, 'name' => 'Legacy group'], 'old' => ['id' => $group->id, 'name' => 'Old name']];
+    DB::table('activity_log')->where('id', $logged->id)->update([
+        'attribute_changes' => json_encode($storedChanges, JSON_THROW_ON_ERROR),
+        'properties' => '{}',
+    ]);
+
+    signInForConfirmation($this, $admin);
+    $index = collect($this->get(route('activity-logs.index'))->assertOk()->viewData('page')['props']['activityLogs']['data'])
+        ->firstWhere('public_id', $logged->public_id);
+    $export = collect(activityExportRows($this))->firstWhere('public_id', $logged->public_id);
+
+    expect($index['subject']['id'])->toBe($group->public_id)
+        ->and($index['changes'])->toEqual(['attributes' => ['name' => 'Legacy group'], 'old' => ['name' => 'Old name']])
+        ->and($export['subject_id'])->toBe($group->public_id)
+        ->and(json_decode($export['changes'], true, flags: JSON_THROW_ON_ERROR))->toBe($index['changes'])
+        ->and($logged->fresh()->attribute_changes->all())->toEqual($storedChanges);
+});
+
 it('defaults an unknown export format to csv', function () {
     $admin = activityExportAdmin();
     activity()->causedBy($admin)->log('format-fallback');

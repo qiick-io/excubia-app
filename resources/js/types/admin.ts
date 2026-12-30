@@ -23,8 +23,8 @@ export type AdminRoleRef = {
     label?: string;
 };
 
-type AdminGroupRef = {
-    id: number;
+export type AdminGroupRef = {
+    id: string;
     name: string;
 };
 
@@ -58,10 +58,8 @@ export type AdminUserRow = {
 };
 
 /** One row of `App\Http\Resources\UserGroupResource`. */
-export type AdminGroupRow = {
-    id: number;
+export type AdminGroupRow = AdminGroupRef & {
     public_id: string;
-    name: string;
     slug: string;
     description: string | null;
     users_count?: number;

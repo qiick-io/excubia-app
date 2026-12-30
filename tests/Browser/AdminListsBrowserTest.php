@@ -80,6 +80,48 @@ it('shows FilterBarNoResults when the groups search matches nothing, keeping the
         ->assertNoJavaScriptErrors();
 });
 
+it('opens group edit links by UUID and shows the list for numeric bookmarks', function (string $mode): void {
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Admin->value));
+    $group = UserGroup::query()->create(['name' => 'Support team']);
+    $index = route('groups.index', ['search' => $group->name], absolute: false);
+    $page = visit($index);
+    $page = $mode === 'dark' ? $page->inDarkMode() : $page->inLightMode();
+
+    $page->click('Support team')
+        ->assertValue('#group_name', $group->name)
+        ->assertQueryStringHas('edit', $group->public_id)
+        ->assertQueryStringHas('search', $group->name);
+
+    $page->navigate(route('groups.index', ['search' => $group->name, 'edit' => $group->public_id], absolute: false))
+        ->assertValue('#group_name', $group->name)
+        ->assertNoJavaScriptErrors();
+
+    $page->navigate(route('groups.index', ['search' => $group->name, 'edit' => $group->id], absolute: false))
+        ->waitForText($group->name)
+        ->assertMissing('#group_name')
+        ->click('Support team')
+        ->assertQueryStringHas('edit', $group->public_id)
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
+
+it('assigns a group from the user drawer after identity confirmation', function (string $mode): void {
+    signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::Admin->value));
+    $target = assignTestRole(User::factory()->create(['first_name' => 'Grace', 'last_name' => 'Hopper']), RoleEnum::Reader->value);
+    $group = UserGroup::query()->create(['name' => 'Support team']);
+    $page = visit(route('users.index', ['search' => $target->email], absolute: false));
+    $page = $mode === 'dark' ? $page->inDarkMode() : $page->inLightMode();
+
+    $page->click('Grace Hopper')
+        ->click('Support team')
+        ->click('[data-test="user-form-footer"] button[type="submit"]');
+
+    confirmBrowserIdentity($page)->waitForText('User updated.')
+        ->assertMissing('#user_group_ids')
+        ->waitForText($group->name)
+        ->assertNoJavaScriptErrors();
+    expect($target->groups()->pluck('user_groups.public_id')->all())->toBe([$group->public_id]);
+})->with(['light', 'dark']);
+
 it('keeps the filter bar on the project groups list when it is empty (first use)', function () {
     $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
 

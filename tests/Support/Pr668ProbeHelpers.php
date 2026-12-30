@@ -38,7 +38,7 @@ function probeDrawerPayload(User $target, array $overrides = []): array
         'password' => '',
         'is_active' => true,
         'role_ids' => $target->roles->pluck('id')->map(intval(...))->all(),
-        'group_ids' => $target->groups->pluck('id')->map(intval(...))->all(),
+        'group_ids' => $target->groups->pluck('public_id')->all(),
         ...$overrides,
     ];
 }

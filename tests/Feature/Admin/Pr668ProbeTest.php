@@ -84,7 +84,7 @@ it('F4: stops a non-super-admin from joining a group through their own drawer', 
     $group = probeGroup('crew', [RoleEnum::Reader->value]);
 
     $this->actingAs($admin)
-        ->put(route('users.update', $admin), probeDrawerPayload($admin, ['group_ids' => [$group->id]]))
+        ->put(route('users.update', $admin), probeDrawerPayload($admin, ['group_ids' => [$group->public_id]]))
         ->assertSessionHasErrors('group_ids');
 
     expect($group->users()->whereKey($admin->id)->exists())->toBeFalse();
@@ -113,7 +113,7 @@ it('F6: rejects a group the actor cannot update on create (instance super-admin 
         ->post(route('users.store'), [
             'first_name' => 'E', 'email' => 'esc2@example.com', 'timezone' => 'UTC',
             'password' => 'correct-horse-battery', 'is_active' => true,
-            'roles' => [RoleEnum::Reader->value], 'group_ids' => [$group->id],
+            'roles' => [RoleEnum::Reader->value], 'group_ids' => [$group->public_id],
         ])
         ->assertSessionHasErrors('group_ids.0');
 

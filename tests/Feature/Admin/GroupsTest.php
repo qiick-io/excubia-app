@@ -113,6 +113,9 @@ it('lists and deletes groups', function () {
     $this->actingAs($admin)->get(route('groups.index'))
         ->assertInertia(fn (Assert $page) => $page->component('admin/groups/index')
             ->has('groups.data', 1)
+            ->where('groups.data.0.id', $group->public_id)
+            ->where('groups.data.0.public_id', $group->public_id)
+            ->where('groups.data.0.roles.0.id', Role::findByName(RoleEnum::Reader->value)->id)
             ->where('groups.data.0.users_count', 1)
             ->where('groups.data.0.users.0.id', $member->public_id));
 
@@ -335,6 +338,17 @@ it('shows the empty trash state and 404s for a missing trashed group', function 
     $this->actingAs($admin)
         ->delete(route('groups.force-destroy', (string) Str::uuid()), ['confirmation' => 'missing'])
         ->assertNotFound();
+});
+
+it('404s live group writes addressed by their internal database key', function () {
+    $admin = groupMember(RoleEnum::Admin);
+    $group = groupWithRoles('numeric-live', [RoleEnum::Reader->value]);
+
+    $this->actingAs($admin)->putJson(route('groups.update', $group->id), ['name' => 'renamed'])->assertNotFound();
+    $this->deleteJson(route('groups.destroy', $group->id))->assertNotFound();
+
+    expect($group->fresh()->name)->toBe('numeric-live')
+        ->and($group->fresh()->trashed())->toBeFalse();
 });
 
 it('404s trash actions that use a numeric database id instead of public_id', function (string $method, string $routeName, array $payload = []) {
