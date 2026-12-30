@@ -314,9 +314,9 @@ export default function AdminActivityLogsIndex({
             link.click();
             window.setTimeout(() => URL.revokeObjectURL(fileUrl), 0);
         } catch (error) {
-            if (
-                !(error instanceof DOMException && error.name === 'AbortError')
-            ) {
+            if (!(
+                error instanceof DOMException && error.name === 'AbortError'
+            )) {
                 toast.error(t('activityLog.exportFailed'));
             }
         } finally {
