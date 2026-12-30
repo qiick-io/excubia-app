@@ -168,7 +168,7 @@ class ProjectRuntimeService
         return [
             'range' => $range->value(),
             'hours' => intdiv($range->seconds(), 3600),
-            'isSampled' => $this->hasSampledRuntime($project, $range, $requests),
+            'isSampled' => $this->hasSampledRuntime($project, $range, $requests, [RuntimeTypeEnum::Request]),
             'requests' => $this->requestTotals($requests),
             'jobTimeline' => $this->jobTimeline($project, $range),
         ];
@@ -189,7 +189,7 @@ class ProjectRuntimeService
 
         return [
             'range' => $range->value(),
-            'isSampled' => $this->hasSampledRuntime($project, $range, $series),
+            'isSampled' => $this->hasSampledRuntime($project, $range, $series, self::ASSISTANT_TYPES),
             ...$this->runtimeTables($series->groupBy('type')),
         ];
     }
@@ -203,14 +203,17 @@ class ProjectRuntimeService
      * Sampling describes the whole range, including series outside a narrower summary.
      *
      * @param  Collection<int, Series>  $series
+     * @param  list<RuntimeTypeEnum>  $summarisedTypes
      */
-    private function hasSampledRuntime(Project $project, TimeRangeData $range, Collection $series): bool
+    private function hasSampledRuntime(Project $project, TimeRangeData $range, Collection $series, array $summarisedTypes): bool
     {
+        $otherTypes = array_diff(array_column(RuntimeTypeEnum::cases(), 'value'), array_column([...self::AI_TYPES, ...$summarisedTypes], 'value'));
+
         return $series->contains(fn (array $one): bool => $one['sampleRate'] < 1)
             || $this->window($project, null, $range->from)
                 ->where('bucket', '<', $range->until->addSecond())
                 ->where('sample_rate', '<', 1)
-                ->whereNotIn('type', array_map(fn (RuntimeTypeEnum $type): string => $type->value, self::AI_TYPES))
+                ->whereIn('type', $otherTypes)
                 ->exists();
     }
 

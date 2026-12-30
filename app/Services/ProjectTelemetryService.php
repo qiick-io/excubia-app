@@ -241,9 +241,17 @@ class ProjectTelemetryService
         }
 
         $byTask = [];
+        $outcomeColumns = [];
 
-        foreach ($runs()->select('task_id', 'outcome')->selectRaw('sum(1.0 * count / sample_rate) as runs')->groupBy('task_id', 'outcome')->get() as $row) {
-            $byTask[(string) $row->task_id][(string) $row->outcome] = (int) round((float) $row->runs);
+        foreach ($sums as $outcome => $sum) {
+            $outcomeColumns[] = "sum({$sum}) as runs_{$outcome}";
+        }
+
+        // The project/task/bucket index can stream groups when they match its task order.
+        foreach ($runs()->select('task_id')->selectRaw(implode(', ', $outcomeColumns))->groupBy('task_id')->get() as $row) {
+            foreach (ScheduledTaskRun::OUTCOMES as $outcome) {
+                $byTask[(string) $row->task_id][$outcome] = (int) round((float) $row->{'runs_'.$outcome});
+            }
         }
 
         $tasks = [];
