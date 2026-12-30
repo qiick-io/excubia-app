@@ -538,9 +538,10 @@ For the maintainer, after the group's last merge is deployed:
        `APP_KEY`, and redeploy the previous commit with the variable still set.
 9. **Reopen.** Remove `EXCUBIA_MAINTENANCE_SECRET` and redeploy (or restart the environment);
    `curl -sI {APP_URL}/login` answers `200`. Start the queue workers and the scheduler. Give each
-   watched app its new `EXCUBIA_APP_TOKEN` and run `php artisan excubia:push` there: its first
-   report on the new database closes the cutover. The push API accepts only the project tokens
-   the maintainer has just issued.
+   watched app its new `EXCUBIA_APP_TOKEN` and set `EXCUBIA_APP_URL` to the dashboard's base URL
+   in the same environment. Run `php artisan excubia:push` there. Its first report on the new
+   database closes the cutover. The push API accepts only the project tokens the maintainer has
+   just issued.
 
 ### Outbound 0.2.0-beta.4 reset (#547)
 

@@ -76,6 +76,8 @@ All pages: **[docs/README.md](./docs/README.md)**. See the [ASVS 5.0 Level 2 sec
     EXCUBIA_APP_TOKEN=excubia_…
     ```
 
+    Set both variables in every environment that runs the push, including CI and the Laravel scheduler. With `EXCUBIA_APP_TOKEN` set, Excubia Core requires the URL from `EXCUBIA_APP_URL` even if `app.url` is set in `excubia.json`.
+
 4. Schedule the push in the project's `routes/console.php`, and keep that project's scheduler running too:
 
     ```php

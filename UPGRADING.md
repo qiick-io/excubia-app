@@ -1,5 +1,11 @@
 # Upgrading Excubia
 
+## Excubia Core 1.0.0-rc.7
+
+This dependency update requires no database migration. For monitored projects upgrading their own copy of the core, set `EXCUBIA_APP_URL` to the dashboard's base URL in the same environment as `EXCUBIA_APP_TOKEN`, including CI jobs and Laravel schedulers. With an environment token and a missing or blank environment URL, the push exits with status `2` before sending, even if `app.url` is set in `excubia.json`.
+
+The numeric exit codes are unchanged. Rejected project inputs can now also return `2`. Delivery failures and strict-mode upstream failures can return `3`. Review saved searches and filters that match SQL, exception text or cache key prefixes. SQL masking follows the database driver and configured MySQL modes, exception masking covers more credential, email and host formats, and cache aggregates may use shorter prefixes. [Excubia Core upgrade guide](https://github.com/qiick-io/excubia-core/blob/v1.0.0-rc.7/UPGRADING.md#100-rc6-to-100-rc7)
+
 ## Laravel Access rc.13 and Laravel OIDC rc.12
 
 New first-admin provisioning grants the reserved role through the instance group. Existing assignments keep working. The local seeder warns and skips when instance super-admin setup is complete. `excubia:create-user --role=super-admin` reports an error in the same case. Sign in as an existing super-admin to manage other administrators. If nobody can sign in, follow [Recover super-admin access](docs/self-hosting.md#recover-super-admin-access).
