@@ -60,7 +60,7 @@ it('returns users and groups only to who may list them', function () {
     $reader = assignTestRole(User::factory()->create(['first_name' => 'Rita', 'last_name' => 'Reader', 'email' => 'rita@example.com']), RoleEnum::Reader->value);
     // Fixed emails: a random one could contain the query and match another user.
     User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Lovelace', 'email' => 'lovelace@example.com']);
-    UserGroup::query()->create(['name' => 'Ada team']);
+    $userGroup = UserGroup::query()->create(['name' => 'Ada team']);
     ProjectGroup::query()->create(['name' => 'Ada clients']);
 
     $adminAnswer = $this->actingAs($admin)->getJson(route('search', ['query' => 'ada']))->json();
@@ -68,6 +68,10 @@ it('returns users and groups only to who may list them', function () {
     expect(searchLabels($adminAnswer, 'users'))->toBe(['Ada Admin', 'Ada Lovelace'])
         ->and(searchLabels($adminAnswer, 'groups'))->toBe(['Ada team'])
         ->and(searchLabels($adminAnswer, 'projectGroups'))->toBe(['Ada clients']);
+
+    $groupResult = collect($adminAnswer['groups'])->firstWhere('type', 'groups')['items'][0];
+    expect($groupResult['id'])->toBe('group:'.$userGroup->public_id)
+        ->and($groupResult['url'])->toBe(route('groups.index', ['edit' => $userGroup->public_id, 'search' => $userGroup->name], false));
 
     $readerAnswer = $this->actingAs($reader)->getJson(route('search', ['query' => 'ada']))->json();
 

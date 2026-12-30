@@ -17,6 +17,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Passkeys\Passkey;
 use Qiick\Access\Data\StepUpActionData;
 use Qiick\Access\Enums\StepUpRequirementEnum as Requirement;
@@ -265,14 +267,24 @@ final class StepUpActionService
      *
      * The rows are read with the locks the role and group save paths take first. While the proof
      * is consumed they are held until the assignment commits, so the write resolves the bound
-     * definitions. An ID that is not an integer is refused, never left out of the binding.
+     * definitions. Malformed identifiers are refused before the database lookup.
      *
      * @return array{list<array{int, string, int|string|null, list<int>}>, array<int, array{list<int>, array<int, list<int>>}>, array<int, list<int>>}
      */
     public function assignedRoles(Request $request): array
     {
         $names = array_values(array_filter((array) $request->input('roles', []), is_string(...)));
-        $groups = UserGroup::query()->withTrashed()->whereIntegerInRaw('id', RecordIdParserService::parseList((array) $request->input('group_ids', []), 'group_ids'))
+        $groupPublicIds = [];
+        foreach ($request->array('group_ids') as $key => $value) {
+            if (! is_string($value) || ! Str::isUuid($value)) {
+                $attribute = "group_ids.{$key}";
+                throw ValidationException::withMessages([$attribute => __('validation.uuid', ['attribute' => $attribute])]);
+            }
+
+            $groupPublicIds[] = strtolower($value);
+        }
+
+        $groups = UserGroup::query()->withTrashed()->whereIn('public_id', $groupPublicIds)
             ->orderBy('id')->lockForUpdate()->get()
             ->mapWithKeys(fn (UserGroup $group): array => [(int) $group->id => [$this->roleIdsOf($group), $this->projectGrantsOf($group)]])->all();
         // A group write grants the projects of the project groups it names, as they are when it runs.

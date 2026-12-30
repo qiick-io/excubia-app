@@ -100,10 +100,7 @@ class UpdateUserAction
             if ($groupIds !== null) {
                 $assignableGroupIds = $actor === null
                     ? $groupIds
-                    : array_map(
-                        static fn (array $group): int => $group['id'],
-                        StoreUserRequest::assignableGroupOptionsFor($actor),
-                    );
+                    : array_values(StoreUserRequest::assignableGroupsFor($actor)->modelKeys());
                 $this->syncGroups->execute($user, $groupIds, $assignableGroupIds);
             }
 

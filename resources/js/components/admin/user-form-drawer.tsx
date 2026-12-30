@@ -27,7 +27,7 @@ import { Input } from '@/components/ui/input';
 import { STRING_LIMITS } from '@/lib/string-limits';
 import { timezoneComboboxOptions } from '@/lib/timezone-combobox-options';
 import users from '@/routes/users';
-import type { AdminRoleRef, AdminUserRow } from '@/types/admin';
+import type { AdminGroupRef, AdminRoleRef, AdminUserRow } from '@/types/admin';
 
 const EMPTY_USER_FORM = {
     first_name: '',
@@ -39,12 +39,7 @@ const EMPTY_USER_FORM = {
     is_active: true,
     /** Fleet wire shape (Externa); ExclusiveSuperAdminRoleRule still resolves names server-side. */
     role_ids: [] as number[],
-    group_ids: [] as number[],
-};
-
-type AssignableGroupRef = {
-    id: number;
-    name: string;
+    group_ids: [] as string[],
 };
 
 export type UserFormDrawerProps = {
@@ -52,7 +47,7 @@ export type UserFormDrawerProps = {
     /** Roles the current user may assign. */
     roles: AdminRoleRef[];
     /** Groups the current user may assign on this drawer. */
-    groups?: AssignableGroupRef[];
+    groups?: AdminGroupRef[];
     /** IANA timezone identifiers for the timezone select. */
     timezones: string[];
     readOnly?: boolean;

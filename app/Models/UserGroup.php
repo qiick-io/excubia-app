@@ -12,6 +12,8 @@ use Illuminate\Support\Str;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\Groups\UserGroup as AccessUserGroup;
 use Qiick\Audit\Concerns\LogsActivityTrait;
+use Qiick\Audit\Models\Activity as AuditActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 /**
  * Named group of users that carries roles. Every member inherits the group's roles, and also
@@ -36,14 +38,10 @@ class UserGroup extends AccessUserGroup
 
     /**
      * The team is selected by the authenticated application, never by the route value.
-     * Existing group drawer requests can still reference their numeric row identifier.
      */
     public function resolveRouteBinding($value, $field = null): ?Model
     {
-        $field ??= ctype_digit((string) $value) ? 'id' : 'public_id';
-
-        if (($field === 'public_id' && ! Str::isUuid($value))
-            || ($field === 'id' && (! ctype_digit((string) $value) || filter_var(ltrim((string) $value, '0') ?: '0', FILTER_VALIDATE_INT) === false))) {
+        if (! is_string($value) || ! Str::isUuid($value)) {
             return null;
         }
 
@@ -57,7 +55,7 @@ class UserGroup extends AccessUserGroup
             }
         });
 
-        return $query->where($field, $value)->first();
+        return $query->where('public_id', strtolower($value))->first();
     }
 
     /**
@@ -80,7 +78,18 @@ class UserGroup extends AccessUserGroup
             }
         });
 
-        return $query->where('public_id', $publicId)->first();
+        return $query->where('public_id', strtolower($publicId))->first();
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return $this->auditActivityLogOptions()->logExcept(['id']);
+    }
+
+    /** Keep the group reference available after the subject has been deleted. */
+    public function beforeActivityLogged(AuditActivity $activity): void
+    {
+        $activity->properties = ($activity->properties ?? collect())->put('public_id', $this->public_id);
     }
 
     /**

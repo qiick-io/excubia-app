@@ -50,7 +50,7 @@ class UserController extends Controller
         $query = $request->applySearch(User::query()->visibleTo($actor)->withExists('identities'), ['first_name', 'last_name', 'email']);
 
         if (! $wantsJson) {
-            $query->with(['roles:id,name', 'groups:id,name']);
+            $query->with(['roles:id,name', 'groups:id,public_id,name']);
         }
 
         // "name" sorts by first, then last name.

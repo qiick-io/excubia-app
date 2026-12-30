@@ -195,13 +195,13 @@ it('validates scoped group assignments on user creation and update and excludes 
     syncTestGroupProjectGrants($group, [$scope->id]);
     $ordinary = UserGroup::query()->create(['name' => 'Ordinary group']);
 
-    $draft = [...escalationUserPayload($target, [RoleEnum::Reader->value]), 'group_ids' => [$group->id]];
+    $draft = [...escalationUserPayload($target, [RoleEnum::Reader->value]), 'group_ids' => [$group->public_id]];
     $this->actingAs($manager)->putJson(route('users.update', $target), $draft)
         ->assertUnprocessable()->assertJsonValidationErrors('group_ids.0');
     $this->postJson(route('users.store'), [...$draft, 'email' => 'new@example.test', 'password' => 'new-example-passphrase'])
         ->assertUnprocessable()->assertJsonValidationErrors('group_ids.0');
     $this->get(route('users.index'))->assertInertia(fn (Assert $page) => $page
-        ->where('groups', [['id' => $ordinary->id, 'name' => $ordinary->name]]));
+        ->where('groups', [['id' => $ordinary->public_id, 'name' => $ordinary->name]]));
     expect($group->users()->exists())->toBeFalse()
         ->and(User::query()->where('email', 'new@example.test')->exists())->toBeFalse();
 });

@@ -139,6 +139,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('users/assignable-roles', [UserController::class, 'assignableRoles'])->name('users.assignable-roles');
     Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy'])->whereUuid('user');
     Route::resource('groups', UserGroupController::class)->only(['index', 'store', 'update', 'destroy'])
+        ->whereUuid('group')
         ->middlewareFor(['store', 'update', 'destroy'], BindUserGroupWriteTeamMiddleware::class);
     Route::post('groups/{group}/restore', [UserGroupTrashController::class, 'restore'])
         ->whereUuid('group')

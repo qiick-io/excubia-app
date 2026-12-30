@@ -234,8 +234,10 @@ export default function AdminGroupsIndex({
     const [deleting, setDeleting] = useState(false);
 
     const deepLink = useDrawerDeepLink({
-        onEdit: (id) => {
-            const row = groups.data.find((group) => String(group.id) === id);
+        onEdit: (publicId) => {
+            const row = groups.data.find(
+                (group) => group.public_id === publicId,
+            );
 
             if (!row?.can_update) {
                 return;
@@ -314,7 +316,7 @@ export default function AdminGroupsIndex({
 
         setEditing(group);
         setDrawerOpen(true);
-        deepLink.syncEdit(group.id);
+        deepLink.syncEdit(group.public_id);
     };
 
     const handleDrawerOpenChange = (open: boolean): void => {
@@ -433,7 +435,7 @@ export default function AdminGroupsIndex({
                         <DataTable
                             columns={columns}
                             data={groups.data}
-                            getRowId={(group) => String(group.id)}
+                            getRowId={(group) => group.public_id}
                             sort={{ id: sort, direction }}
                             onSortChange={changeSort}
                             pagination={groups}

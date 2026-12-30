@@ -267,19 +267,19 @@ it('creates and updates users from role_ids and keeps the roles name alias', fun
         ->and($user->fresh()->timezone)->toBe('America/New_York');
 });
 
-it('assigns group_ids on the user drawer and keeps every create field', function () {
+it('assigns groups by public UUID on the user drawer and keeps every create field', function () {
     $admin = managedUser(RoleEnum::Admin);
     $group = new UserGroup(['name' => 'viewers']);
     $group->save();
     mutateTestGroupAssignment($group->roles(), 'sync', Role::query()->where('name', RoleEnum::Reader->value)->pluck('id'));
 
     $assignableGroups = StoreUserRequest::assignableGroupOptionsFor($admin);
-    expect(collect($assignableGroups)->pluck('id')->all())->toContain($group->id);
+    expect(collect($assignableGroups)->pluck('id')->all())->toContain($group->public_id);
 
     $this->actingAs($admin)
         ->post(route('users.store'), userPayload([
             'email' => 'grouped@example.com',
-            'group_ids' => [$group->id],
+            'group_ids' => [$group->public_id],
             'roles' => [RoleEnum::Admin->value],
             'timezone' => 'UTC',
             'username' => 'grouped_user',
@@ -295,6 +295,17 @@ it('assigns group_ids on the user drawer and keeps every create field', function
         ->and($user->username)->toBe('grouped_user')
         ->and($user->timezone)->toBe('UTC')
         ->and($user->is_active)->toBeTrue();
+
+    $this->get(route('users.index', ['search' => $user->email]))
+        ->assertInertia(fn (Assert $page) => $page->where('users.data.0.groups.0.id', $group->public_id));
+
+    $this->putJson(route('users.update', $user), userPayload([
+        'email' => $user->email,
+        'username' => $user->username,
+        'password' => '',
+        'roles' => [RoleEnum::Admin->value],
+        'group_ids' => [$group->id],
+    ]))->assertJsonValidationErrors('group_ids.0');
 
     $this->actingAs($admin)
         ->put(route('users.update', $user), userPayload([
@@ -321,7 +332,7 @@ it('lists assignable groups on the users index for the drawer', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/users/index')
             ->has('groups')
-            ->where('groups', fn ($groups) => collect($groups)->contains(fn ($row) => (int) $row['id'] === $group->id)));
+            ->where('groups', fn ($groups) => collect($groups)->contains(fn ($row) => $row['id'] === $group->public_id)));
 });
 
 it('keeps super-admin exclusive and lets other roles combine', function () {

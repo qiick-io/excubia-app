@@ -29,6 +29,7 @@ import type { LaravelPaginated } from '@/lib/pagination';
 import { toast } from '@/lib/toast';
 import usersRoutes from '@/routes/users';
 import type {
+    AdminGroupRef,
     AdminRoleRef,
     AdminUserRow,
     BreadcrumbItem,
@@ -70,7 +71,7 @@ export default function AdminUsersIndex({
     users: LaravelPaginated<AdminUserRow> | Paginated<AdminUserRow>;
     filters?: Filters;
     roles: AdminRoleRef[];
-    groups?: { id: number; name: string }[];
+    groups?: AdminGroupRef[];
     timezones: string[];
 }) {
     const users = normalizePaginated(usersProp);

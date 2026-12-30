@@ -81,10 +81,7 @@ class CreateUserAction
                     $groupIds,
                     $actor === null
                         ? $groupIds
-                        : array_map(
-                            static fn (array $group): int => $group['id'],
-                            StoreUserRequest::assignableGroupOptionsFor($actor),
-                        ),
+                        : array_values(StoreUserRequest::assignableGroupsFor($actor)->modelKeys()),
                 );
 
                 return $user;

@@ -229,7 +229,7 @@ it('confirms an enrollment against the live secret, never one replaced while the
     expect($user->fresh()->two_factor_confirmed_at)->toBeNull();
 });
 
-it('never leaves an ID that is not an integer out of what a confirmation covers', function (string $field, mixed $id) {
+it('refuses malformed IDs when binding a confirmation', function (string $field, mixed $id) {
     expect(fn () => app(StepUpActionService::class)->assignedRoles(Request::create('/', 'PUT', [$field => [$id]])))
         ->toThrow(fn (ValidationException $exception) => expect($exception->errors())->toHaveKey("{$field}.0"));
 })->with(['group_ids', 'role_ids', 'project_groups'])
@@ -252,13 +252,23 @@ it('no longer accepts a group membership proof after the group reaches more proj
     $url = route('users.update', $target);
     $draft = [
         'first_name' => 'Grace', 'last_name' => 'Hopper', 'email' => $target->email, 'timezone' => 'UTC',
-        'is_active' => true, 'roles' => [RoleEnum::Reader->value], 'group_ids' => [$group->id],
+        'is_active' => true, 'roles' => [RoleEnum::Reader->value], 'group_ids' => [$group->public_id],
     ];
     $proof = accessProof($this, 'PUT', $url, $draft);
 
-    $projects->projects()->attach(Project::factory()->create()->id);
+    $project = Project::factory()->create();
+    $didChangeScope = false;
+    DB::listen(function (QueryExecuted $query) use ($projects, $project, &$didChangeScope): void {
+        if (! $didChangeScope && preg_match('/from .access_locks./', $query->sql) === 1) {
+            // Simulate the change being committed while the confirmed request waited for the writers' lock.
+            $didChangeScope = true;
+            $projects->projects()->attach($project->id);
+        }
+    });
+
     $this->putJson($url, $draft, $proof)->assertStatus(423);
-    expect($group->users()->count())->toBe(0);
+    expect($didChangeScope)->toBeTrue()
+        ->and($group->users()->count())->toBe(0);
 });
 
 it('no longer accepts a group restore proof after a role the group carries grants something else', function () {

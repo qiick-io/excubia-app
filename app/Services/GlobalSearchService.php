@@ -171,12 +171,12 @@ final class GlobalSearchService
             ->whereLike('name', $pattern)
             ->orderBy('name')
             ->limit(self::LIMIT_PER_GROUP)
-            ->get(['id', 'name', 'description'])
+            ->get(['public_id', 'name', 'description'])
             ->map(fn (UserGroup $userGroup): GlobalSearchResultData => new GlobalSearchResultData(
-                id: "group:{$userGroup->id}",
+                id: "group:{$userGroup->public_id}",
                 label: $userGroup->name,
                 description: $userGroup->description,
-                url: route('groups.index', ['edit' => $userGroup->id], false),
+                url: route('groups.index', ['edit' => $userGroup->public_id, 'search' => $userGroup->name], false),
             ))
             ->all());
     }

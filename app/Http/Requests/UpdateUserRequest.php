@@ -59,16 +59,13 @@ class UpdateUserRequest extends StoreUserRequest
     protected function groupRules(): array
     {
         $actor = $this->user() instanceof User ? $this->user() : null;
-        $assignableIds = array_map(
-            static fn (array $group): int => $group['id'],
-            self::assignableGroupOptionsFor($actor),
-        );
-        $currentIds = $this->target()->groups()->pluck('user_groups.id')->map(intval(...))->all();
+        $assignableIds = self::assignableGroupsFor($actor)->pluck('public_id')->all();
+        $currentIds = $this->target()->groups()->pluck('user_groups.public_id')->all();
         $acceptedIds = array_values(array_unique([...$assignableIds, ...$currentIds]));
 
         return [
             'group_ids' => ['sometimes', 'array'],
-            'group_ids.*' => ['integer', 'distinct', Rule::in($acceptedIds)],
+            'group_ids.*' => ['bail', 'required', 'uuid', 'distinct', Rule::in($acceptedIds)],
         ];
     }
 
@@ -121,9 +118,10 @@ class UpdateUserRequest extends StoreUserRequest
      */
     private function hasChangedOwnGroups(User $target, ?User $actor): bool
     {
-        $assignable = collect(self::assignableGroupOptionsFor($actor))->pluck('id')->map(intval(...));
-        $current = $target->groups()->pluck('user_groups.id')->map(intval(...))->intersect($assignable)->sort()->values()->all();
-        $requested = collect($this->groupIds())->intersect($assignable)->unique()->sort()->values()->all();
+        $assignable = self::assignableGroupsFor($actor)->pluck('public_id');
+        $current = $target->groups()->pluck('user_groups.public_id')->intersect($assignable)->sort()->values()->all();
+        $submittedIds = array_filter($this->array('group_ids'), is_string(...));
+        $requested = collect($submittedIds)->intersect($assignable)->unique()->sort()->values()->all();
 
         return $current !== $requested;
     }

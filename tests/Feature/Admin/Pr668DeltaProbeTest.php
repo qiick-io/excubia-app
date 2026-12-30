@@ -25,7 +25,7 @@ it('D1: rejects a direct update that adds an unmanageable group the user is not 
     $instance = probeGroup('instance-supers', [RoleEnum::SuperAdmin->value], isInstance: true);
 
     $this->actingAs($admin)
-        ->put(route('users.update', $target), probeDrawerPayload($target, ['group_ids' => [$instance->id]]))
+        ->put(route('users.update', $target), probeDrawerPayload($target, ['group_ids' => [$instance->public_id]]))
         ->assertSessionHasErrors('group_ids.0');
 
     expect($instance->users()->whereKey($target->id)->exists())->toBeFalse();
@@ -38,7 +38,7 @@ it('D2: adds an assignable group while keeping a listed unmanageable membership'
     $crew = probeGroup('crew', [RoleEnum::Reader->value]);
 
     $this->actingAs($admin)
-        ->put(route('users.update', $target), probeDrawerPayload($target, ['group_ids' => [$instance->id, (string) $crew->id]]))
+        ->put(route('users.update', $target), probeDrawerPayload($target, ['group_ids' => [$instance->public_id, strtoupper($crew->public_id)]]))
         ->assertSessionHasNoErrors()
         ->assertRedirect();
 
@@ -74,7 +74,7 @@ it('D4: lets an admin save themselves while listing an unmanageable membership, 
         ->assertSessionHasNoErrors();
 
     $this->actingAs($admin)
-        ->put(route('users.update', $admin), probeDrawerPayload($admin, ['group_ids' => [$instance->id, $crew->id]]))
+        ->put(route('users.update', $admin), probeDrawerPayload($admin, ['group_ids' => [$instance->public_id, $crew->public_id]]))
         ->assertSessionHasErrors('group_ids');
 
     expect($crew->users()->whereKey($admin->id)->exists())->toBeFalse()
@@ -102,7 +102,7 @@ it('D6: accepts the real drawer payload (assignable slice only) for a user in an
 
     // user-form-drawer.tsx submits only the assignable ids when that slice changed.
     $this->actingAs($admin)
-        ->put(route('users.update', $target), probeDrawerPayload($target, ['group_ids' => [$crew->id]]))
+        ->put(route('users.update', $target), probeDrawerPayload($target, ['group_ids' => [$crew->public_id]]))
         ->assertSessionHasNoErrors();
 
     expect($crew->users()->whereKey($target->id)->exists())->toBeTrue()
