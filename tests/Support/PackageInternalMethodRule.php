@@ -64,7 +64,7 @@ final class PackageInternalMethodRule implements Rule
                 $owner = $method->getDeclaringClass()->getName();
                 if (str_starts_with($owner, 'Qiick\\') && $method->isInternal()->yes()) {
                     $errors[] = RuleErrorBuilder::message('Use of internal Qiick method '.$owner.'::'.$method->getName().'().')
-                        ->identifier('qiick.internalMethod')->build();
+                        ->identifier('qiick.internalMethod')->nonIgnorable()->build();
                 }
             }
         }

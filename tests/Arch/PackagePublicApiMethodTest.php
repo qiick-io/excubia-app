@@ -13,6 +13,7 @@ use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
+use PHPStan\Analyser\Error;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
 use ReflectionClass;
@@ -42,7 +43,16 @@ final class PackagePublicApiMethodTest extends RuleTestCase
         $directories = array_map(static fn (string $directory): string => "$root/$directory", ['app', 'bootstrap', 'config', 'database', 'routes', 'tests']);
         $files = Finder::create()->files()->name('*.php')->exclude('cache')->in($directories);
 
-        $this->analyse($this->candidateFiles($files), []);
+        // Full PHPStan checks inline ignores for rules outside this test.
+        $errors = array_filter(
+            $this->gatherAnalyserErrors($this->candidateFiles($files)),
+            static fn (Error $error): bool => $error->getIdentifier() !== 'ignore.unmatchedIdentifier',
+        );
+
+        $this->assertSame([], array_map(
+            static fn (Error $error): string => $error->getFile().':'.$error->getLine().' '.$error->getMessage(),
+            $errors,
+        ));
     }
 
     public function test_reports_internal_methods_on_public_classes(): void

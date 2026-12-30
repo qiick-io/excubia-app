@@ -42,7 +42,7 @@ Finish in your own terminal (not through the agent):
 ## After install
 
 1. On the server, run `php artisan excubia:setup-link` in your own terminal and open the printed link to create the organisation and owner ([first-run setup](https://github.com/qiick-io/app-ui/blob/develop/docs/auth.md#first-run-setup)).
-2. Under **Projects**, create the first Laravel app. Copy the push token into the monitored project's `.env`, and copy **Ask your AI** for the non-secret steps.
+2. Under **Projects**, create the first Laravel app. In the monitored project's `.env`, set `EXCUBIA_APP_URL` to the dashboard's base URL and `EXCUBIA_APP_TOKEN` to the push token. Copy **Ask your AI** for the non-secret steps.
 3. In that project, run `php artisan excubia:push` once and open the project page in Excubia to confirm the report.
 4. Optionally connect an MCP client ([mcp.md](./mcp.md)).
 
