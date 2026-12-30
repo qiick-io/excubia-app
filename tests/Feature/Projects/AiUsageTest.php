@@ -63,7 +63,7 @@ function aiEntry(array $overrides = []): array
  */
 function pushAiRuntime(array $aggregates): void
 {
-    test()->postJson(route('api.runtime.store'), [
+    test()->postJson(route('api.v1.runtime.store'), [
         'protocolVersion' => 1, 'type' => 'runtime', 'batchId' => (string) Str::uuid(), 'sentAt' => '2026-11-20T12:29:00Z',
         'runtime' => ['bucketSeconds' => 60, 'aggregates' => $aggregates],
     ], ['Authorization' => 'Bearer '.test()->token])->assertCreated();
@@ -414,12 +414,13 @@ it('edits the AI price table with can-manage-alerts and restores nothing it was 
 });
 
 it('saves the AI alert rules in Settings → Integrations', function () {
+    $administrator = aiUser(RoleEnum::SuperAdmin);
     $channels = ['channels' => array_fill_keys(['webhook', 'slack', 'telegram'], ['minimum_severity' => 'high', 'event_types' => ['ai.budget_exceeded']])];
 
-    $this->actingAs(aiUser(RoleEnum::SuperAdmin))->put(route('project.integrations.update'), [...$channels, 'alert_ai_spend_spike_percent' => 50])->assertSessionHasErrors('alert_ai_spend_spike_percent');
-    $this->actingAs(aiUser(RoleEnum::SuperAdmin))->put(route('project.integrations.update'), [...$channels, 'alert_ai_spend_spike_percent' => 300, 'alert_ai_error_rate_above' => 10])->assertSessionHasNoErrors();
+    $this->actingAs($administrator)->put(route('project.integrations.update'), [...$channels, 'alert_ai_spend_spike_percent' => 50])->assertSessionHasErrors('alert_ai_spend_spike_percent');
+    $this->actingAs($administrator)->put(route('project.integrations.update'), [...$channels, 'alert_ai_spend_spike_percent' => 300, 'alert_ai_error_rate_above' => 10])->assertSessionHasNoErrors();
 
-    $this->actingAs(aiUser(RoleEnum::SuperAdmin))->get(route('project.integrations.edit'))->assertInertia(fn (Assert $page) => $page
+    $this->actingAs($administrator)->get(route('project.integrations.edit'))->assertInertia(fn (Assert $page) => $page
         ->where('project.alert_ai_spend_spike_percent', 300)
         ->where('project.alert_ai_error_rate_above', 10));
 });

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. The endpoint paths are amended by [0014](0014-push-api-under-v1.md): the push API lives under `/api/v1`, and the paths below are deprecated aliases until 2.0.
 
 ## Date
 

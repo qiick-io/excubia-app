@@ -10,8 +10,10 @@ use App\Models\User;
 use App\Services\SettingsRepositoryService;
 use App\Services\Upgrade\UpgradeCacheWorkflow;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Console\OutputStyle;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Process\Factory as ProcessFactory;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -21,8 +23,11 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Qiick\Audit\Audit;
 use Qiick\Outbound\Models\WebhookEndpoint;
 use Spatie\Permission\Models\Permission;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
  * F35 always clears configuration through a Process child (`config:clear`), even when no cache
@@ -102,6 +107,87 @@ it('runs the qiick package checks', function () {
         ->assertSuccessful();
 });
 
+it('finishes the upgrade after a purge of the previous audit release and prints the review of its gap', function (): void {
+    foreach (range(1, 5) as $index) {
+        activity()->log("purge history {$index}");
+    }
+    $this->travel(10)->minutes();
+    $this->artisan('audit:seal')->assertSuccessful();
+    // The previous release: no retention evidence, and its purge removed a sealed row without a receipt.
+    Schema::drop('audit_chain_evidence');
+    Schema::table('activity_log', fn (Blueprint $table) => $table->dropColumn('retention_digest'));
+    $purgedPosition = DB::table('activity_log')->whereNull('organisation_id')->where('description', 'purge history 2')->value('chain_position');
+    DB::table('activity_log')->where('description', 'purge history 2')->delete();
+    (require base_path('vendor/qiick/laravel-audit/database/migrations/2026_12_27_000000_create_audit_chain_evidence_table.php'))->up();
+
+    // Artisan::call, not $this->artisan(): a command under test hides the output of the commands it calls.
+    $upgradeOutput = new BufferedOutput;
+    expect(Artisan::call(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true], $upgradeOutput))->toBe(0);
+    expect($upgradeOutput->fetch())->toContain('Automated subset done')
+        ->toContain("chain instance: seal positions {$purgedPosition}-{$purgedPosition}")
+        ->toContain("acknowledgeHistoricalGaps(null, [{$purgedPosition}], '', App\\Models\\User::findOrFail(''));");
+
+    $this->artisan('audit:verify')->assertFailed();
+    Artisan::call('audit:verify', ['--json' => true]);
+    $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+    expect($report['breaks'])->toBe([])
+        ->and($report['reviews']['instance'][0]['first_position'])->toBe($purgedPosition);
+
+    // The printed command, with only the reviewer filled in, is refused until a reason is written.
+    $reviewer = User::factory()->create();
+    expect(fn () => Audit::acknowledgeHistoricalGaps(null, [$purgedPosition], '', $reviewer))->toThrow(InvalidArgumentException::class);
+    $this->artisan('audit:verify')->assertFailed();
+
+    $reason = 'Purged by the previous retention job; matches the snapshot taken before the upgrade.';
+    Audit::acknowledgeHistoricalGaps(null, [$purgedPosition], $reason, $reviewer);
+
+    $acknowledgement = DB::table('activity_log')->where('event', 'historical-gaps-acknowledged')->sole();
+    expect(json_decode($acknowledgement->properties, true, flags: JSON_THROW_ON_ERROR)['reason'])->toBe($reason)
+        ->and((string) $acknowledgement->causer_id)->toBe((string) $reviewer->getKey())
+        ->and($acknowledgement->causer_type)->toBe($reviewer->getMorphClass());
+    $this->artisan('audit:verify')->assertSuccessful();
+});
+
+it('upgrades sealed audit rows of the previous release without changing them', function (): void {
+    foreach (range(1, 5) as $index) {
+        activity()->log("retained {$index}");
+    }
+    $this->travel(10)->minutes();
+    $this->artisan('audit:seal')->assertSuccessful();
+    // The previous release: sealed rows, without retention evidence or its migration.
+    Schema::drop('audit_chain_evidence');
+    Schema::table('activity_log', fn (Blueprint $table) => $table->dropColumn('retention_digest'));
+    DB::table('migrations')->where('migration', '2026_12_27_000000_create_audit_chain_evidence_table')->delete();
+    $before = DB::table('activity_log')->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all();
+    expect(collect($before)->whereNotNull('content_hash'))->not->toBeEmpty();
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-permissions' => true])
+        ->expectsOutputToContain('Automated subset done')
+        ->doesntExpectOutputToContain('Review step')
+        ->assertSuccessful();
+
+    $after = DB::table('activity_log')->whereIn('id', array_column($before, 'id'))->orderBy('id')->get()
+        ->map(fn (object $row): array => array_diff_key((array) $row, ['retention_digest' => true]))->all();
+    expect($after)->toBe($before)
+        ->and(DB::table('activity_log')->whereNotNull('content_hash')->whereNull('retention_digest')->exists())->toBeFalse()
+        ->and(DB::table('audit_chain_evidence')->exists())->toBeTrue()
+        ->and(DB::table('migrations')->where('migration', '2026_12_27_000000_create_audit_chain_evidence_table')->exists())->toBeTrue();
+    Artisan::call('audit:verify', ['--json' => true]);
+    expect(json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR))->toMatchArray(['historical_gaps' => 0, 'breaks' => [], 'reviews' => []]);
+});
+
+it('still fails the upgrade when the audit chain has a break', function (): void {
+    activity()->log('tampered');
+    $this->travel(10)->minutes();
+    $this->artisan('audit:seal')->assertSuccessful();
+    DB::table('activity_log')->where('description', 'tampered')->update(['description' => 'changed']);
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
+        ->expectsOutputToContain('personal data changed after the row was sealed')
+        ->doesntExpectOutputToContain('Automated subset done')
+        ->assertFailed();
+});
+
 /** @param array<string, string> $headers */
 function storeLegacyWebhookHeaders(WebhookEndpoint $endpoint, array $headers): string
 {
@@ -114,8 +200,9 @@ function storeLegacyWebhookHeaders(WebhookEndpoint $endpoint, array $headers): s
 }
 
 it('converts rc.5 webhook headers once and refuses legacy headers on the next upgrade', function (): void {
-    // The marker is absent when the migration first encounters old encrypted rows.
+    // Both markers are absent when the migrations first encounter old encrypted rows.
     DB::table('upgrade_steps')->where('name', 'outbound-row-bound-encryption')->delete();
+    DB::table('webhook_encryption_conversions')->delete();
     $endpoint = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/excubia']);
     $headers = ['Authorization' => 'Bearer webhook-fixture'];
     $legacyHeaders = storeLegacyWebhookHeaders($endpoint, $headers);
@@ -131,10 +218,11 @@ it('converts rc.5 webhook headers once and refuses legacy headers on the next up
         ->and($endpoint->refresh()->headers)->toBe($headers)
         ->and($endpoint->getRawOriginal('headers'))->not->toBe($legacyHeaders);
 
+    $this->assertDatabaseHas('webhook_encryption_conversions', ['format' => 'v2']);
     $unexpectedHeaders = storeLegacyWebhookHeaders($endpoint, ['Authorization' => 'Bearer stale-fixture']);
 
     $this->artisan(UpgradeCommand::class, $options)
-        ->expectsOutputToContain('refused while outbound.encryption.should_accept_legacy is off')
+        ->expectsOutputToContain('refused because this database already completed its conversion')
         ->assertFailed();
 
     $this->assertDatabaseHas('upgrade_steps', ['name' => 'outbound-row-bound-encryption']);
@@ -144,6 +232,7 @@ it('converts rc.5 webhook headers once and refuses legacy headers on the next up
 
 it('rolls back valid webhook rows and the upgrade marker when another row cannot be converted', function (): void {
     DB::table('upgrade_steps')->where('name', 'outbound-row-bound-encryption')->delete();
+    DB::table('webhook_encryption_conversions')->delete();
     $valid = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/excubia']);
     $invalid = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/invalid']);
     $legacyHeaders = storeLegacyWebhookHeaders($valid, ['Authorization' => 'Bearer webhook-fixture']);
@@ -164,16 +253,18 @@ it('rolls back valid webhook rows and the upgrade marker when another row cannot
 
 it('rolls back the webhook cutover when outbound validation fails', function (): void {
     DB::table('upgrade_steps')->where('name', 'outbound-row-bound-encryption')->delete();
+    DB::table('webhook_encryption_conversions')->delete();
     $endpoint = WebhookEndpoint::query()->create(['url' => 'https://hooks.example.com/excubia']);
     $legacyHeaders = storeLegacyWebhookHeaders($endpoint, ['Authorization' => 'Bearer webhook-fixture']);
     config(['outbound.webhooks.scope_column' => 'missing_scope']);
 
     $this->artisan('excubia:upgrade-outbound')
         ->expectsOutputToContain('Re-encrypted 1 rows of webhook_endpoints.headers.')
-        ->expectsOutputToContain('Running outbound:check')
+        ->expectsOutputToContain('The legacy conversion did not complete')
         ->assertFailed();
 
     $this->assertDatabaseMissing('upgrade_steps', ['name' => 'outbound-row-bound-encryption']);
+    $this->assertDatabaseMissing('webhook_encryption_conversions', ['format' => 'v2']);
     expect(config('outbound.encryption.should_accept_legacy'))->toBeFalse()
         ->and($endpoint->refresh()->getRawOriginal('headers'))->toBe($legacyHeaders);
 });
@@ -184,7 +275,7 @@ it('rejects legacy webhook headers on a fresh install and refuses persistent leg
     $legacyHeaders = storeLegacyWebhookHeaders($endpoint, ['Authorization' => 'Bearer stale-fixture']);
 
     $this->artisan('excubia:upgrade-outbound')
-        ->expectsOutputToContain('refused while outbound.encryption.should_accept_legacy is off')
+        ->expectsOutputToContain('refused because this database already completed its conversion')
         ->assertFailed();
 
     config(['outbound.encryption.should_accept_legacy' => true]);
@@ -255,6 +346,36 @@ it('clears a boot-time configuration cache and finishes the upgrade in a fresh p
         'artisan excubia:upgrade --no-interaction --env=testing --force --no-permissions',
     ]);
 });
+
+it('tells the operator how to rerun the upgrade when a real signal stops a child step', function (string $environment, string $expectedRerun) {
+    // A real process, not the file's fake: the signal has to reach Symfony Process.
+    Process::swap(new ProcessFactory);
+    $previousEnvironment = $_ENV['APP_ENV'] ?? null;
+    $_ENV['APP_ENV'] = $environment;
+    $command = app(UpgradeCommand::class);
+    $command->setLaravel(app());
+    $output = new BufferedOutput;
+    $command->setInput(new ArrayInput(['--force' => true, '--no-permissions' => true], $command->getDefinition()));
+    $command->setOutput(new OutputStyle(new ArrayInput([]), $output));
+    $runChildStep = new ReflectionMethod($command, 'runChildArtisanStep');
+
+    // A real child that SIGTERM stops, as a deploy timeout or an operator would.
+    try {
+        $exitCode = $runChildStep->invoke($command, 'excubia:upgrade', ['sh', '-c', 'echo "Running migrate --force…"; kill -TERM $$; sleep 5']);
+    } finally {
+        $_ENV['APP_ENV'] = $previousEnvironment;
+    }
+
+    expect($exitCode)->toBe(143)
+        ->and($output->fetch())->toContain('Running migrate --force…')
+        ->toContain('excubia:upgrade exited 143.')
+        ->toContain('stopped by signal 15')
+        ->toContain($expectedRerun);
+})->with([
+    'a plain environment' => ['testing', 'php artisan excubia:upgrade --no-interaction --env=testing --force --no-permissions'],
+    // Quoted, so the copied command keeps it as one argument.
+    'an environment with a space' => ['staging eu', "php artisan excubia:upgrade --no-interaction '--env=staging eu' --force --no-permissions"],
+]);
 
 it('reports a failed fresh-process rerun as a failed upgrade and never calls config:cache', function () {
     app()->instance('config_loaded_from_cache', true);
@@ -331,7 +452,7 @@ it('wires handle() as clear-first then steps then queue:restart without a cache 
 it('stops when a qiick package check fails', function () {
     // A mixed super-admin is one of the states access:check refuses.
     $this->seed(PermissionSeeder::class);
-    assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value, RoleEnum::Reader->value);
+    insertMixedSuperAdminTestRoles(User::factory()->create(), RoleEnum::Reader->value);
 
     $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--no-permissions' => true])
         ->doesntExpectOutputToContain('Automated subset done')

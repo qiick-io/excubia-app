@@ -226,7 +226,7 @@ function pushAll(string $url, array $requests, int $concurrency): array
 
     $start = function (array $request) use ($multi, $url, &$running): void {
         [$endpoint, $token, $body] = $request;
-        $handle = curl_init("{$url}/api/{$endpoint}");
+        $handle = curl_init("{$url}/api/v1/{$endpoint}");
         curl_setopt_array($handle, [
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => json_encode($body),

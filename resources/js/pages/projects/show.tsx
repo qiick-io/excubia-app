@@ -21,6 +21,10 @@ import {
 } from '@/components/reports/time-range-picker';
 import { Button } from '@/components/ui/button';
 import { ProjectPinButton } from '@/components/project-pin-button';
+import {
+    IngestRejectionsAlert,
+    type IngestRejectionRow,
+} from '@/components/projects/ingest-rejections-alert';
 import { ProjectAvatar } from '@/components/projects/project-avatar';
 import AppLayout from '@/layouts/app-layout';
 import projectsRoutes from '@/routes/projects';
@@ -99,6 +103,8 @@ export default function ProjectShow({
     canManageExceptions = false,
     assignees = [],
     canRefreshReport = false,
+    ingestRejections = [],
+    ambiguousScheduleTaskIds = 0,
     isUpgradePlanMcpToolAvailable = false,
     viewCounts,
 }: {
@@ -128,6 +134,10 @@ export default function ProjectShow({
     deploys?: RuntimeDeploy[];
     canManageExceptions?: boolean;
     canRefreshReport?: boolean;
+    /** Pushes of the project rejected in the last 24 hours, on the overview only. */
+    ingestRejections?: IngestRejectionRow[];
+    /** Task ids of the applied schedule left out as ambiguous, on the overview only. */
+    ambiguousScheduleTaskIds?: number;
     /** MCP serves `get-upgrade-plan` (#469), on the Plan tab only. */
     isUpgradePlanMcpToolAvailable?: boolean;
     /** The upgrade plan of the latest report, on the Plan tab only. */
@@ -254,6 +264,12 @@ export default function ProjectShow({
                         ) : undefined
                     }
                 >
+                    {view === 'overview' ? (
+                        <IngestRejectionsAlert
+                            rows={ingestRejections}
+                            ambiguousTaskIds={ambiguousScheduleTaskIds}
+                        />
+                    ) : null}
                     {view === 'history' ? (
                         reports && (
                             <HistoryView

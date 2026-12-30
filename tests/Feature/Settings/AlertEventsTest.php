@@ -11,18 +11,21 @@ use App\Actions\UpdateProjectAction;
 use App\Enums\AlertEventEnum;
 use App\Enums\RoleEnum;
 use App\Enums\SeverityEnum;
+use App\Http\Middleware\RecordIngestRejectionMiddleware;
 use App\Jobs\DeliverAlertJob;
 use App\Jobs\SendAlertWebhooksJob;
 use App\Mail\AlertMail;
 use App\Models\AlertLog;
 use App\Models\IngestRejection;
 use App\Models\Project;
+use App\Models\ProjectIngestRejection;
 use App\Models\User;
 use App\Services\AlertDispatcherService;
 use App\Services\AlertSuppressionService;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -152,7 +155,7 @@ function eventsHistory(Project $project): array
 
 function pushWithToken(?string $token): void
 {
-    test()->postJson(route('api.reports.store'), [], $token === null ? [] : ['Authorization' => "Bearer {$token}"]);
+    test()->postJson(route('api.v1.reports.store'), [], $token === null ? [] : ['Authorization' => "Bearer {$token}"]);
 }
 
 it('sends :dataset to the webhook, Slack, Telegram and every subscriber', function (string $event, Closure $raise) {
@@ -418,6 +421,52 @@ it('raises push.rejected once per burst of token rejections, without keeping the
     }
 
     expect(AlertLog::query()->where('event', AlertEventEnum::PushRejected->value)->count())->toBe(3);
+});
+
+it('raises push.rejected on the project for its first invalid push, then once a day while they continue', function () {
+    $project = Project::factory()->create();
+    $token = app(RotateProjectTokenAction::class)->execute($project);
+    clearEventsQueue();
+
+    pushWithToken($token);
+    pushWithToken($token);
+
+    $alerts = AlertLog::query()->where('event', AlertEventEnum::PushRejected->value)->get();
+    expect($alerts->map(fn (AlertLog $alert): array => [$alert->project_id, $alert->subject])->all())->toBe([[$project->id, 'content:reports']])
+        ->and(json_decode((string) WebhookDelivery::query()->firstOrFail()->payload, true)['data']['data'])
+        ->toEqual(['reason' => 'protocolVersion', 'status' => 422, 'endpoint' => 'reports'])
+        ->and(ProjectIngestRejection::query()->where('project_id', $project->id)->sum('count'))->toEqual(2);
+
+    // The next daily push, still rejected.
+    Date::setTestNow(Date::now()->addDay()->addMinute());
+    pushWithToken($token);
+
+    expect(AlertLog::query()->where('event', AlertEventEnum::PushRejected->value)->count())->toBe(2);
+});
+
+it('lets only the process that claims the day atomically raise the content alert, also on the file cache', function () {
+    config(['cache.default' => 'file']);
+    $project = Project::factory()->create();
+    $token = app(RotateProjectTokenAction::class)->execute($project);
+    $claim = RecordIngestRejectionMiddleware::CONTENT_ALERT_KEY.":{$project->id}:reports";
+    clearEventsQueue();
+
+    try {
+        // Another worker answered a concurrent first rejection and holds the claim.
+        expect(Cache::add($claim, true, 60))->toBeTrue();
+        pushWithToken($token);
+
+        expect(AlertLog::query()->where('event', AlertEventEnum::PushRejected->value)->count())->toBe(0)
+            ->and(ProjectIngestRejection::query()->where('project_id', $project->id)->sum('count'))->toEqual(1);
+
+        Cache::forget($claim);
+        pushWithToken($token);
+        pushWithToken($token);
+
+        expect(AlertLog::query()->where('event', AlertEventEnum::PushRejected->value)->count())->toBe(1);
+    } finally {
+        Cache::forget($claim);
+    }
 });
 
 it('raises no push.rejected for unknown tokens when there is no system project', function () {

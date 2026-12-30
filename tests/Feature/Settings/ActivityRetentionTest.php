@@ -203,6 +203,20 @@ it('limits each run and lets the next one continue', function (): void {
     expect($retention->lastPurge())->toMatchArray(['deletedRows' => 1, 'hasRemainingWork' => false]);
 });
 
+it('purges healthy partitions, records a partial purge and fails when a damaged audit chain was skipped', function (): void {
+    app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0]);
+    agedActivity('expired', 400);
+    DB::table('audit_chain_evidence')->insert([
+        'activity_table' => 'activity_log', 'chain_partition' => 'damaged-organisation', 'first_position' => 7, 'last_position' => 7,
+        'content_hash' => 'hash', 'created_at' => now(), 'kind' => 'historical-break', 'digest' => 'digest',
+    ]);
+
+    expect(fn () => app(PurgeActivityLogAction::class)->execute())
+        ->toThrow(RuntimeException::class, 'skipped damaged audit chains: damaged-organisation');
+
+    expect(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['isSuccessful' => false, 'deletedRows' => 1]);
+});
+
 it('completes one batch when the search used up the time limit, and lets the next run continue', function (): void {
     config(['audit.prune.max_seconds_per_run' => 1, 'audit.prune.chunk_size' => 1]);
     app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0]);

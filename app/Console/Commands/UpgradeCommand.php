@@ -140,7 +140,7 @@ class UpgradeCommand extends Command
         $this->info('Resealing the audit chain after the legacy checkpoint…');
 
         try {
-            app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand();
+            $pendingAuditReviews = app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand();
             app(PurgeLegacyBrandingImagesAction::class)->execute();
         } catch (RuntimeException $exception) {
             $this->error($exception->getMessage());
@@ -187,8 +187,43 @@ class UpgradeCommand extends Command
         $this->newLine();
         $this->info('Automated subset done. Smoke: sign in, open the dashboard and one project.');
         $this->line('Full checklist: docs/self-hosting.md#upgrades');
+        $this->printAuditReviewStep($pendingAuditReviews);
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Gaps left by purges of earlier releases verify only after a trusted review, which the
+     * upgrade cannot do for the operator.
+     *
+     * @param  array<string, list<array{organisation_id: ?string, first_position: int, last_position: int, predates_retention_floors: bool}>>  $reviews
+     */
+    private function printAuditReviewStep(array $reviews): void
+    {
+        if ($reviews === []) {
+            return;
+        }
+
+        $this->newLine();
+        $this->warn('Review step: the audit chain has historical gaps that await review, and audit:verify fails until they are acknowledged.');
+
+        foreach ($reviews as $chainName => $gaps) {
+            foreach ($gaps as $gap) {
+                $this->line("- chain {$chainName}: seal positions {$gap['first_position']}-{$gap['last_position']}");
+            }
+        }
+
+        $this->line('1. Compare each range with the database snapshot, exports or purge records from before the upgrade.');
+        $this->line('2. For each confirmed chain, acknowledge its gaps. Write the reason for your review between the first pair of empty quotes and your stored user ID between the second. The call is refused while the reason is empty:');
+
+        foreach ($reviews as $gaps) {
+            $organisationId = $gaps[0]['organisation_id'] ?? null;
+            $organisationArgument = $organisationId === null ? 'null' : "'{$organisationId}'";
+            $firstPositions = implode(', ', array_map(static fn (array $gap): int => $gap['first_position'], $gaps));
+            $this->line("   php artisan tinker --execute=\"Qiick\\Audit\\Audit::acknowledgeHistoricalGaps({$organisationArgument}, [{$firstPositions}], '', App\\Models\\User::findOrFail(''));\"");
+        }
+
+        $this->line('3. Run php artisan audit:verify --json again: it must exit 0.');
     }
 
     protected function upgradeCommandName(): string

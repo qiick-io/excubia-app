@@ -135,7 +135,9 @@ it('uses the issuing organisation for MCP keys and refuses a foreign request bou
 
 it('keeps hidden projects unobservable across the production surfaces', function (): void {
     $other = perimeterOtherOrganisation();
-    $reader = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    // No in-app alert subscription: the invalid push below raises push.rejected on the visible
+    // project, and the notifications surface compares only the alerts this test sends.
+    $reader = assignTestRole(User::factory()->create(['has_alert_in_app' => false]), RoleEnum::Reader->value);
     $reader->givePermissionTo(PermissionEnum::CanUseAi->value);
     $visible = Project::factory()->create(['name' => 'Perimeter Front', 'slug' => 'perimeter-front']);
     $hidden = Project::factory()->create(['name' => 'Perimeter Hidden', 'slug' => 'perimeter-hidden', 'visibility' => ProjectVisibilityEnum::Admins]);
@@ -168,7 +170,7 @@ it('keeps hidden projects unobservable across the production surfaces', function
 
             return ['names' => array_column($projects['projects'], 'name')];
         },
-        'api.reports.store' => fn (): array => ['status' => $this->postJson(route('api.reports.store'), [], ['Authorization' => 'Bearer '.$pushToken])->status()],
+        'api.v1.reports.store' => fn (): array => ['status' => $this->postJson(route('api.v1.reports.store'), [], ['Authorization' => 'Bearer '.$pushToken])->status()],
         'profile.export' => function (): array {
             signInForConfirmation($this, auth()->user());
             identityProof($this, 'recent');
@@ -192,13 +194,13 @@ it('keeps hidden projects unobservable across the production surfaces', function
 
     $conformance = app(PerimeterConformanceService::class);
     $conformance->assertGuardedUserGroupRelation($reader->groups());
-    $inventory = ['projects.index', 'projects.show', 'search', 'mcp', 'api.reports.store', 'profile.export', 'notifications.index', 'excubia:evaluate-schedules'];
+    $inventory = ['projects.index', 'projects.show', 'search', 'mcp', 'api.v1.reports.store', 'profile.export', 'notifications.index', 'excubia:evaluate-schedules'];
     $conformance->assertHiddenRowsAreUnobservable($inventory, $adapters, [
         'projects.index' => ['names' => ['Perimeter Front'], 'total' => 1],
         'projects.show' => ['status' => 404],
         'search' => ['names' => ['Perimeter Front']],
         'mcp' => ['names' => ['Perimeter Front']],
-        'api.reports.store' => ['status' => 422],
+        'api.v1.reports.store' => ['status' => 422],
         'profile.export' => ['projects' => ['perimeter-front']],
         'notifications.index' => ['titles' => ['Visible alert'], 'total' => 1, 'unread' => 1],
         'excubia:evaluate-schedules' => ['projects' => [$visible->public_id, $hidden->public_id]],

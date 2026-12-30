@@ -7,6 +7,8 @@ namespace App\Http\Requests;
 use App\Traits\BuildsPerIndexRulesTrait;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Validates an exceptions push of excubia-core (`docs/push-schema.json`
@@ -18,6 +20,12 @@ class StorePushedExceptionsRequest extends IngestRequest
 {
     use BuildsPerIndexRulesTrait;
 
+    private const int MAX_GROUPS = 100;
+
+    private const int MAX_FRAMES = 50;
+
+    private const int MAX_PREVIOUS = 5;
+
     /**
      * The group rules are built per index of the pushed groups (BuildsPerIndexRulesTrait, #238).
      *
@@ -25,6 +33,13 @@ class StorePushedExceptionsRequest extends IngestRequest
      */
     public function rules(): array
     {
+        $groups = data_get($this->validationData(), 'exceptions.groups');
+
+        // Core splits a batch on 413 and retries the smaller batches.
+        if (is_array($groups) && count($groups) > self::MAX_GROUPS) {
+            throw new HttpException(Response::HTTP_REQUEST_ENTITY_TOO_LARGE, 'An exception push may contain at most '.self::MAX_GROUPS.' groups.');
+        }
+
         $timestamps = $this->telemetryTimestampRules();
 
         return $this->perIndexRules([
@@ -39,12 +54,12 @@ class StorePushedExceptionsRequest extends IngestRequest
             'exceptions.groups.*.class' => ['required', 'string', 'max:255'],
             'exceptions.groups.*.fingerprint' => ['required', 'string', 'regex:/^[0-9a-f]{64}$/'],
             'exceptions.groups.*.message' => ['present', 'string', 'max:1000'],
-            'exceptions.groups.*.frames' => ['present', 'list', 'max:50'],
+            'exceptions.groups.*.frames' => ['present', 'list', 'max:'.self::MAX_FRAMES],
             'exceptions.groups.*.frames.*.file' => ['present', 'nullable', 'string', 'max:500'],
             'exceptions.groups.*.frames.*.line' => ['present', 'nullable', 'integer', 'min:0', 'max:'.StorePushedRuntimeRequest::MAX_COUNTER],
             'exceptions.groups.*.frames.*.function' => ['present', 'nullable', 'string', 'max:500'],
             'exceptions.groups.*.frames.*.inApp' => ['required', 'boolean'],
-            'exceptions.groups.*.previous' => ['present', 'list', 'max:5'],
+            'exceptions.groups.*.previous' => ['present', 'list', 'max:'.self::MAX_PREVIOUS],
             'exceptions.groups.*.previous.*' => ['string', 'max:255'],
             'exceptions.groups.*.context' => ['required', 'array'],
             // A kind this app does not know is stored as unknown, never rejected (#169).
@@ -54,6 +69,10 @@ class StorePushedExceptionsRequest extends IngestRequest
             'exceptions.groups.*.count' => ['required', 'integer', 'min:1', 'max:'.StorePushedRuntimeRequest::MAX_COUNTER],
             'exceptions.groups.*.firstSeen' => $timestamps,
             'exceptions.groups.*.lastSeen' => $timestamps,
+        ], [
+            'exceptions.groups' => self::MAX_GROUPS,
+            'exceptions.groups.*.frames' => self::MAX_FRAMES,
+            'exceptions.groups.*.previous' => self::MAX_PREVIOUS,
         ]);
     }
 

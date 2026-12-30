@@ -5,30 +5,14 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\RuntimeTypeEnum;
-use DateTimeImmutable;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
-use Qiick\Excubia\Configuration\ExcubiaConfigurationLoader;
-use Qiick\Excubia\Contracts\DiskSpaceContract;
-use Qiick\Excubia\Contracts\HttpClientContract;
-use Qiick\Excubia\Contracts\ServerResourcesContract;
-use Qiick\Excubia\Data\ExcubiaConfigurationData;
-use Qiick\Excubia\Data\ProjectSnapshotData;
-use Qiick\Excubia\Data\RuntimeConfigurationData;
-use Qiick\Excubia\Enums\RuntimeTypeEnum as CoreRuntimeTypeEnum;
+use Qiick\Excubia\Data\LocalTelemetryOptionsData;
+use Qiick\Excubia\Data\RuntimeTypeData;
 use Qiick\Excubia\Exceptions\InvalidConfigurationException;
-use Qiick\Excubia\Laravel\ExceptionCollectorService;
-use Qiick\Excubia\Laravel\LaravelPostureService;
-use Qiick\Excubia\Laravel\RuntimeCollectorService;
-use Qiick\Excubia\Services\DiskSpaceService;
-use Qiick\Excubia\Services\HealthCheckRunnerService;
-use Qiick\Excubia\Services\HealthSampleService;
-use Qiick\Excubia\Services\RuntimeBufferService;
-use Qiick\Excubia\Services\ServerMetricsService;
-use Qiick\Excubia\Services\ServerResourcesService;
-use Qiick\Excubia\Services\SymfonyHttpClientService;
+use Qiick\Excubia\Laravel\LocalTelemetryService;
 use Throwable;
 
 /**
@@ -43,10 +27,6 @@ use Throwable;
  *
  * `server` and `health` are no event types: in a monitored app `excubia:push-runtime` samples
  * them each run. Here `excubia:system-telemetry` does it through the same core services (#220).
- *
- * ponytail: the collectors, the buffer, the payload merge and the samplers are excubia-core
- * classes that `docs/CONTRACTS.md` calls internal; ask the core for a public "collect, sample and
- * drain" API if they move.
  */
 class SelfMonitoringService
 {
@@ -63,6 +43,8 @@ class SelfMonitoringService
 
     /** On local disk: see isEnabledAtBoot(). */
     private const BOOT_CACHE_KEY = 'excubia:self-monitoring-at-boot';
+
+    public function __construct(private LocalTelemetryService $telemetry) {}
 
     public function isEnabled(): bool
     {
@@ -107,47 +89,31 @@ class SelfMonitoringService
         rescue(fn () => Cache::store('file')->forget(self::BOOT_CACHE_KEY));
     }
 
-    /**
-     * The shipped configuration; its runtime types are replaced by runtimeConfiguration().
-     * Null when the shipped file is invalid.
-     */
-    public function configuration(Application $application): ?ExcubiaConfigurationData
+    /** Config errors are a no-op; buffer errors during drain must still propagate for retry. */
+    public function hasValidConfiguration(Application $application): bool
     {
         try {
-            return (new ExcubiaConfigurationLoader)->load($application->basePath(self::CONFIG_PATH), $application->basePath());
+            $this->telemetry->validateOptions($application, $this->options($application));
+
+            return true;
         } catch (InvalidConfigurationException) {
-            return null;
+            return false;
         }
     }
 
-    /**
-     * The shipped `runtime` settings with the types of typeSelection() switched on and every
-     * other type off, so a type a newer core adds stays off until it is listed or defaulted.
-     *
-     * @throws InvalidConfigurationException
-     */
-    public function runtimeConfiguration(ExcubiaConfigurationData $configuration): RuntimeConfigurationData
+    /** Shares the selected wire types and fallback rates between registration and drain. */
+    public function options(Application $application): LocalTelemetryOptionsData
     {
-        $shipped = $configuration->runtime;
-        $enabledTypeValues = array_column($this->typeSelection()['types'], 'isEnabled', 'type');
+        $selected = array_column($this->typeSelection()['types'], 'isEnabled', 'type');
+        $enabledTypes = [];
 
-        return new RuntimeConfigurationData(
-            isEnabled: $shipped->isEnabled,
-            enabledTypes: array_combine(
-                array_map(static fn (CoreRuntimeTypeEnum $type): string => $type->value, CoreRuntimeTypeEnum::cases()),
-                array_map(static fn (CoreRuntimeTypeEnum $type): bool => $enabledTypeValues[$type->configurationKey()] ?? false, CoreRuntimeTypeEnum::cases()),
-            ),
-            sampleRates: [...self::DEFAULT_SAMPLE_RATES, ...$shipped->sampleRates],
-            slowQueryThresholdMs: $shipped->slowQueryThresholdMs,
-            bufferMaxBytes: $shipped->bufferMaxBytes,
-            duplicateQueryThreshold: $shipped->duplicateQueryThreshold,
-            ignoredCommands: $shipped->ignoredCommands,
-            serverName: $shipped->serverName,
-            isServerNameVariableInvalid: $shipped->isServerNameVariableInvalid,
-            healthCheckIds: $shipped->healthCheckIds,
-            healthCheckBudgetMs: $shipped->healthCheckBudgetMs,
-            healthTotalBudgetMs: $shipped->healthTotalBudgetMs,
-        );
+        foreach ($this->availableTypes() as $type) {
+            if ($selected[$type->configurationKey]) {
+                $enabledTypes[] = $type->value;
+            }
+        }
+
+        return new LocalTelemetryOptionsData($application->basePath(self::CONFIG_PATH), $enabledTypes, self::DEFAULT_SAMPLE_RATES);
     }
 
     /**
@@ -167,12 +133,12 @@ class SelfMonitoringService
         $types = [];
         $matchedNames = [self::ALL_TYPES];
 
-        foreach (self::availableTypes() as $type) {
-            $typeNames = [$type->configurationKey(), $type->value];
+        foreach ($this->availableTypes() as $type) {
+            $typeNames = [$type->configurationKey, $type->value];
             $isListed = array_intersect($typeNames, $names) !== [];
             $matchedNames = [...$matchedNames, ...$typeNames];
             $types[] = [
-                'type' => $type->configurationKey(),
+                'type' => $type->configurationKey,
                 'isEnabled' => $isDefault || $isEveryType || $isListed,
                 'sampleRate' => self::DEFAULT_SAMPLE_RATES[$type->value] ?? 1.0,
             ];
@@ -197,142 +163,29 @@ class SelfMonitoringService
             return;
         }
 
-        if (! $isEnabled || ($configuration = $this->configuration($application)) === null) {
-            return;
-        }
-
-        if ($configuration->runtime->isEnabled) {
-            try {
-                RuntimeCollectorService::register($application, $this->runtimeConfiguration($configuration));
-            } catch (InvalidConfigurationException) {
-                // An invalid shipped runtime section must not break the app; nothing is collected.
-            }
-        }
-
-        if ($configuration->exceptions->isEnabled) {
-            ExceptionCollectorService::register($application, $configuration->exceptions);
-        }
-    }
-
-    /**
-     * Appends this machine's `server` sample and, at most once per UTC minute, one `health`
-     * aggregate per configured check to the runtime buffer, as `excubia:push-runtime` does in a
-     * monitored app, so the system project gets a Servers row and live health (#220).
-     *
-     * Side effects: reads load, memory and disk of this machine, runs the core's local health
-     * probes (database, cache, storage, queue, scheduler heartbeat, Redis; never a data source),
-     * and writes `storage/excubia/runtime/health-minute`. A failing sampler is swallowed:
-     * monitoring never breaks the telemetry run.
-     */
-    public function sample(Application $application, ExcubiaConfigurationData $configuration, RuntimeConfigurationData $runtime, RuntimeBufferService $buffer, DateTimeImmutable $now, float $startedAtMs): void
-    {
-        $server = self::serverIdentity($runtime);
-
-        if ($runtime->isTypeEnabled(CoreRuntimeTypeEnum::Server) && self::isSampled($runtime->sampleRate(CoreRuntimeTypeEnum::Server))) {
-            try {
-                $sampler = new ServerMetricsService(self::bound($application, ServerResourcesContract::class) ?? new ServerResourcesService, self::diskSpace($application));
-                $buffer->append([$sampler->aggregate($server, $application->storagePath(), $runtime->sampleRate(CoreRuntimeTypeEnum::Server), $now->getTimestamp())]);
-            } catch (Throwable) {
-                // Best effort, as in the core: the buffered data is still stored.
-            }
-        }
-
-        $minute = gmdate('Y-m-d\TH:i', $now->getTimestamp());
-        $minutePath = $application->storagePath('excubia/runtime/health-minute');
-
-        if (! $runtime->isTypeEnabled(CoreRuntimeTypeEnum::Health) || (is_file($minutePath) && file_get_contents($minutePath) === $minute) || ! self::isSampled($runtime->sampleRate(CoreRuntimeTypeEnum::Health))) {
+        if (! $isEnabled) {
             return;
         }
 
         try {
-            $posture = new LaravelPostureService(self::diskSpace($application));
-            $runner = new HealthCheckRunnerService(self::bound($application, HttpClientContract::class) ?? new SymfonyHttpClientService, $now);
-            $snapshot = new ProjectSnapshotData(null, null, [], [], null);
-            $sampler = new HealthSampleService($runtime->healthCheckBudgetMs, $runtime->healthTotalBudgetMs, self::clockMs(...));
-            $buffer->append($sampler->aggregates(
-                $runtime->healthCheckIds,
-                fn (string $checkId) => $runner->runCheck($snapshot->withLaravelPosture($posture->collect($application, $now, $configuration, [$checkId])), $configuration, $checkId),
-                $startedAtMs,
-                $server,
-                $runtime->sampleRate(CoreRuntimeTypeEnum::Health),
-                $now->getTimestamp(),
-            ));
-            file_put_contents($minutePath, $minute);
-        } catch (Throwable) {
-            // Best effort, as in the core: the buffered data is still stored.
+            $this->telemetry->register($application, $this->options($application));
+        } catch (InvalidConfigurationException) {
+            // An invalid shipped configuration must not break application boot.
         }
     }
 
-    /** A monotonic clock in milliseconds, the one HealthSampleService budgets against. */
-    public static function clockMs(): float
+    /** @return list<RuntimeTypeData> Core types that the app can store, in the app's order. */
+    private function availableTypes(): array
     {
-        return hrtime(true) / 1_000_000;
-    }
-
-    /**
-     * The core types this app stores, in the app's order (the core's, newer types last). A type of a newer core the app does not
-     * know yet would only be skipped on store, so it is never offered.
-     *
-     * @return list<CoreRuntimeTypeEnum>
-     */
-    private static function availableTypes(): array
-    {
+        $coreTypes = array_column($this->telemetry->runtimeTypes(), null, 'value');
         $types = [];
 
         foreach (RuntimeTypeEnum::cases() as $storedType) {
-            $coreType = CoreRuntimeTypeEnum::tryFrom($storedType->value);
-
-            // Always true with the locked core (1.0.0-beta.4 has every type the app stores), but the app
-            // adds a type before the core release that sends it, and an unreleased type has no case yet.
-            // @phpstan-ignore notIdentical.alwaysTrue
-            if ($coreType !== null) {
-                $types[] = $coreType;
+            if (isset($coreTypes[$storedType->value])) {
+                $types[] = $coreTypes[$storedType->value];
             }
         }
 
         return $types;
-    }
-
-    /**
-     * The server name of `server` and `health` aggregates, as the core names it: the configured
-     * name, else a hash of the hostname and the app key, never the hostname.
-     */
-    private static function serverIdentity(RuntimeConfigurationData $runtime): string
-    {
-        $applicationKey = config('app.key');
-        $hostname = gethostname();
-
-        return ServerMetricsService::serverIdentity($runtime->serverName, is_string($hostname) ? $hostname : '', is_string($applicationKey) ? $applicationKey : '');
-    }
-
-    private static function diskSpace(Application $application): DiskSpaceContract
-    {
-        return self::bound($application, DiskSpaceContract::class) ?? new DiskSpaceService;
-    }
-
-    /** True for a run that takes the sample: always at rate 1. */
-    private static function isSampled(float $sampleRate): bool
-    {
-        return $sampleRate >= 1.0 || mt_rand() / mt_getrandmax() < $sampleRate;
-    }
-
-    /**
-     * The container binding of a core contract when there is one (tests bind fakes), as the core
-     * resolves it in `excubia:push-runtime`.
-     *
-     * @template TContract of object
-     *
-     * @param  class-string<TContract>  $contract
-     * @return TContract|null
-     */
-    private static function bound(Application $application, string $contract): ?object
-    {
-        if (! $application->bound($contract)) {
-            return null;
-        }
-
-        $instance = $application->make($contract);
-
-        return $instance instanceof $contract ? $instance : null;
     }
 }

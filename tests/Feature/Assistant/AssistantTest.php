@@ -192,7 +192,7 @@ it('deletes only the selected conversations of the user', function () {
 it('uses only the tools enabled in Settings → AI', function () {
     $admin = assistantUser();
 
-    expect(collect((new ExcubiaAssistantAgent($admin))->tools())->count())->toBe(count(ExcubiaAssistantAgent::TOOLS));
+    expect(collect((new ExcubiaAssistantAgent($admin))->tools())->count())->toBe(count(ExcubiaAssistantAgent::TOOLS) - 1);
 
     $this->actingAs(assistantUser(RoleEnum::SuperAdmin))
         ->put(route('ai-tools.update'), ['tools' => ['list-projects', 'search-findings']])
@@ -203,19 +203,20 @@ it('uses only the tools enabled in Settings → AI', function () {
 });
 
 it('shows the AI models and tools to project settings managers only', function () {
+    $administrator = assistantUser(RoleEnum::SuperAdmin);
     app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     config(['ai.default' => 'ollama']);
 
-    $this->actingAs(assistantUser(RoleEnum::SuperAdmin))->get(route('ai-settings.edit'))
+    $this->actingAs($administrator)->get(route('ai-settings.edit'))
         ->assertInertia(fn (Assert $page) => $page->component('settings/models')
             ->where('canManageTools', true)
             ->where('isEnabled', true)
             ->where('provider', 'ollama'));
 
-    $this->actingAs(assistantUser(RoleEnum::SuperAdmin))->get(route('ai-tools.edit'))
+    $this->actingAs($administrator)->get(route('ai-tools.edit'))
         ->assertInertia(fn (Assert $page) => $page->component('settings/tools')
             ->has('tools', count(ExcubiaAssistantAgent::TOOLS))
-            ->where('enabledTools', array_keys(ExcubiaAssistantAgent::TOOLS)));
+            ->where('enabledTools', array_keys(array_diff_key(ExcubiaAssistantAgent::TOOLS, ['unmute-alert' => true]))));
 
     // An admin manages alerts but not project settings: Models opens on its prices section only (#331).
     $this->actingAs(assistantUser())->get(route('ai-settings.edit'))
@@ -225,7 +226,7 @@ it('shows the AI models and tools to project settings managers only', function (
     $this->actingAs(assistantUser())->get(route('ai-tools.edit'))->assertForbidden();
     $this->actingAs(assistantUser())->put(route('ai-tools.update'), ['tools' => []])->assertForbidden();
     $this->actingAs(assistantUser(RoleEnum::Reader))->get(route('ai-settings.edit'))->assertForbidden();
-    $this->actingAs(assistantUser(RoleEnum::SuperAdmin))
+    $this->actingAs($administrator)
         ->put(route('ai-tools.update'), ['tools' => ['delete-everything']])
         ->assertSessionHasErrors('tools.0');
 });

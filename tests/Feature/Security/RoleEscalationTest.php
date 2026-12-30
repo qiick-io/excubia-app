@@ -69,6 +69,9 @@ it('stops a can-edit-users holder from giving themselves the admin role', functi
 
 it('stops anyone but a super-admin from changing their own roles, even to a role they hold', function () {
     $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+    $superAdmin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+    // Another super-admin remains, so this one may step down.
+    assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 
     $this->actingAs($admin)
         ->put(route('users.update', $admin), escalationUserPayload($admin, [RoleEnum::Admin->value, RoleEnum::Reader->value]))
@@ -76,10 +79,6 @@ it('stops anyone but a super-admin from changing their own roles, even to a role
     $this->actingAs($admin)
         ->put(route('users.update', $admin), escalationUserPayload($admin, [RoleEnum::Admin->value]))
         ->assertSessionHasNoErrors();
-
-    $superAdmin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
-    // Another super-admin remains, so this one may step down.
-    assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
 
     $this->actingAs($superAdmin)
         ->put(route('users.update', $superAdmin), escalationUserPayload($superAdmin, [RoleEnum::Admin->value, RoleEnum::Reader->value]))
@@ -151,7 +150,7 @@ it('protects credentials for accounts in live and trashed project-scoped groups'
     expect($manager->can('update', $target))->toBeTrue();
     syncTestGroupProjectGrants($group, [$scope->id]);
     if ($isTrashed) {
-        mutateTestGroupLifecycle($group, 'delete');
+        deleteTestGroup($group);
     }
 
     $originalEmail = $target->email;
@@ -232,7 +231,7 @@ it('validates restoration of a scoped group against admin authority', function (
     $group = UserGroup::query()->create(['name' => 'Project readers']);
     $scope = ProjectGroup::query()->create(['name' => 'Restricted projects']);
     syncTestGroupProjectGrants($group, [$scope->id]);
-    mutateTestGroupLifecycle($group, 'delete');
+    deleteTestGroup($group);
 
     $url = route('groups.restore', $group->public_id);
     $this->actingAs($manager)->postJson($url)

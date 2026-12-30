@@ -8,7 +8,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Models\Role;
 use Illuminate\Support\Facades\DB;
-use Qiick\Access\SuperAdminMutex;
+use Qiick\Access\AccessAuthorityLockService;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -32,7 +32,7 @@ class SyncPermissionsAction
     {
         // The admin grant below takes the access mutex, and a confirmed browser write takes it
         // before the role rows: take it first here too, so both wait in the same order.
-        SuperAdminMutex::acquire(DB::connection(), shouldAdvance: false);
+        AccessAuthorityLockService::acquire(DB::connection(), shouldAdvance: false);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         foreach (PermissionEnum::cases() as $permission) {

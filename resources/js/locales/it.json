@@ -602,7 +602,7 @@
                 "health.recovered": "Un controllo fallito dei campioni di salute non fallisce più su nessun server.",
                 "health.stale": "Un server che inviava campioni di salute non ne invia da cinque minuti. Gli avvisi di salute lo ignorano finché non riprende.",
                 "report.checks_skipped": "Un controllo è stato saltato perché una fonte dati non ha risposto: il report è incompleto.",
-                "push.rejected": "Push rifiutati più volte in un'ora per un token mancante, sconosciuto, revocato o di un progetto disattivato. Un token trapelato o dimenticato?",
+                "push.rejected": "Push rifiutati: più volte in un'ora per un token mancante, sconosciuto, revocato o di un progetto disattivato, oppure, per un progetto, perché troppo grandi o non validi (subito, poi ogni giorno). Un token trapelato o dimenticato, o un core che invia ciò che l'app rifiuta?",
                 "project.created": "È stato creato un progetto.",
                 "project.deleted": "È stato eliminato un progetto.",
                 "project.disabled": "È stato disattivato un progetto.",
@@ -841,6 +841,7 @@
         }
     },
     "activityLog": {
+        "unknownEvent": "Evento sconosciuto",
         "title": "Activity Log",
         "searchPlaceholder": "Cerca descrizione o soggetto…",
         "allUsers": "Tutti gli utenti",
@@ -911,7 +912,51 @@
             "activity_purged": "Registro attività ripulito",
             "oauth_refresh_token_reused": "Rilevato il riutilizzo di un token di aggiornamento OAuth",
             "oauth_step_up": "Conferma dell’identità OAuth",
-            "two_factor_changed": "Autenticazione a due fattori modificata"
+            "two_factor_changed": "Autenticazione a due fattori modificata",
+            "activate-registry": "Regole di accesso attivate",
+            "ai_conversation_created": "Conversazione AI avviata",
+            "ai_conversation_deleted": "Conversazione AI eliminata",
+            "ai_conversation_pruned": "Conversazione AI scaduta rimossa",
+            "ai_conversation_turn": "Turno della conversazione AI registrato",
+            "anonymised": "Attività anonimizzata",
+            "bypass": "Controllo di accesso ignorato",
+            "create": "Accesso concesso",
+            "erase": "Registrazioni di accesso cancellate",
+            "group-delete": "Gruppo eliminato",
+            "group-force-delete": "Gruppo eliminato definitivamente",
+            "group-grant-removal": "Accesso del gruppo rimosso",
+            "group-member-removal": "Membro rimosso dal gruppo",
+            "group-membership": "Membro aggiunto al gruppo",
+            "group-restore": "Gruppo ripristinato",
+            "group-role-sync": "Ruoli del gruppo aggiornati",
+            "historical-gaps-acknowledged": "Lacune storiche del registro di audit confermate",
+            "identity_confirmation": "Conferma dell’identità",
+            "legacy_chain_checkpoint": "Punto di controllo della catena di audit precedente registrato",
+            "mcp_cimd_disabled": "Documenti metadati dei client MCP disattivati",
+            "mcp_cimd_enabled": "Documenti metadati dei client MCP attivati",
+            "mcp_oauth_disabled": "Connessioni OAuth MCP disattivate",
+            "mcp_oauth_enabled": "Connessioni OAuth MCP attivate",
+            "oauth_cimd_credentials_revoked": "Credenziali dei documenti metadati dei client MCP revocate",
+            "oauth_client_blocked": "Client OAuth bloccato",
+            "oauth_client_organisation_reassigned": "Client OAuth trasferito a un’altra organizzazione",
+            "oauth_consent_approved": "Consenso OAuth concesso",
+            "oauth_consent_denied": "Consenso OAuth negato",
+            "oauth_grant_revoked": "Autorizzazione OAuth revocata",
+            "oauth_redirect_host_blocked": "Host di reindirizzamento OAuth bloccato",
+            "oauth_redirect_host_unblocked": "Host di reindirizzamento OAuth sbloccato",
+            "organisation_settings_deleted": "Impostazioni dell’organizzazione eliminate",
+            "principal-activation": "Identità di accesso attivata",
+            "prune": "Accessi scaduti rimossi",
+            "revoke": "Accesso revocato",
+            "role-sync": "Ruoli aggiornati",
+            "cleared": "Impostazione rimossa"
+        },
+        "descriptions": {
+            "settings": {
+                "created": "È stata creata un’impostazione.",
+                "updated": "È stata aggiornata un’impostazione.",
+                "cleared": "È stata rimossa un’impostazione."
+            }
         },
         "logs": {
             "default": "Applicazione",
@@ -1417,6 +1462,17 @@
             "more_many": "Altri {{count}} nella scheda Problemi",
             "more_other": "Altri {{count}} nella scheda Problemi",
             "upgradePlan": "Piano di aggiornamento in Fleet"
+        },
+        "ingestRejections": {
+            "title": "Push rifiutati nelle ultime 24 ore",
+            "description": "Excubia ha rifiutato questi push, quindi i loro dati mancano. Un nome di campo indica che il push non corrisponde allo schema: controlla la versione di excubia-core del progetto.",
+            "row_one": "/api/v1/{{endpoint}} ha risposto {{status}} ({{reason}}) {{count}} volta",
+            "row_other": "/api/v1/{{endpoint}} ha risposto {{status}} ({{reason}}) {{count}} volte",
+            "row_many": "/api/v1/{{endpoint}} ha risposto {{status}} ({{reason}}) {{count}} volte",
+            "ambiguousTitle": "Attività pianificate ambigue",
+            "ambiguous_one": "L'ultimo calendario elenca attività diverse con lo stesso id ({{count}} id), come closure Schedule::call senza nome con impostazioni diverse. Excubia non le valuta come in ritardo o fallite. Dai a ciascuna un nome esplicito con ->name() o ->description().",
+            "ambiguous_other": "L'ultimo calendario elenca attività diverse con lo stesso id ({{count}} id), come closure Schedule::call senza nome con impostazioni diverse. Excubia non le valuta come in ritardo o fallite. Dai a ciascuna un nome esplicito con ->name() o ->description().",
+            "ambiguous_many": "L'ultimo calendario elenca attività diverse con lo stesso id ({{count}} id), come closure Schedule::call senza nome con impostazioni diverse. Excubia non le valuta come in ritardo o fallite. Dai a ciascuna un nome esplicito con ->name() o ->description()."
         }
     },
     "assistant": {
@@ -1541,7 +1597,13 @@
             "endpoint": "Endpoint",
             "status": "Stato",
             "reason": "Motivo",
-            "empty": "Nessun invio rifiutato nelle ultime 24 ore."
+            "empty": "Nessun invio rifiutato nelle ultime 24 ore.",
+            "project_one": "{{project}}: {{count}} push rifiutato",
+            "project_other": "{{project}}: {{count}} push rifiutati",
+            "project_many": "{{project}}: {{count}} push rifiutati",
+            "ambiguousSchedule_one": "{{project}}: {{count}} id di attività ambiguo nel calendario, le attività richiedono nomi espliciti",
+            "ambiguousSchedule_other": "{{project}}: {{count}} id di attività ambigui nel calendario, le attività richiedono nomi espliciti",
+            "ambiguousSchedule_many": "{{project}}: {{count}} id di attività ambigui nel calendario, le attività richiedono nomi espliciti"
         },
         "skippedRuntime": {
             "title": "Tipi di runtime sconosciuti ignorati",

@@ -313,10 +313,28 @@ it('leaves out failed sign-ins from before the account existed', function (): vo
     $failedSignIns = collect(app(PersonalDataExportService::class)->export($user, 'cli')['packages']['excubia']['activity_log']['rows'])->where('event', 'failed');
 
     // The second of the creation stays out: an attempt in it can be earlier.
-    expect($failedSignIns->pluck('at')->all())->toBe(array_fill(0, 2, $user->created_at?->addHour()->toRfc3339String()));
+    expect($failedSignIns->pluck('at')->all())->toBe([$user->created_at?->addHour()->toRfc3339String()]);
 });
 
-it('leaves out failed sign-ins from before the account got its current email or username', function (): void {
+it('exports failed sign-ins only for the account’s verified email', function (bool $isVerified): void {
+    $this->freezeSecond();
+    $user = User::factory()->create([
+        'email' => 'current@example.test',
+        'username' => 'another-login',
+        'email_verified_at' => $isVerified ? now() : null,
+    ]);
+
+    $this->travel(2)->seconds();
+    event(new Failed('web', null, ['email' => $user->username]));
+    $this->travel(1)->seconds();
+    event(new Failed('web', null, ['email' => 'CURRENT@EXAMPLE.TEST']));
+
+    $rows = app(PersonalDataExportService::class)->export($user->refresh(), 'cli')['packages']['excubia']['activity_log']['rows'];
+
+    expect($rows)->toBe($isVerified ? [['event' => 'failed', 'at' => now('UTC')->toRfc3339String()]] : []);
+})->with(['verified email' => true, 'unverified email' => false]);
+
+it('leaves out failed sign-ins from before the account got its current email', function (): void {
     $attempt = static function (): void {
         event(new Failed('web', null, ['email' => 'freed@example.test', 'password' => 'typed']));
         activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'freed-name'])->log('Failed login attempt');
@@ -328,9 +346,9 @@ it('leaves out failed sign-ins from before the account got its current email or 
     $this->travel(1)->hours();
     $attempt();
 
-    // The username follows later, so the attempts on it stay out for longer.
     $this->travel(1)->hours();
     $user->update(['email' => 'freed@example.test']);
+    $user->markEmailAsVerified();
     $this->travel(1)->hours();
     $attempt();
     $sinceEmail = now('UTC')->toRfc3339String();
@@ -341,11 +359,11 @@ it('leaves out failed sign-ins from before the account got its current email or 
     // Another change of the account does not move the date.
     $this->travel(1)->hours();
     $attempt();
-    $sinceUsername = now('UTC')->toRfc3339String();
+    $afterUsernameChange = now('UTC')->toRfc3339String();
     $this->travel(1)->hours();
     $user->update(['first_name' => 'Renamed']);
 
-    expect($failedSignIns($user))->toBe([$sinceEmail, $sinceUsername, $sinceUsername]);
+    expect($failedSignIns($user))->toBe([$sinceEmail, $afterUsernameChange]);
 });
 
 /** One failed sign-in on `freed@example.test` and one on `freed-name`. */
@@ -365,15 +383,18 @@ it('leaves out attempts in the second the account got the value', function (bool
     $this->travel(1)->hours();
     $this->freezeSecond();
     failOnFreedIdentifiers();
-    $user === null
-        ? $user = User::factory()->create(['email' => 'freed@example.test', 'username' => 'freed-name'])
-        : $user->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+    if ($user === null) {
+        $user = User::factory()->create(['email' => 'freed@example.test', 'username' => 'freed-name']);
+    } else {
+        $user->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+        $user->markEmailAsVerified();
+    }
     failOnFreedIdentifiers();
     expect(exportedFailures($user))->toBe(0);
 
     $this->travel(1)->seconds();
     failOnFreedIdentifiers();
-    expect(exportedFailures($user))->toBe(2);
+    expect(exportedFailures($user))->toBe(1);
 })->with(['new account' => true, 'changed account' => false]);
 
 it('leaves out attempts from before a change whose activity entry was purged', function (): void {
@@ -386,6 +407,7 @@ it('leaves out attempts from before a change whose activity entry was purged', f
     failOnFreedIdentifiers();
     $this->travel(1)->days();
     $user->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+    $user->markEmailAsVerified();
     $this->travel(1)->days();
     failOnFreedIdentifiers();
 
@@ -394,12 +416,13 @@ it('leaves out attempts from before a change whose activity entry was purged', f
 
     expect(DB::table('activity_log')->whereNotNull('attribute_changes->attributes->email')->count())->toBe(0)
         ->and(DB::table('activity_log')->where('event', 'failed')->count())->toBe(4)
-        ->and(exportedFailures($user))->toBe(2);
+        ->and(exportedFailures($user))->toBe(1);
 });
 
 it('never lists attempts from before the account existed, even when its other dates say so', function (): void {
     $user = exportSubject();
     $user->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+    $user->markEmailAsVerified();
     failOnFreedIdentifiers();
     $this->travel(1)->days();
     DB::table('activity_log')->whereIn('event', ['created', 'updated'])->delete();
@@ -409,7 +432,7 @@ it('never lists attempts from before the account existed, even when its other da
 
     $this->travel(1)->seconds();
     failOnFreedIdentifiers();
-    expect(exportedFailures($user))->toBe(2);
+    expect(exportedFailures($user))->toBe(1);
 });
 
 it('starts existing accounts at the migration, whatever their activity says', function (): void {
@@ -418,6 +441,7 @@ it('starts existing accounts at the migration, whatever their activity says', fu
     $withoutUsername = User::factory()->create(['username' => null]);
     // An old entry can outlive the entry of the last change, for example under legal hold.
     $user->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+    $user->markEmailAsVerified();
     DB::table('activity_log')->update(['retain_until' => now('UTC')->addYears(5)]);
     $this->travel(1)->days();
     failOnFreedIdentifiers();
@@ -434,7 +458,7 @@ it('starts existing accounts at the migration, whatever their activity says', fu
         ->and(exportedFailures($user))->toBe(0);
     $this->travel(1)->seconds();
     failOnFreedIdentifiers();
-    expect(exportedFailures($user))->toBe(2);
+    expect(exportedFailures($user))->toBe(1);
 });
 
 /** Whether the database clock, in UTC, gave both dates just now. PostgreSQL rounds to the second. */
@@ -472,7 +496,7 @@ it('dates accounts and changes the previous release writes', function (): void {
 
     $this->travel(1)->minutes();
     failOnFreedIdentifiers();
-    expect(exportedFailures($user))->toBe(2);
+    expect(exportedFailures($user))->toBe(1);
 
     DB::table('users')->where('id', $id)->update(['username' => null]);
     expect($user->refresh()->username_set_at)->toBeNull();
@@ -506,6 +530,7 @@ it('dates nothing and lists nothing while the database refuses the triggers, unt
     expect($user->refresh()->email_set_at)->toBeNull()->and($user->username_set_at)->toBeNull();
     failOnFreedIdentifiers();
     DB::table('users')->where('id', $user->id)->update(['email' => 'freed@example.test', 'username' => 'freed-name']);
+    $user->refresh()->markEmailAsVerified();
     DB::table('activity_log')->whereIn('event', ['created', 'updated'])->delete();
     // Not even a date left from elsewhere counts without the triggers.
     DB::table('users')->update(['email_set_at' => now('UTC')->subDays(2), 'username_set_at' => now('UTC')->subDays(2)]);
@@ -522,7 +547,7 @@ it('dates nothing and lists nothing while the database refuses the triggers, unt
     expect(exportedFailures($user))->toBe(0);
     $this->travel(2)->seconds();
     failOnFreedIdentifiers();
-    expect(exportedFailures($user))->toBe(2);
+    expect(exportedFailures($user))->toBe(1);
 });
 
 it('never moves a date back that the database wrote while every account got its start', function (): void {

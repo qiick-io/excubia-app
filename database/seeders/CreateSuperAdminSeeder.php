@@ -6,6 +6,7 @@ namespace Database\Seeders;
 
 use App\Actions\CreateUserAction;
 use App\Enums\RoleEnum;
+use App\Exceptions\InstanceSuperAdminAlreadyBootstrappedException;
 use App\Models\User;
 use App\Services\InitialSuperAdminPasswordService;
 use Illuminate\Database\Seeder;
@@ -45,18 +46,24 @@ class CreateSuperAdminSeeder extends Seeder
         }
 
         if (User::query()->where('email', config('super_admin.email'))->exists()) {
+            $this->command?->warn('Skipped the initial super-admin because the configured account already exists.');
+
             return;
         }
 
-        // A trusted system write (no actor), through the same role-write path as every other.
-        $createUser->execute(
-            null,
-            (string) config('super_admin.first_name'),
-            $lastName,
-            (string) config('super_admin.email'),
-            null,
-            (string) $password,
-            [RoleEnum::SuperAdmin->value],
-        );
+        try {
+            $createUser->execute(
+                null,
+                (string) config('super_admin.first_name'),
+                $lastName,
+                (string) config('super_admin.email'),
+                null,
+                (string) $password,
+                [RoleEnum::SuperAdmin->value],
+                shouldBootstrapSuperAdmin: true,
+            );
+        } catch (InstanceSuperAdminAlreadyBootstrappedException) {
+            $this->command?->warn('Skipped the initial super-admin because instance super-admin setup is already complete.');
+        }
     }
 }

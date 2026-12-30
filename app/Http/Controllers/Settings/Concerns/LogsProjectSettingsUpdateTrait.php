@@ -31,7 +31,8 @@ trait LogsProjectSettingsUpdateTrait
             ->withProperties([
                 'section' => $section,
                 'keys' => array_keys($values),
-                'secret_keys_updated' => $updatedSecretKeys !== [],
+                // The audit log redacts a flag named after a secret unless its name ends like `_present`.
+                'secret_update_present' => $updatedSecretKeys !== [],
             ])
             ->log('Project settings updated');
     }

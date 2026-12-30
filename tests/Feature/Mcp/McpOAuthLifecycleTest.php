@@ -66,6 +66,7 @@ function lifecycleTokens(ApiKey $grant): void
 }
 
 require_once __DIR__.'/../../Support/IdentityConfirmation.php';
+require_once __DIR__.'/../../Support/PendingMcpRevocation.php';
 
 function lifecycleTotp(User $user): void
 {
@@ -94,10 +95,7 @@ it('keeps a held personal revoke pending until it appears in the 30 day history'
     $other = lifecycleGrant(User::factory()->create(), ['revoked_at' => now()]);
     $old = lifecycleGrant($owner, ['revoked_at' => now()->subDays(30)->subSecond()]);
     lifecycleTokens($grant);
-    DB::table('oauth_pending_revocations')->insert([
-        'id' => (string) Str::uuid(), 'grant_id' => $grant->public_id, 'client_id' => $grant->oauth_client_id,
-        'user_identifier' => (string) $owner->id, 'reason' => 'user', 'leased_until' => now()->addMinute(), 'created_at' => now(),
-    ]);
+    holdTestMcpRevocation($grant, $owner, RevocationReasonEnum::User);
 
     $this->actingAs($owner)->get(route('connected-apps.index'))->assertInertia(fn (AssertableInertia $page) => $page
         ->where('pendingRevocations', [$grant->public_id]));
@@ -107,7 +105,7 @@ it('keeps a held personal revoke pending until it appears in the 30 day history'
     $this->get(route('connected-apps.index'))->assertInertia(fn (AssertableInertia $page) => $page
         ->where('connectedApps.0.id', $grant->public_id)->where('pendingRevocations', [$grant->public_id])->has('revokedApps', 0));
 
-    $this->travel(2)->minutes();
+    $this->travel(6)->minutes();
     $this->artisan('mcp-oauth:complete-revocations')->assertSuccessful();
     $this->get(route('connected-apps.index'))->assertInertia(fn (AssertableInertia $page) => $page
         ->has('connectedApps', 0)->has('pendingRevocations', 0)->has('revokedApps', 1)
@@ -323,6 +321,7 @@ it('requires a new MFA sign-in by the linked provider identity for SSO-only OAut
         'oidc_client_secret' => $provider->clientSecret, 'oidc_only' => true,
     ]);
     $owner = assignTestRole(User::factory()->create(['password' => null]), RoleEnum::SuperAdmin->value);
+    $otherOwner = $attemptedBypass === 'other user' ? assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value) : null;
     UserIdentity::query()->create(['user_id' => $owner->id, 'issuer' => $issuer, 'subject' => 'linked-account']);
     signInForConfirmation($this, $owner);
     $callback = 'https://client.example.com/callback';
@@ -382,7 +381,7 @@ it('requires a new MFA sign-in by the linked provider identity for SSO-only OAut
                 $this->postJson('/oauth/authorize', $approval, $headers)->assertStatus(423);
                 break;
             case 'other user':
-                signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+                signInForConfirmation($this, $otherOwner);
                 $this->postJson('/oauth/authorize', $approval, $headers)->assertForbidden();
                 break;
             case 'impersonation':
@@ -492,10 +491,7 @@ it('shows a queued organisation grant revocation without a browser session marke
     $administrator = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $owner = User::factory()->create();
     $grant = lifecycleGrant($owner);
-    DB::table('oauth_pending_revocations')->insert([
-        'id' => (string) Str::uuid(), 'grant_id' => $grant->public_id, 'client_id' => $grant->oauth_client_id,
-        'user_identifier' => (string) $owner->id, 'reason' => 'admin_grant', 'leased_until' => now()->addMinute(), 'created_at' => now(),
-    ]);
+    holdTestMcpRevocation($grant, $owner, RevocationReasonEnum::AdminGrant);
 
     $this->actingAs($administrator)->getJson(route('mcp-oauth.admin.grants.index', ['organisationId' => $administrator->organisation_id]))
         ->assertOk()->assertJsonPath('grants.0.id', $grant->public_id)
@@ -547,14 +543,13 @@ it('replaces password confirmation with a user-verified passkey after enrollment
     $this->postJson(route('access.step-up.verify'), ['attempt' => $invalid, 'assertion' => ['type' => 'public-key']])->assertUnprocessable();
 });
 
-it('binds an HTTPS consent continuation and denial to the browser cookie', function (): void {
-    config(['app.url' => 'https://excubia.example.com', 'mcp-oauth.bind_consent_to_browser' => true]);
+it('binds consent continuations and denials to the browser cookie by default', function (string $origin): void {
+    config(['app.url' => $origin]);
     $user = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $this->actingAs($user);
     $client = $this->postJson('/oauth/register', [
         'client_name' => 'Browser test client', 'redirect_uris' => ['https://client.example.com/callback'], 'token_endpoint_auth_method' => 'none',
     ])->assertCreated()->json('client_id');
-    $origin = 'https://excubia.example.com';
     $authorization = $origin.'/oauth/authorize?'.http_build_query([
         'response_type' => 'code', 'client_id' => $client, 'redirect_uri' => 'https://client.example.com/callback',
         'resource' => app(McpOAuthServer::class)->resourceIdentifier(), 'scope' => 'mcp:use projects:read',
@@ -575,7 +570,7 @@ it('binds an HTTPS consent continuation and denial to the browser cookie', funct
     $pageCookie = $page->getCookie($cookieName, false);
     $this->withUnencryptedCookie($cookieName, $pageCookie->getValue())->delete($origin.'/oauth/authorize', ['auth_token' => $token])
         ->assertRedirectContains('error=access_denied');
-});
+})->with(['HTTPS issuer' => 'https://excubia.example.com', 'loopback issuer' => 'http://localhost']);
 
 it('answers prompt=none locally when the signed-in user has not approved the client', function (): void {
     $this->actingAs(User::factory()->create());

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\SyncUserRolesAction;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Http\Requests\StoreUserRequest;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\Models\UserGroup;
 use App\Notifications\AccountConfirmationChangedNotification;
 use App\Notifications\ResetPasswordNotification;
+use App\Services\ProjectPerimeterService;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Auth\Notifications\VerifyEmail;
@@ -469,7 +471,9 @@ it('protects the last super-admin', function () {
 
     expect($superAdmin->fresh()->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue();
 
-    $second = managedUser(RoleEnum::SuperAdmin);
+    $second = User::factory()->create();
+    app(ProjectPerimeterService::class)->asRecipient($superAdmin, fn () => app(SyncUserRolesAction::class)
+        ->execute($second, [RoleEnum::SuperAdmin->value]));
 
     $this->actingAs($second)
         ->put(route('users.update', $superAdmin), userPayload(['email' => $superAdmin->email, 'roles' => [RoleEnum::Admin->value]]))

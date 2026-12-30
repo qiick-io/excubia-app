@@ -13,6 +13,7 @@ use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use Qiick\Audit\Audit;
 
 /**
  * Activity log copied from externa-core: what admins change is logged with them as causer,
@@ -235,12 +236,12 @@ it('never logs the OIDC client secret', function () {
 
     $activity = latestActivity('settings_updated');
 
-    expect($activity->properties['secret_keys_updated'])->toBeTrue()
+    expect($activity->properties['secret_update_present'])->toBeTrue()
         ->and(json_encode(Activity::query()->get()->toArray()))->not->toContain('super-secret-value');
 
     $this->actingAs($owner)->put(route('project.security.update'), [...$payload, 'oidc_client_secret' => '']);
 
-    expect(latestActivity('settings_updated')->properties['secret_keys_updated'])->toBeFalse();
+    expect(latestActivity('settings_updated')->properties['secret_update_present'])->toBeFalse();
 });
 
 it('logs logins, logouts and failed logins', function () {
@@ -310,4 +311,16 @@ it('ignores an unknown action filter', function () {
     $this->actingAs(activityActor())->get(route('activity-logs.index', ['event' => 'ai_prompt']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('filters.event', ''));
+});
+
+it('logs a package erasure proof with a translated event type', function (): void {
+    $entry = activity()->event('updated')->log('Audit label fixture');
+
+    expect($entry)->not->toBeNull();
+
+    $entry->getConnection()->transaction(fn () => Audit::recordErasure([$entry->public_id]));
+
+    $proofEvent = Activity::query()->where('is_erasure_record', true)->sole()->event;
+
+    expect($this->recordedActivityEvents)->toHaveKey($proofEvent);
 });

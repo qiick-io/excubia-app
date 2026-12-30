@@ -24,13 +24,14 @@ use Qiick\AiConversations\Services\ConversationAccessService;
  * assistant message keeps the pending calls, and the user's decision resumes the turn, which
  * runs or skips the calls.
  *
- * "Always" (the qiick AI rule, app-ui `docs/ai-backend.md`) approves the calls and stops asking
- * for those tools in the same conversation. The kill switch and the permission checks still apply
- * to every call (AssistantWriteTool).
+ * "Always" approves eligible calls for the same conversation. Changes to alert mutes and
+ * maintenance windows require approval for every turn. Permissions still apply to every call.
  */
 class AssistantApprovalService
 {
     public const int APPROVAL_LIFETIME_MINUTES = 15;
+
+    private const array PER_TURN_APPROVAL_TOOLS = ['mute-alert', 'unmute-alert'];
 
     public function __construct(private readonly ConversationAccessService $access) {}
 
@@ -38,7 +39,7 @@ class AssistantApprovalService
      * The calls the conversation's latest turn waits on, as externa-core's
      * `AiPendingApprovals::fromMessage()`, with the tool's TOOLS key as its name.
      *
-     * @return list<array{id: string, tool: string, arguments: array<string, mixed>}>
+     * @return list<array{id: string, tool: string, arguments: array<string, mixed>, can_approve_always: bool}>
      */
     private function pendingApprovals(User $user, string $conversationId): array
     {
@@ -53,7 +54,7 @@ class AssistantApprovalService
     }
 
     /**
-     * @return list<array{id: string, tool: string, arguments: array<string, mixed>}>
+     * @return list<array{id: string, tool: string, arguments: array<string, mixed>, can_approve_always: bool}>
      */
     public function fromMessage(ConversationMessage $message): array
     {
@@ -71,10 +72,12 @@ class AssistantApprovalService
                 continue;
             }
 
+            $tool = $this->toolName((string) ($toolCall['name'] ?? ''));
             $pending[] = [
                 'id' => (string) ($toolCall['id'] ?? ''),
-                'tool' => $this->toolName((string) ($toolCall['name'] ?? '')),
+                'tool' => $tool,
                 'arguments' => is_array($toolCall['arguments'] ?? null) ? $toolCall['arguments'] : [],
+                'can_approve_always' => $this->canApproveAlways($tool),
             ];
         }
 
@@ -90,7 +93,9 @@ class AssistantApprovalService
     {
         $names = $this->context($user, $conversationId)->first()?->getAttribute('metadata')['always_approved_tools'] ?? [];
 
-        return is_array($names) ? array_values(array_filter($names, is_string(...))) : [];
+        return is_array($names)
+            ? array_values(array_filter($names, fn (mixed $name): bool => is_string($name) && $this->canApproveAlways($name)))
+            : [];
     }
 
     /** A replay can answer only explicitly selected calls on the latest unexpired paused turn. */
@@ -118,6 +123,8 @@ class AssistantApprovalService
             return null;
         }
 
+        $isAlways = $isApproved && $isAlways && ! in_array(false, array_column($pending, 'can_approve_always'), true);
+
         $response = (new ExcubiaAssistantAgent($user))->continue($conversationId, as: $user)
             ->prompt(Decisions::from(array_fill_keys(array_column($pending, 'id'), $isApproved)));
 
@@ -128,7 +135,7 @@ class AssistantApprovalService
                 return;
             }
 
-            if ($isApproved && $isAlways) {
+            if ($isAlways) {
                 $metadata = $context->metadata ?? [];
                 $metadata['always_approved_tools'] = array_values(array_unique([
                     ...($metadata['always_approved_tools'] ?? []),
@@ -141,12 +148,17 @@ class AssistantApprovalService
 
             foreach ($pending as $call) {
                 activity('ai')->performedOn($context)->causedBy($user)->event('ai_tool_approval')
-                    ->withProperties(['surface' => 'assistant', 'public_id' => $context->public_id, 'tool' => $call['tool'], 'decision' => $isApproved ? 'approved' : 'rejected', 'isAlways' => $isApproved && $isAlways])
+                    ->withProperties(['surface' => 'assistant', 'public_id' => $context->public_id, 'tool' => $call['tool'], 'decision' => $isApproved ? 'approved' : 'rejected', 'isAlways' => $isAlways])
                     ->log('Assistant tool approval');
             }
         });
 
         return $response;
+    }
+
+    private function canApproveAlways(string $tool): bool
+    {
+        return isset(ExcubiaAssistantAgent::TOOLS[$tool]) && ! in_array($tool, self::PER_TURN_APPROVAL_TOOLS, true);
     }
 
     /** @return Builder<ConversationContext> */

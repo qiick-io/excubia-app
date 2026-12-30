@@ -12,6 +12,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+const PURGE_TRANSACTION_ATTEMPTS = 3;
+
+const PURGE_OVERHEAD_SECONDS = 5;
+
 /**
  * A blocked purge on a real server database. The purge runs on a second connection, outside the
  * transaction of the test: the test commits one row, locks it, and removes it at the end.
@@ -75,7 +79,8 @@ it('stops a purge that waits for a lock, restores the session and lets the next 
 
         expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(QueryException::class)
             ->and(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['isSuccessful' => false, 'hasRemainingWork' => true])
-            ->and(microtime(true) - $startedAt)->toBeLessThan(15.0)
+            // The package tries its prune transaction three times; MySQL retries a lock wait timeout, far below its 50-second default.
+            ->and(microtime(true) - $startedAt)->toBeLessThan(PURGE_TRANSACTION_ATTEMPTS * config('audit.prune.lock_timeout_seconds') + PURGE_OVERHEAD_SECONDS)
             ->and($readLimit())->toBe($originalLimit)
             // A stopped purge releases its lock, without the short limits of the purge.
             ->and($limitsAtLockRelease)->toBe([$originalLimit])

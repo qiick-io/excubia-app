@@ -486,6 +486,7 @@ it('filters and sorts before paginating the calendar and keeps filters in its li
 });
 
 it('only shows the projects the user may see', function (string $view) {
+    $administrator = fleetAdmin();
     $runtimes = ['php' => fleetRuntime('8.1.0', '8.1', '2025-12-31')];
     $checks = [
         'laravel-next-blocker' => [],
@@ -504,11 +505,12 @@ it('only shows the projects the user may see', function (string $view) {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => expect($slugs($page))->toBe(['shop']));
 
-    $this->actingAs(fleetAdmin())->get(route('fleet.view', $view))
+    $this->actingAs($administrator)->get(route('fleet.view', $view))
         ->assertInertia(fn (Assert $page) => expect($slugs($page))->toBe(['secret', 'shop']));
 })->with(['readiness', 'advisories', 'eol']);
 
 it('scopes calendar options to visible projects and their groups on full and partial visits', function () {
+    $administrator = fleetAdmin();
     $visible = Project::factory()->create(['name' => 'Visible', 'slug' => 'visible']);
     $hidden = Project::factory()->create(['name' => 'Hidden', 'slug' => 'hidden', 'visibility' => ProjectVisibilityEnum::Admins]);
     $shared = ProjectGroup::query()->create(['name' => 'Shared group']);
@@ -531,7 +533,7 @@ it('scopes calendar options to visible projects and their groups on full and par
                 ->where('calendar.groups', [['value' => $shared->public_id, 'label' => 'Shared group']])
                 ->has('calendar.rows.data', 0)));
 
-    $this->actingAs(fleetAdmin())->get($url)
+    $this->actingAs($administrator)->get($url)
         ->assertInertia(fn (Assert $page) => $page
             ->has('calendar.projects', 2)
             ->has('calendar.groups', 2)

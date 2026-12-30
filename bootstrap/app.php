@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\AddSuccessorVersionLinkMiddleware;
 use App\Http\Middleware\BindWebAccessActorMiddleware;
 use App\Http\Middleware\EnforceAbsoluteSessionLifetimeMiddleware;
 use App\Http\Middleware\EnsureUserIsActiveMiddleware;
@@ -9,7 +10,6 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\NormalizeMachineErrorsMiddleware;
 use App\Http\Middleware\PreventSensitiveResponseCachingMiddleware;
-use App\Http\Middleware\RecordIngestRejectionMiddleware;
 use App\Http\Middleware\ScrubInvalidUtf8Middleware;
 use App\Http\Middleware\SetResponseLanguageMiddleware;
 use App\Http\Middleware\UseHostBoundCookiesMiddleware;
@@ -29,6 +29,7 @@ use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Qiick\Access\ExclusiveSuperAdminException;
 use Qiick\Access\Http\Middleware\EnsureTwoFactorIsEnabledMiddleware;
+use Qiick\HttpBasics\Http\SetDeprecationHeadersMiddleware;
 use Qiick\HttpBasics\Locale\SetLocaleMiddleware;
 use Qiick\HttpBasics\RequestId\AssignRequestIdMiddleware;
 use Qiick\HttpBasics\Security\SetSecurityHeadersMiddleware;
@@ -61,10 +62,9 @@ $application = Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->convertEmptyStringsToNull(except: [fn (Request $request) => $request->is('api/*')]);
 
-        // The throttle is in Laravel's priority list and would be sorted ahead of the rejection
-        // recorder, so its 429s were never counted (#244). Rate-limited pushes still cost one
-        // counter upsert per endpoint, status, reason and hour, never a row per request.
-        $middleware->prependToPriorityList(ThrottleRequests::class, RecordIngestRejectionMiddleware::class);
+        // The deprecated push aliases mark their 429s too, so their headers sort ahead of the throttle.
+        $middleware->prependToPriorityList(ThrottleRequests::class, SetDeprecationHeadersMiddleware::class);
+        $middleware->prependToPriorityList(ThrottleRequests::class, AddSuccessorVersionLinkMiddleware::class);
         $middleware->appendToPriorityList(StartSession::class, EnforceAbsoluteSessionLifetimeMiddleware::class);
         $middleware->appendToPriorityList(EnforceAbsoluteSessionLifetimeMiddleware::class, BindWebAccessActorMiddleware::class);
 

@@ -84,6 +84,9 @@ Schedule::command('outbound:prune-deliveries')->daily()->onOneServer()
 
 Schedule::command('excubia:prune-browser-sessions')->daily()->withoutOverlapping()->onOneServer();
 
+// OAuth tokens and authorization codes of AI clients that expired more than 30 days ago.
+Schedule::command('excubia:prune-oauth-tokens')->daily()->withoutOverlapping()->onOneServer();
+
 // Personal API keys (#351): warn owners once when a key enters its expiry notice window
 // (qiick/laravel-api-keys, claim-leased so overlapping runs cannot send twice).
 Schedule::command('api-keys:notify-expiring')->daily();

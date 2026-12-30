@@ -8,8 +8,10 @@ use App\Enums\RoleEnum;
 use App\Models\User;
 use App\Services\ResourceAccessGovernanceService;
 use App\Services\SetupTokenService;
+use App\Services\SuperAdminGuardService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Qiick\Access\AccessAuthorityLockService;
 
 /**
  * Creates the first super-admin from the first-run wizard (#116). It only works while the
@@ -41,14 +43,23 @@ class CreateFirstAdminAction
             }
 
             $this->accessGovernance->withSetupPermissionSync($this->syncPermissions->execute(...));
-            $user = DB::transaction(function () use ($firstName, $lastName, $email, $password, $organisationName): User {
+            $connection = DB::connection();
+            AccessAuthorityLockService::assertCommittedIsolation($connection);
+            $user = $connection->transaction(function () use ($connection, $firstName, $lastName, $email, $password, $organisationName): ?User {
+                AccessAuthorityLockService::acquire($connection, shouldAdvance: false);
+
+                if (User::query()->useWritePdo()->exists()) {
+                    return null;
+                }
+
                 $this->renameOrganisation->execute($organisationName);
 
-                return $this->createUser->execute(null, $firstName, $lastName, $email, null, $password, [RoleEnum::SuperAdmin->value]);
-            });
+                return $this->createUser->execute(null, $firstName, $lastName, $email, null, $password, [RoleEnum::SuperAdmin->value], shouldBootstrapSuperAdmin: true);
+            }, SuperAdminGuardService::TRANSACTION_ATTEMPTS);
 
-            // The setup link works once.
-            $this->setupTokens->consume();
+            if ($user !== null) {
+                $this->setupTokens->consume();
+            }
 
             return $user;
         });

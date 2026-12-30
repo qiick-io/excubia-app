@@ -11,7 +11,7 @@ use App\Services\EffectivePermissionResolverService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Qiick\Access\SuperAdminMutex;
+use Qiick\Access\AccessAuthorityLockService;
 
 /**
  * Creates or updates a project group and replaces the projects the actor can see. Projects
@@ -32,7 +32,7 @@ class SaveProjectGroupAction
     public function execute(ProjectGroup $projectGroup, ?User $actor, string $name, ?string $description, array $projectIds): ProjectGroup
     {
         return DB::transaction(function () use ($projectGroup, $actor, $name, $description, $projectIds): ProjectGroup {
-            SuperAdminMutex::acquire(DB::connection());
+            AccessAuthorityLockService::acquire(DB::connection());
             if (! $projectGroup->exists && $actor !== null) {
                 $projectGroup->forceFill(['organisation_id' => $actor->organisation_id]);
             }
@@ -46,10 +46,19 @@ class SaveProjectGroupAction
             }
 
             $membership = DB::table('project_group_project')->where('project_group_id', $projectGroup->id);
-            $currentIds = array_values((clone $membership)->pluck('project_id')->map(intval(...))->all());
-            $this->assertMayExpandGrantedScope($projectGroup, $actor, $eligibleIds, $currentIds);
-            $membership
-                ->whereIn('project_id', $visibleProjectIds)->whereNotIn('project_id', $eligibleIds)->delete();
+            $removedMemberships = (clone $membership)
+                ->whereIn('project_id', $visibleProjectIds)->whereNotIn('project_id', $eligibleIds);
+
+            // Only admins may change the projects covered by an access grant. Hidden projects
+            // are omitted from the edit form and do not count as removals.
+            if ($actor !== null && ! $this->permissions->isAdmin($actor) && $projectGroup->hasAccessGrants()) {
+                $currentIds = $membership->pluck('project_id')->map(intval(...))->all();
+                if (array_diff($eligibleIds, $currentIds) !== [] || $removedMemberships->exists()) {
+                    throw new AuthorizationException;
+                }
+            }
+
+            $removedMemberships->delete();
             $projectGroup->projects()->syncWithoutDetaching($eligibleIds);
 
             activity()
@@ -62,29 +71,11 @@ class SaveProjectGroupAction
         });
     }
 
-    /**
-     * Adding a project to an assigned group changes who can access it.
-     * The same admins who manage its grants approve that expansion.
-     *
-     * @param  list<int>  $requested
-     * @param  list<int>  $current
-     */
-    private function assertMayExpandGrantedScope(ProjectGroup $projectGroup, ?User $actor, array $requested, array $current): void
-    {
-        if ($actor === null || $this->permissions->isAdmin($actor) || array_diff($requested, $current) === []) {
-            return;
-        }
-
-        if ($projectGroup->hasAccessGrants()) {
-            throw new AuthorizationException;
-        }
-    }
-
     public function delete(ProjectGroup $projectGroup, User $actor): void
     {
         DB::transaction(function () use ($projectGroup, $actor): void {
             // Authorize while grant writes are locked so a new grant cannot slip in before deletion.
-            SuperAdminMutex::acquire(DB::connection(), shouldAdvance: false);
+            AccessAuthorityLockService::acquire(DB::connection(), shouldAdvance: false);
             Gate::forUser($actor)->authorize('delete', $projectGroup);
 
             $this->grants->execute($projectGroup->organisation_id, 'project-group', $projectGroup->public_id);

@@ -7,6 +7,8 @@ namespace App\Actions;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
+use Qiick\Access\Enums\StepUpMethodEnum;
+use Qiick\Access\StepUp\StepUpService;
 
 /**
  * Confirms an authenticator app against the stored secret. Fortify verifies and saves the
@@ -28,6 +30,12 @@ final class ConfirmTwoFactorAuthenticationAction extends ConfirmTwoFactorAuthent
             }
 
             parent::__invoke($user, $code);
+
+            if ($user instanceof User) {
+                $userId = (string) $user->id;
+                // Step-up takes its state lock before the user row lock.
+                DB::afterCommit(static fn () => app(StepUpService::class)->resetAuthenticator($userId, StepUpMethodEnum::Totp));
+            }
         });
     }
 }

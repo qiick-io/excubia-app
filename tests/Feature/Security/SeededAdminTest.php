@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 use App\Actions\DeleteUserAction;
 use App\Enums\RoleEnum;
+use App\Models\Activity;
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\CreateSuperAdminSeeder;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Qiick\Access\EffectivePermissionResolver;
 
 /**
  * The initial super-admin follows the AI-first first-owner rule: production and staging use
@@ -98,8 +100,43 @@ it('creates a verified active super admin locally with a strong password', funct
         ->and($user->first_name)->toBe('Super')
         ->and($user->is_active)->toBeTrue()
         ->and($user->hasVerifiedEmail())->toBeTrue()
-        ->and($user->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue()
+        ->and(app(EffectivePermissionResolver::class)->isSuperAdmin($user))->toBeTrue()
+        ->and($user->groups()->where('is_instance', true)->exists())->toBeTrue()
         ->and(Hash::check('V3ry-Str0ng-Passphrase-2026', $user->password))->toBeTrue();
+
+    $this->assertDatabaseHas('activity_log', ['event' => 'role-sync', 'log_name' => 'access']);
+    expect(Activity::query()->where('event', 'roles_synced')->sole()->properties['role_names'])->toBe([RoleEnum::SuperAdmin->value]);
+});
+
+it('warns and rolls back initial seeding for a new email once an administrator exists', function () {
+    config(['super_admin.password' => 'V3ry-Str0ng-Passphrase-2026']);
+    $this->seed(CreateSuperAdminSeeder::class);
+    $firstAdmin = User::query()->sole();
+    $activityCount = Activity::query()->count();
+    config(['super_admin.email' => 'second-admin@example.test']);
+
+    $this->artisan('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true])
+        ->expectsOutputToContain('Skipped the initial super-admin because instance super-admin setup is already complete.')
+        ->assertSuccessful();
+
+    expect(User::query()->sole()->id)->toBe($firstAdmin->id)
+        ->and(Activity::query()->count())->toBe($activityCount);
+});
+
+it('skips initial seeding without writing a bootstrap marker when a legacy admin has a direct role', function () {
+    $existingAdmin = assignTestRole(User::factory()->create(['email' => 'legacy-admin@example.test']), RoleEnum::SuperAdmin->value);
+    $activityCount = Activity::query()->count();
+    $this->assertDatabaseMissing('access_locks', ['name' => 'instance_super_admin_bootstrapped']);
+    config(['super_admin.password' => 'V3ry-Str0ng-Passphrase-2026']);
+
+    $this->artisan('db:seed', ['--class' => CreateSuperAdminSeeder::class, '--force' => true])
+        ->expectsOutputToContain('Skipped the initial super-admin because instance super-admin setup is already complete.')
+        ->assertSuccessful();
+
+    expect(User::query()->sole()->id)->toBe($existingAdmin->id)
+        ->and($existingAdmin->fresh()->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue()
+        ->and(Activity::query()->count())->toBe($activityCount);
+    $this->assertDatabaseMissing('access_locks', ['name' => 'instance_super_admin_bootstrapped']);
 });
 
 it('creates the seeded super admin even when a soft-deleted user held the email', function () {

@@ -212,8 +212,9 @@ see: a reader without `can-manage-exceptions` cannot resolve an exception over M
 the snooze, inclusive, in `YYYY-MM-DD` format. A later report resurfaces a dismissed finding
 if its severity increases or its affected package, version or other structured details change.
 
-There are no destructive or security tools: nothing deletes a project or touches push tokens,
-API keys, users, roles or settings.
+`unmute-alert` is off by default. An administrator can enable it in **Settings → AI → Tools**.
+Its MCP annotation asks clients to confirm each call because ending a mute or maintenance window
+removes the record. In the assistant, both `mute-alert` and `unmute-alert` require approval each time.
 
 ### Turn the write tools off
 

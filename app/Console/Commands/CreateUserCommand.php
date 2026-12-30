@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Actions\CreateUserAction;
 use App\Enums\RoleEnum;
+use App\Exceptions\InstanceSuperAdminAlreadyBootstrappedException;
 use App\Models\User;
 use App\Services\InitialSuperAdminPasswordService;
 use App\Services\SetupTokenService;
@@ -53,14 +54,15 @@ class CreateUserCommand extends Command
         $this->callSilently('db:seed', ['--class' => PermissionSeeder::class, '--force' => true]);
 
         $defaultRole = RoleEnum::Reader->value;
-        $roles = Role::query()->orderBy('name')->pluck('name')->all();
+        $roles = Role::query()->orderBy('name')->get(['name'])->map(static fn (Role $role): string => $role->name)->all();
+        $roleChoices = array_values(array_diff($roles, [RoleEnum::SuperAdmin->value]));
 
         $input = [
             'first_name' => $this->option('first-name') ?? text('First name', required: true),
             'last_name' => $this->option('last-name') ?? text('Last name'),
             'email' => Str::lower((string) ($this->option('email') ?? text('Email', required: true))),
             'password' => password('Password', required: true),
-            'role' => $this->option('role') ?? select('Role', $roles, default: $defaultRole),
+            'role' => $this->option('role') ?? select('Role', $roleChoices, default: $defaultRole),
         ];
 
         $validator = Validator::make($input, [
@@ -91,7 +93,23 @@ class CreateUserCommand extends Command
 
         $validated = $validator->validated();
 
-        $user = $createUser->execute(null, $validated['first_name'], ($validated['last_name'] ?? '') !== '' ? $validated['last_name'] : null, $validated['email'], null, $validated['password'], [$validated['role']]);
+        try {
+            $user = $createUser->execute(
+                null,
+                $validated['first_name'],
+                ($validated['last_name'] ?? '') !== '' ? $validated['last_name'] : null,
+                $validated['email'],
+                null,
+                $validated['password'],
+                [$validated['role']],
+                shouldBootstrapSuperAdmin: $validated['role'] === RoleEnum::SuperAdmin->value,
+            );
+        } catch (InstanceSuperAdminAlreadyBootstrappedException) {
+            $this->error('Instance super-admin setup is already complete. Sign in as an existing super-admin.');
+            $this->line('For recovery steps, see https://github.com/qiick-io/excubia-app/blob/develop/docs/self-hosting.md#recover-super-admin-access');
+
+            return self::FAILURE;
+        }
 
         $this->info("Created user {$user->email} with role {$validated['role']}.");
 

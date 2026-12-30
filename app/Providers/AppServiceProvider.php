@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Actions\RecordAlertDeliveryAction;
+use App\Console\QueueResumeCommand;
 use App\Console\ResilientQueueWorkCommand;
 use App\Contracts\FileScannerContract;
 use App\Enums\ActivityEventEnum;
@@ -70,8 +71,10 @@ use Illuminate\Foundation\MaintenanceModeManager;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Markdown;
+use Illuminate\Queue\Console\ResumeCommand;
 use Illuminate\Queue\Console\WorkCommand;
 use Illuminate\Queue\Events\JobQueued;
+use Illuminate\Queue\Worker;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -110,8 +113,6 @@ use Qiick\ApiKeys\FailedAttemptLimiterService;
 use Qiick\ApiKeys\IpAllowlistService;
 use Qiick\ApiKeys\TokenCodecService;
 use Qiick\Audit\Contracts\OrganisationResolverContract;
-use Qiick\Excubia\Contracts\HttpClientContract;
-use Qiick\Excubia\Services\SymfonyHttpClientService;
 use Qiick\HttpBasics\Contracts\CredentialBucketResolverContract;
 use Qiick\HttpBasics\Contracts\DefaultLocaleResolverContract;
 use Qiick\HttpBasics\Contracts\SupportedLocalesContract;
@@ -138,6 +139,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // Override only the opt-in flag after Inertia registers its defaults, including redaction.
+        config(['inertia.devtools.enabled' => config('inertia.devtools_enabled') === true]);
+
+        $this->app->extend(ResumeCommand::class, fn (): ResumeCommand => new QueueResumeCommand);
         $this->app->extend(WorkCommand::class, fn (): WorkCommand => new ResilientQueueWorkCommand(
             $this->app->make('queue.worker'), $this->app->make('cache.store'),
         ));
@@ -160,8 +165,6 @@ class AppServiceProvider extends ServiceProvider
             'excubia',
             fn (): EnvironmentMaintenanceModeService => new EnvironmentMaintenanceModeService(new FileBasedMaintenanceMode),
         ));
-        // The HTTP client excubia-core uses for the system report (#70); tests bind a fake.
-        $this->app->bind(HttpClientContract::class, fn (): HttpClientContract => new SymfonyHttpClientService);
         $this->registerOidcBindings();
         $this->registerApiKeyBindings();
         $this->registerAccessBindings();
@@ -309,6 +312,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Pause polling costs two cache reads per worker loop on the database store. Off for every
+        // process, so queue:pause and queue:resume refuse instead of claiming a pause no worker reads.
+        Worker::$pausable = false;
         $this->configureDefaults();
         $this->configureAuthorization();
         $this->registerAuthActivityListeners();
@@ -377,11 +383,11 @@ class AppServiceProvider extends ServiceProvider
     protected function configureRateLimiting(): void
     {
         RateLimiter::for('excubia-push', function (Request $request): Limit {
-            $token = $request->bearerToken();
-            $projectId = app(ProjectPerimeterService::class)->ingestProject($token)?->id;
+            $project = app(ProjectPerimeterService::class)->ingestProject($request->bearerToken());
+            $request->attributes->set(Project::class, $project);
 
             return Limit::perMinute(config('excubia.push_requests_per_minute'))
-                ->by($projectId === null ? 'ip:'.$request->ip() : 'project:'.$projectId);
+                ->by($project === null ? 'ip:'.$request->ip() : 'project:'.$project->id);
         });
     }
 

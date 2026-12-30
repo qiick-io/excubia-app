@@ -23,7 +23,7 @@ class ConnectedAppsController extends Controller
         abort_unless($user instanceof User, 403);
 
         $active = $connectedApps->forUser($user);
-        $pending = $grants->pendingRevocations(array_column($active, 'id'));
+        $pending = $connectedApps->pendingRevocationsOf(array_column($active, 'id'));
         $organisation = $user->organisation_id;
 
         return Inertia::render('settings/connected-apps', [

@@ -6,6 +6,7 @@ namespace App\Mcp\Adapters;
 
 use App\Ai\Agents\ExcubiaAssistantAgent;
 use App\Ai\Tools\AssistantTool;
+use App\Ai\Tools\UnmuteAlertTool;
 use App\Enums\AiToolKindEnum;
 use App\Models\ApiKey;
 use App\Models\User;
@@ -87,7 +88,7 @@ final class AssistantMcpToolAdapter extends Tool
 
     /**
      * The MCP hints of the tool's kind, as externa-core's adapter sets them: a read tool is
-     * read-only and idempotent; a write tool changes data but deletes nothing.
+     * read-only and idempotent. Ending a mute or maintenance window deletes its record.
      *
      * @return array<string, bool>
      */
@@ -95,7 +96,7 @@ final class AssistantMcpToolAdapter extends Tool
     {
         return $this->toolClass::kind() === AiToolKindEnum::Read
             ? ['readOnlyHint' => true, 'idempotentHint' => true]
-            : ['readOnlyHint' => false, 'destructiveHint' => false];
+            : ['readOnlyHint' => false, 'destructiveHint' => $this->toolClass === UnmuteAlertTool::class];
     }
 
     public function shouldRegister(McpToolAccessService $access, ApiKeyAuthorizerService $authorizer, HttpRequest $httpRequest): bool

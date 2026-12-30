@@ -15,11 +15,11 @@ use Illuminate\Routing\Redirector;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Reflector;
+use Qiick\Access\AccessAuthorityLockService;
 use Qiick\Access\Contracts\StepUpProductContract;
 use Qiick\Access\Data\StepUpConfirmationData;
 use Qiick\Access\StepUp\StepUpProtectionService;
 use Qiick\Access\StepUp\StepUpService;
-use Qiick\Access\SuperAdminMutex;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
@@ -126,7 +126,7 @@ final readonly class RequireIdentityConfirmationMiddleware
                     // An access write takes this mutex first and its rows after. Taking it before the
                     // proof locks the roles, groups and memberships it is bound to keeps that order.
                     if ($request->routeIs(self::ACCESS_WRITES)) {
-                        SuperAdminMutex::acquire(DB::connection(), shouldAdvance: false);
+                        AccessAuthorityLockService::acquire(DB::connection(), shouldAdvance: false);
                     }
 
                     try {

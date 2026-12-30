@@ -2,6 +2,7 @@ import { Head, router } from '@inertiajs/react';
 import { Download, ScrollText } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { activityEventLabel as eventLabel } from '@/lib/activity-event-label';
 import { toast } from '@/lib/toast';
 import { DataTable } from '@/components/admin/data-table';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
@@ -32,7 +33,6 @@ import { useDateFormat } from '@/lib/date-format';
 import {
     ActivityLogExpandedRow,
     activityLogColumns,
-    eventLabel,
     logNameLabel,
 } from './activity-log-columns';
 
@@ -314,9 +314,9 @@ export default function AdminActivityLogsIndex({
             link.click();
             window.setTimeout(() => URL.revokeObjectURL(fileUrl), 0);
         } catch (error) {
-            if (
-                !(error instanceof DOMException && error.name === 'AbortError')
-            ) {
+            if (!(
+                error instanceof DOMException && error.name === 'AbortError'
+            )) {
                 toast.error(t('activityLog.exportFailed'));
             }
         } finally {

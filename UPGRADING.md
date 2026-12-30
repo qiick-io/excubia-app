@@ -1,5 +1,57 @@
 # Upgrading Excubia
 
+## Laravel Access rc.13 and Laravel OIDC rc.12
+
+New first-admin provisioning grants the reserved role through the instance group. Existing assignments keep working. The local seeder warns and skips when instance super-admin setup is complete. `excubia:create-user --role=super-admin` reports an error in the same case. Sign in as an existing super-admin to manage other administrators. If nobody can sign in, follow [Recover super-admin access](docs/self-hosting.md#recover-super-admin-access).
+
+Successful bootstrap retains the `role-sync` and `roles_synced` audit rows. Access emits `InstanceSuperAdminBootstrappedEvent` after commit, with no additional audit row in Excubia. The two package upgrades require no migration. [Laravel Access upgrade guide](https://github.com/qiick-io/laravel-access/blob/v1.0.0-rc.13/UPGRADING.md) and [Laravel OIDC upgrade guide](https://github.com/qiick-io/laravel-oidc/blob/v1.0.0-rc.12/UPGRADING.md).
+
+## Qiick package release candidates of 2026-12-29
+
+The update includes Excubia Core rc.5, Laravel OIDC and API Keys rc.11, and
+HTTP Basics, Outbound and Settings rc.8. These updates add no database migration.
+Use the normal `excubia:upgrade` flow.
+
+- If this installation has its own `excubia.json`, the local system report now uses any configured queue names when probing queue posture. [Excubia Core Laravel API](https://github.com/qiick-io/excubia-core/blob/v1.0.0-rc.5/docs/public-api.md#local-reports)
+- If a sealed idempotency record cannot be read, the API can return `503 idempotency_unavailable` with `Retry-After`. Retry after that delay using the same key. [HTTP Basics upgrade guide](https://github.com/qiick-io/laravel-http-basics/blob/v1.0.0-rc.8/UPGRADING.md#100-rc8)
+- `php artisan http-basics:check` now warns when idempotency shares the application default cache. Cache clears can remove retry state even when replay records use the database adapter. To switch, let in-flight writes finish and wait for the configured idempotency TTL after the last write. Then set `HTTP_BASICS_IDEMPOTENCY_CACHE_STORE` to a dedicated store with separate backing storage. [HTTP Basics upgrade guide](https://github.com/qiick-io/laravel-http-basics/blob/v1.0.0-rc.8/UPGRADING.md#100-rc7)
+- First-time OIDC linking or provisioning by email requires an ASCII mailbox name. Existing issuer and subject links keep working. [Laravel OIDC upgrade guide](https://github.com/qiick-io/laravel-oidc/blob/v1.0.0-rc.11/UPGRADING.md#100-rc10-from-100-rc9)
+- API keys marked as exposed stop authenticating as soon as the exposure is recorded. Issue replacement credentials for any integrations still using them. [API Keys upgrade guide](https://github.com/qiick-io/laravel-api-keys/blob/v1.0.0-rc.11/UPGRADING.md#100-rc11)
+
+## Push API under `/api/v1`
+
+The push endpoints are now `/api/v1/reports`, `/api/v1/runtime` and `/api/v1/exceptions`. No step is needed on upgrade: the unversioned paths keep working as deprecated aliases until Excubia 2.0 and answer with a `Deprecation` header and a `Link` to the new path ([API.md](docs/API.md#deprecated-unversioned-paths)).
+
+- If a reverse proxy, firewall or WAF allows only the old paths, also allow `POST /api/v1/reports`, `/api/v1/runtime`, `/api/v1/exceptions` and `GET /api/v1/openapi.json` before monitored projects move.
+- Upgrade the monitored projects to an excubia-core release that pushes to `/api/v1` before Excubia 2.0 ([compatibility.md](docs/compatibility.md)).
+
+## Qiick package security releases of 2026-12-27
+
+Laravel Access v1.0.0-rc.10 ([GHSA-7rvv-w5rp-w6m2](https://github.com/qiick-io/laravel-access/security/advisories/GHSA-7rvv-w5rp-w6m2)), MCP OAuth v1.0.0-rc.11 ([GHSA-h4cv-jrq6-fh72](https://github.com/qiick-io/laravel-mcp-oauth/security/advisories/GHSA-h4cv-jrq6-fh72)), Laravel Audit v1.0.0-rc.16 ([GHSA-c6mc-4387-6jgj](https://github.com/qiick-io/laravel-audit/security/advisories/GHSA-c6mc-4387-6jgj)) and Outbound v1.0.0-rc.7 ([GHSA-m74w-v24f-9vjr](https://github.com/qiick-io/laravel-outbound/security/advisories/GHSA-m74w-v24f-9vjr)).
+
+1. Before you deploy, check every process that will run the new version: queue workers, scheduler and, for an auto-deploy, the environment's command runner. Webhook sends resolve DNS through a PHP CLI helper, so `proc_open` must be enabled and a PHP CLI on the `PATH`. `php -r 'var_dump(function_exists("proc_open"));'` must print `bool(true)` and `command -v php` must print a path. The Docker image already meets both. Fix the environment first if either fails, because webhook delivery breaks otherwise.
+2. Put the app in maintenance mode and pause the queue workers and the scheduler, so no scheduled webhook delivery, audit seal or activity purge starts. Let active delivery attempts finish. Still on the old version, run `php artisan audit:verify --json`: it must exit `0`, or investigate before you upgrade. Then take a database snapshot and keep it, with any audit exports, as protected evidence for the review in step 4. On Laravel Cloud, use `EXCUBIA_MAINTENANCE_SECRET` as in the 2026-12-26 steps below.
+3. Deploy and run `php artisan excubia:upgrade --force`. It adds one table, `webhook_encryption_conversions`, which records that the webhook encryption conversion is complete. An install that already ran the 2026-12-26 upgrade needs no further conversion. An install still on Outbound rc.5 follows the 2026-12-26 steps below, using the same command. The deployment's webhook timeout now caps every endpoint's timeout.
+4. The same run adds `retention_digest` to `activity_log` and creates `audit_chain_evidence`, then records checkpoints and retention signatures for the rows already sealed. Keep the `APP_KEY` and any previous keys that signed retained entries available, and include `audit_chain_evidence` in database backups and restores. `excubia:upgrade` then seals and verifies the audit chain itself. It still stops on a break. Positions that earlier releases purged without a retention receipt are historical gaps that await a trusted review. Then the upgrade finishes, but `audit:verify` exits `1` and the retention job skips those chains until the review is recorded. In that case the upgrade ends with a "Review step" that lists each gap with its chain and seal positions ([Laravel Audit upgrade guide](https://github.com/qiick-io/laravel-audit/blob/v1.0.0-rc.16/UPGRADING.md#from-100-rc15-to-100-rc16)):
+    1. Compare each listed range with the snapshot and exports from step 2. A gap is expected only where the old version purged entries past their retention period. Investigate anything else, and restore the snapshot if you cannot explain it.
+    2. For each confirmed chain, record one acknowledgement. The upgrade prints the command with the chain and the first positions filled in, and with an empty reason and user ID, for example `php artisan tinker --execute="Qiick\Audit\Audit::acknowledgeHistoricalGaps(null, [2], '', App\Models\User::findOrFail(''));"`. Write your own reason for the review between the first pair of quotes, stating what you compared and found. Put your stored user ID between the second pair. The package refuses an empty reason. `null` stands for the instance chain; another chain shows its organisation ID. Pass only positions from the report you reviewed.
+    3. Run `php artisan audit:verify --json` again. It must exit `0`, with an empty `reviews` key.
+5. Before you reopen traffic, check for MCP OAuth redirect host blocks. Excubia has no screen for them, so the table is normally empty. If `php artisan tinker --execute="echo DB::table('oauth_blocked_redirect_hosts')->where(fn (\$query) => \$query->whereNull('expires_at')->orWhere('expires_at', '>', now()))->count();"` prints more than `0`, reapply the active blocks in `php artisan tinker` so the current policy covers existing clients. Reapplying keeps each block's match mode and reason:
+
+    ```php
+    Qiick\McpOAuth\Models\OAuthBlockedRedirectHost::query()
+        ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+        ->get()
+        ->each(fn ($block) => app(Qiick\McpOAuth\Actions\BlockRedirectHostAction::class)
+            ->execute($block->host, null, $block->match_mode !== Qiick\McpOAuth\Models\OAuthBlockedRedirectHost::MATCH_MODE_EXACT, $block->reason));
+    ```
+
+6. Once `excubia:upgrade` prints "Automated subset done", restart the workers and the scheduler together on the new version and leave maintenance mode.
+
+If the run stops after the audit evidence was written, for example because recording the migration failed, run `php artisan excubia:upgrade --force` again. The evidence migration then verifies the existing evidence and completes without changes. If it stops with "Audit chain evidence is already initialised but does not verify against the activity rows", keep maintenance mode on, run `php artisan audit:verify --json` and investigate, or restore the snapshot, before you migrate again.
+
+The settings change log now records whether a secret was submitted as `secret_update_present`. Older entries keep `secret_keys_updated`. Laravel Access needs no step: Excubia already sets `permission.teams` to a boolean and binds `ActiveUsersContract`. A repeated account erasure may report fewer retained principal IDs, because the eraser now uses stored account links.
+
 ## Qiick package release candidates of 2026-12-26
 
 ### Webhook encryption

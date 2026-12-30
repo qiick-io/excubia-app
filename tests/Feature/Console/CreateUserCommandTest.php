@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Enums\RoleEnum;
+use App\Models\Activity;
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
+use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Http;
 use Laravel\Prompts\Prompt;
 
@@ -43,7 +46,7 @@ it('refuses the known default password from excubia:create-user on a server', fu
         '--email' => 'ada@example.com',
     ])
         ->expectsQuestion('Password', $password)
-        ->expectsChoice('Role', 'reader', ['admin', 'reader', 'super-admin'])
+        ->expectsChoice('Role', 'reader', ['admin', 'reader'])
         ->expectsOutputToContain('must not be the known default')
         ->assertFailed();
 
@@ -61,7 +64,7 @@ it('refuses a weak password from excubia:create-user on a server', function () {
         '--email' => 'ada@example.com',
     ])
         ->expectsQuestion('Password', 'short')
-        ->expectsChoice('Role', 'reader', ['admin', 'reader', 'super-admin'])
+        ->expectsChoice('Role', 'reader', ['admin', 'reader'])
         ->expectsOutputToContain('does not meet the password policy')
         ->assertFailed();
 
@@ -79,7 +82,7 @@ it('refuses the new account\'s name from excubia:create-user on a server', funct
         '--email' => 'ada@example.com',
     ])
         ->expectsQuestion('Password', 'Lovelace-1815-1852!')
-        ->expectsChoice('Role', 'reader', ['admin', 'reader', 'super-admin'])
+        ->expectsChoice('Role', 'reader', ['admin', 'reader'])
         ->expectsOutputToContain(__('access::passwords.context_specific'))
         ->assertFailed();
 
@@ -87,7 +90,8 @@ it('refuses the new account\'s name from excubia:create-user on a server', funct
 });
 
 it('accepts a strong password from excubia:create-user on a server after setup is closed', function () {
-    User::factory()->create();
+    $this->seed(PermissionSeeder::class);
+    assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     app()['env'] = 'production';
     app(SettingsRepositoryService::class)->save(['password_policy' => 'strong']);
 
@@ -97,8 +101,30 @@ it('accepts a strong password from excubia:create-user on a server after setup i
         '--email' => 'ada@example.com',
     ])
         ->expectsQuestion('Password', 'V3ry-Str0ng-Passphrase-2026')
-        ->expectsChoice('Role', 'reader', ['admin', 'reader', 'super-admin'])
+        ->expectsChoice('Role', 'reader', ['admin', 'reader'])
         ->assertSuccessful();
 
     expect(User::query()->where('email', 'ada@example.com')->exists())->toBeTrue();
+});
+
+it('reports a clean error when asked to provision another super-admin', function () {
+    $this->seed(PermissionSeeder::class);
+    $existingAdmin = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
+    $activityCount = Activity::query()->count();
+    $this->assertDatabaseMissing('access_locks', ['name' => 'instance_super_admin_bootstrapped']);
+
+    $this->artisan('excubia:create-user', [
+        '--first-name' => 'Ada',
+        '--last-name' => 'Lovelace',
+        '--email' => 'ada@example.com',
+        '--role' => RoleEnum::SuperAdmin->value,
+    ])
+        ->expectsQuestion('Password', 'V3ry-Str0ng-Passphrase-2026')
+        ->expectsOutputToContain('Instance super-admin setup is already complete.')
+        ->expectsOutputToContain('https://github.com/qiick-io/excubia-app/blob/develop/docs/self-hosting.md#recover-super-admin-access')
+        ->assertFailed();
+
+    expect(User::query()->sole()->id)->toBe($existingAdmin->id)
+        ->and(Activity::query()->count())->toBe($activityCount);
+    $this->assertDatabaseMissing('access_locks', ['name' => 'instance_super_admin_bootstrapped']);
 });

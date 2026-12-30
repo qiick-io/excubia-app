@@ -9,6 +9,7 @@ use App\Jobs\RecordQueueHeartbeatJob;
 use App\Models\AlertLog;
 use App\Models\IngestRejection;
 use App\Models\Project;
+use App\Models\ProjectIngestRejection;
 use App\Models\PushedBatch;
 use App\Models\Role;
 use App\Models\RuntimeAggregate;
@@ -25,7 +26,7 @@ use Qiick\Excubia\Laravel\ExcubiaHeartbeatCommand;
 
 /**
  * The System page (#117) at `/settings/system`, behind `can-show-system`, and the push
- * rejection counters it reads, recorded without body, token or project.
+ * rejection counters it reads, recorded without body or token, per project once the token is known.
  */
 beforeEach(function () {
     Http::preventStrayRequests();
@@ -124,13 +125,13 @@ it('counts push rejections per endpoint, status and reason, without body, token 
     $project = Project::factory()->create();
     $token = app(RotateProjectTokenAction::class)->execute($project);
 
-    $this->postJson('/api/runtime', ['secret' => 'payload-value'], ['Authorization' => 'Bearer wrong-token'])->assertUnauthorized();
-    $this->postJson('/api/runtime', ['secret' => 'payload-value'])->assertUnauthorized();
-    $this->postJson('/api/reports', ['protocolVersion' => 1, 'type' => 'report', 'secret' => 'payload-value'], ['Authorization' => "Bearer {$token}"])->assertUnprocessable();
-    $this->postJson('/api/runtime', ['protocolVersion' => 1, 'type' => 'runtime', 'batchId' => (string) Str::uuid(), 'sentAt' => '2026-11-07T11:59:00Z', 'runtime' => ['bucketSeconds' => 60, 'aggregates' => [['type' => 'request', 'count' => 'many']]]], ['Authorization' => "Bearer {$token}"])->assertUnprocessable();
+    $this->postJson('/api/v1/runtime', ['secret' => 'payload-value'], ['Authorization' => 'Bearer wrong-token'])->assertUnauthorized();
+    $this->postJson('/api/v1/runtime', ['secret' => 'payload-value'])->assertUnauthorized();
+    $this->postJson('/api/v1/reports', ['protocolVersion' => 1, 'type' => 'report', 'secret' => 'payload-value'], ['Authorization' => "Bearer {$token}"])->assertUnprocessable();
+    $this->postJson('/api/v1/runtime', ['protocolVersion' => 1, 'type' => 'runtime', 'batchId' => (string) Str::uuid(), 'sentAt' => '2026-11-07T11:59:00Z', 'runtime' => ['bucketSeconds' => 60, 'aggregates' => [['type' => 'request', 'count' => 'many']]]], ['Authorization' => "Bearer {$token}"])->assertUnprocessable();
 
     $project->forceFill(['is_enabled' => false])->save();
-    $this->postJson('/api/exceptions', [], ['Authorization' => "Bearer {$token}"])->assertForbidden();
+    $this->postJson('/api/v1/exceptions', [], ['Authorization' => "Bearer {$token}"])->assertForbidden();
 
     $rows = IngestRejection::query()->orderBy('id')->get(['endpoint', 'status', 'reason', 'count'])->toArray();
 
@@ -154,25 +155,57 @@ it('counts push rejections per endpoint, status and reason, without body, token 
             ->where('rejections.rows.0', ['endpoint' => 'runtime', 'status' => 401, 'reason' => 'token', 'count' => 2]));
 });
 
-it('counts throttled pushes, which the rate limit answers before the token check (#244)', function () {
+it('counts the rejected pushes of a known project and shows them on its page and the System page', function () {
+    config(['excubia.push_max_kilobytes' => 1]);
+    $project = Project::factory()->create(['name' => 'Rejected']);
+    $other = Project::factory()->create();
+    $token = app(RotateProjectTokenAction::class)->execute($project);
+
+    $this->postJson('/api/reports', ['protocolVersion' => 1, 'secret' => 'payload-value'], ['Authorization' => "Bearer {$token}"])->assertUnprocessable();
+    $this->postJson('/api/reports', ['padding' => str_repeat('x', 2048)], ['Authorization' => "Bearer {$token}"])->assertStatus(413);
+    $this->postJson('/api/reports', [], ['Authorization' => 'Bearer wrong-token'])->assertUnauthorized();
+
+    $rows = ProjectIngestRejection::query()->orderBy('id')->get(['project_id', 'endpoint', 'status', 'reason', 'count'])->toArray();
+    expect($rows)->toHaveCount(2)
+        ->and($rows[0]['status'])->toBe(422)
+        ->and($rows[1])->toBe(['project_id' => $project->id, 'endpoint' => 'reports', 'status' => 413, 'reason' => 'too_large', 'count' => 1])
+        ->and(json_encode($rows))->not->toContain('payload-value');
+
+    $admin = systemPageUser(RoleEnum::SuperAdmin);
+    $this->actingAs($admin)
+        ->get(route('system.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('rejections.projects', [['name' => 'Rejected', 'slug' => $project->slug, 'count' => 2]]));
+    $this->actingAs($admin)
+        ->get(route('projects.show', $project->slug))
+        ->assertInertia(fn (Assert $page) => $page->has('ingestRejections', 2)->where('ingestRejections', fn ($rejections): bool => collect($rejections)->pluck('reason')->contains('too_large')));
+    $this->actingAs($admin)
+        ->get(route('projects.show', $other->slug))
+        ->assertInertia(fn (Assert $page) => $page->where('ingestRejections', []));
+});
+
+it('skips rejection counters when push requests are throttled', function () {
     config(['excubia.push_requests_per_minute' => 1]);
     $token = app(RotateProjectTokenAction::class)->execute(Project::factory()->create());
 
-    $this->postJson('/api/runtime', [], ['Authorization' => "Bearer {$token}"])->assertUnprocessable();
-    $this->postJson('/api/runtime', [], ['Authorization' => "Bearer {$token}"])->assertTooManyRequests();
-    $this->postJson('/api/runtime', [], ['Authorization' => "Bearer {$token}"])->assertTooManyRequests();
+    $this->postJson('/api/v1/runtime', [], ['Authorization' => "Bearer {$token}"])->assertUnprocessable();
+    $this->postJson('/api/v1/runtime', [], ['Authorization' => "Bearer {$token}"])->assertTooManyRequests();
+    $this->postJson('/api/v1/runtime', [], ['Authorization' => "Bearer {$token}"])->assertTooManyRequests();
+    $this->postJson('/api/v1/runtime')->assertUnauthorized();
+    $this->postJson('/api/v1/runtime')->assertTooManyRequests();
 
-    expect(IngestRejection::query()->where('reason', 'throttled')->get(['endpoint', 'status', 'reason', 'count'])->toArray())
-        ->toBe([['endpoint' => 'runtime', 'status' => 429, 'reason' => 'throttled', 'count' => 2]]);
+    expect(IngestRejection::query()->where('status', 429)->exists())->toBeFalse()
+        ->and(IngestRejection::query()->where('status', 401)->sole()->count)->toBe(1);
 });
 
 it('prunes rejection counters older than two days and reads only the last 24 hours', function () {
     IngestRejection::query()->create(['endpoint' => 'reports', 'status' => 401, 'reason' => 'token', 'bucket' => Date::now()->subDays(3), 'count' => 7]);
     IngestRejection::query()->create(['endpoint' => 'reports', 'status' => 401, 'reason' => 'token', 'bucket' => Date::now()->subHours(30), 'count' => 2]);
+    ProjectIngestRejection::query()->create(['project_id' => Project::factory()->create()->id, 'endpoint' => 'reports', 'status' => 422, 'reason' => 'report', 'bucket' => Date::now()->subDays(3), 'count' => 1]);
 
     $this->artisan('excubia:prune-telemetry')->assertSuccessful();
 
-    expect((int) IngestRejection::query()->sum('count'))->toBe(2);
+    expect((int) IngestRejection::query()->sum('count'))->toBe(2)
+        ->and(ProjectIngestRejection::query()->count())->toBe(0);
 
     $this->actingAs(systemPageUser(RoleEnum::SuperAdmin))
         ->get(route('system.index'))
@@ -180,10 +213,11 @@ it('prunes rejection counters older than two days and reads only the last 24 hou
 });
 
 it('shows the self-monitoring runtime types and warns about unknown names (#219)', function () {
+    $administrator = systemPageUser(RoleEnum::SuperAdmin);
     app(SettingsRepositoryService::class)->setMany(['self_monitoring' => true]);
     config(['excubia.self_monitoring_types' => null]);
 
-    $this->actingAs(systemPageUser(RoleEnum::SuperAdmin))
+    $this->actingAs($administrator)
         ->get(route('system.index'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('selfMonitoring.status', 'ok')
@@ -196,7 +230,7 @@ it('shows the self-monitoring runtime types and warns about unknown names (#219)
 
     config(['excubia.self_monitoring_types' => 'server,health,queuewait']);
 
-    $this->actingAs(systemPageUser(RoleEnum::SuperAdmin))
+    $this->actingAs($administrator)
         ->get(route('system.index'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('selfMonitoring.status', 'warning')

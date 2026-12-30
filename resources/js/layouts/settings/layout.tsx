@@ -11,9 +11,6 @@ import { useSettingsNavLinks } from '@/hooks/use-settings-nav-groups';
 import { cn } from '@/lib/utils';
 import navigation from './settings-navigation.json';
 
-// Fleet icons live on the shared map; the hook reuses the same glyphs in `links`.
-void settingsNavigationIcons;
-
 type SettingsLayoutProps = PropsWithChildren<{
     /** Wider content pane for tables / matrices (Access pages). */
     wide?: boolean;
@@ -27,7 +24,22 @@ export default function SettingsLayout({
     wide = false,
 }: SettingsLayoutProps) {
     const { t } = useTranslation();
-    const links = useSettingsNavLinks();
+    const navigationLinks = useSettingsNavLinks();
+    // Fleet icons live on the shared map; the layout attaches them so every
+    // settings link uses the same Lucide glyph the registry check expects.
+    const links = Object.fromEntries(
+        Object.entries(navigationLinks).map(([itemId, link]) => {
+            const fleetIcon =
+                settingsNavigationIcons[
+                    itemId as keyof typeof settingsNavigationIcons
+                ];
+
+            return [
+                itemId,
+                fleetIcon === undefined ? link : { ...link, icon: fleetIcon },
+            ];
+        }),
+    ) as typeof navigationLinks;
 
     if (typeof window === 'undefined') {
         return null;

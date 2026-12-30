@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Settings;
 use App\Models\User;
 use App\Services\StepUp\RecoveredFactorService;
 use App\Services\StepUp\StepUpFactorsService;
+use App\Services\StepUp\StepUpOidcService;
 use Laravel\Fortify\Contracts\FailedTwoFactorLoginResponse;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
@@ -15,6 +16,7 @@ use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest;
 use Qiick\Access\Enums\StepUpMethodEnum;
 use Qiick\Access\StepUp\StepUpService;
+use Qiick\Oidc\Services\SsoLoginAuthorizationService;
 
 /** Preserves the Fortify sign-in responder while sharing atomic factor claims with step-up. */
 final class TwoFactorSignInController extends TwoFactorAuthenticatedSessionController
@@ -35,10 +37,19 @@ final class TwoFactorSignInController extends TwoFactorAuthenticatedSessionContr
             return app(FailedTwoFactorLoginResponse::class)->toResponse($request);
         }
 
-        $stepUp->resetAuthenticator((string) $user->id, $recovered ? StepUpMethodEnum::RecoveryCode : StepUpMethodEnum::Totp);
         $request->session()->forget('login.id');
         event(new ValidTwoFactorAuthenticationCodeProvided($user));
         $this->guard->login($user, ! $recovered && $request->remember());
+        $userId = (string) $user->id;
+        $stepUp->resetAuthenticator($userId, $recovered ? StepUpMethodEnum::RecoveryCode : StepUpMethodEnum::Totp);
+        if ($request->session()->pull(StepUpFactorsService::VERIFIED_PASSWORD_USER) === $userId) {
+            $stepUp->resetAuthenticator($userId, StepUpMethodEnum::Password);
+        }
+
+        if (app(SsoLoginAuthorizationService::class)->hasPromotedPendingSsoIdentity(config()->string('fortify.guard'), $user)) {
+            app(StepUpOidcService::class)->restoreAfterSignIn($request, $user);
+        }
+
         $request->session()->regenerate();
         if ($recovered) {
             $request->session()->put(StepUpFactorsService::RECOVERED_SIGN_IN, $recoveryVersion);

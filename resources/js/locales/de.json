@@ -597,7 +597,7 @@
                 "health.recovered": "Eine fehlschlagende Prüfung der Zustandsproben schlägt auf keinem Server mehr fehl.",
                 "health.stale": "Ein Server, der Zustandsproben sendete, hat seit fünf Minuten keine gesendet. Die Zustandsalarme ignorieren ihn, bis er wieder sendet.",
                 "report.checks_skipped": "Eine Prüfung wurde übersprungen, weil eine Datenquelle ausfiel: Der Bericht ist unvollständig.",
-                "push.rejected": "Pushes wurden innerhalb einer Stunde wiederholt wegen eines fehlenden, unbekannten, widerrufenen oder deaktivierten Tokens abgelehnt. Ein geleaktes oder vergessenes Token?",
+                "push.rejected": "Pushes wurden abgelehnt: innerhalb einer Stunde wiederholt wegen eines fehlenden, unbekannten, widerrufenen oder deaktivierten Tokens oder, für ein Projekt, als zu groß oder ungültig (sofort, dann täglich). Ein geleaktes oder vergessenes Token oder ein Core, der sendet, was die App ablehnt?",
                 "project.created": "Ein Projekt wurde angelegt.",
                 "project.deleted": "Ein Projekt wurde gelöscht.",
                 "project.disabled": "Ein Projekt wurde deaktiviert.",
@@ -836,6 +836,7 @@
         }
     },
     "activityLog": {
+        "unknownEvent": "Unbekanntes Ereignis",
         "title": "Aktivitätsprotokoll",
         "searchPlaceholder": "Beschreibung oder Subjekt suchen…",
         "allUsers": "Alle Benutzer",
@@ -906,7 +907,51 @@
             "activity_purged": "Aktivitätsprotokoll bereinigt",
             "oauth_refresh_token_reused": "Wiederverwendung eines OAuth-Aktualisierungstokens erkannt",
             "oauth_step_up": "OAuth-Identitätsbestätigung",
-            "two_factor_changed": "Zwei-Faktor-Authentifizierung geändert"
+            "two_factor_changed": "Zwei-Faktor-Authentifizierung geändert",
+            "activate-registry": "Zugriffsrichtlinie aktiviert",
+            "ai_conversation_created": "KI-Unterhaltung begonnen",
+            "ai_conversation_deleted": "KI-Unterhaltung gelöscht",
+            "ai_conversation_pruned": "Abgelaufene KI-Unterhaltung entfernt",
+            "ai_conversation_turn": "Beitrag zur KI-Unterhaltung protokolliert",
+            "anonymised": "Aktivität anonymisiert",
+            "bypass": "Zugriffsprüfung umgangen",
+            "create": "Zugriff gewährt",
+            "erase": "Zugriffsdatensätze gelöscht",
+            "group-delete": "Gruppe gelöscht",
+            "group-force-delete": "Gruppe endgültig gelöscht",
+            "group-grant-removal": "Gruppenzugriff entfernt",
+            "group-member-removal": "Gruppenmitglied entfernt",
+            "group-membership": "Gruppenmitglied hinzugefügt",
+            "group-restore": "Gruppe wiederhergestellt",
+            "group-role-sync": "Gruppenrollen aktualisiert",
+            "historical-gaps-acknowledged": "Historische Lücken im Audit-Log bestätigt",
+            "identity_confirmation": "Identitätsbestätigung",
+            "legacy_chain_checkpoint": "Prüfpunkt der bisherigen Audit-Kette erfasst",
+            "mcp_cimd_disabled": "Metadatendokumente für MCP-Clients deaktiviert",
+            "mcp_cimd_enabled": "Metadatendokumente für MCP-Clients aktiviert",
+            "mcp_oauth_disabled": "MCP-OAuth-Verbindungen deaktiviert",
+            "mcp_oauth_enabled": "MCP-OAuth-Verbindungen aktiviert",
+            "oauth_cimd_credentials_revoked": "Zugangsdaten aus MCP-Client-Metadatendokumenten widerrufen",
+            "oauth_client_blocked": "OAuth-Client gesperrt",
+            "oauth_client_organisation_reassigned": "OAuth-Client einer anderen Organisation zugewiesen",
+            "oauth_consent_approved": "OAuth-Einwilligung erteilt",
+            "oauth_consent_denied": "OAuth-Einwilligung verweigert",
+            "oauth_grant_revoked": "OAuth-Berechtigung widerrufen",
+            "oauth_redirect_host_blocked": "OAuth-Weiterleitungshost gesperrt",
+            "oauth_redirect_host_unblocked": "OAuth-Weiterleitungshost entsperrt",
+            "organisation_settings_deleted": "Organisationseinstellungen gelöscht",
+            "principal-activation": "Zugriffsidentität aktiviert",
+            "prune": "Abgelaufene Zugriffsrechte entfernt",
+            "revoke": "Zugriff widerrufen",
+            "role-sync": "Rollen aktualisiert",
+            "cleared": "Einstellung zurückgesetzt"
+        },
+        "descriptions": {
+            "settings": {
+                "created": "Eine Einstellung wurde erstellt.",
+                "updated": "Eine Einstellung wurde aktualisiert.",
+                "cleared": "Eine Einstellung wurde zurückgesetzt."
+            }
         },
         "logs": {
             "default": "Anwendung",
@@ -1389,6 +1434,15 @@
             "more_one": "{{count}} weiterer im Tab Befunde",
             "more_other": "{{count}} weitere im Tab Befunde",
             "upgradePlan": "Upgrade-Plan in Fleet"
+        },
+        "ingestRejections": {
+            "title": "In den letzten 24 Stunden abgelehnte Pushes",
+            "description": "Excubia hat diese Pushes abgelehnt, ihre Daten fehlen daher. Ein Feldname bedeutet, dass der Push nicht zum Schema passt: Prüfe die excubia-core-Version des Projekts.",
+            "row_one": "/api/v1/{{endpoint}} antwortete {{count}} Mal mit {{status}} ({{reason}})",
+            "row_other": "/api/v1/{{endpoint}} antwortete {{count}} Mal mit {{status}} ({{reason}})",
+            "ambiguousTitle": "Mehrdeutige geplante Aufgaben",
+            "ambiguous_one": "Der letzte Zeitplan führt verschiedene Aufgaben unter derselben ID ({{count}} ID), etwa unbenannte Schedule::call-Closures mit unterschiedlichen Einstellungen. Excubia bewertet sie nicht als verspätet oder fehlgeschlagen. Gib jeder einen eindeutigen Namen mit ->name() oder ->description().",
+            "ambiguous_other": "Der letzte Zeitplan führt verschiedene Aufgaben unter derselben ID ({{count}} IDs), etwa unbenannte Schedule::call-Closures mit unterschiedlichen Einstellungen. Excubia bewertet sie nicht als verspätet oder fehlgeschlagen. Gib jeder einen eindeutigen Namen mit ->name() oder ->description()."
         }
     },
     "assistant": {
@@ -1510,7 +1564,11 @@
             "endpoint": "Endpunkt",
             "status": "Status",
             "reason": "Grund",
-            "empty": "Keine abgelehnten Pushes in den letzten 24 Stunden."
+            "empty": "Keine abgelehnten Pushes in den letzten 24 Stunden.",
+            "project_one": "{{project}}: {{count}} abgelehnter Push",
+            "project_other": "{{project}}: {{count}} abgelehnte Pushes",
+            "ambiguousSchedule_one": "{{project}}: {{count}} mehrdeutige Aufgaben-ID im Zeitplan, die Aufgaben brauchen eindeutige Namen",
+            "ambiguousSchedule_other": "{{project}}: {{count}} mehrdeutige Aufgaben-IDs im Zeitplan, die Aufgaben brauchen eindeutige Namen"
         },
         "skippedRuntime": {
             "title": "Übersprungene unbekannte Runtime-Typen",
