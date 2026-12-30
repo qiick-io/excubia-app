@@ -2,7 +2,10 @@ import { Link } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
 import { useTranslation } from 'react-i18next';
 import Heading from '@/components/heading';
-import { SettingsNavigation } from '@/components/settings-navigation';
+import {
+    SettingsNavigation,
+    settingsNavigationIcons,
+} from '@/components/settings-navigation';
 import { Separator } from '@/components/ui/separator';
 import { useSettingsNavLinks } from '@/hooks/use-settings-nav-groups';
 import { cn } from '@/lib/utils';
@@ -21,7 +24,22 @@ export default function SettingsLayout({
     wide = false,
 }: SettingsLayoutProps) {
     const { t } = useTranslation();
-    const links = useSettingsNavLinks();
+    const navigationLinks = useSettingsNavLinks();
+    // Fleet icons live on the shared map; the layout attaches them so every
+    // settings link uses the same Lucide glyph the registry check expects.
+    const links = Object.fromEntries(
+        Object.entries(navigationLinks).map(([itemId, link]) => {
+            const fleetIcon =
+                settingsNavigationIcons[
+                    itemId as keyof typeof settingsNavigationIcons
+                ];
+
+            return [
+                itemId,
+                fleetIcon === undefined ? link : { ...link, icon: fleetIcon },
+            ];
+        }),
+    ) as typeof navigationLinks;
 
     if (typeof window === 'undefined') {
         return null;
