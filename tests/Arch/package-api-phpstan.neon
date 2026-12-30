@@ -1,3 +1,7 @@
+parameters:
+    scanDirectories:
+        - ../Conformance/Support
+
 services:
     -
         class: Tests\Support\AppFacadeReturnTypeExtension
