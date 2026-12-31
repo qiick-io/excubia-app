@@ -5253,16 +5253,16 @@
         },
         {
             "name": "qiick/excubia-core",
-            "version": "v1.0.0-rc.7",
+            "version": "v1.0.0-rc.8",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/excubia-core.git",
-                "reference": "8ab6c58e46c85be9d334380aeed9cd735c2c4d29"
+                "reference": "a299abd941bfd579b15ef5a76c8d9e68fd1adda0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/excubia-core/zipball/8ab6c58e46c85be9d334380aeed9cd735c2c4d29",
-                "reference": "8ab6c58e46c85be9d334380aeed9cd735c2c4d29",
+                "url": "https://api.github.com/repos/qiick-io/excubia-core/zipball/a299abd941bfd579b15ef5a76c8d9e68fd1adda0",
+                "reference": "a299abd941bfd579b15ef5a76c8d9e68fd1adda0",
                 "shasum": ""
             },
             "require": {
@@ -5328,21 +5328,21 @@
                 "issues": "https://github.com/qiick-io/excubia-core/issues",
                 "source": "https://github.com/qiick-io/excubia-core"
             },
-            "time": "2026-12-30T09:27:55+00:00",
-            "published-time": "2026-12-30T09:28:04+00:00"
+            "time": "2026-12-31T09:27:11+00:00",
+            "published-time": "2026-12-31T09:27:19+00:00"
         },
         {
             "name": "qiick/laravel-access",
-            "version": "v1.0.0-rc.13",
+            "version": "v1.0.0-rc.14",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-access.git",
-                "reference": "0b046d1466347330534e09715a84e48318f211f8"
+                "reference": "d40d5eb4c80bd17979611cb73a1631ea2b41fc22"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/0b046d1466347330534e09715a84e48318f211f8",
-                "reference": "0b046d1466347330534e09715a84e48318f211f8",
+                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/d40d5eb4c80bd17979611cb73a1631ea2b41fc22",
+                "reference": "d40d5eb4c80bd17979611cb73a1631ea2b41fc22",
                 "shasum": ""
             },
             "require": {
@@ -5402,8 +5402,8 @@
                 "issues": "https://github.com/qiick-io/laravel-access/issues",
                 "source": "https://github.com/qiick-io/laravel-access"
             },
-            "time": "2026-12-29T09:06:41+00:00",
-            "published-time": "2026-12-29T09:06:50+00:00"
+            "time": "2026-12-31T09:29:36+00:00",
+            "published-time": "2026-12-31T09:31:20+00:00"
         },
         {
             "name": "qiick/laravel-ai-conversations",
@@ -5799,16 +5799,16 @@
         },
         {
             "name": "qiick/laravel-oidc",
-            "version": "v1.0.0-rc.12",
+            "version": "v1.0.0-rc.13",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-oidc.git",
-                "reference": "4bf033aa4d1bdea8634dc5d28ec54d8c2ad94b6a"
+                "reference": "a2b0b39813e6ed37b735c41b108e1b76ffa14a02"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-oidc/zipball/4bf033aa4d1bdea8634dc5d28ec54d8c2ad94b6a",
-                "reference": "4bf033aa4d1bdea8634dc5d28ec54d8c2ad94b6a",
+                "url": "https://api.github.com/repos/qiick-io/laravel-oidc/zipball/a2b0b39813e6ed37b735c41b108e1b76ffa14a02",
+                "reference": "a2b0b39813e6ed37b735c41b108e1b76ffa14a02",
                 "shasum": ""
             },
             "require": {
@@ -5876,8 +5876,8 @@
                 "issues": "https://github.com/qiick-io/laravel-oidc/issues",
                 "source": "https://github.com/qiick-io/laravel-oidc"
             },
-            "time": "2026-12-29T10:44:18+00:00",
-            "published-time": "2026-12-29T10:44:26+00:00"
+            "time": "2026-12-31T09:58:51+00:00",
+            "published-time": "2026-12-31T09:59:02+00:00"
         },
         {
             "name": "qiick/laravel-outbound",
