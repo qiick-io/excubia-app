@@ -924,6 +924,8 @@
             "group-membership": "Gruppenmitglied hinzugefügt",
             "group-restore": "Gruppe wiederhergestellt",
             "group-role-sync": "Gruppenrollen aktualisiert",
+            "chain-evidence-initialised": "Nachweise der Audit-Kette initialisiert",
+            "chain-initialisation-acknowledged": "Initialisierung der Audit-Kettennachweise geprüft",
             "historical-gaps-acknowledged": "Historische Lücken im Audit-Log bestätigt",
             "identity_confirmation": "Identitätsbestätigung",
             "legacy_chain_checkpoint": "Prüfpunkt der bisherigen Audit-Kette erfasst",

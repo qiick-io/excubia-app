@@ -145,6 +145,15 @@ it('finishes the upgrade after a purge of the previous audit release and prints 
     expect(json_decode($acknowledgement->properties, true, flags: JSON_THROW_ON_ERROR)['reason'])->toBe($reason)
         ->and((string) $acknowledgement->causer_id)->toBe((string) $reviewer->getKey())
         ->and($acknowledgement->causer_type)->toBe($reviewer->getMorphClass());
+
+    expect(Artisan::call('audit:verify', ['--json' => true]))->toBe(2);
+    $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+    foreach ($report['initialisations'] as $records) {
+        foreach ($records as $record) {
+            Audit::acknowledgeChainInitialisation($record['organisation_id'], $record['sequence'], $reason, $reviewer);
+        }
+    }
+
     $this->artisan('audit:verify')->assertSuccessful();
 });
 
@@ -161,10 +170,11 @@ it('upgrades sealed audit rows of the previous release without changing them', f
     $before = DB::table('activity_log')->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all();
     expect(collect($before)->whereNotNull('content_hash'))->not->toBeEmpty();
 
-    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-permissions' => true])
-        ->expectsOutputToContain('Automated subset done')
-        ->doesntExpectOutputToContain('Review step')
-        ->assertSuccessful();
+    $upgradeOutput = new BufferedOutput;
+    expect(Artisan::call(UpgradeCommand::class, ['--force' => true, '--no-permissions' => true], $upgradeOutput))->toBe(0);
+    expect($upgradeOutput->fetch())->toContain('Automated subset done')
+        ->toContain('Audit chain evidence initialisations await review')
+        ->toContain('Audit::acknowledgeChainInitialisation');
 
     $after = DB::table('activity_log')->whereIn('id', array_column($before, 'id'))->orderBy('id')->get()
         ->map(fn (object $row): array => array_diff_key((array) $row, ['retention_digest' => true]))->all();
@@ -172,8 +182,10 @@ it('upgrades sealed audit rows of the previous release without changing them', f
         ->and(DB::table('activity_log')->whereNotNull('content_hash')->whereNull('retention_digest')->exists())->toBeFalse()
         ->and(DB::table('audit_chain_evidence')->exists())->toBeTrue()
         ->and(DB::table('migrations')->where('migration', '2026_12_27_000000_create_audit_chain_evidence_table')->exists())->toBeTrue();
-    Artisan::call('audit:verify', ['--json' => true]);
-    expect(json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR))->toMatchArray(['historical_gaps' => 0, 'breaks' => [], 'reviews' => []]);
+    expect(Artisan::call('audit:verify', ['--json' => true]))->toBe(2);
+    $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+    expect($report)->toMatchArray(['historical_gaps' => 0, 'breaks' => [], 'reviews' => []])
+        ->and($report['initialisations']['instance'][0]['is_acknowledged'])->toBeFalse();
 });
 
 it('still fails the upgrade when the audit chain has a break', function (): void {

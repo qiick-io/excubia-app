@@ -187,7 +187,8 @@ class UpgradeCommand extends Command
         $this->newLine();
         $this->info('Automated subset done. Smoke: sign in, open the dashboard and one project.');
         $this->line('Full checklist: docs/self-hosting.md#upgrades');
-        $this->printAuditReviewStep($pendingAuditReviews);
+        $this->printAuditReviewStep($pendingAuditReviews['gaps']);
+        $this->printAuditInitialisationReviewStep($pendingAuditReviews['initialisations']);
 
         return self::SUCCESS;
     }
@@ -224,6 +225,23 @@ class UpgradeCommand extends Command
         }
 
         $this->line('3. Run php artisan audit:verify --json again: it must exit 0.');
+    }
+
+    /** @param  array<string, list<int>>  $initialisations */
+    private function printAuditInitialisationReviewStep(array $initialisations): void
+    {
+        if ($initialisations === []) {
+            return;
+        }
+
+        $this->newLine();
+        $this->warn('Audit chain evidence initialisations await review.');
+
+        foreach ($initialisations as $chainName => $sequences) {
+            $this->line("- chain {$chainName}: initialisation sequences ".implode(', ', $sequences));
+        }
+
+        $this->line('Run php artisan audit:verify --json and compare these records with the pre-upgrade backup. Record each review with Qiick\Audit\Audit::acknowledgeChainInitialisation using the organisation ID, sequence, reason and stored reviewer.');
     }
 
     protected function upgradeCommandName(): string
