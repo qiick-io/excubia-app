@@ -159,7 +159,13 @@ it('revokes grants and both token types on account security changes while preser
         $this->assertDatabaseHas('oauth_access_tokens', ['id' => $affected->public_id, 'revoked' => true]);
         $this->assertDatabaseHas('oauth_refresh_tokens', ['id' => $affected->public_id, 'revoked' => true]);
     }
-    expect($other->fresh()->revoked_at)->toBeNull()->and($personal->fresh()->revoked_at)->toBeNull();
+    expect($other->fresh()->revoked_at)->toBeNull();
+    // Account recovery also revokes the person's own API keys; the other changes keep them.
+    if ($operation === 'recover factor') {
+        expect($personal->fresh()->revoked_at)->not->toBeNull();
+    } else {
+        expect($personal->fresh()->revoked_at)->toBeNull();
+    }
     if (str_starts_with($reason, 'two_factor_')) {
         $entry = Activity::query()->where('event', 'two_factor_changed')->sole();
         expect($entry->causer?->is($owner))->toBeTrue()
