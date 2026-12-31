@@ -36,6 +36,8 @@ export default function ManageTwoFactor(props: Props) {
         null,
     );
     const [hasSetupError, setHasSetupError] = useState(false);
+    // A replacement keeps the current authenticator app until its first code is confirmed.
+    const [isReplacing, setIsReplacing] = useState(false);
     const setupRequestRef = useRef<AbortController | null>(null);
     const setupTriggerRef = useRef<HTMLButtonElement>(null);
     const isPreparingSetup = setupPhase !== null;
@@ -77,7 +79,7 @@ export default function ManageTwoFactor(props: Props) {
         }
     };
 
-    const startSetup = (): void => {
+    const startSetup = (isReplacement: boolean): void => {
         if (setupRequestRef.current) {
             return;
         }
@@ -86,17 +88,20 @@ export default function ManageTwoFactor(props: Props) {
         setupRequestRef.current = setupRequest;
         setSetupPhase('enabling');
         setHasSetupError(false);
+        setIsReplacing(isReplacement);
         clearSetupData();
         let shouldLoadSetup = false;
 
         // Fortify preserves a pending key and recreates it if another tab cleared it.
         router.visit(enable(), {
+            data: isReplacement ? { force: true } : {},
             preserveState: true,
             preserveScroll: true,
             onSuccess: (page) => {
                 shouldLoadSetup =
                     page.component === component &&
-                    (!requiresConfirmation ||
+                    (isReplacement ||
+                        !requiresConfirmation ||
                         page.props.twoFactorEnabled !== true);
             },
             onFinish: () => {
@@ -131,7 +136,19 @@ export default function ManageTwoFactor(props: Props) {
                         {t('settings.twoFactor.enabledDescription')}
                     </p>
 
-                    <div className="relative inline">
+                    <div className="flex gap-2">
+                        <Button
+                            id="two-factor-setup-trigger"
+                            ref={setupTriggerRef}
+                            type="button"
+                            variant="outline"
+                            className="aria-disabled:opacity-50"
+                            aria-busy={isPreparingSetup}
+                            aria-disabled={isPreparingSetup}
+                            onClick={() => startSetup(true)}
+                        >
+                            {t('settings.twoFactor.replace')}
+                        </Button>
                         <Form {...disable.form()}>
                             {({ processing }) => (
                                 <Button
@@ -144,6 +161,13 @@ export default function ManageTwoFactor(props: Props) {
                             )}
                         </Form>
                     </div>
+                    {hasSetupError && (
+                        <Alert variant="destructive">
+                            <AlertDescription>
+                                {t('settings.twoFactor.setup.loadFailed')}
+                            </AlertDescription>
+                        </Alert>
+                    )}
 
                     <TwoFactorRecoveryCodes
                         recoveryCodesList={recoveryCodesList}
@@ -165,7 +189,7 @@ export default function ManageTwoFactor(props: Props) {
                             className="aria-disabled:opacity-50"
                             aria-busy={isPreparingSetup}
                             aria-disabled={isPreparingSetup}
-                            onClick={startSetup}
+                            onClick={() => startSetup(false)}
                         >
                             {t('settings.twoFactor.enable')}
                         </Button>
@@ -195,8 +219,9 @@ export default function ManageTwoFactor(props: Props) {
 
             <TwoFactorSetupModal
                 onClose={clearSetupData}
-                requiresConfirmation={requiresConfirmation}
-                twoFactorEnabled={twoFactorEnabled}
+                requiresConfirmation={requiresConfirmation || isReplacing}
+                twoFactorEnabled={twoFactorEnabled && !isReplacing}
+                isReplacing={isReplacing}
                 setupData={setupData}
             />
         </div>

@@ -143,6 +143,12 @@ it('revokes grants and both token types on account security changes while preser
         $proof = identityProof($this, $context, 'password_and_totp', ['password' => 'password', 'code' => lifecycleCode()])['proof'];
         $headers = ['X-Identity-Confirmation' => $proof];
         ($method === 'DELETE' ? $this->delete($route, $draft, $headers) : $this->post($route, $draft, $headers))->assertRedirect();
+        if ($operation === 'reset factor') {
+            // The old authenticator app keeps working until the replacement is verified.
+            expect($grant->fresh()->revoked_at)->toBeNull();
+            $secret = $this->getJson(route('two-factor.secret-key'))->assertOk()->json('secretKey');
+            $this->post(route('two-factor.confirm'), ['code' => (new Google2FA)->getCurrentOtp($secret)])->assertRedirect()->assertSessionHasNoErrors();
+        }
     } else {
         $this->confirmOrdinarySensitiveRequests();
         if ($operation === 'admin revoke') {
@@ -161,10 +167,10 @@ it('revokes grants and both token types on account security changes while preser
     }
     expect($other->fresh()->revoked_at)->toBeNull()->and($personal->fresh()->revoked_at)->toBeNull();
     if (str_starts_with($reason, 'two_factor_')) {
-        $entry = Activity::query()->where('event', 'two_factor_changed')->sole();
+        $entry = Activity::query()->where('event', $operation === 'reset factor' ? 'two_factor_replaced' : 'two_factor_changed')->sole();
         expect($entry->causer?->is($owner))->toBeTrue()
             ->and($entry->subject?->is($owner))->toBeTrue()
-            ->and($entry->properties->get('reason'))->toBe($reason);
+            ->and($entry->properties->get('reason'))->toBe($operation === 'reset factor' ? null : $reason);
     }
 })->with([
     'global sign-out' => ['sign out', 'signed_out_everywhere'],

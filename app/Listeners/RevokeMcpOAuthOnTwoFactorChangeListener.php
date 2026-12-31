@@ -13,7 +13,7 @@ use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
 use Laravel\Fortify\Events\TwoFactorAuthenticationEnabled;
 use Qiick\McpOAuth\Enums\RevocationReasonEnum;
 
-/** Fortify's forced re-enrollment replaces an existing factor and emits Enabled. */
+/** Recovering the authenticator app replaces the existing factor and emits Enabled. */
 final readonly class RevokeMcpOAuthOnTwoFactorChangeListener implements ShouldHandleEventsAfterCommit
 {
     public function __construct(private RevokeAccountMcpOAuthGrantsAction $revoke) {}

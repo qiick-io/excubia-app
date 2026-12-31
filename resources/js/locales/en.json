@@ -760,6 +760,7 @@
             "disabledDescription": "When you enable two-factor authentication, you will be prompted for a secure pin during login. This pin can be retrieved from a TOTP-supported application on your phone.",
             "enable": "Enable 2FA",
             "disable": "Disable 2FA",
+            "replace": "Replace authenticator app",
             "recoveryCodes": {
                 "title": "2FA recovery codes",
                 "description": "Recovery codes let you regain access if you lose your 2FA device. Store them in a secure password manager.",
@@ -779,7 +780,9 @@
                 "verifyTitle": "Verify authentication code",
                 "verifyDescription": "Enter the 6-digit code from your authenticator app",
                 "enableTitle": "Enable two-factor authentication",
-                "enableDescription": "To finish enabling two-factor authentication, scan the QR code or enter the setup key in your authenticator app"
+                "enableDescription": "To finish enabling two-factor authentication, scan the QR code or enter the setup key in your authenticator app",
+                "replaceTitle": "Replace authenticator app",
+                "replaceDescription": "Scan the QR code or enter the setup key in your new authenticator app. Your current app keeps working until you confirm a code from the new one. Your other browsers are then signed out."
             }
         },
         "apiKeys": {
@@ -877,6 +880,7 @@
             "oauth_refresh_token_reused": "OAuth refresh token reuse detected",
             "oauth_step_up": "OAuth identity confirmation",
             "two_factor_changed": "Two-factor authentication changed",
+            "two_factor_replaced": "Authenticator app replaced",
             "ai_prompt": "AI prompt",
             "ai_response": "AI response",
             "ai_tool": "AI tool",
