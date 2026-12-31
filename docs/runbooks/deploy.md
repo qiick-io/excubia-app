@@ -20,6 +20,8 @@ Read [UPGRADING.md](../../UPGRADING.md) before deploying. For the December 26 ou
 
 On Docker Compose the `app` entrypoint migrates, seeds permissions, runs `php artisan optimize` and then runs the package checks, ending with `excubia:upgrade-outbound`. Its `optimize` command is the pipeline cache step above.
 
+`TRUSTED_PROXIES` holds the reverse proxy addresses as the app sees them, never a catch-all: with `*`, `**`, `0.0.0.0/0` or `::/0` the app refuses to boot and the deploy fails. On Laravel Cloud leave it empty; for Docker see [HTTPS](../self-hosting.md#https).
+
 ### Laravel Cloud MySQL
 
 A 1 GB Flex cluster supports 102 backend connections. Budget for web replicas, queue workers, the scheduler, and deploy commands together. Check the cluster's connection, CPU, and memory graphs before increasing concurrency. The proxy can multiplex eligible reads, while writes and transactions consume backend connections. [Laravel Cloud MySQL sizing and metrics](https://laravel.com/cloud/docs/resources/databases/laravel-mysql#connection-limits)
