@@ -7,6 +7,7 @@ use App\Actions\DeleteUserAction;
 use App\Enums\RoleEnum;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\OidcSettingsRepositoryService;
 use App\Services\OidcSsoSettingsService;
 use App\Services\SettingsRepositoryService;
 use App\Services\StepUp\StepUpOidcService;
@@ -29,6 +30,7 @@ use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Passkeys;
 use PragmaRX\Google2FA\Google2FA;
 use Qiick\Access\Enums\StepUpMethodEnum;
+use Qiick\Oidc\Contracts\ProviderConfigurationRepositoryContract;
 use Qiick\Oidc\Contracts\SsoSettingsContract;
 use Qiick\Oidc\Models\UserIdentity;
 use Qiick\Oidc\Services\RpInitiatedLogoutService;
@@ -1049,3 +1051,14 @@ it('logs out locally when the IdP logout is unavailable', function (Closure $bre
     'SSO switched off' => [fn () => enableOidc(['oidc_enabled' => false]), 'login'],
     'an unexpected error' => [fn () => app()->bind(RpInitiatedLogoutService::class, fn () => throw new RuntimeException('Settings unavailable'))],
 ]);
+
+it('exposes the provider client secret only through clientSecret after laravel-oidc rc13', function (): void {
+    enableOidc();
+
+    expect(app(ProviderConfigurationRepositoryContract::class))->toBeInstanceOf(OidcSettingsRepositoryService::class);
+
+    $configuration = app(ProviderConfigurationRepositoryContract::class)->configuration();
+
+    expect($configuration->clientSecret())->toBe('fake-client-secret')
+        ->and(fn (): string => serialize($configuration))->toThrow(LogicException::class);
+});

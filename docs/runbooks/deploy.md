@@ -10,7 +10,6 @@ Read [UPGRADING.md](../../UPGRADING.md) before deploying. For the December 26 ou
     - The daily activity log purge (03:00 UTC) permanently removes the IP address, user agent and sign-in identifier from kept entries older than both the maximum age and 730 days. To keep them, set `AUDIT_KEEP_VISITOR_DETAILS=true` in the environment before the deployment. Older versions ignore it, so you can set it early.
 2. Put the new release in place (`git checkout vX.Y.Z` or the new image) and install its dependencies (`composer install --no-dev --optimize-autoloader`). Build the frontend when the release changed it (`npm ci && npm run build`).
 
-   When the release bumps `qiick/laravel-oidc` to 1.0.0-rc.13 or later, flush caches and queues that may still hold a serialized `ProviderConfigurationData` from an earlier package version and drain workers **before** you restart traffic. See [UPGRADING.md](../../UPGRADING.md).
 
 3. Run `php artisan excubia:upgrade --force` to migrate, sync permissions and the system project, run the other package checks, and run `excubia:upgrade-outbound` (`outbound:reencrypt` and `outbound:check`). The upgrade clears any on-disk config cache before these steps and restarts the queue after success. A zero exit status and the line "Automated subset done" confirm completion.
 4. Rebuild the configuration cache in the **deploy pipeline** (not in upgrade), only when the cache build will select the same dotenv files as production boots:
