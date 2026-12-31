@@ -10,6 +10,7 @@ use App\Models\BrowserSession;
 use App\Models\User;
 use App\Notifications\AccountConfirmationChangedNotification;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Laravel\Fortify\Fortify;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
@@ -128,4 +129,52 @@ it('claims the first code of a confirmed enrollment after the proof is saved', f
     $attempt = $this->postJson(route('access.step-up.begin'), ['context' => $context, 'method' => 'password_and_totp'])->assertOk()->json('attempt');
     $this->postJson(route('access.step-up.verify'), ['attempt' => $attempt, 'password' => 'password', ...$draft])
         ->assertJsonMissingPath('proof');
+});
+
+/** The code at the test clock, which travel() moves and Google2FA's own clock does not. */
+function codeAt(string $secret): string
+{
+    return (new Google2FA)->oathTotp($secret, intdiv(now()->unix(), 30));
+}
+
+/** A two-factor sign-in challenge in another browser: whether it accepts the code. */
+function challengeAccepts(TestCase $test, User $user, string $code, string $browser): bool
+{
+    $cookie = config()->string('session.cookie');
+    $test->flushSession();
+    app('auth')->forgetGuards();
+    $test->withCookie($cookie, Str::random(40))->withSession(['login.id' => $user->id]);
+
+    $isAccepted = $test->post(route('two-factor.login.store'), ['code' => $code])->isRedirect(route('dashboard'));
+    expect(auth('web')->check())->toBe($isAccepted);
+
+    // Back to the browser that is replacing the authenticator app.
+    $test->flushSession();
+    app('auth')->forgetGuards();
+    $test->withCookie($cookie, $browser);
+
+    return $isAccepted;
+}
+
+it('signs in with the old authenticator while the replacement is pending, and only with the new one after', function (): void {
+    $this->freezeSecond();
+    $user = replacementUser();
+    signInForConfirmation($this, $user);
+    startReplacement($this);
+    $secret = $this->getJson(route('two-factor.secret-key'))->assertOk()->json('secretKey');
+    $browser = app('session.store')->getId();
+    // The proof used the old app's current code: move to a fresh time step.
+    $this->travel(31)->seconds();
+
+    expect(challengeAccepts($this, $user, '000000', $browser))->toBeFalse()
+        ->and(challengeAccepts($this, $user, codeAt($secret), $browser))->toBeFalse()
+        ->and(challengeAccepts($this, $user, codeAt(REPLACED_SECRET), $browser))->toBeTrue();
+
+    $this->post(route('two-factor.confirm'), ['code' => codeAt($secret)])->assertRedirect()->assertSessionHasNoErrors();
+    expect(storedSecret($user))->toBe($secret);
+    // The confirm code is claimed: the new app signs in from its next code.
+    $this->travel(31)->seconds();
+
+    expect(challengeAccepts($this, $user, codeAt(REPLACED_SECRET), $browser))->toBeFalse()
+        ->and(challengeAccepts($this, $user, codeAt($secret), $browser))->toBeTrue();
 });
