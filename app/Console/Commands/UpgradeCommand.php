@@ -187,7 +187,8 @@ class UpgradeCommand extends Command
         $this->newLine();
         $this->info('Automated subset done. Smoke: sign in, open the dashboard and one project.');
         $this->line('Full checklist: docs/self-hosting.md#upgrades');
-        $this->printAuditReviewStep($pendingAuditReviews);
+        $this->printAuditReviewStep($pendingAuditReviews['reviews']);
+        $this->printAuditInitialisationStep($pendingAuditReviews['initialisations']);
 
         return self::SUCCESS;
     }
@@ -221,6 +222,40 @@ class UpgradeCommand extends Command
             $organisationArgument = $organisationId === null ? 'null' : "'{$organisationId}'";
             $firstPositions = implode(', ', array_map(static fn (array $gap): int => $gap['first_position'], $gaps));
             $this->line("   php artisan tinker --execute=\"Qiick\\Audit\\Audit::acknowledgeHistoricalGaps({$organisationArgument}, [{$firstPositions}], '', App\\Models\\User::findOrFail(''));\"");
+        }
+
+        $this->line('3. Run php artisan audit:verify --json again: it must exit 0.');
+    }
+
+    /**
+     * laravel-audit rc.17 records each chain the evidence migration or a late first seal signed,
+     * and audit:verify exits 2 until a trusted review acknowledges it.
+     *
+     * @param  array<string, list<array{organisation_id: ?string, sequence: int, created_at: string}>>  $initialisations
+     */
+    private function printAuditInitialisationStep(array $initialisations): void
+    {
+        if ($initialisations === []) {
+            return;
+        }
+
+        $this->newLine();
+        $this->warn('Review step: audit chain initialisations await review, and audit:verify exits 2 until they are acknowledged.');
+
+        foreach ($initialisations as $chainName => $records) {
+            foreach ($records as $record) {
+                $this->line("- chain {$chainName}: initialisation {$record['sequence']} recorded at {$record['created_at']}");
+            }
+        }
+
+        $this->line('1. Compare each chain with the protected backups or exports from before the upgrade. Acknowledge only initialisations dated at this upgrade; treat any other as an incident.');
+        $this->line('2. Acknowledge each one. Write the reason for your review between the first pair of empty quotes and your stored user ID between the second. The call is refused while the reason is empty:');
+
+        foreach ($initialisations as $records) {
+            foreach ($records as $record) {
+                $organisationArgument = $record['organisation_id'] === null ? 'null' : "'{$record['organisation_id']}'";
+                $this->line("   php artisan tinker --execute=\"Qiick\\Audit\\Audit::acknowledgeChainInitialisation({$organisationArgument}, {$record['sequence']}, '', App\\Models\\User::findOrFail(''));\"");
+            }
         }
 
         $this->line('3. Run php artisan audit:verify --json again: it must exit 0.');
