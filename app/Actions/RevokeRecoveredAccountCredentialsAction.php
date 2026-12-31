@@ -25,20 +25,30 @@ final readonly class RevokeRecoveredAccountCredentialsAction
     ) {}
 
     /**
+     * Call inside the recovery's own transaction, so a failed revocation rolls the recovery back.
+     *
      * @param  string|null  $keptSessionPublicId  the recovering browser's sign-in; null ends every sign-in
-     * @return bool false when an OAuth grant revocation was queued for a retry
      */
-    public function execute(User $user, ?string $keptSessionPublicId = null): bool
+    public function revokeKeysAndSessions(User $user, ?string $keptSessionPublicId = null): void
     {
         DB::transaction(function () use ($user, $keptSessionPublicId): void {
             $user->apiKeys()
                 ->whereNull('revoked_at')
                 ->where('credential_kind', CredentialKindEnum::ApiKey->value)
                 ->get()
-                ->each(fn (ApiKey $apiKey) => $this->revokeApiKey->execute($apiKey, $user, ApiKeyRevocationReasonEnum::SessionsRevoked));
+                ->each(fn (ApiKey $apiKey) => $this->revokeApiKey->execute($apiKey, $user, ApiKeyRevocationReasonEnum::Security));
             $this->revokeSessions->execute($user->id, exceptPublicId: $keptSessionPublicId);
         });
+    }
 
+    /**
+     * Call after the recovery committed: a failed grant write is queued for a retry. MCP OAuth
+     * accepts only account security reasons here and has no recovery value, so sessions_revoked.
+     *
+     * @return bool false when an OAuth grant revocation was queued for a retry
+     */
+    public function revokeOAuthGrants(User $user): bool
+    {
         return $this->revokeOAuth->execute($user, RevocationReasonEnum::SessionsRevoked);
     }
 }

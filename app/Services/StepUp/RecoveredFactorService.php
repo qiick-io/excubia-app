@@ -59,7 +59,10 @@ final readonly class RecoveredFactorService
     public function complete(Request $request, User $user, StepUpMethodEnum $method, Closure $enroll): array
     {
         abort_unless($this->isEligible($request, $user), 403);
-        $codes = $user->getConnection()->transaction(function () use ($request, $user, $method, $enroll): array {
+        // Factor recovery: only this browser keeps its sign-in.
+        $currentSession = $request->session()->get(BrowserSession::SESSION_KEY);
+        $revokeCredentials = app(RevokeRecoveredAccountCredentialsAction::class);
+        $codes = $user->getConnection()->transaction(function () use ($request, $user, $method, $enroll, $currentSession, $revokeCredentials): array {
             // Confirmation takes the Access state lock first. Roll back the reset if enrollment fails.
             if ($method === StepUpMethodEnum::Totp) {
                 app(StepUpService::class)->resetAuthenticator((string) $user->id, $method);
@@ -70,15 +73,14 @@ final readonly class RecoveredFactorService
             $enroll($locked);
             app(GenerateNewRecoveryCodes::class)($locked);
             $this->product->audit($request, 'recovery.factor_restored', $method);
+            $revokeCredentials->revokeKeysAndSessions($locked, is_string($currentSession) ? $currentSession : null);
 
             return array_values($locked->recoveryCodes());
         });
 
         $request->session()->forget([StepUpFactorsService::RECOVERED_SIGN_IN, self::TOTP_SETUP, self::PASSKEY_SETUP]);
         $request->session()->regenerate(true);
-        // Factor recovery: only this browser keeps its sign-in.
-        $currentSession = $request->session()->get(BrowserSession::SESSION_KEY);
-        app(RevokeRecoveredAccountCredentialsAction::class)->execute($user, is_string($currentSession) ? $currentSession : null);
+        $revokeCredentials->revokeOAuthGrants($user);
         $user->refresh();
 
         return $codes;

@@ -5,7 +5,8 @@
 
 ### Security
 
-- **Account recovery.** A password reset by email link and a factor restored after a recovery-code sign-in now revoke the person's own API keys and connected MCP apps and end their other sign-ins.
+- **Account recovery.** A password reset by email link and a factor restored after a recovery-code sign-in now revoke the person's own API keys and connected MCP apps and end their other sign-ins, in the same transaction as the recovery. Keys are recorded with the revocation reason `security`.
+- **Dependencies.** Bumps `spomky-labs/cbor-php` to 3.5.2 ([GHSA-g5f9-xc77-6mhq](https://github.com/Spomky-Labs/cbor-php/security/advisories/GHSA-g5f9-xc77-6mhq)).
 
 ### Upgrade notes
 

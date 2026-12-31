@@ -5,6 +5,7 @@ namespace App\Actions\Fortify;
 use App\Actions\RevokeRecoveredAccountCredentialsAction;
 use App\Concerns\PasswordValidationRules;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\ResetsUserPasswords;
 
@@ -25,11 +26,13 @@ class ResetUserPassword implements ResetsUserPasswords
             'password' => $this->passwordRules($user),
         ])->validate();
 
-        $user->forceFill([
-            'password' => $input['password'],
-        ])->save();
-
         // A reset by email link is account recovery: the person signs in again everywhere.
-        $this->revokeCredentials->execute($user);
+        DB::transaction(function () use ($user, $input): void {
+            $user->forceFill([
+                'password' => $input['password'],
+            ])->save();
+            $this->revokeCredentials->revokeKeysAndSessions($user);
+        });
+        $this->revokeCredentials->revokeOAuthGrants($user);
     }
 }
