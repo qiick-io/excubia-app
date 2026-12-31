@@ -717,6 +717,7 @@
             "disabledDescription": "Quando attivi l'autenticazione a due fattori, all'accesso ti verrà chiesto un PIN sicuro. Puoi leggere il PIN in un'app compatibile TOTP sul tuo telefono.",
             "enable": "Attiva 2FA",
             "disable": "Disattiva 2FA",
+            "replace": "Sostituisci l'app di autenticazione",
             "recoveryCodes": {
                 "title": "Codici di recupero 2FA",
                 "description": "I codici di recupero ti permettono di riottenere l’accesso se perdi il dispositivo 2FA. Conservali in un password manager sicuro.",
@@ -736,7 +737,9 @@
                 "verifyTitle": "Verifica il codice di autenticazione",
                 "verifyDescription": "Inserisci il codice a 6 cifre della tua app di autenticazione",
                 "enableTitle": "Attiva l’autenticazione a due fattori",
-                "enableDescription": "Per completare l'attivazione dell'autenticazione a due fattori, scansiona il codice QR o inserisci la chiave di configurazione nella tua app di autenticazione"
+                "enableDescription": "Per completare l'attivazione dell'autenticazione a due fattori, scansiona il codice QR o inserisci la chiave di configurazione nella tua app di autenticazione",
+                "replaceTitle": "Sostituisci l'app di autenticazione",
+                "replaceDescription": "Scansiona il codice QR o inserisci la chiave di configurazione nella nuova app di autenticazione. L'app attuale continua a funzionare finché non confermi un codice della nuova. Dopo, gli altri browser vengono disconnessi."
             }
         },
         "apiKeys": {
@@ -913,6 +916,7 @@
             "oauth_refresh_token_reused": "Rilevato il riutilizzo di un token di aggiornamento OAuth",
             "oauth_step_up": "Conferma dell’identità OAuth",
             "two_factor_changed": "Autenticazione a due fattori modificata",
+            "two_factor_replaced": "App di autenticazione sostituita",
             "activate-registry": "Regole di accesso attivate",
             "ai_conversation_created": "Conversazione AI avviata",
             "ai_conversation_deleted": "Conversazione AI eliminata",

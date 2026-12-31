@@ -53,6 +53,12 @@ final readonly class RequireIdentityConfirmationMiddleware
 
     public const string APPROVED_ACTION = 'identity_confirmation.approved_action';
 
+    /**
+     * Step-up state writes the confirmed action queues: the package saves the state it read when the
+     * proof's closure returns, which would undo a write made inside it.
+     */
+    public const string AFTER_PROOF = 'identity_confirmation.after_proof';
+
     public function __construct(
         private StepUpProductContract $product,
         private StepUpActionService $actions,
@@ -114,7 +120,7 @@ final readonly class RequireIdentityConfirmationMiddleware
                     }
 
                     if ($request->routeIs('two-factor.enable')) {
-                        $enrollment = $this->actions->pendingEnrollment($user, $confirmation->verifiedAt);
+                        $enrollment = $this->actions->pendingEnrollment($request, $user, $confirmation->verifiedAt);
                     }
 
                     return $response;
@@ -141,6 +147,10 @@ final readonly class RequireIdentityConfirmationMiddleware
                     // action ran, which undoes what a sign-out during the action removed: end them again.
                     if (! Auth::guard('web')->check()) {
                         $this->stepUp->invalidateSession((string) $user->id, $sessionId);
+                    }
+
+                    foreach ((array) $request->attributes->get(self::AFTER_PROOF, []) as $write) {
+                        $write();
                     }
 
                     return $response;

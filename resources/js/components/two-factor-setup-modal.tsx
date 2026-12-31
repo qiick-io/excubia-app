@@ -223,6 +223,7 @@ type Props = {
     onClose: () => void;
     requiresConfirmation: boolean;
     twoFactorEnabled: boolean;
+    isReplacing?: boolean;
     setupData: TwoFactorSetupData | null;
 };
 
@@ -231,6 +232,7 @@ export default function TwoFactorSetupModal({
     onClose,
     requiresConfirmation,
     twoFactorEnabled,
+    isReplacing = false,
     setupData,
 }: Props) {
     const { t } = useTranslation();
@@ -259,12 +261,20 @@ export default function TwoFactorSetupModal({
             };
         }
 
+        if (isReplacing) {
+            return {
+                title: t('settings.twoFactor.setup.replaceTitle'),
+                description: t('settings.twoFactor.setup.replaceDescription'),
+                buttonText: t('common.continue'),
+            };
+        }
+
         return {
             title: t('settings.twoFactor.setup.enableTitle'),
             description: t('settings.twoFactor.setup.enableDescription'),
             buttonText: t('common.continue'),
         };
-    }, [twoFactorEnabled, showVerificationStep, t]);
+    }, [twoFactorEnabled, isReplacing, showVerificationStep, t]);
 
     const handleClose = useCallback(() => {
         setShowVerificationStep(false);

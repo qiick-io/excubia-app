@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\StepUp;
 
+use App\Actions\EnableTwoFactorAuthenticationAction;
 use App\Models\BrowserSession;
 use App\Models\Project;
 use App\Models\ProjectGroup;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Passkey;
 use Qiick\Access\Data\StepUpActionData;
 use Qiick\Access\Enums\StepUpRequirementEnum as Requirement;
@@ -147,8 +149,9 @@ final class StepUpActionService
             // Renaming or disabling a project is ordinary work: changing who sees it is not.
             'projects.update' => $this->changesProjectVisibility($request),
             // Without an enrollment there is no secret to read: Fortify answers empty.
-            'two-factor.qr-code', 'two-factor.secret-key' => $user->two_factor_secret !== null && ! $this->isEnrolling($request, $user),
-            'two-factor.confirm' => ! $this->isEnrolling($request, $user),
+            'two-factor.qr-code', 'two-factor.secret-key' => $user->two_factor_secret !== null && ! $this->isEnrolling($request, $user)
+                && $this->replacementSecret($request, $user) === null,
+            'two-factor.confirm' => ! $this->isEnrolling($request, $user) && $this->replacementSecret($request, $user) === null,
             default => true,
         };
     }
@@ -156,9 +159,10 @@ final class StepUpActionService
     /**
      * One confirmation covers setting up an authenticator app: the proof that started the
      * enrollment also reads its QR code and setup key and submits its first code. That holds
-     * in this browser only, for the freshness window, while the same secret is unconfirmed.
+     * in this browser only, for the freshness window, while the same secret is unconfirmed. A
+     * replacement keeps its pending secret here, bound to the confirmed secret it replaces.
      *
-     * @param  array{secret: string, expires: int}  $enrollment
+     * @param  array{secret: string, expires: int, replacement?: string, replaces?: string}  $enrollment
      */
     public function beginEnrollment(Request $request, array $enrollment): void
     {
@@ -169,17 +173,43 @@ final class StepUpActionService
      * The enrollment a confirmed enable created, read inside its transaction: another browser
      * may replace the secret before the allowance is published, and must not inherit it.
      *
-     * @return array{secret: string, expires: int}|null
+     * @return array{secret: string, expires: int, replacement?: string, replaces?: string}|null
      */
-    public function pendingEnrollment(User $user, int $verifiedAt): ?array
+    public function pendingEnrollment(Request $request, User $user, int $verifiedAt): ?array
     {
         $secret = $user->newQuery()->useWritePdo()->whereKey($user->id)->value('two_factor_secret');
+        $replacement = $request->attributes->get(EnableTwoFactorAuthenticationAction::REPLACEMENT_SECRET);
+        if (! is_string($secret)) {
+            return null;
+        }
 
-        return is_string($secret) ? [
-            'secret' => hash_hmac('sha256', $secret, Crypt::getKey()),
-            // Five minutes from the identity verification, not from the moment its proof was used.
-            'expires' => $verifiedAt + StepUpService::FRESHNESS,
-        ] : null;
+        // Five minutes from the identity verification, not from the moment its proof was used.
+        $expires = $verifiedAt + StepUpService::FRESHNESS;
+
+        return is_string($replacement)
+            ? ['secret' => $this->hash($replacement), 'expires' => $expires, 'replacement' => $replacement, 'replaces' => $this->hash($secret)]
+            : ['secret' => $this->hash($secret), 'expires' => $expires];
+    }
+
+    /**
+     * The encrypted secret this browser is replacing the confirmed authenticator app with. It lapses
+     * with the freshness window, and as soon as the confirmed secret changes in any browser.
+     */
+    public function replacementSecret(Request $request, User $user): ?string
+    {
+        $enrollment = $request->session()->get(self::ENROLLMENT);
+        $replacement = is_array($enrollment) ? ($enrollment['replacement'] ?? null) : null;
+
+        return is_string($replacement) && is_string($user->two_factor_secret) && $user->hasEnabledTwoFactorAuthentication()
+            && ($enrollment['expires'] ?? 0) > now()->getTimestamp()
+            && hash_equals((string) ($enrollment['replaces'] ?? ''), $this->hash($user->two_factor_secret))
+            ? $replacement : null;
+    }
+
+    /** A verified replacement leaves nothing pending in the browser. */
+    public function forgetEnrollment(Request $request): void
+    {
+        $request->session()->forget(self::ENROLLMENT);
     }
 
     /**
@@ -195,7 +225,9 @@ final class StepUpActionService
             $project = $request->route('project');
 
             if ($request->routeIs('two-factor.*')) {
-                // The browser's row before the account's, as a confirmed factor change takes them.
+                // Step-up state, then the browser's row, then the account's, as a confirmed factor change
+                // takes them: confirming an authenticator claims its code in the step-up state.
+                app(StepUpService::class)->lockAccountState((string) $user->id);
                 if (! $this->hasUsableBrowser($request, $user)) {
                     return null;
                 }
@@ -207,8 +239,29 @@ final class StepUpActionService
                 $project->refresh();
             }
 
-            return $this->requiresProof($request, $user) ? null : $step();
+            if ($this->requiresProof($request, $user)) {
+                return null;
+            }
+
+            $replacement = $request->routeIs('two-factor.qr-code', 'two-factor.secret-key') ? $this->replacementSecret($request, $user) : null;
+
+            return $replacement === null ? $step() : $this->replacementSetup($request, $user, $replacement);
         });
+    }
+
+    /** Fortify's setup reads, answered from the pending secret instead of the confirmed one. */
+    private function replacementSetup(Request $request, User $user, #[\SensitiveParameter] string $replacement): Response
+    {
+        $candidate = (clone $user)->forceFill(['two_factor_secret' => $replacement]);
+
+        return response()->json($request->routeIs('two-factor.qr-code')
+            ? ['svg' => $candidate->twoFactorQrCodeSvg(), 'url' => $candidate->twoFactorQrCodeUrl()]
+            : ['secretKey' => Fortify::currentEncrypter()->decrypt($replacement)]);
+    }
+
+    private function hash(#[\SensitiveParameter] string $secret): string
+    {
+        return hash_hmac('sha256', $secret, Crypt::getKey());
     }
 
     /** A locking read: a revocation waits for the confirmed action, or the action sees the revocation. */

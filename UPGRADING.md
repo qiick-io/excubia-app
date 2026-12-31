@@ -1,5 +1,9 @@
 # Upgrading Excubia
 
+## Authenticator app replacement
+
+`POST /user/two-factor-authentication` with `force` no longer overwrites a confirmed authenticator app in place. The new secret stays pending in the browser that asked for it, for five minutes from the identity confirmation, and the current app keeps working until a code from the new one is confirmed. Security → **Replace authenticator app** uses this flow. After the confirmation Excubia signs out the other browser sessions, revokes connected apps and logs `two_factor_replaced`. No migration is needed.
+
 ## Excubia Core 1.0.0-rc.7
 
 This dependency update requires no database migration. For monitored projects upgrading their own copy of the core, set `EXCUBIA_APP_URL` to the dashboard's base URL in the same environment as `EXCUBIA_APP_TOKEN`, including CI jobs and Laravel schedulers. With an environment token and a missing or blank environment URL, the push exits with status `2` before sending, even if `app.url` is set in `excubia.json`.

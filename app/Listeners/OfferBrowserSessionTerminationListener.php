@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Listeners;
 
+use App\Actions\ConfirmTwoFactorAuthenticationAction;
 use App\Models\User;
 use App\Services\BrowserSessionTerminationOfferService;
 use Illuminate\Auth\Events\PasswordReset;
@@ -28,6 +29,11 @@ class OfferBrowserSessionTerminationListener
         $request = app(Request::class);
 
         if ($event instanceof TwoFactorAuthenticationEnabled && Features::optionEnabled(Features::twoFactorAuthentication(), 'confirm')) {
+            return;
+        }
+
+        // A replaced authenticator app has already signed out the other browsers.
+        if ($request->attributes->get(ConfirmTwoFactorAuthenticationAction::REPLACED) === true) {
             return;
         }
 

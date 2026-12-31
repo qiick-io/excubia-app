@@ -712,6 +712,7 @@
             "disabledDescription": "Wenn Sie die Zwei-Faktor-Authentifizierung aktivieren, werden Sie bei der Anmeldung nach einer sicheren PIN gefragt. Diese PIN rufen Sie in einer TOTP-fähigen App auf Ihrem Telefon ab.",
             "enable": "2FA aktivieren",
             "disable": "2FA deaktivieren",
+            "replace": "Authenticator-App ersetzen",
             "recoveryCodes": {
                 "title": "2FA-Wiederherstellungscodes",
                 "description": "Mit Wiederherstellungscodes erhalten Sie wieder Zugriff, wenn Sie Ihr 2FA-Gerät verlieren. Bewahren Sie sie in einem sicheren Passwortmanager auf.",
@@ -731,7 +732,9 @@
                 "verifyTitle": "Authentifizierungscode bestätigen",
                 "verifyDescription": "Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein",
                 "enableTitle": "Zwei-Faktor-Authentifizierung aktivieren",
-                "enableDescription": "Um die Zwei-Faktor-Authentifizierung zu aktivieren, scannen Sie den QR-Code oder geben Sie den Einrichtungsschlüssel in Ihrer Authenticator-App ein"
+                "enableDescription": "Um die Zwei-Faktor-Authentifizierung zu aktivieren, scannen Sie den QR-Code oder geben Sie den Einrichtungsschlüssel in Ihrer Authenticator-App ein",
+                "replaceTitle": "Authenticator-App ersetzen",
+                "replaceDescription": "Scannen Sie den QR-Code oder geben Sie den Einrichtungsschlüssel in Ihrer neuen Authenticator-App ein. Ihre bisherige App funktioniert weiter, bis Sie einen Code der neuen bestätigen. Danach werden Ihre anderen Browser abgemeldet."
             }
         },
         "apiKeys": {
@@ -908,6 +911,7 @@
             "oauth_refresh_token_reused": "Wiederverwendung eines OAuth-Aktualisierungstokens erkannt",
             "oauth_step_up": "OAuth-Identitätsbestätigung",
             "two_factor_changed": "Zwei-Faktor-Authentifizierung geändert",
+            "two_factor_replaced": "Authenticator-App ersetzt",
             "activate-registry": "Zugriffsrichtlinie aktiviert",
             "ai_conversation_created": "KI-Unterhaltung begonnen",
             "ai_conversation_deleted": "KI-Unterhaltung gelöscht",

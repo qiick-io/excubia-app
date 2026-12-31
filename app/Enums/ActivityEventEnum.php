@@ -95,6 +95,7 @@ enum ActivityEventEnum: string
     case Revoke = 'revoke';
     case RoleSync = 'role-sync';
     case TwoFactorChanged = 'two_factor_changed';
+    case TwoFactorReplaced = 'two_factor_replaced';
 
     /**
      * @return list<string>
