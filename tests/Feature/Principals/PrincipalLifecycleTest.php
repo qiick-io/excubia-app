@@ -84,6 +84,8 @@ test('deactivating a user stamps the principal deactivated_at', function (): voi
     $admin = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
     $target = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
     $principal = $target->principal()->firstOrFail();
+    app(CreateApiKeyAction::class)->execute($target, new ApiKeyData('CI', [ApiKeyScopeEnum::ProjectsRead], null));
+    $apiKey = ApiKey::query()->sole();
 
     expect($principal->deactivated_at)->toBeNull();
 
@@ -100,7 +102,8 @@ test('deactivating a user stamps the principal deactivated_at', function (): voi
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('users.index'));
 
-    expect($principal->refresh()->deactivated_at)->not->toBeNull();
+    expect($principal->refresh()->deactivated_at)->not->toBeNull()
+        ->and($apiKey->refresh()->isRevoked())->toBeTrue();
 
     $this->actingAs($admin)
         ->put(route('users.update', $target), [
@@ -114,7 +117,9 @@ test('deactivating a user stamps the principal deactivated_at', function (): voi
         ])
         ->assertSessionHasNoErrors();
 
-    expect($principal->refresh()->deactivated_at)->toBeNull();
+    // Reactivation never brings a revoked key back: the person creates a new one.
+    expect($principal->refresh()->deactivated_at)->toBeNull()
+        ->and($apiKey->refresh()->isRevoked())->toBeTrue();
 });
 
 test('deleting a user whose principal was already deactivated leaves an erased tombstone', function (): void {

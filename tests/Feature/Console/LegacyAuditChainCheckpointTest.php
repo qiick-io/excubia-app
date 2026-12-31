@@ -136,14 +136,34 @@ it('throws when audit:seal fails during the checkpoint', function (): void {
         ->toThrow(RuntimeException::class, 'seal failed');
 });
 
-it('fails when audit:verify reports reviews with an exit code other than 1', function (): void {
+it('fails when audit:verify reports reviews with an exit code other than 1 or 2', function (): void {
     $reviews = '{"breaks":{},"reviews":{"instance":[{"organisation_id":null,"first_position":2,"last_position":2,"predates_retention_floors":false}]}}';
     Artisan::partialMock()->shouldReceive('call')->once()->with('audit:seal')->andReturn(0);
-    Artisan::partialMock()->shouldReceive('call')->once()->with('audit:verify', ['--json' => true])->andReturn(2);
+    Artisan::partialMock()->shouldReceive('call')->once()->with('audit:verify', ['--json' => true])->andReturn(3);
     Artisan::partialMock()->shouldReceive('output')->andReturn($reviews);
 
     expect(fn () => app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([]))
-        ->toThrow(RuntimeException::class, 'exited 2');
+        ->toThrow(RuntimeException::class, 'exited 3');
+});
+
+it('returns only the pending chain initialisations when audit:verify exits 2', function (): void {
+    $report = '{"breaks":{},"reviews":{},"initialisations":{"instance":[{"organisation_id":null,"sequence":1,"created_at":"2026-12-31T12:00:00Z","is_acknowledged":false},{"organisation_id":null,"sequence":2,"created_at":"2026-12-30T12:00:00Z","is_acknowledged":true}]}}';
+    Artisan::partialMock()->shouldReceive('call')->once()->with('audit:seal')->andReturn(0);
+    Artisan::partialMock()->shouldReceive('call')->once()->with('audit:verify', ['--json' => true])->andReturn(2);
+    Artisan::partialMock()->shouldReceive('output')->andReturn($report);
+
+    expect(app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([]))->toBe([
+        'reviews' => [],
+        'initialisations' => ['instance' => [['organisation_id' => null, 'sequence' => 1, 'created_at' => '2026-12-31T12:00:00Z']]],
+    ]);
+});
+
+it('still fails when audit:verify exits 2 without a pending initialisation', function (): void {
+    Artisan::partialMock()->shouldReceive('call')->once()->with('audit:seal')->andReturn(0);
+    Artisan::partialMock()->shouldReceive('call')->once()->with('audit:verify', ['--json' => true])->andReturn(2);
+    Artisan::partialMock()->shouldReceive('output')->andReturn('{"breaks":{},"reviews":{},"initialisations":{}}');
+
+    expect(fn () => app(LegacyAuditChainCheckpointService::class)->finishAfterSchemaExpand([]))->toThrow(RuntimeException::class);
 });
 
 it('throws a default message when audit:seal fails with empty output', function (): void {

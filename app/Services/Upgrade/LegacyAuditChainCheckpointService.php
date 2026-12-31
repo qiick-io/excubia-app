@@ -22,6 +22,9 @@ class LegacyAuditChainCheckpointService
     /** audit:verify exits 1 when it finished and found breaks or gaps that await review. */
     private const int VERIFY_FINDINGS_EXIT_CODE = 1;
 
+    /** audit:verify exits 2 when it finished and only chain initialisations await review (laravel-audit rc.17). */
+    private const int VERIFY_INITIALISATIONS_EXIT_CODE = 2;
+
     public const string CHECKPOINT_EVENT = 'legacy_chain_checkpoint';
 
     public const string CHECKPOINT_LOG_NAME = 'audit';
@@ -108,16 +111,18 @@ class LegacyAuditChainCheckpointService
 
     /**
      * Clear leftover incomplete seals if any remain, then seal and verify under the keyed chain.
-     * Historical gaps that await a trusted review do not stop the upgrade: they are returned, by
-     * chain, so the operator can review them. A break still throws.
+     * Historical gaps and chain initialisations that await a trusted review do not stop the
+     * upgrade: they are returned, by chain, so the operator can review them. A break still throws.
      *
      * @param  list<array{chain_key: string|null, public_id: string, content_hash: string}>  $heads
-     * @return array<string, list<array{organisation_id: ?string, first_position: int, last_position: int, predates_retention_floors: bool}>>
+     * @return array{reviews: array<string, list<array{organisation_id: ?string, first_position: int, last_position: int, predates_retention_floors: bool}>>, initialisations: array<string, list<array{organisation_id: ?string, sequence: int, created_at: string}>>}
      */
     public function finishAfterSchemaExpand(array $heads = []): array
     {
+        $nothingToReview = ['reviews' => [], 'initialisations' => []];
+
         if (! $this->hasActivityLogTable()) {
-            return [];
+            return $nothingToReview;
         }
 
         $clearedRows = $this->clearIncompleteSeals();
@@ -136,25 +141,52 @@ class LegacyAuditChainCheckpointService
         $verifyExitCode = Artisan::call('audit:verify', ['--json' => true]);
 
         if ($verifyExitCode === 0) {
-            return [];
+            return $nothingToReview;
         }
 
         $verifyOutput = trim((string) Artisan::output());
         $report = json_decode($verifyOutput, true);
 
-        // Only exit 1 is a completed verification: any other code is a crash, whatever it printed.
-        if ($verifyExitCode !== self::VERIFY_FINDINGS_EXIT_CODE) {
+        // Only exits 1 and 2 are a completed verification: any other code is a crash, whatever it printed.
+        if (! in_array($verifyExitCode, [self::VERIFY_FINDINGS_EXIT_CODE, self::VERIFY_INITIALISATIONS_EXIT_CODE], true)) {
             throw new RuntimeException("audit:verify exited {$verifyExitCode} after the legacy chain checkpoint: {$verifyOutput}");
         }
 
-        if (is_array($report) && ($report['breaks'] ?? null) === [] && is_array($report['reviews'] ?? null) && $report['reviews'] !== []) {
+        if (is_array($report) && ($report['breaks'] ?? null) === [] && is_array($report['reviews'] ?? null)) {
             /** @var array<string, list<array{organisation_id: ?string, first_position: int, last_position: int, predates_retention_floors: bool}>> $reviews the documented audit:verify --json format */
             $reviews = $report['reviews'];
+            $initialisations = $this->pendingInitialisations($report['initialisations'] ?? []);
 
-            return $reviews;
+            if ($reviews !== [] || $initialisations !== []) {
+                return ['reviews' => $reviews, 'initialisations' => $initialisations];
+            }
         }
 
         throw new RuntimeException($verifyOutput !== '' ? $verifyOutput : 'audit:verify failed after the legacy chain checkpoint.');
+    }
+
+    /**
+     * @param  mixed  $initialisations  the documented `initialisations` key of audit:verify --json
+     * @return array<string, list<array{organisation_id: ?string, sequence: int, created_at: string}>>
+     */
+    private function pendingInitialisations(mixed $initialisations): array
+    {
+        if (! is_array($initialisations)) {
+            return [];
+        }
+
+        $pending = [];
+
+        /** @var array<string, list<array{organisation_id: ?string, sequence: int, created_at: string, is_acknowledged: bool}>> $initialisations */
+        foreach ($initialisations as $chainName => $records) {
+            foreach ($records as $record) {
+                if (! $record['is_acknowledged']) {
+                    $pending[$chainName][] = ['organisation_id' => $record['organisation_id'], 'sequence' => $record['sequence'], 'created_at' => $record['created_at']];
+                }
+            }
+        }
+
+        return $pending;
     }
 
     public function clearIncompleteSeals(): int

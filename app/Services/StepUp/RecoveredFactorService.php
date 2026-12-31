@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services\StepUp;
 
 use App\Actions\ConsumeSavedRecoveryCodeAction;
+use App\Actions\RevokeRecoveredAccountCredentialsAction;
+use App\Models\BrowserSession;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
@@ -74,6 +76,9 @@ final readonly class RecoveredFactorService
 
         $request->session()->forget([StepUpFactorsService::RECOVERED_SIGN_IN, self::TOTP_SETUP, self::PASSKEY_SETUP]);
         $request->session()->regenerate(true);
+        // Factor recovery: only this browser keeps its sign-in.
+        $currentSession = $request->session()->get(BrowserSession::SESSION_KEY);
+        app(RevokeRecoveredAccountCredentialsAction::class)->execute($user, is_string($currentSession) ? $currentSession : null);
         $user->refresh();
 
         return $codes;

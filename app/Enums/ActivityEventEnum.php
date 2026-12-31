@@ -60,6 +60,8 @@ enum ActivityEventEnum: string
     case AiToolApproval = 'ai_tool_approval';
     case Anonymised = 'anonymised';
     case Bypass = 'bypass';
+    case ChainEvidenceInitialised = 'chain-evidence-initialised';
+    case ChainInitialisationAcknowledged = 'chain-initialisation-acknowledged';
     case Create = 'create';
     case Erase = 'erase';
     case GroupDelete = 'group-delete';
@@ -69,8 +71,10 @@ enum ActivityEventEnum: string
     case GroupMembership = 'group-membership';
     case GroupRestore = 'group-restore';
     case GroupRoleSync = 'group-role-sync';
+    case HistoricalBreakAcknowledged = 'historical-break-acknowledged';
     case HistoricalGapsAcknowledged = 'historical-gaps-acknowledged';
     case IdentityConfirmation = 'identity_confirmation';
+    case InstanceSuperAdminBootstrap = 'instance-super-admin-bootstrap';
     case LegacyChainCheckpoint = 'legacy_chain_checkpoint';
     case McpCimdDisabled = 'mcp_cimd_disabled';
     case McpCimdEnabled = 'mcp_cimd_enabled';

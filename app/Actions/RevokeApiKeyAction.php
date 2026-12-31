@@ -15,14 +15,14 @@ use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
  */
 final class RevokeApiKeyAction
 {
-    public function execute(ApiKey $apiKey, ?User $actor = null): void
+    public function execute(ApiKey $apiKey, ?User $actor = null, ?ApiKeyRevocationReasonEnum $reason = null): void
     {
         if ($apiKey->revoked_at !== null) {
             return;
         }
 
         // The owner revokes from Settings; anyone else (an admin, a job) is recorded apart.
-        $revokedReason = match (true) {
+        $revokedReason = $reason ?? match (true) {
             $actor === null => ApiKeyRevocationReasonEnum::System,
             $actor->id === $apiKey->owner_id => ApiKeyRevocationReasonEnum::User,
             default => ApiKeyRevocationReasonEnum::Admin,
