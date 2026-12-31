@@ -86,9 +86,19 @@ See [HTTP framing at the proxy boundary](http-framing.md) for verification of ea
 
 Put a TLS reverse proxy (Caddy, Traefik, nginx) in front of port 8080 and set `APP_URL` to the public `https://` URL. For self-hosted deployments, set `TRUSTED_PROXIES` to the proxy addresses seen by Excubia or CIDRs dedicated to trusted proxies. Use commas to list multiple entries. Configure the edge proxy to discard client-supplied forwarding headers before setting its own. Without a trusted proxy, the app ignores the forwarded headers, so it sees the proxy's IP for every visitor and cannot use the visitor's IP for login rate limiting.
 
+List the proxy as Excubia sees it:
+
+- **Proxy on the same host as a non-Docker install:** `127.0.0.1`.
+- **Proxy in another container on the same Docker network** (for example the [restricted-egress overlay](#restrict-application-egress)): the proxy container's address on that network, or a CIDR dedicated to that network.
+- **Proxy on the Docker host in front of the published port:** the bridge gateway of the Compose network (`docker network inspect <project>_default --format '{{(index .IPAM.Config 0).Gateway}}'`, often `172.18.0.1`).
+- **Laravel Cloud:** leave `TRUSTED_PROXIES` empty. Laravel trusts Cloud's load balancer itself.
+- **No proxy** (the app serves clients directly): leave it empty.
+
+Excubia refuses to boot when `TRUSTED_PROXIES` holds a catch-all entry (`*`, `**`, `0.0.0.0/0` or `::/0`): every request and Artisan command fails with an error naming the entry. With a catch-all, any client that reaches the app port could forge its IP address, scheme and host.
+
 Excubia does not force `https` on the links it generates, also in production: the Docker quick start runs in production mode at `http://localhost:8080`, and forced `https` links would break it. This is a permanent exception to the fleet rule F25 (`qiick-standards.json`). A public installation behind your own proxy therefore needs both variables above: requests get `https` links through the trusted proxy, and mails and jobs from the queue get them from `APP_URL`.
 
-Check the published origin with `docker compose port app 8080`, including your usual Compose files. A binding on `0.0.0.0` or `[::]` listens on every interface. Restrict it using the [private origin configuration below](#reject-cleartext-machine-requests-at-the-edge). Production Docker startup warns about catch-all trust such as `*`, `0.0.0.0/0` and `::/0`. Run `docker compose exec app php artisan excubia:check-trusted-proxies` to check a running container.
+Check the published origin with `docker compose port app 8080`, including your usual Compose files. A binding on `0.0.0.0` or `[::]` listens on every interface. Restrict it using the [private origin configuration below](#reject-cleartext-machine-requests-at-the-edge). Production Docker startup also warns about lists that still cover public addresses, such as `0.0.0.0/1, 128.0.0.0/1`. Run `docker compose exec app php artisan excubia:check-trusted-proxies` to check a running container.
 
 The app sends `X-Frame-Options`, `nosniff`, `Referrer-Policy` and `Permissions-Policy` itself. `Strict-Transport-Security` comes from the literal `security.hsts.max_age_seconds` in `config/http-basics.php` (default `31536000` / one year; set `0` when the proxy sends its own) on requests the app sees as https, which behind a proxy needs `TRUSTED_PROXIES` (Laravel Cloud's load balancer is trusted automatically). Change HSTS or the CSP profile only in that file (the package no longer reads `HTTP_BASICS_*` security-header variables). `excubia:upgrade` warns when `APP_URL` is https and no proxy is trusted.
 

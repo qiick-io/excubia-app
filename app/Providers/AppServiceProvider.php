@@ -361,18 +361,28 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Trusts the reverse proxies of `excubia.trusted_proxies` (`TRUSTED_PROXIES`): `*` or a
-     * comma-separated list. Nothing is trusted by default.
+     * Trusts the reverse proxies of `excubia.trusted_proxies` (`TRUSTED_PROXIES`), a
+     * comma-separated list of addresses or CIDRs. Nothing is trusted by default, and an empty
+     * value leaves Laravel Cloud's own load balancer detection in effect.
+     *
+     * @throws RuntimeException at boot when the list holds a catch-all entry
      */
     protected function configureTrustedProxies(): void
     {
-        $proxies = trim((string) config('excubia.trusted_proxies'));
+        $proxies = array_values(array_filter(array_map(trim(...), explode(',', (string) config('excubia.trusted_proxies')))));
 
-        if ($proxies === '') {
+        if ($proxies === []) {
             return;
         }
 
-        TrustProxies::at($proxies === '*' ? '*' : array_map(trim(...), explode(',', $proxies)));
+        // A catch-all lets any client that reaches the app port forge its IP, scheme and host.
+        foreach ($proxies as $proxy) {
+            if (in_array($proxy, ['*', '**'], true) || str_ends_with($proxy, '/0')) {
+                throw new RuntimeException("TRUSTED_PROXIES must list the reverse proxy addresses or CIDRs as the app sees them. Remove the catch-all entry \"{$proxy}\". On Laravel Cloud leave TRUSTED_PROXIES empty.");
+            }
+        }
+
+        TrustProxies::at($proxies);
     }
 
     /**

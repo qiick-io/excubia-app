@@ -1,5 +1,9 @@
 # Upgrading Excubia
 
+## Trusted proxies: no catch-all
+
+Excubia now refuses to boot when `TRUSTED_PROXIES` holds `*`, `**`, `0.0.0.0/0` or `::/0`. Every request and Artisan command fails with an error naming the entry. Before you upgrade, replace a catch-all with the addresses of your reverse proxies as the app sees them: `127.0.0.1` for a proxy on the same host, the proxy container's address for a proxy on the same Docker network, or the Compose network's bridge gateway for a proxy on the Docker host. On Laravel Cloud and without a proxy, leave `TRUSTED_PROXIES` empty. See [HTTPS](docs/self-hosting.md#https).
+
 ## Excubia Core 1.0.0-rc.7
 
 This dependency update requires no database migration. For monitored projects upgrading their own copy of the core, set `EXCUBIA_APP_URL` to the dashboard's base URL in the same environment as `EXCUBIA_APP_TOKEN`, including CI jobs and Laravel schedulers. With an environment token and a missing or blank environment URL, the push exits with status `2` before sending, even if `app.url` is set in `excubia.json`.

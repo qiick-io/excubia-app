@@ -270,7 +270,7 @@ it('uses the forwarded scheme only behind a trusted proxy', function () {
         ->assertInertia(fn (Assert $page) => $page->where('step', 'admin'));
     expect(url('/'))->toStartWith('http://');
 
-    config(['excubia.trusted_proxies' => '*']);
+    config(['excubia.trusted_proxies' => '127.0.0.1']);
     (fn () => $this->configureTrustedProxies())->call(new AppServiceProvider(app()));
 
     try {
