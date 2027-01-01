@@ -419,7 +419,7 @@ export function FindingsView({
                 <CollectionCoverage
                     shown={inbox.checks.length}
                     total={inbox.checkOptionsTotal}
-                    label={t('findings.check')}
+                    label={t('report.check')}
                 />
                 <CollectionCoverage
                     shown={inbox.assignees.length}
