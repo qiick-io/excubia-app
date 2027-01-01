@@ -165,10 +165,13 @@ it('applies the route KPI filters and ordering before limiting the table', funct
             ->has('runtime.requests.routes', 1)
             ->where('runtime.requests.routes.0.route', 'rare')
             ->where('runtime.requests.routes.0.count', 2));
-    $this->get(route('projects.view', [...$scope, 'route_sort' => 'max_ms']))
-        ->assertInertia(fn (Assert $page) => $page
-            ->has('runtime.requests.routes', $limit)
-            ->where('runtime.requests.routes.0.route', 'rare'));
+    foreach (['max_ms', 'average_ms'] as $durationSort) {
+        $this->get(route('projects.view', [...$scope, 'route_sort' => $durationSort]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('runtime.requests.routes', $limit)
+                ->where('runtime.requests.routes.0.route', 'rare'));
+    }
 });
 
 it('shows old open exception groups counted by the KPI when the list is opened for all time', function (): void {
