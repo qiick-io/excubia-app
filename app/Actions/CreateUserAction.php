@@ -16,8 +16,8 @@ use Qiick\Access\ExclusiveSuperAdminException;
 use Qiick\Access\Passwords\PasswordPolicyService;
 
 /**
- * Creates a dashboard user with the given roles. The email counts as verified because an
- * administrator (UI or CLI) created the account.
+ * Creates a dashboard user with the given roles and asks the user to prove mailbox ownership.
+ * The operator-controlled initial owner can enter setup before mail is configured.
  * The creation and the roles are logged with the acting user as causer. The roles go through
  * SuperAdminGuardService::guardRoleWrite() (qiick/laravel-access ExclusiveSuperAdmin), so
  * super-admin stands alone and only an actor who may manage super-admins creates one; a refused
@@ -64,7 +64,7 @@ class CreateUserAction
                 'password' => $passwordHash,
                 'timezone' => $timezone,
                 'is_active' => $isActive,
-                'email_verified_at' => now(),
+                'email_verified_at' => $shouldBootstrapSuperAdmin ? now() : null,
             ]);
             $user->save();
 
@@ -83,6 +83,7 @@ class CreateUserAction
                         ? $groupIds
                         : array_values(StoreUserRequest::assignableGroupsFor($actor)->modelKeys()),
                 );
+                $user->getConnection()->afterCommit(fn () => rescue(fn () => $user->sendEmailVerificationNotification()));
 
                 return $user;
             }, $actor);

@@ -217,7 +217,8 @@ it('lets group managers search users for the group picker', function () {
         ->assertJsonPath('data.0.id', $keeper->public_id);
 });
 
-it('creates a verified user with roles', function () {
+it('creates an unverified user with roles and sends the verification link', function () {
+    Notification::fake();
     $this->actingAs(managedUser(RoleEnum::Admin))
         ->post(route('users.store'), userPayload())
         ->assertRedirect(route('users.index'));
@@ -225,8 +226,9 @@ it('creates a verified user with roles', function () {
     $user = User::query()->where('email', 'grace@example.com')->sole();
 
     expect($user->hasRole(RoleEnum::Reader->value))->toBeTrue()
-        ->and($user->hasVerifiedEmail())->toBeTrue()
+        ->and($user->hasVerifiedEmail())->toBeFalse()
         ->and($user->is_active)->toBeTrue();
+    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
 });
 
 it('creates and updates users from role_ids and keeps the roles name alias', function () {
