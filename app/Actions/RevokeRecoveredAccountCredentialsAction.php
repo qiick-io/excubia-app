@@ -12,9 +12,8 @@ use Qiick\ApiKeys\Enums\CredentialKindEnum;
 use Qiick\McpOAuth\Enums\RevocationReasonEnum;
 
 /**
- * Account recovery (a password reset by email link or a factor restored with a recovery code)
- * revokes the person's own API keys, OAuth grants and other sign-ins, so a credential created
- * by whoever held the account before the recovery stops working.
+ * Account recovery revokes the person's own API keys, OAuth grants and other sign-ins,
+ * so a credential created by whoever held the account before the recovery stops working.
  */
 final readonly class RevokeRecoveredAccountCredentialsAction
 {
@@ -29,14 +28,14 @@ final readonly class RevokeRecoveredAccountCredentialsAction
      *
      * @param  string|null  $keptSessionPublicId  the recovering browser's sign-in; null ends every sign-in
      */
-    public function revokeKeysAndSessions(User $user, ?string $keptSessionPublicId = null): void
+    public function revokeKeysAndSessions(User $user, ?string $keptSessionPublicId = null, ?User $actor = null): void
     {
-        DB::transaction(function () use ($user, $keptSessionPublicId): void {
+        DB::transaction(function () use ($user, $keptSessionPublicId, $actor): void {
             $user->apiKeys()
                 ->whereNull('revoked_at')
                 ->where('credential_kind', CredentialKindEnum::ApiKey->value)
                 ->get()
-                ->each(fn (ApiKey $apiKey) => $this->revokeApiKey->execute($apiKey, $user, ApiKeyRevocationReasonEnum::Security));
+                ->each(fn (ApiKey $apiKey) => $this->revokeApiKey->execute($apiKey, $actor ?? $user, ApiKeyRevocationReasonEnum::Security));
             $this->revokeSessions->execute($user->id, exceptPublicId: $keptSessionPublicId);
         });
     }

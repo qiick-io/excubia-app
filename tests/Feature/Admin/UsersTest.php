@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\RegisterBrowserSessionAction;
 use App\Actions\SyncUserRolesAction;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
@@ -21,6 +22,9 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Qiick\Access\EffectivePermissionResolver;
+use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
+
+require_once __DIR__.'/../../Support/IdentityConfirmation.php';
 
 beforeEach(function () {
     $this->confirmOrdinarySensitiveRequests();
@@ -377,6 +381,26 @@ it('updates a user and keeps the password when empty', function () {
     expect($user->name)->toBe('Grace Hopper')
         ->and($user->password)->toBe($password)
         ->and($user->getRoleNames()->all())->toBe([RoleEnum::Admin->value]);
+});
+
+it('revokes the target account credentials when an admin sets its password', function () {
+    $admin = managedUser(RoleEnum::Admin);
+    $user = managedUser();
+    $credentials = recoveryCredentials($user);
+    $register = app(RegisterBrowserSessionAction::class);
+    $targetBrowser = $register->execute($user->id, now(), null, null, false);
+    $adminBrowser = $register->execute($admin->id, now(), null, null, false);
+
+    $this->actingAs($admin)
+        ->put(route('users.update', $user), userPayload(['email' => $user->email]))
+        ->assertRedirect(route('users.index'));
+
+    expect(Hash::check('correct-horse-battery', $user->fresh()->password))->toBeTrue()
+        ->and($credentials['key']->fresh()->revocationReason())->toBe(ApiKeyRevocationReasonEnum::Security)
+        ->and($credentials['grant']->fresh()->revoked_at)->not->toBeNull()
+        ->and($credentials['otherKey']->fresh()->revoked_at)->toBeNull()
+        ->and($targetBrowser->fresh()->revoked_at)->not->toBeNull()
+        ->and($adminBrowser->fresh()->revoked_at)->toBeNull();
 });
 
 it('asks the user to verify an email an admin changed', function () {

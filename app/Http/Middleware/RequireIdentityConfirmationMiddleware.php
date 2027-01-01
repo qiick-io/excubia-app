@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Actions\RevokeRecoveredAccountCredentialsAction;
+use App\Models\BrowserSession;
 use App\Models\User;
 use App\Services\StepUp\StepUpActionService;
 use Closure;
@@ -59,6 +61,7 @@ final readonly class RequireIdentityConfirmationMiddleware
         private StepUpProtectionService $protection,
         private StepUpService $stepUp,
         private Container $container,
+        private RevokeRecoveredAccountCredentialsAction $revokeRecoveredCredentials,
     ) {}
 
     /** @param Closure(Request): Response $next */
@@ -111,6 +114,12 @@ final readonly class RequireIdentityConfirmationMiddleware
                     // the assignment if a role write path changed a bound definition without that lock.
                     if ($this->actions->assignedRoles($request) !== $roles) {
                         throw new HttpException(Response::HTTP_LOCKED);
+                    }
+
+                    if ($request->routeIs('passkey.store') && $request->boolean('replace_lost_passkey') && $response->isSuccessful()) {
+                        $currentSession = $request->session()->get(BrowserSession::SESSION_KEY);
+                        $this->revokeRecoveredCredentials->revokeKeysAndSessions($user, is_string($currentSession) ? $currentSession : null);
+                        $user->getConnection()->afterCommit(fn () => $this->revokeRecoveredCredentials->revokeOAuthGrants($user));
                     }
 
                     if ($request->routeIs('two-factor.enable')) {

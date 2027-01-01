@@ -4,42 +4,16 @@ declare(strict_types=1);
 
 use App\Actions\RegisterBrowserSessionAction;
 use App\Actions\RevokeBrowserSessionsAction;
-use App\Models\ApiKey;
 use App\Models\BrowserSession;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Str;
 use Laravel\Fortify\Fortify;
 use PragmaRX\Google2FA\Google2FA;
 use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
-use Qiick\ApiKeys\Enums\CredentialKindEnum;
 
 require_once __DIR__.'/../../Support/IdentityConfirmation.php';
-
-/**
- * Account recovery revokes the person's own API keys, OAuth grants and other sign-ins, and
- * leaves other people's credentials alone.
- *
- * @return array{key: ApiKey, grant: ApiKey, otherKey: ApiKey}
- */
-function recoveryCredentials(User $user): array
-{
-    $other = User::factory()->create();
-    $credential = fn (User $owner, CredentialKindEnum $kind): ApiKey => ApiKey::factory()->create([
-        'owner_id' => $owner->id,
-        'organisation_id' => $owner->organisation_id,
-        'credential_kind' => $kind->value,
-        'oauth_client_id' => $kind === CredentialKindEnum::OauthGrant ? (string) Str::uuid() : null,
-    ]);
-
-    return [
-        'key' => $credential($user, CredentialKindEnum::ApiKey),
-        'grant' => $credential($user, CredentialKindEnum::OauthGrant),
-        'otherKey' => $credential($other, CredentialKindEnum::ApiKey),
-    ];
-}
 
 it('revokes the person’s API keys, OAuth grants and sign-ins when the password is reset by email link', function (): void {
     $user = User::factory()->create();

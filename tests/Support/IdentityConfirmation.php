@@ -3,13 +3,33 @@
 declare(strict_types=1);
 
 use App\Actions\RegisterBrowserSessionAction;
+use App\Models\ApiKey;
 use App\Models\BrowserSession;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Fortify;
+use Qiick\ApiKeys\Enums\CredentialKindEnum;
 use Tests\TestCase;
+
+/** @return array{key: ApiKey, grant: ApiKey, otherKey: ApiKey} */
+function recoveryCredentials(User $user): array
+{
+    $credential = fn (User $owner, CredentialKindEnum $kind): ApiKey => ApiKey::factory()->create([
+        'owner_id' => $owner->id,
+        'organisation_id' => $owner->organisation_id,
+        'credential_kind' => $kind->value,
+        'oauth_client_id' => $kind === CredentialKindEnum::OauthGrant ? (string) Str::uuid() : null,
+    ]);
+
+    return [
+        'key' => $credential($user, CredentialKindEnum::ApiKey),
+        'grant' => $credential($user, CredentialKindEnum::OauthGrant),
+        'otherKey' => $credential(User::factory()->create(), CredentialKindEnum::ApiKey),
+    ];
+}
 
 /** Creates the same session and revocation registry entries as a real browser sign-in. */
 function signInForConfirmation(TestCase $test, User $user, ?BrowserSession $session = null): void

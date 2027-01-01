@@ -10,8 +10,11 @@ use App\Services\BrowserSessionTerminationOfferService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\GenericUser;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Session;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
 use Laravel\Fortify\Fortify;
@@ -23,6 +26,7 @@ use Laravel\Passkeys\Exceptions\InvalidPasskeyException;
 use Laravel\Passkeys\Passkey;
 use PragmaRX\Google2FA\Google2FA;
 use Qiick\Access\Enums\StepUpMethodEnum;
+use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 use Qiick\Oidc\Models\UserIdentity;
 use Tests\TestCase;
 use Webauthn\PublicKeyCredential;
@@ -153,9 +157,26 @@ it('allows proxy authorization with a recovered browser session and denies beare
 });
 
 it('issues a recovery batch on the first passkey, then restores one code after verified replacement enrollment', function () {
+    config(['session.driver' => 'database']);
+    app()->terminating(function (): void {
+        Auth::forgetGuards();
+        Session::forgetDrivers();
+        Cookie::flushQueuedCookies();
+        app()->forgetInstance('auth.driver');
+        app()->forgetInstance('session.store');
+    });
+
     $user = User::factory()->create();
+    $credentials = recoveryCredentials($user);
+    $login = ['email' => $user->email, 'password' => 'password'];
+    $sessionName = config()->string('session.cookie');
+    $other = $this->post(route('login.store'), $login)->assertRedirect(route('dashboard'));
+    $current = $this->post(route('login.store'), $login)->assertRedirect(route('dashboard'));
+    $otherCookies = [$sessionName => $other->getCookie($sessionName, decrypt: false)->getValue()];
+    $this->call('GET', route('dashboard'), cookies: $otherCookies)->assertOk();
+    useRecoveryBrowserCookie($this, $current);
+
     $this->mock(StorePasskey::class)->shouldReceive('__invoke')->twice()->andReturnUsing(recordConfirmedPasskey(...));
-    signInForConfirmation($this, $user);
 
     $this->getJson(route('identity-confirmation.recovery-options'))->assertForbidden();
     identityProof($this, 'recent');
@@ -165,7 +186,9 @@ it('issues a recovery batch on the first passkey, then restores one code after v
     $proof = identityProof($this, $context)['proof'];
     $this->postJson(route('passkey.store'), $draft, ['X-Identity-Confirmation' => $proof])->assertOk();
     $codes = $user->fresh()->recoveryCodes();
-    expect($codes)->toHaveCount(8);
+    expect($codes)->toHaveCount(8)
+        ->and($credentials['key']->fresh()->revoked_at)->toBeNull()
+        ->and($credentials['grant']->fresh()->revoked_at)->toBeNull();
 
     $challenge = $this->getJson(route('identity-confirmation.recovery-options'))->assertOk()->json('options.challenge');
     $draft = [
@@ -175,9 +198,18 @@ it('issues a recovery batch on the first passkey, then restores one code after v
     $context = $this->postJson(route('passkey.store'), $draft)->assertStatus(423)->json('context');
     $proof = identityProof($this, $context, 'recovery_code', ['code' => $codes[0]])['proof'];
     $this->postJson(route('passkey.store'), [...$draft, 'name' => 'Changed draft'], ['X-Identity-Confirmation' => $proof])->assertStatus(423);
+    expect($credentials['key']->fresh()->revoked_at)->toBeNull()
+        ->and($credentials['grant']->fresh()->revoked_at)->toBeNull();
+    $this->call('GET', route('dashboard'), cookies: $otherCookies)->assertOk();
+
     $this->postJson(route('passkey.store'), $draft, ['X-Identity-Confirmation' => $proof])->assertOk();
     $this->postJson(route('passkey.store'), $draft, ['X-Identity-Confirmation' => $proof])->assertStatus(423);
-    expect($user->fresh()->recoveryCodes())->toHaveCount(8)->not->toContain($codes[0]);
+    expect($user->fresh()->recoveryCodes())->toHaveCount(8)->not->toContain($codes[0])
+        ->and($credentials['key']->fresh()->revocationReason())->toBe(ApiKeyRevocationReasonEnum::Security)
+        ->and($credentials['grant']->fresh()->revoked_at)->not->toBeNull()
+        ->and($credentials['otherKey']->fresh()->revoked_at)->toBeNull();
+    $this->get(route('dashboard'))->assertOk();
+    $this->call('GET', route('dashboard'), cookies: $otherCookies)->assertRedirect(route('login'));
 });
 
 it('allows lost-passkey recovery for an SSO-linked account with confirmed TOTP and no usable local password', function () {
@@ -358,6 +390,7 @@ function passkeyProofHeaders(TestCase $test, string $url): array
 
 it('removes a passkey with the proof that same passkey confirmed', function () {
     $user = User::factory()->create();
+    $credentials = recoveryCredentials($user);
     $passkey = $user->passkeys()->create(['name' => 'Security key', 'credential_id' => 'a2V5', 'credential' => []]);
     // The package rewrites the credential and its last use on every verified assertion.
     $this->mock(VerifyPasskey::class)->shouldReceive('__invoke')->once()->andReturnUsing(function () use ($passkey) {
@@ -371,7 +404,9 @@ it('removes a passkey with the proof that same passkey confirmed', function () {
 
     $proof = passkeyProofHeaders($this, $url);
     $this->from($security)->delete($url, headers: $proof)->assertRedirect($security)->assertSessionHasNoErrors();
-    expect($user->passkeys()->exists())->toBeFalse();
+    expect($user->passkeys()->exists())->toBeFalse()
+        ->and($credentials['grant']->fresh()->revoked_at)->not->toBeNull()
+        ->and($credentials['key']->fresh()->revoked_at)->toBeNull();
     $this->get($security, $proof)->assertOk();
 });
 
