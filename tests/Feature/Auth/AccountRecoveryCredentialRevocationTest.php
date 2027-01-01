@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\RegisterBrowserSessionAction;
 use App\Actions\RevokeBrowserSessionsAction;
+use App\Actions\RevokeRecoveredAccountCredentialsAction;
 use App\Models\BrowserSession;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -31,6 +32,7 @@ it('revokes the person’s API keys, OAuth grants and sign-ins when the password
 
     expect($credentials['key']->fresh()->revocationReason())->toBe(ApiKeyRevocationReasonEnum::Security)
         ->and($credentials['grant']->fresh()->revoked_at)->not->toBeNull()
+        ->and($credentials['grant']->fresh()->revoked_by)->toBe($user->id)
         ->and($credentials['otherKey']->fresh()->revoked_at)->toBeNull()
         ->and(BrowserSession::query()->usable()->where('user_id', $user->id)->exists())->toBeFalse();
 });
@@ -49,6 +51,7 @@ it('revokes the person’s API keys, OAuth grants and other sign-ins when a fact
 
     expect($credentials['key']->fresh()->revocationReason())->toBe(ApiKeyRevocationReasonEnum::Security)
         ->and($credentials['grant']->fresh()->revoked_at)->not->toBeNull()
+        ->and($credentials['grant']->fresh()->revoked_by)->toBe($user->id)
         ->and($credentials['otherKey']->fresh()->revoked_at)->toBeNull()
         ->and($otherBrowser->fresh()->revoked_at)->not->toBeNull()
         ->and(BrowserSession::query()->usable()->where('user_id', $user->id)->count())->toBe(1);
@@ -68,6 +71,16 @@ it('rolls the password reset back when the credential revocation fails', functio
 
     expect(Hash::check('password', $user->fresh()->password))->toBeTrue()
         ->and($credentials['key']->fresh()->revoked_at)->toBeNull();
+});
+
+it('keeps API key revocation unattributed when recovery cleanup has no initiating user', function (): void {
+    $user = User::factory()->create();
+    $credentials = recoveryCredentials($user);
+
+    app(RevokeRecoveredAccountCredentialsAction::class)->revokeKeysAndSessions($user, actor: null);
+
+    expect($credentials['key']->fresh()->revocationReason())->toBe(ApiKeyRevocationReasonEnum::Security)
+        ->and($credentials['key']->fresh()->revoked_by)->toBeNull();
 });
 
 it('rolls the factor restore back when the credential revocation fails, so the recovery can be retried', function (): void {

@@ -28,14 +28,14 @@ final readonly class RevokeRecoveredAccountCredentialsAction
      *
      * @param  string|null  $keptSessionPublicId  the recovering browser's sign-in; null ends every sign-in
      */
-    public function revokeKeysAndSessions(User $user, ?string $keptSessionPublicId = null, ?User $actor = null): void
+    public function revokeKeysAndSessions(User $user, ?User $actor, ?string $keptSessionPublicId = null): void
     {
         DB::transaction(function () use ($user, $keptSessionPublicId, $actor): void {
             $user->apiKeys()
                 ->whereNull('revoked_at')
                 ->where('credential_kind', CredentialKindEnum::ApiKey->value)
                 ->get()
-                ->each(fn (ApiKey $apiKey) => $this->revokeApiKey->execute($apiKey, $actor ?? $user, ApiKeyRevocationReasonEnum::Security));
+                ->each(fn (ApiKey $apiKey) => $this->revokeApiKey->execute($apiKey, $actor, ApiKeyRevocationReasonEnum::Security));
             $this->revokeSessions->execute($user->id, exceptPublicId: $keptSessionPublicId);
         });
     }
@@ -46,8 +46,8 @@ final readonly class RevokeRecoveredAccountCredentialsAction
      *
      * @return bool false when an OAuth grant revocation was queued for a retry
      */
-    public function revokeOAuthGrants(User $user): bool
+    public function revokeOAuthGrants(User $user, ?User $actor): bool
     {
-        return $this->revokeOAuth->execute($user, RevocationReasonEnum::SessionsRevoked);
+        return $this->revokeOAuth->execute($user, RevocationReasonEnum::SessionsRevoked, actor: $actor);
     }
 }

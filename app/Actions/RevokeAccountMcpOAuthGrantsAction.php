@@ -17,10 +17,10 @@ final readonly class RevokeAccountMcpOAuthGrantsAction
 {
     public function __construct(private RevokeUserOAuthGrantsAction $revoke) {}
 
-    public function execute(User $user, RevocationReasonEnum $reason, bool $shouldQueueAccountRetry = true): bool
+    public function execute(User $user, RevocationReasonEnum $reason, ?User $actor, bool $shouldQueueAccountRetry = true): bool
     {
         try {
-            $this->revoke->execute($user, $reason);
+            $this->revoke->execute($user, $reason, actor: $actor);
 
             return true;
         } catch (AccountGrantRevocationException $incomplete) {
@@ -28,9 +28,9 @@ final readonly class RevokeAccountMcpOAuthGrantsAction
             foreach ($incomplete->failures as $grantId => $failure) {
                 report($failure);
                 if ($shouldQueueAccountRetry) {
-                    rescue(fn () => RetryMcpOAuthGrantRevocationJob::dispatch($grantId, $reason));
+                    rescue(fn () => RetryMcpOAuthGrantRevocationJob::dispatch($grantId, $reason, $actor?->id));
                 } else {
-                    RetryMcpOAuthGrantRevocationJob::dispatch($grantId, $reason);
+                    RetryMcpOAuthGrantRevocationJob::dispatch($grantId, $reason, $actor?->id);
                 }
             }
         } catch (Throwable $failure) {
@@ -39,7 +39,7 @@ final readonly class RevokeAccountMcpOAuthGrantsAction
             }
 
             report($failure);
-            rescue(fn () => RevokeUserMcpOAuthGrantsJob::dispatch($user->id, $reason));
+            rescue(fn () => RevokeUserMcpOAuthGrantsJob::dispatch($user->id, $reason, $actor?->id));
         }
 
         return false;

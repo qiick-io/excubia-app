@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Models\User;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -18,7 +19,13 @@ final class RetryMcpOAuthGrantRevocationJob implements ShouldQueue
 
     public int $tries = 5;
 
-    public function __construct(public readonly string $grantId, public readonly RevocationReasonEnum $reason) {}
+    // Older queued revocations have no actor.
+    public ?int $actorId = null;
+
+    public function __construct(public readonly string $grantId, public readonly RevocationReasonEnum $reason, ?int $actorId = null)
+    {
+        $this->actorId = $actorId;
+    }
 
     /** @return list<int> */
     public function backoff(): array
@@ -30,8 +37,9 @@ final class RetryMcpOAuthGrantRevocationJob implements ShouldQueue
     {
         $grant = $grants->find($this->grantId);
         if ($grant !== null && ! $grant->isRevoked) {
+            $actor = $this->actorId === null ? null : User::query()->useWritePdo()->find($this->actorId);
             // A held claim is already disabled and the package's scheduled command finishes it.
-            $revoke->revokeAfterAccountSecurityChange($grant, $this->reason);
+            $revoke->revokeAfterAccountSecurityChange($grant, $this->reason, actor: $actor);
         }
     }
 

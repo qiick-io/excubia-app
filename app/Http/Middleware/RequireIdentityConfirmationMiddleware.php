@@ -118,8 +118,8 @@ final readonly class RequireIdentityConfirmationMiddleware
 
                     if ($request->routeIs('passkey.store') && $request->boolean('replace_lost_passkey') && $response->isSuccessful()) {
                         $currentSession = $request->session()->get(BrowserSession::SESSION_KEY);
-                        $this->revokeRecoveredCredentials->revokeKeysAndSessions($user, is_string($currentSession) ? $currentSession : null);
-                        $user->getConnection()->afterCommit(fn () => $this->revokeRecoveredCredentials->revokeOAuthGrants($user));
+                        $this->revokeRecoveredCredentials->revokeKeysAndSessions($user, $user, is_string($currentSession) ? $currentSession : null);
+                        $user->getConnection()->afterCommit(fn () => $this->revokeRecoveredCredentials->revokeOAuthGrants($user, actor: $user));
                     }
 
                     if ($request->routeIs('two-factor.enable')) {

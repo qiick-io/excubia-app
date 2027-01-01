@@ -7,11 +7,14 @@ use App\Enums\ActivityEventEnum;
 use App\Enums\RoleEnum;
 use App\Jobs\RevokeAllUsersMcpOAuthGrantsJob;
 use App\Jobs\RevokeUserMcpOAuthGrantsJob;
+use App\Models\ApiKey;
 use App\Models\BrowserSession;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use Qiick\ApiKeys\Enums\CredentialKindEnum;
 use Qiick\Audit\Models\Activity;
 
 require_once __DIR__.'/../../Support/IdentityConfirmation.php';
@@ -48,6 +51,10 @@ it('lets a super-admin end every browser session including their own', function 
     Queue::fake();
     $administrator = assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     $target = User::factory()->create();
+    $grant = ApiKey::factory()->for($target, 'owner')->create([
+        'credential_kind' => CredentialKindEnum::OauthGrant->value,
+        'oauth_client_id' => (string) Str::uuid(),
+    ]);
     $register = app(RegisterBrowserSessionAction::class);
     $administratorSession = $register->execute($administrator->id, Date::now(), null, null, false);
     $register->execute($target->id, Date::now(), null, null, true);
@@ -58,6 +65,9 @@ it('lets a super-admin end every browser session including their own', function 
     expect(BrowserSession::query()->usable()->count())->toBe(0);
     Queue::pushed(RevokeAllUsersMcpOAuthGrantsJob::class)->sole()->handle();
     Queue::assertPushed(RevokeUserMcpOAuthGrantsJob::class, 2);
+    $targetSweep = Queue::pushed(RevokeUserMcpOAuthGrantsJob::class, fn (RevokeUserMcpOAuthGrantsJob $job): bool => $job->userId === $target->id)->sole();
+    app()->call([$targetSweep, 'handle']);
+    expect($grant->fresh()->revoked_by)->toBe($administrator->id);
     $auditEntry = Activity::query()->where('event', ActivityEventEnum::BrowserSessionsRevoked->value)->sole();
     expect($auditEntry->properties->get('scope'))->toBe('all')
         ->and($auditEntry->properties->get('revoked_count'))->toBe(2);

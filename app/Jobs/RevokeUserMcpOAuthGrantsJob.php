@@ -20,13 +20,20 @@ final class RevokeUserMcpOAuthGrantsJob implements ShouldQueue
 
     public int $backoff = 300;
 
-    public function __construct(public readonly int $userId, public readonly RevocationReasonEnum $reason) {}
+    // Older queued revocations have no actor.
+    public ?int $actorId = null;
+
+    public function __construct(public readonly int $userId, public readonly RevocationReasonEnum $reason, ?int $actorId = null)
+    {
+        $this->actorId = $actorId;
+    }
 
     public function handle(RevokeAccountMcpOAuthGrantsAction $revoke): void
     {
         $user = User::query()->useWritePdo()->find($this->userId);
         if ($user !== null) {
-            $revoke->execute($user, $this->reason, shouldQueueAccountRetry: false);
+            $actor = $this->actorId === null ? null : User::query()->useWritePdo()->find($this->actorId);
+            $revoke->execute($user, $this->reason, actor: $actor, shouldQueueAccountRetry: false);
         }
     }
 
