@@ -73,14 +73,14 @@ final readonly class RecoveredFactorService
             $enroll($locked);
             app(GenerateNewRecoveryCodes::class)($locked);
             $this->product->audit($request, 'recovery.factor_restored', $method);
-            $revokeCredentials->revokeKeysAndSessions($locked, is_string($currentSession) ? $currentSession : null);
+            $revokeCredentials->revokeKeysAndSessions($locked, $user, is_string($currentSession) ? $currentSession : null);
 
             return array_values($locked->recoveryCodes());
         });
 
         $request->session()->forget([StepUpFactorsService::RECOVERED_SIGN_IN, self::TOTP_SETUP, self::PASSKEY_SETUP]);
         $request->session()->regenerate(true);
-        $revokeCredentials->revokeOAuthGrants($user);
+        $revokeCredentials->revokeOAuthGrants($user, actor: $user);
         $user->refresh();
 
         return $codes;

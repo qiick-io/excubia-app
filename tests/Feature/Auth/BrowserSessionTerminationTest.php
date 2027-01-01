@@ -39,6 +39,7 @@ beforeEach(function () {
 
 it('offers termination after a verified password change and revokes only the other browser', function () {
     $user = User::factory()->create();
+    $grant = recoveryCredentials($user)['grant'];
     $sessionName = Config::string('session.cookie');
     /** @var SessionGuard $guard */
     $guard = Auth::guard('web');
@@ -69,6 +70,7 @@ it('offers termination after a verified password change and revokes only the oth
 
     $entry = Activity::query()->where('log_name', 'auth')->where('event', ActivityEventEnum::BrowserSessionsRevoked->value)->sole();
     expect((int) $entry->causer_id)->toBe($user->id)
+        ->and($grant->fresh()->revoked_by)->toBe($user->id)
         ->and($entry->properties->get('revoked_count'))->toBe(1)
         ->and($entry->properties->keys()->all())->not->toContain('ip', 'user_agent', 'public_id');
 });

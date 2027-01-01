@@ -28,11 +28,12 @@ final readonly class RevokeMcpOAuthOnTwoFactorChangeListener implements ShouldHa
         $reason = $event instanceof TwoFactorAuthenticationDisabled
             ? RevocationReasonEnum::TwoFactorDisabled : RevocationReasonEnum::TwoFactorReset;
 
-        $isComplete = $this->revoke->execute($user, $reason);
         $request = app(Request::class);
-        $actor = $request->user();
+        $authenticatedUser = $request->user();
+        $actor = $authenticatedUser instanceof User ? $authenticatedUser : null;
+        $isComplete = $this->revoke->execute($user, $reason, actor: $actor);
         activity('auth')->event('two_factor_changed')->performedOn($user)
-            ->causedBy($actor instanceof User ? $actor : null)
+            ->causedBy($actor)
             ->withProperties(['reason' => $reason->value])
             ->log('Two-factor authentication changed');
 

@@ -116,7 +116,7 @@ class UpdateUserAction
 
             if ($passwordHash !== null) {
                 $this->revokeRecoveredCredentials->revokeKeysAndSessions($user, actor: $actor);
-                $user->getConnection()->afterCommit(fn () => $this->revokeRecoveredCredentials->revokeOAuthGrants($user));
+                $user->getConnection()->afterCommit(fn () => $this->revokeRecoveredCredentials->revokeOAuthGrants($user, actor: $actor));
             }
 
             return $user;
@@ -128,7 +128,7 @@ class UpdateUserAction
         }
 
         if (! $isActive && $passwordHash === null) {
-            $this->revokeOAuth->execute($user, RevocationReasonEnum::SessionsRevoked);
+            $this->revokeOAuth->execute($user, RevocationReasonEnum::SessionsRevoked, actor: $actor);
         }
 
         return $updatedUser;

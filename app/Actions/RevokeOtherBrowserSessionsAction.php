@@ -29,6 +29,6 @@ class RevokeOtherBrowserSessionsAction
             return $actor;
         });
 
-        return $this->revokeOAuth->execute($actor, RevocationReasonEnum::SessionsRevoked);
+        return $this->revokeOAuth->execute($actor, RevocationReasonEnum::SessionsRevoked, actor: $actor);
     }
 }

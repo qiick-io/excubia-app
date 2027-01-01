@@ -107,6 +107,7 @@ it('keeps a held personal revoke pending until it appears in the 30 day history'
 
     $this->travel(6)->minutes();
     $this->artisan('mcp-oauth:complete-revocations')->assertSuccessful();
+    expect($grant->fresh()->revoked_by)->toBe($owner->id);
     $this->get(route('connected-apps.index'))->assertInertia(fn (AssertableInertia $page) => $page
         ->has('connectedApps', 0)->has('pendingRevocations', 0)->has('revokedApps', 1)
         ->where('revokedApps.0.id', $grant->public_id)->where('revokedApps.0.revocationReason', 'user'));
@@ -121,6 +122,7 @@ it('revokes grants and both token types on account security changes while preser
     $grant = lifecycleGrant($owner);
     $crossOrganisation = lifecycleGrant($owner, ['organisation_id' => $foreignOrganisation->id]);
     $personal = ApiKey::factory()->create(['owner_id' => $owner->id]);
+    $actor = $owner;
     lifecycleTokens($grant);
     lifecycleTokens($crossOrganisation);
     lifecycleTotp($owner);
@@ -146,7 +148,8 @@ it('revokes grants and both token types on account security changes while preser
     } else {
         $this->confirmOrdinarySensitiveRequests();
         if ($operation === 'admin revoke') {
-            signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::Admin->value));
+            $actor = assignTestRole(User::factory()->create(), RoleEnum::Admin->value);
+            signInForConfirmation($this, $actor);
             $this->post(route('users.revoke-browser-sessions', $owner))->assertRedirect();
         } else {
             signInForConfirmation($this, $owner);
@@ -155,7 +158,9 @@ it('revokes grants and both token types on account security changes while preser
     }
 
     foreach ([$grant, $crossOrganisation] as $affected) {
-        expect($affected->fresh()->revocation_reason)->toBe($reason);
+        $revoked = $affected->fresh();
+        expect($revoked->revocation_reason)->toBe($reason)
+            ->and($revoked->revoked_by)->toBe($actor->id);
         $this->assertDatabaseHas('oauth_access_tokens', ['id' => $affected->public_id, 'revoked' => true]);
         $this->assertDatabaseHas('oauth_refresh_tokens', ['id' => $affected->public_id, 'revoked' => true]);
     }
@@ -213,17 +218,20 @@ it('signs out the browser and retries the failed grant without revoking a later 
     app()->call([$retry, 'handle']);
 
     expect($grant->fresh()->revocation_reason)->toBe('signed_out_everywhere')
+        ->and($grant->fresh()->revoked_by)->toBe($owner->id)
         ->and($later->fresh()->revoked_at)->toBeNull();
 });
 
 it('queues the entire account when an OAuth revocation fails before grants can be read', function (): void {
     Queue::fake();
     $owner = User::factory()->create();
+    $administrator = User::factory()->create();
     $grant = lifecycleGrant($owner);
     $this->app->instance(GrantStoreContract::class, Mockery::mock(AccountGrantStoreContract::class)
         ->shouldReceive('activeAcrossOrganisationsForUser')->twice()->andThrow(new RuntimeException('Primary unavailable'))->getMock());
 
-    expect(app(RevokeAccountMcpOAuthGrantsAction::class)->execute($owner, RevocationReasonEnum::SessionsRevoked))->toBeFalse();
+    expect(app(RevokeAccountMcpOAuthGrantsAction::class)
+        ->execute($owner, RevocationReasonEnum::SessionsRevoked, actor: $administrator))->toBeFalse();
     $retry = Queue::pushed(RevokeUserMcpOAuthGrantsJob::class)->sole();
     expect($retry->userId)->toBe($owner->id);
     expect(fn () => app()->call([$retry, 'handle']))->toThrow(RuntimeException::class, 'Primary unavailable');
@@ -231,7 +239,19 @@ it('queues the entire account when an OAuth revocation fails before grants can b
     app()->alias(McpOAuthGrantService::class, GrantStoreContract::class);
     app()->call([$retry, 'handle']);
 
-    expect($grant->fresh()->revocation_reason)->toBe('sessions_revoked');
+    expect($grant->fresh()->revocation_reason)->toBe('sessions_revoked')
+        ->and($grant->fresh()->revoked_by)->toBe($administrator->id);
+});
+
+it('leaves the actor empty when a queued account revocation has no initiator', function (): void {
+    $owner = User::factory()->create();
+    $grant = lifecycleGrant($owner);
+
+    $job = new RevokeUserMcpOAuthGrantsJob($owner->id, RevocationReasonEnum::SessionsRevoked);
+    app()->call([$job, 'handle']);
+
+    expect($grant->fresh()->revocation_reason)->toBe('sessions_revoked')
+        ->and($grant->fresh()->revoked_by)->toBeNull();
 });
 
 it('logs account and individual grant failures after the queue exhausts retries', function (): void {
@@ -489,7 +509,8 @@ it('filters and counts organisation grants and requires fresh step-up for an exa
     $this->travel(5)->minutes();
     $this->deleteJson($revoke($grant), headers: ['X-Identity-Confirmation' => $proof])->assertStatus(423);
     $this->deleteJson($revoke($grant), headers: ['X-Identity-Confirmation' => lifecycleProof($this, $revoke($grant))])->assertNoContent();
-    expect($grant->fresh()->revocation_reason)->toBe('admin_grant');
+    expect($grant->fresh()->revocation_reason)->toBe('admin_grant')
+        ->and($grant->fresh()->revoked_by)->toBe($administrator->id);
     $this->assertDatabaseHas('oauth_refresh_tokens', ['id' => $grant->public_id, 'revoked' => true]);
 });
 
