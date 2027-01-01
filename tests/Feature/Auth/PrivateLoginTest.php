@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passkeys\Passkeys;
 
@@ -35,7 +37,8 @@ it('requires recent password confirmation to start passkey enrolment', function 
         ->assertJsonStructure(['options' => ['challenge', 'user' => ['id']]]);
 });
 
-it('creates a user from the CLI who can log in after setup is closed', function () {
+it('creates a user from the CLI who can sign in and verify their email after setup is closed', function () {
+    Notification::fake();
     User::factory()->create();
 
     $this->artisan('excubia:create-user')
@@ -49,7 +52,7 @@ it('creates a user from the CLI who can log in after setup is closed', function 
     $user = User::query()->where('email', 'ada@example.com')->firstOrFail();
 
     expect($user->is_active)->toBeTrue()
-        ->and($user->hasVerifiedEmail())->toBeTrue();
+        ->and($user->hasVerifiedEmail())->toBeFalse();
 
     $this->post(route('login.store'), [
         'email' => 'ada@example.com',
@@ -57,6 +60,13 @@ it('creates a user from the CLI who can log in after setup is closed', function 
     ])->assertRedirect(route('dashboard', absolute: false));
 
     $this->assertAuthenticatedAs($user);
+    $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+
+    $verification = Notification::sent($user, VerifyEmail::class)->sole();
+    $this->get($verification->toMail($user)->actionUrl)
+        ->assertRedirect(route('dashboard'));
+    expect($user->refresh()->hasVerifiedEmail())->toBeTrue();
+    $this->get(route('dashboard'))->assertOk();
 });
 
 it('refuses a duplicate email from the CLI', function () {

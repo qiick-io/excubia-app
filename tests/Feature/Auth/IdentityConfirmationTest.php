@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Enums\RoleEnum;
 use App\Http\Middleware\RequireIdentityConfirmationMiddleware;
-use App\Http\Middleware\RequireRecentIdentityMiddleware;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\StepUp\StepUpActionService;
@@ -12,6 +11,7 @@ use Database\Seeders\PermissionSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Inertia\Support\SessionKey;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Fortify;
 use PragmaRX\Google2FA\Google2FA;
@@ -19,7 +19,7 @@ use Qiick\Access\StepUp\StepUpService;
 
 require_once __DIR__.'/../../Support/IdentityConfirmation.php';
 
-it('requires a method-bearing confirmation for security and sessions at the five-minute boundary', function () {
+it('scopes recent confirmation to its page flow and expires it at the five-minute boundary', function () {
     $this->freezeSecond();
     signInForConfirmation($this, User::factory()->create());
     $this->withSession(['auth.password_confirmed_at' => now()->getTimestamp()]);
@@ -28,6 +28,9 @@ it('requires a method-bearing confirmation for security and sessions at the five
     $this->getJson(route('browser-sessions.index'))->assertStatus(423);
     identityProof($this, 'recent');
     $this->get(route('security.edit'))->assertOk();
+    $context = $this->getJson(route('browser-sessions.index'))->assertStatus(423)->json('context');
+    identityProof($this, $context);
+    $this->getJson(route('security.edit'))->assertStatus(423);
     $this->travel(299)->seconds();
     $this->get(route('browser-sessions.index'))->assertOk();
     $this->travel(1)->seconds();
@@ -103,7 +106,8 @@ it('requires the typed name and removes a password-only account with the matchin
     $attempt = $this->postJson(route('access.step-up.begin'), ['context' => $context, 'method' => 'password'])->assertOk()->json('attempt');
     $this->postJson(route('access.step-up.verify'), ['attempt' => $attempt, 'password' => 'password', 'typed_name' => 'Wrong name'])->assertUnprocessable();
     $proof = identityProof($this, $context, credentials: ['password' => 'password', 'typed_name' => $user->name])['proof'];
-    $this->delete($url, ['typed_name' => $user->name], [RequireIdentityConfirmationMiddleware::PROOF => $proof])->assertRedirect('/');
+    $this->delete($url, ['typed_name' => $user->name], [RequireIdentityConfirmationMiddleware::PROOF => $proof])
+        ->assertRedirect('/')->assertSessionHas(SessionKey::CLEAR_HISTORY, true);
     expect(User::withTrashed()->findOrFail($user->id)->trashed())->toBeTrue();
 });
 
@@ -151,6 +155,7 @@ it('mounts confirmation on every audited named route', function () {
     $routes = Route::getRoutes();
     $writes = ['projects.update', 'projects.destroy', 'project.update', 'ai-settings.update', 'ai-tools.update', 'project-groups.update', 'project-groups.destroy', 'users.*', 'groups.*', 'roles.*', 'permissions.*', 'api-keys.*', 'browser-sessions.*', 'connected-apps.*', 'project.security.*', 'projects.token.*', 'mcp-oauth.admin.grants.*'];
     $sensitive = [
+        'profile.export', 'activity-logs.export',
         'profile.update', 'profile.destroy', 'user-password.update', 'passkey.store', 'passkey.destroy', 'two-factor.*',
         'passport.authorizations.approve', 'projects.store', 'project.integrations.update', 'project.integrations.mcp-oauth.*',
         'project.integrations.webhook-*',
@@ -162,7 +167,6 @@ it('mounts confirmation on every audited named route', function () {
             || (Str::is($writes, $route->getName()) && array_intersect(['POST', 'PUT', 'PATCH', 'DELETE'], $route->methods()) !== [])))
         ->map(fn ($route) => $route->getName())->values()->all();
 
-    expect($routes->getByName('activity-logs.export')?->middleware())->toContain(RequireRecentIdentityMiddleware::class);
     expect(StepUpActionService::PROTECTED)->toEqualCanonicalizing($expected);
     foreach ($expected as $name) {
         expect($routes->getByName($name)?->middleware())->toContain(RequireIdentityConfirmationMiddleware::class);
@@ -187,12 +191,16 @@ it('confirms the exact project name before deleting it', function () {
     expect(Project::query()->whereKey($project->id)->exists())->toBeFalse();
 });
 
-it('requires action-specific proof for instance settings and recent proof for the export', function () {
+it('requires action-specific proof for instance settings and binds each export to its reviewed request', function () {
     $this->seed(PermissionSeeder::class);
     $this->freezeSecond();
     signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
-    $this->getJson(route('activity-logs.export'))->assertStatus(423);
+    $activity = route('activity-logs.export', ['format' => 'csv', 'event' => 'login']);
     identityProof($this, 'recent');
+    $context = $this->getJson($activity)->assertStatus(423)->json('context');
+    $proof = [RequireIdentityConfirmationMiddleware::PROOF => identityProof($this, $context)['proof']];
+    $this->getJson(route('profile.export'), $proof)->assertStatus(423);
+    $this->getJson(route('activity-logs.export', ['format' => 'csv', 'event' => 'logout']), $proof)->assertStatus(423);
 
     $settings = [
         'activity_keep_latest' => 1000, 'activity_retention_days' => 365, 'stale_after_hours' => 24, 'pennant_stale_after_days' => 30,
@@ -203,9 +211,12 @@ it('requires action-specific proof for instance settings and recent proof for th
     }
 
     $this->travel(299)->seconds();
-    $this->getJson(route('activity-logs.export'))->assertOk();
-    $this->travel(1)->seconds();
-    $this->getJson(route('activity-logs.export'))->assertStatus(423)->assertJsonPath('context', 'recent');
+    $this->getJson($activity, $proof)->assertOk();
+    $this->getJson($activity, $proof)->assertStatus(423);
+    $newContext = $this->getJson($activity)->assertStatus(423)->json('context');
+    $newProof = [RequireIdentityConfirmationMiddleware::PROOF => identityProof($this, $newContext)['proof']];
+    $this->travel(300)->seconds();
+    $this->getJson($activity, $newProof)->assertStatus(423);
 });
 
 it('requires a strong method when a passkey-holding admin edits their own account or another account’s credentials', function (bool $editsSelf, string $field) {

@@ -49,10 +49,7 @@ Route::middleware(['auth'])->group(function () {
     Route::redirect('settings', '/settings/profile');
 
     Route::get('user/identity-confirmation/finish', function () {
-        $target = redirect()->intended(route('dashboard'))->getTargetUrl();
-        // A file download needs a native navigation, which the profile page starts.
-        $isExport = parse_url($target, PHP_URL_PATH) === route('profile.export', absolute: false);
-        $response = $isExport ? to_route('profile.edit')->with('status', ProfileController::EXPORT_READY) : redirect($target);
+        $response = redirect()->intended(route('dashboard'));
         // Inertia visits are not tracked, so a later back() without a Referer would return to the confirmation page.
         session()->setPreviousUrl($response->getTargetUrl());
 
@@ -83,7 +80,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // The file holds everything Excubia knows about the person: password again, and few per hour.
     Route::get('settings/profile/export', PersonalDataExportController::class)
-        ->middleware('throttle:5,60')
+        ->middleware('throttle:personal-data-export')
         ->name('profile.export');
 
     Route::get('settings/security', [SecurityController::class, 'edit'])

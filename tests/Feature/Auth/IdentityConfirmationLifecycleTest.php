@@ -316,6 +316,8 @@ it('terminates the browser after the shared failure budget and sends the securit
     }
 
     $this->assertGuest();
+    $this->get(route('login'), ['X-Inertia' => 'true', 'X-Inertia-Version' => Inertia\Inertia::getVersion()])
+        ->assertOk()->assertJsonPath('clearHistory', true);
     if ($mailUnavailable) {
         Log::shouldHaveReceived('notice')->once();
     } else {

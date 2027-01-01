@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Actions\SaveRoleAction;
 use App\Actions\SyncUserRolesAction;
 use App\Enums\RoleEnum;
-use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Middleware\RequireIdentityConfirmationMiddleware;
 use App\Http\Middleware\RequireRecentIdentityMiddleware;
 use App\Models\BrowserSession;
@@ -54,16 +53,14 @@ it('returns a back redirect without a Referer to the confirmed page, never to th
         ->assertRedirect($security);
 });
 
-it('resumes a confirmed personal data export on the profile page, which downloads it natively', function () {
+it('downloads a personal data export only on the confirmed request', function () {
     signInForConfirmation($this, User::factory()->create());
     $export = route('profile.export');
 
-    $this->get($export)->assertRedirect(route('password.confirm'));
-    identityProof($this, 'recent');
-    $this->get(route('identity-confirmation.finish'))->assertRedirect(route('profile.edit'));
-    $this->get(route('profile.edit'))->assertOk()
-        ->assertInertia(fn ($page) => $page->where('status', ProfileController::EXPORT_READY));
-    $this->get($export)->assertOk()->assertHeader('Content-Disposition');
+    $context = $this->getJson($export)->assertStatus(423)->json('context');
+    $proof = identityProof($this, $context)['proof'];
+    $this->getJson($export, [PROOF_HEADER => $proof])->assertOk()->assertHeader('Content-Disposition');
+    $this->getJson($export, [PROOF_HEADER => $proof])->assertStatus(423);
 });
 
 it('lets a factor change finish its one return to Security and challenges any other visit', function () {

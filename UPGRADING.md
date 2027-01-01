@@ -1,5 +1,23 @@
 # Upgrading Excubia
 
+## Email verification and sensitive exports
+
+After upgrading, **Forgot password?** sends links only to verified addresses. Active accounts with pending email verification are affected, including pending address changes made by the account holder or an administrator. New accounts created through **Users** or `excubia:create-user` must also verify their addresses. The operator-only first-owner setup treats the address as verified so the owner can sign in and configure mail. Use a mailbox the first owner controls.
+
+Before deploying, run this read-only query on the instance database to identify affected accounts. Keep the results private.
+
+```sql
+SELECT public_id, email
+FROM users
+WHERE email_verified_at IS NULL AND deleted_at IS NULL AND is_active = TRUE
+ORDER BY public_id;
+```
+
+1. If the person can still sign in, have them sign in with their existing credentials, choose **Resend verification email** on the verification screen, and open the link while signed in. They can then request a new password reset link.
+2. If the person cannot sign in, an authorized administrator can set a temporary password in **Users → Edit** and share it through a trusted channel after checking the person's identity. This revokes the person's existing browser sessions, personal API keys, and connected app grants. They can then sign in, verify their current mailbox, and change their password. Follow the [super-admin recovery instructions](docs/self-hosting.md#recover-super-admin-access) if no administrator can sign in.
+
+Every personal-data or activity-log export now asks for confirmation for that download. Changing the activity filters requires confirmation for the new request.
+
 ## Qiick package release candidates of 2026-12-31
 
 The update includes Excubia Core rc.9, Laravel Access rc.15, OIDC rc.14, API Keys rc.12, Outbound rc.9, Audit rc.17, HTTP Basics rc.10, Settings rc.9 and MCP OAuth rc.12. Outbound adds one table, `webhook_worker_time`, through the normal `excubia:upgrade` migrate step. The update also moves `spomky-labs/cbor-php` to 3.5.2 ([GHSA-g5f9-xc77-6mhq](https://github.com/Spomky-Labs/cbor-php/security/advisories/GHSA-g5f9-xc77-6mhq)).

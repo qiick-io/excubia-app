@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
 use Qiick\Access\StepUp\StepUpService;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -54,6 +55,7 @@ class EnforceAbsoluteSessionLifetimeMiddleware
             Cookie::queue(Cookie::forget($guard->getRecallerName()));
             $session->invalidate();
             $session->regenerateToken();
+            Inertia::clearHistory();
 
             throw new AuthenticationException(guards: ['web']);
         }
@@ -82,6 +84,7 @@ class EnforceAbsoluteSessionLifetimeMiddleware
         }
 
         if ($browserSession !== null && (string) $signedInUserId !== (string) $browserSession->user_id) {
+            Inertia::clearHistory();
             $this->revoke->execute($browserSession->user_id, onlyPublicId: $browserSession->public_id);
             $browserSession = null;
         }

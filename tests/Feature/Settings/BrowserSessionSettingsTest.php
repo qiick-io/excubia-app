@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Session;
+use Inertia\Inertia;
+use Inertia\Support\SessionKey;
 use Inertia\Testing\AssertableInertia as Assert;
 
 require_once __DIR__.'/../../Support/IdentityConfirmation.php';
@@ -31,7 +33,7 @@ it('lists usable sessions owned by the viewer and identifies the current browser
     $register->execute(User::factory()->create()->id, Date::now(), null, null, false);
 
     signInForConfirmation($this, $user, $current);
-    identityProof($this, 'recent');
+    identityProof($this, 'browser-sessions.index');
     $this->get(route('browser-sessions.index'))->assertInertia(fn (Assert $page) => $page
         ->component('settings/sessions')
         ->has('browserSessions.data', 1)
@@ -60,7 +62,8 @@ it('requires recent confirmation and confines single and bulk termination to the
     $this->delete(route('browser-sessions.destroy', $other->public_id))->assertRedirect();
 
     expect(BrowserSession::query()->usable()->pluck('public_id')->all())->toEqualCanonicalizing([$current->public_id, $unrelated->public_id]);
-    $this->delete(route('browser-sessions.destroy'))->assertRedirect(route('login'));
+    $this->delete(route('browser-sessions.destroy'))->assertRedirect(route('login'))
+        ->assertSessionHas(SessionKey::CLEAR_HISTORY, true);
     $this->assertGuest();
     expect(BrowserSession::query()->usable()->pluck('public_id')->all())->toBe([$unrelated->public_id]);
     $entries = Activity::query()->where('log_name', 'auth')
@@ -107,5 +110,7 @@ it('rejects a previously valid remember cookie after settings revokes that brows
         ->assertRedirect();
 
     $this->call('GET', route('dashboard'), cookies: $rememberCookies)->assertRedirect(route('login'));
+    $this->get(route('login'), ['X-Inertia' => 'true', 'X-Inertia-Version' => Inertia::getVersion()])
+        ->assertOk()->assertJsonPath('clearHistory', true);
     $this->call('GET', route('dashboard'), cookies: $currentCookies)->assertOk();
 });

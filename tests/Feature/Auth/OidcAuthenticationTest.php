@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Passkeys;
@@ -523,14 +524,19 @@ it('links an existing user by verified email only with auto-link on', function (
         ->toBe(['user_id' => $user->id, 'issuer' => FAKE_ISSUER, 'subject' => 'sub-abc']);
 });
 
-it('links an account an admin created, and after an admin changed its email only once the person verified it', function () {
+it('links admin-created accounts only after the person verifies the current email', function () {
     $identityProvider = FakeIdentityProvider::fake();
     enableOidc(['oidc_auto_link' => true]);
     $create = fn (string $email): User => app(CreateUserAction::class)->execute(null, 'Ada', 'Lovelace', $email, null, 'Correct-Horse-Battery-9!', [RoleEnum::Reader->value]);
     $created = $create('created@example.com');
     $changed = $create('typo@example.com');
+    $changed->markEmailAsVerified();
     $changed->update(['email' => 'changed@example.com']);
 
+    signInThroughSso($this, $identityProvider, ['sub' => 'sub-created', 'email' => 'created@example.com'])->assertSessionHasErrors('email');
+    $this->assertGuest();
+
+    $created->markEmailAsVerified();
     signInThroughSso($this, $identityProvider, ['sub' => 'sub-created', 'email' => 'created@example.com'])->assertRedirect('/dashboard');
     $this->assertAuthenticatedAs($created);
     auth()->logout();
@@ -716,6 +722,8 @@ it('ends the Excubia session when the IdP logs the user out through the back cha
     // EnsureOidcSessionIsActiveMiddleware before auth (beta.2+), so no app workaround.
     $this->get(route('dashboard'))->assertRedirect(route('login'));
     $this->assertGuest();
+    $this->get(route('login'), ['X-Inertia' => 'true', 'X-Inertia-Version' => Inertia::getVersion()])
+        ->assertOk()->assertJsonPath('clearHistory', true);
 });
 
 it('asks the IdP to return from a logout through the state check to the login page', function () {
@@ -1013,13 +1021,16 @@ it('ends the IdP session as well when an SSO user logs out, and returns through 
     $response = $this->post(route('logout'), headers: $isInertia ? ['X-Inertia' => 'true'] : []);
 
     $this->assertGuest();
-    $response->assertStatus($isInertia ? 409 : 302);
-    $endSessionUrl = (string) $response->headers->get($isInertia ? 'X-Inertia-Location' : 'Location');
+    $response->assertRedirect(route('oidc.continue-logout'));
+    $bridge = $this->get(route('oidc.continue-logout'), ['X-Inertia' => 'true', 'X-Inertia-Version' => Inertia::getVersion()])
+        ->assertOk()->assertJsonPath('clearHistory', true)->assertJsonPath('component', 'auth/sso-logout');
+    $endSessionUrl = (string) $bridge->json('flash.oidcLogoutUrl');
     parse_str((string) parse_url($endSessionUrl, PHP_URL_QUERY), $parameters);
     expect($endSessionUrl)->toStartWith(FAKE_ISSUER.'/protocol/openid-connect/logout?')
         ->and($parameters)->toHaveKeys(['id_token_hint', 'client_id'])
         ->and($parameters['post_logout_redirect_uri'] ?? null)->toBe(url('/auth/oidc/logged-out'))
         ->and($parameters['state'] ?? '')->not->toBe('');
+    $this->get(route('oidc.continue-logout'))->assertRedirect(route('login'));
 
     $stateCookie = $response->getCookie('oidc_logout_state');
     expect($stateCookie)->not->toBeNull();

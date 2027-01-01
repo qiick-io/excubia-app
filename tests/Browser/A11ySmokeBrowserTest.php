@@ -158,11 +158,12 @@ it('names the overflowing Licenses content and lets the keyboard scroll it', fun
 it('shows a throttled personal data export with retry guidance and a way back', function (string $mode) {
     $this->freezeTime();
     signInForConfirmation($this, assignTestRole(User::factory()->create(), RoleEnum::Reader->value));
-    identityProof($this, 'recent');
     $exportUrl = route('profile.export');
 
     foreach (range(1, 5) as $attempt) {
-        $this->get($exportUrl)->assertOk();
+        $context = $this->getJson($exportUrl)->assertStatus(423)->json('context');
+        $proof = identityProof($this, $context)['proof'];
+        $this->get($exportUrl, ['X-Identity-Confirmation' => $proof])->assertOk();
     }
 
     $this->travel(22)->minutes();

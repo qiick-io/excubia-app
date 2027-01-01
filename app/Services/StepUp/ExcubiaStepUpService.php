@@ -21,6 +21,8 @@ use Qiick\Oidc\Exceptions\OidcException;
 /** Connects Laravel Access to Excubia's live browser, factor and security-audit services. */
 final readonly class ExcubiaStepUpService implements StepUpProductContract
 {
+    private const string RECENT_FLOW = 'identity_confirmation.recent_flow';
+
     public function __construct(
         private StepUpActionService $actions,
         private StepUpFactorsService $factors,
@@ -45,14 +47,19 @@ final readonly class ExcubiaStepUpService implements StepUpProductContract
             return null;
         }
 
-        return $this->actions->resolve($request, $user, $reference);
+        $action = $this->actions->resolve($request, $user, $reference);
+        $request->attributes->set(self::RECENT_FLOW, $action !== null && ! $action->needsProof() ? $action->fingerprint : null);
+
+        return $action;
     }
 
     public function factors(Request $request, Authenticatable $user): StepUpFactorsData
     {
         abort_unless($user instanceof User, 403);
 
-        return $this->factors->read($request, $user);
+        $recentFlow = $request->attributes->get(self::RECENT_FLOW);
+
+        return $this->factors->read($request, $user, is_string($recentFlow) ? $recentFlow : null);
     }
 
     public function verifiesPassword(Authenticatable $user, #[\SensitiveParameter] string $password): bool

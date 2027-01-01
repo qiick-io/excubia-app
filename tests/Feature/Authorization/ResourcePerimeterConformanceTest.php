@@ -173,7 +173,6 @@ it('keeps hidden projects unobservable across the production surfaces', function
         'api.v1.reports.store' => fn (): array => ['status' => $this->postJson(route('api.v1.reports.store'), [], ['Authorization' => 'Bearer '.$pushToken])->status()],
         'profile.export' => function (): array {
             signInForConfirmation($this, auth()->user());
-            identityProof($this, 'recent');
             $export = $this->get(route('profile.export'))->assertOk();
             $payload = $export->json();
 

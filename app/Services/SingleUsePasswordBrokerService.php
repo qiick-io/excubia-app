@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\User;
 use Closure;
 use Illuminate\Auth\Passwords\DatabaseTokenRepository;
 use Illuminate\Auth\Passwords\PasswordBroker;
-use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\Auth\UserProvider;
 use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Timebox;
 use LogicException;
@@ -33,6 +32,18 @@ final class SingleUsePasswordBrokerService extends PasswordBroker
     }
 
     /**
+     * A reset link is account recovery and requires prior proof of the current mailbox.
+     *
+     * @param  array<string, mixed>  $credentials
+     */
+    public function getUser(#[SensitiveParameter] array $credentials): ?User
+    {
+        $user = parent::getUser($credentials);
+
+        return $user instanceof User && $user->hasVerifiedEmail() ? $user : null;
+    }
+
+    /**
      * Consume the verified row before invoking the password update callback.
      *
      * @param  array<string, mixed>  $credentials
@@ -42,13 +53,13 @@ final class SingleUsePasswordBrokerService extends PasswordBroker
         return $this->timebox->call(function (Timebox $timebox) use ($credentials, $callback): string {
             $user = $this->getUser($credentials);
 
-            if (! $user instanceof CanResetPassword) {
+            if ($user === null) {
                 return self::INVALID_USER;
             }
 
             $connection = $this->tokenRepository->getConnection();
 
-            if (! $user instanceof Model || $user->getConnection() !== $connection) {
+            if ($user->getConnection() !== $connection) {
                 throw new LogicException('Password reset and token redemption require the same database connection.');
             }
 
@@ -63,6 +74,12 @@ final class SingleUsePasswordBrokerService extends PasswordBroker
             }
 
             $status = $connection->transaction(function () use ($connection, $email, $record, $callback, $user, $credentials): string {
+                // Serialize with an admin email change and recheck the mailbox on the current row.
+                $lockedUser = $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->first();
+                if ($lockedUser === null || $lockedUser->email !== $email || ! $lockedUser->hasVerifiedEmail()) {
+                    return self::INVALID_USER;
+                }
+
                 // Claim the exact row that was verified. A replacement token belongs to a later request.
                 $deleted = $connection->table($this->tokenTable)
                     ->where('email', $email)
@@ -73,7 +90,7 @@ final class SingleUsePasswordBrokerService extends PasswordBroker
                     return self::INVALID_TOKEN;
                 }
 
-                $callback($user, $credentials['password']);
+                $callback($lockedUser, $credentials['password']);
 
                 return self::PASSWORD_RESET;
             });
