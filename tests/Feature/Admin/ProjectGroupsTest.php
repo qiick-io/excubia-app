@@ -14,6 +14,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -220,19 +221,18 @@ it('narrows the dashboard to the projects of one group', function () {
     $acme = projectGroupWith('Acme', [$shop]);
     projectGroupWith('Internal', [$hidden]);
 
-    $this->actingAs($reader)->get(route('dashboard', ['group' => $acme->id]))
+    $this->actingAs($reader)->get(route('dashboard', ['group' => $acme->public_id]))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('scope.group', $acme->id)
+            ->where('scope.group', $acme->public_id)
             ->has('projects', 1)
             ->where('projects.0.slug', $shop->slug)
             // A group with no project the reader can see is not offered.
             ->has('projectGroups', 1)
             ->where('projectGroups.0.name', 'Acme'));
 
-    $this->actingAs($reader)->get(route('dashboard', ['group' => 999]))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('scope.group', null)
-            ->has('projects', 2));
+    $this->actingAs($reader)->get(route('dashboard', ['group' => $acme->id]))->assertNotFound();
+    $this->get(route('dashboard', ['group' => (string) Str::uuid()]))
+        ->assertInertia(fn (Assert $page) => $page->where('scope.group', null)->has('projects', 2));
 });
 
 it('matches an alert filter by project group, including projects added later', function () {

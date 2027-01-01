@@ -4,6 +4,10 @@ import { ArrowUpRight, FolderKanban, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNumberFormat } from '@/hooks/use-number-format';
+import {
+    CursorPageControls,
+    type CursorPage,
+} from '@/components/admin/cursor-page-controls';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { PageLayout } from '@/components/layout/page-layout';
 import { KpiTile, kpiDeltaOf } from '@/components/charts/kpi-tile';
@@ -62,6 +66,8 @@ export default function Dashboard({
     canViewProjects,
     projects,
     projectGroups,
+    projectsPage,
+    groupsPage,
     scope,
     overview,
     trend,
@@ -75,10 +81,12 @@ export default function Dashboard({
     canViewProjects: boolean;
     projects: ProjectRow[];
     /** Project groups holding a project the user can see (#252). */
-    projectGroups: { id: number; publicId: string; name: string }[];
+    projectGroups: { id: string; name: string }[];
+    projectsPage?: CursorPage;
+    groupsPage?: CursorPage;
     scope: {
         project: string | null;
-        group: number | null;
+        group: string | null;
         period: number;
         /** `?assigned=me`: the top issues are those assigned to the user (#332). */
         isAssignedToMe: boolean;
@@ -97,7 +105,7 @@ export default function Dashboard({
 
     const visit = (next: {
         project?: string | null;
-        group?: number | null;
+        group?: string | null;
         period?: number;
         isAssignedToMe?: boolean;
     }): void => {
@@ -176,11 +184,11 @@ export default function Dashboard({
     const periodLabel = t('dashboard.period.previous', { count: scope.period });
     const scopedProjects = selected ? [selected] : projects;
     const singleProject =
-        scopedProjects.length === 1 ? scopedProjects[0].slug : undefined;
+        selected?.slug ??
+        (projectsPage?.total === 1 ? scopedProjects[0]?.slug : undefined);
     const drilldownScope = {
         project: selected?.slug,
-        group: projectGroups.find((group) => group.id === scope.group)
-            ?.publicId,
+        group: scope.group ?? undefined,
     };
     const requestsHref =
         singleProject === undefined
@@ -189,18 +197,7 @@ export default function Dashboard({
                   { project: singleProject, view: 'runtime' },
                   { query: { period: scope.period } },
               ) + '#runtime-routes';
-    const reports = scopedProjects.flatMap(
-        (project) => project.latest_report ?? [],
-    );
-    const checks = reports.reduce(
-        (totals, report) => ({
-            fail: totals.fail + report.checks.fail,
-            warn: totals.warn + report.checks.warn,
-            pass: totals.pass + report.checks.pass,
-            skipped: totals.skipped + report.checks.skipped,
-        }),
-        { fail: 0, warn: 0, pass: 0, skipped: 0 },
-    );
+    const checks = overview.checkCounts;
 
     return (
         <>
@@ -208,7 +205,7 @@ export default function Dashboard({
             <PageLayout
                 scrollContent
                 filters={
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                         {projectGroups.length > 0 ? (
                             <Select
                                 value={
@@ -221,7 +218,7 @@ export default function Dashboard({
                                         group:
                                             value === ALL_PROJECTS
                                                 ? null
-                                                : Number(value),
+                                                : value,
                                         project: null,
                                     })
                                 }
@@ -247,6 +244,12 @@ export default function Dashboard({
                                 </SelectContent>
                             </Select>
                         ) : null}
+                        {groupsPage ? (
+                            <CursorPageControls
+                                page={groupsPage}
+                                label={t('dashboard.scope.group')}
+                            />
+                        ) : null}
                         <Select
                             value={scope.project ?? ALL_PROJECTS}
                             onValueChange={(value) =>
@@ -265,7 +268,9 @@ export default function Dashboard({
                             <SelectContent>
                                 <SelectItem value={ALL_PROJECTS}>
                                     {t('dashboard.scope.allProjects', {
-                                        count: projects.length,
+                                        count:
+                                            projectsPage?.total ??
+                                            projects.length,
                                     })}
                                 </SelectItem>
                                 {projects.map((project) => (
@@ -278,6 +283,12 @@ export default function Dashboard({
                                 ))}
                             </SelectContent>
                         </Select>
+                        {projectsPage ? (
+                            <CursorPageControls
+                                page={projectsPage}
+                                label={t('dashboard.scope.project')}
+                            />
+                        ) : null}
                     </div>
                 }
                 filtersRight={
@@ -422,7 +433,7 @@ export default function Dashboard({
                         ) : null}
                     </section>
 
-                    {reports.length > 0 && (
+                    {Object.values(checks).some((count) => count > 0) && (
                         <ReportCompositions
                             findings={kpis.findings.counts}
                             checks={checks}
@@ -445,7 +456,16 @@ export default function Dashboard({
                         />
                     ) : null}
 
-                    <FleetFindings projects={scopedProjects} trend={trend} />
+                    <FleetFindings
+                        projects={
+                            selected ||
+                            (projectsPage?.total ?? projects.length) <=
+                                projects.length
+                                ? scopedProjects
+                                : []
+                        }
+                        trend={trend}
+                    />
 
                     <TopIssuesCard
                         issues={overview.topIssues}
@@ -459,6 +479,7 @@ export default function Dashboard({
                     <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
                         <ConfigurationCard
                             rows={overview.configuration}
+                            coverage={overview.previewCoverage.configuration}
                             className={selected ? 'xl:col-span-12' : undefined}
                         />
                         {selected ? null : (
@@ -471,8 +492,14 @@ export default function Dashboard({
 
                     {/* Two short cards share a row instead of each taking a whole one. */}
                     <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                        <EndOfSupportCard rows={overview.endOfSupport} />
-                        <LicensesCard rows={overview.licenses} />
+                        <EndOfSupportCard
+                            rows={overview.endOfSupport}
+                            coverage={overview.previewCoverage.endOfSupport}
+                        />
+                        <LicensesCard
+                            rows={overview.licenses}
+                            coverage={overview.previewCoverage.licenses}
+                        />
                     </section>
 
                     {instanceHealth !== undefined ? (

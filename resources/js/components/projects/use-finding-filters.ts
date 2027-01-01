@@ -40,6 +40,8 @@ export type FindingInbox = {
     };
     counts: { all: number; open: number; mine: number; new: number };
     /** The options of the filters, from every finding of the project. */
+    checkOptionsTotal: number;
+    assigneeOptionsTotal: number;
     checks: { id: string; name: string | null }[];
     categories: CheckCategory[];
     assignees: AssigneeOption[];

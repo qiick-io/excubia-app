@@ -213,7 +213,7 @@ it('drills down to precisely the at-risk and stale projects in the dashboard gro
     pushedReport($outside, '2026-11-05 08:00:00', SeverityEnum::Critical);
 
     $this->actingAs(reportReader());
-    $this->get(route('dashboard', ['group' => $group->id]))
+    $this->get(route('dashboard', ['group' => $group->public_id]))
         ->assertInertia(fn (Assert $page) => $page
             ->where('overview.kpis.atRisk.value', 1)
             ->where('overview.kpis.stale.value', 1));
@@ -566,4 +566,43 @@ it('names the MCP upgrade plan tool on the plan tab only while an AI client can 
     config(['excubia.mcp_enabled' => true]);
     app(SettingsRepositoryService::class)->save(['ai_disabled_tools' => ['get-upgrade-plan']]);
     expect($isAvailable())->toBeFalse();
+});
+
+it('pages visible dashboard projects with public keys and keeps the portfolio KPI totals', function () {
+    foreach (range(1, 27) as $position) {
+        $project = Project::factory()->create(['name' => sprintf('Project %02d', $position)]);
+
+        if ($position < 27) {
+            pushedReport($project, '2026-11-05 08:00:00', SeverityEnum::High, ['high_count' => 1]);
+        }
+    }
+
+    $report = pushedReport($project, '2026-11-05 08:00:00', SeverityEnum::High, ['high_count' => 1]);
+    $body = $report->report;
+    $body['project']['php'] = ['version' => '8.2.0', 'securitySupportEndsOn' => '2026-12-01'];
+    $body['checks'][] = ['checkId' => 'laravel-debug-mode', 'name' => 'Debug mode', 'findings' => [
+        ['checkId' => 'laravel-debug-mode', 'status' => 'fail', 'severity' => 'high', 'subject' => 'app.debug', 'message' => 'Debug is enabled'],
+    ]];
+    $body['checks'][] = ['checkId' => 'dependency-licenses', 'name' => 'Licenses', 'findings' => [
+        ['checkId' => 'dependency-licenses', 'status' => 'fail', 'severity' => 'high', 'subject' => 'example/package', 'message' => 'Denied license',
+            'details' => ['package' => 'example/package', 'licenses' => ['AGPL-3.0'], 'kind' => 'denied']],
+    ]];
+    $report->update(['report' => $body]);
+
+    $response = $this->actingAs(reportReader())->get(route('dashboard'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('projects', 25)
+            ->where('projectsPage.total', 27)->where('overview.kpis.stale.total', 27)
+            ->where('overview.topIssuesTotal', 2)
+            ->where('overview.topIssues.0.projectCount', 27)
+            ->has('overview.topIssues.0.projects', 20)
+            ->where('overview.configuration.0.project.name', 'Project 27')
+            ->where('overview.endOfSupport.0.project.name', 'Project 27')
+            ->where('overview.licenses.0.projects.0.name', 'Project 27'));
+
+    $next = $response->inertiaProps()['projectsPage']['next'];
+    $this->get($next)->assertInertia(fn (Assert $page) => $page
+        ->has('projects', 2)->where('projects.0.name', 'Project 26')
+        ->where('overview.kpis.stale.total', 27)->where('projectsPage.next', null)
+        ->where('overview.topIssues', $response->inertiaProps()['overview']['topIssues'])
+        ->where('overview.configuration', $response->inertiaProps()['overview']['configuration']));
 });

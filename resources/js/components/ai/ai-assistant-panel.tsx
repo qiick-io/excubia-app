@@ -6,6 +6,7 @@ import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { AssistantChatMessage } from '@/components/ai/assistant-chat-message';
 import { ThinkingDots } from '@/components/ai/thinking-dots';
 import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
 import { ChatComposer } from '@/components/layout/chat-layout';
 import {
     Drawer,
@@ -35,6 +36,7 @@ import { useReturnFocus } from '@/hooks/use-return-focus';
 type PanelResponse = {
     conversationId: string;
     messages: AssistantMessage[];
+    olderMessageId: string | null;
 };
 
 /**
@@ -52,14 +54,21 @@ export function AiAssistantPanel() {
     const endRef = useRef<HTMLDivElement>(null);
     const [open, setOpen] = useState(false);
     const [messages, setMessages] = useState<AssistantMessage[]>([]);
+    const [olderMessageId, setOlderMessageId] = useState<string | null>(null);
     const http = useHttp<
         { message: string; conversation_id: string },
         PanelResponse
-    >({ message: '', conversation_id: '' });
+    >({
+        message: '',
+        conversation_id: '',
+    });
     const approvalHttp = useHttp<
         { approved: boolean; always: boolean },
         PanelResponse
-    >({ approved: false, always: false });
+    >({
+        approved: false,
+        always: false,
+    });
 
     const isAvailable = isAssistantEnabled && can(PermissionEnum.CanUseAi);
     const isAssistantRoute = isCurrentUrl(
@@ -107,6 +116,7 @@ export function AiAssistantPanel() {
         try {
             const response = await http.post(aiRoutes.store.url());
             setMessages(response.messages);
+            setOlderMessageId(response.olderMessageId);
             http.setData({
                 message: '',
                 conversation_id: response.conversationId,
@@ -134,6 +144,7 @@ export function AiAssistantPanel() {
                 aiRoutes.approvals.url(http.data.conversation_id),
             );
             setMessages(response.messages);
+            setOlderMessageId(response.olderMessageId);
         } catch {
             toast.error(t('assistant.unreachable'));
         }
@@ -201,6 +212,25 @@ export function AiAssistantPanel() {
                 </DrawerHeader>
 
                 <DrawerBody className="gap-4" aria-live="polite">
+                    {olderMessageId !== null ? (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                setOpen(false);
+                                router.visit(
+                                    aiRoutes.show.url(
+                                        http.data.conversation_id,
+                                        {
+                                            query: { before: olderMessageId },
+                                        },
+                                    ),
+                                );
+                            }}
+                        >
+                            {t('assistant.olderMessages')}
+                        </Button>
+                    ) : null}
                     {messages.length === 0 && !http.processing ? (
                         <Empty className="m-auto">
                             <EmptyHeader>

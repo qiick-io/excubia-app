@@ -280,7 +280,7 @@ it('creates a project group with the project picker and narrows the dashboard to
 
     $acme = ProjectGroup::query()->where('name', 'Acme')->sole();
 
-    visit(route('dashboard', ['group' => $acme->id], false))
+    visit(route('dashboard', ['group' => $acme->public_id], false))
         ->assertSee('All projects (1)')
         ->assertNoJavaScriptErrors();
 });

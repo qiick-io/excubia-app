@@ -83,7 +83,7 @@ class WeeklyDigestService
         $latest = $this->latestReport($project, null);
         // The first report of a project brings everything at once: as alerts, it is no news.
         $hasBaseline = $this->latestReport($project, $since) !== null;
-        $new = $hasBaseline ? $this->lifecycle->newSince($project, $since) : [];
+        $new = $hasBaseline ? $this->lifecycle->newSince($project, $since, self::ROWS) : ['rows' => [], 'total' => 0];
 
         $digest = [
             'name' => $project->name,
@@ -91,8 +91,8 @@ class WeeklyDigestService
             'newFindings' => array_map(fn (array $finding): array => [
                 'severity' => (string) ($finding['severity'] ?? ''),
                 'text' => trim(($finding['subject'] ?? '').': '.($finding['message'] ?? ''), ': '),
-            ], array_slice($new, 0, self::ROWS)),
-            'newFindingsCount' => count($new),
+            ], $new['rows']),
+            'newFindingsCount' => $new['total'],
             'regressions' => array_values(AlertLog::query()
                 ->where('project_id', $project->id)
                 ->where('event', AlertEventEnum::ProjectWorsened->value)

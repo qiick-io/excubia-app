@@ -10,6 +10,8 @@ use App\Enums\AlertEventEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\ProjectVisibilityEnum;
 use App\Enums\RoleEnum;
+use App\Enums\SeverityEnum;
+use App\Jobs\DeliverAlertJob;
 use App\Jobs\SendAlertWebhooksJob;
 use App\Mail\WeeklyDigestMail;
 use App\Models\Activity;
@@ -763,4 +765,17 @@ it('writes mutes and maintenance windows to the activity log with the acting use
     $auditor = assignTestRole(User::factory()->create(), 'auditor');
     $this->actingAs($auditor)->get(route('activity-logs.index'))
         ->assertInertia(fn ($page) => $page->where('activityLogs.data', fn ($rows) => collect($rows)->whereIn('event', ['alert_muted', 'maintenance_window_created'])->isEmpty()));
+});
+
+it('queues eligible subscribers after a complete batch of filtered subscribers', function () {
+    User::factory()->count(201)->create(['has_alert_in_app' => true, 'has_alert_emails' => false]);
+    $recipient = controlsAdmin(RoleEnum::Reader);
+    $recipient->forceFill(['has_alert_in_app' => true, 'has_alert_emails' => false])->save();
+    $project = Project::factory()->create();
+
+    app(AlertDispatcherService::class)->dispatch(AlertEventEnum::FindingNew, $project, 'New finding', severity: SeverityEnum::Critical);
+
+    $deliveries = AlertLog::query()->where('event', AlertEventEnum::FindingNew->value)->sole()->deliveries;
+    expect(array_values(array_filter(array_keys($deliveries), fn (string $channel): bool => str_starts_with($channel, DeliverAlertJob::APP.':'))))
+        ->toBe([DeliverAlertJob::APP.':'.$recipient->id]);
 });

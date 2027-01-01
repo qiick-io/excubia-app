@@ -72,7 +72,7 @@ it('filters the findings by the query', function (array $query, array $expected)
     inboxFinding($this->project, 'other/low', severity: 'low', checkId: 'npm-audit', message: '100% Broken');
     inboxFinding($this->project, 'dismissed/false', ['dismissed_at' => now(), 'dismissed_kind' => 'false_positive']);
     inboxFinding($this->project, 'resolved/one', ['status' => 'resolved', 'resolved_at' => now()]);
-    $query = array_map(fn (string $value): string => $value === 'ME' ? $this->user->public_id : $value, $query);
+    $query = array_map(fn (string $value): string => str_replace('ME', $this->user->public_id, $value), $query);
 
     expect(inboxSubjects($this->project, $query))->toEqualCanonicalizing($expected);
 })->with([
@@ -83,6 +83,7 @@ it('filters the findings by the query', function (array $query, array $expected)
     'another dismissal kind' => [['dismissal_kind' => 'accepted_risk'], []],
     'assigned to me' => [['assigned' => 'me'], ['mine/new']],
     'assignee' => [['assignee' => 'ME'], ['mine/new']],
+    'assigned or unassigned' => [['assignee' => 'ME,none'], ['mine/new', 'other/low']],
     'unassigned' => [['assignee' => 'none'], ['other/low']],
     'new' => [['new' => '24h'], ['mine/new']],
     'severity' => [['severity' => 'low'], ['other/low']],
@@ -103,6 +104,17 @@ it('counts the saved views and lists the filter options from every finding, not 
         ->and($inbox['counts'])->toBe(['all' => 3, 'open' => 2, 'mine' => 1, 'new' => 1])
         ->and(array_column($inbox['checks'], 'id'))->toEqualCanonicalizing(['composer-audit', 'npm-audit'])
         ->and($inbox['assignees'])->toBe([['id' => $this->user->public_id, 'name' => 'Ada Admin']]);
+});
+
+it('reports when check filter options are capped', function () {
+    foreach (range(1, 101) as $position) {
+        inboxFinding($this->project, 'check '.$position, checkId: 'check-'.$position);
+    }
+
+    $inbox = findingInboxProps($this->project)['findingInbox'];
+
+    expect($inbox['checks'])->toHaveCount(100)
+        ->and($inbox['checkOptionsTotal'])->toBe(101);
 });
 
 it('sorts by assignee name, the unassigned last when ascending', function () {
@@ -130,4 +142,26 @@ it('sends a linked finding that is not on the page, with its fix', function () {
     $foreign = inboxFinding(Project::factory()->create(), 'foreign/one');
     expect(findingInboxProps($this->project, ['finding' => $foreign->fingerprint])['linkedFinding'])->toBeNull();
     $this->get(route('projects.view', ['shop', 'findings']).'?finding[]=x')->assertOk();
+});
+
+it('bounds eager finding history and pages older events without exposing an internal id', function () {
+    $finding = inboxFinding($this->project, 'history/example');
+
+    foreach (range(1, 23) as $position) {
+        $finding->events()->create(['event' => 'opened', 'reason' => 'Event '.$position, 'occurred_at' => now()]);
+    }
+
+    $props = findingInboxProps($this->project);
+    $summary = $props['findingInbox']['findings']['data'][0]['lifecycle'];
+    expect($summary['history'])->toHaveCount(20)
+        ->and($summary['history'][0])->not->toHaveKey('id')
+        ->and($summary['history'][0]['reason'])->toBe('Event 4');
+
+    $linked = findingInboxProps($this->project, [
+        'finding' => $finding->fingerprint,
+        'finding_history' => $summary['olderHistoryCursor'],
+    ])['linkedFinding']['lifecycle'];
+
+    expect(array_column($linked['history'], 'reason'))->toBe(['Event 1', 'Event 2', 'Event 3'])
+        ->and($linked['olderHistoryCursor'])->toBeNull();
 });

@@ -13,6 +13,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\LazyCollection;
 
 /**
  * The project's AI tab (#129) over a time range (#113), from the `ai` and `aiTool` runtime
@@ -102,7 +103,7 @@ class AiUsageService
             fn (string $day): CarbonImmutable => CarbonImmutable::parse($day, 'UTC'),
             array_filter($this->prices->changeDays(), fn (string $day): bool => $day > $range->from->toDateString() && $day <= $range->until->toDateString()),
         );
-        $series = collect();
+        $series = LazyCollection::empty();
         $start = $range->from;
 
         foreach ($boundaries as $boundary) {
@@ -110,7 +111,7 @@ class AiUsageService
             $start = $boundary;
         }
 
-        return $series->concat($this->runtime->series($project, $start, $types, $range->until->addSecond()))->values();
+        return $series->concat($this->runtime->series($project, $start, $types, $range->until->addSecond()))->collect()->values();
     }
 
     /**

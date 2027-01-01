@@ -1,3 +1,7 @@
+import {
+    CollectionCoverage,
+    type CollectionCoverageData,
+} from '@/components/admin/collection-coverage';
 import { Link } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -18,9 +22,11 @@ import type { ConfigurationRow } from '@/types/dashboard';
  */
 export function ConfigurationCard({
     rows,
+    coverage,
     className,
 }: {
     rows: ConfigurationRow[];
+    coverage: CollectionCoverageData;
     className?: string;
 }) {
     const { t } = useTranslation();
@@ -38,6 +44,7 @@ export function ConfigurationCard({
                         {t('dashboard.configuration.description')}
                     </InfoHint>
                 </CardTitle>
+                <CollectionCoverage {...coverage} />
             </CardHeader>
             <CardContent>
                 {rows.length === 0 ? (

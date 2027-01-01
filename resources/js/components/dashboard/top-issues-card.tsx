@@ -1,3 +1,4 @@
+import { CollectionCoverage } from '@/components/admin/collection-coverage';
 import { Link } from '@inertiajs/react';
 import { CircleCheck, UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -212,6 +213,10 @@ export function TopIssuesCard({
                                                     ),
                                                 )}
                                             </div>
+                                            <CollectionCoverage
+                                                shown={issue.projects.length}
+                                                total={issue.projectCount}
+                                            />
                                         </TableCell>
                                         <TableCell className="text-right">
                                             {issue.fix ? (

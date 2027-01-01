@@ -8,6 +8,8 @@ import { DataTableColumnHeader } from '@/components/admin/data-table-column-head
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
 import { CardTableScroll } from '@/components/layout/card-table-scroll';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
+import { useCallback } from 'react';
 import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
 import { getQueryParam } from '@/lib/admin-query-params';
 import type { RuntimeRow } from '@/types';
@@ -27,11 +29,13 @@ const METRICS = {
 /** Match route sorting and server error filters to the URL used by the KPI tiles. */
 export function RuntimeRoutesCard({
     rows,
+    total,
     formatCount,
     formatMs,
     empty,
 }: {
     rows: RuntimeRow[];
+    total: number;
     formatCount: (value: number) => string;
     formatMs: (value: number | null) => string;
     empty: ReactNode;
@@ -39,7 +43,13 @@ export function RuntimeRoutesCard({
     const { t } = useTranslation();
     const { url } = usePage();
     const visit = useFilterBarVisit({ only: ['runtime', 'rangeWindow'] });
-    const [search, setSearch] = useState('');
+    const serverSearch = getQueryParam(url, 'route_search') ?? '';
+    const [search, setSearch] = useState(serverSearch);
+    const visitSearch = useCallback(
+        (value: string) => visit({ route_search: value }),
+        [visit],
+    );
+    useDebouncedServerSearch(search.trim(), serverSearch, visitSearch);
     const isErrorsOnly = getQueryParam(url, 'server_errors') === '1';
     const sortId =
         SORT_FIELDS.find(
@@ -47,13 +57,6 @@ export function RuntimeRoutesCard({
         ) ?? 'count';
     const direction =
         getQueryParam(url, 'route_direction') === 'asc' ? 'asc' : 'desc';
-    const searchTerm = search.trim().toLowerCase();
-    const visible = rows.filter((row) =>
-        `${String(row.method)} ${String(row.route)}`
-            .toLowerCase()
-            .includes(searchTerm),
-    );
-
     const titles: Record<SortField, string> = {
         count: t('runtime.count'),
         errors: t('runtime.serverErrors'),
@@ -128,7 +131,7 @@ export function RuntimeRoutesCard({
     ];
     const clearFilters = () => {
         setSearch('');
-        visit({ server_errors: null });
+        visit({ server_errors: null, route_search: null });
     };
 
     return (
@@ -137,11 +140,23 @@ export function RuntimeRoutesCard({
                 <CardTitle>{t('runtime.routes')}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
+                {total > rows.length ? (
+                    <p className="text-sm text-muted-foreground">
+                        {t('common.showingCount', {
+                            shown: rows.length,
+                            total,
+                        })}
+                    </p>
+                ) : null}
                 <FilterBar
                     search={search}
                     onSearchChange={setSearch}
                     searchPlaceholder={t('common.search')}
-                    isDisabled={rows.length === 0 && !isErrorsOnly}
+                    isDisabled={
+                        rows.length === 0 &&
+                        !isErrorsOnly &&
+                        serverSearch === ''
+                    }
                     filters={[
                         {
                             key: 'server_errors',
@@ -158,7 +173,7 @@ export function RuntimeRoutesCard({
                     }
                     onClearAll={clearFilters}
                 />
-                {visible.length > 0 ? (
+                {rows.length > 0 ? (
                     <CardTableScroll
                         label={t('runtime.routes')}
                         className="max-h-80"
@@ -166,7 +181,7 @@ export function RuntimeRoutesCard({
                         <DataTable
                             isEmbedded
                             columns={columns}
-                            data={visible}
+                            data={rows}
                             getRowId={(row) =>
                                 JSON.stringify([row.method, row.route])
                             }
@@ -179,7 +194,7 @@ export function RuntimeRoutesCard({
                             }
                         />
                     </CardTableScroll>
-                ) : isErrorsOnly || searchTerm !== '' ? (
+                ) : isErrorsOnly || serverSearch !== '' ? (
                     <FilterBarNoResults onClearAll={clearFilters} />
                 ) : (
                     empty

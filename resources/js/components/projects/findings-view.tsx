@@ -1,3 +1,4 @@
+import { CollectionCoverage } from '@/components/admin/collection-coverage';
 import type { ColumnDef } from '@tanstack/react-table';
 import { router } from '@inertiajs/react';
 import { ExternalLink, ListChecks, Sparkles, UserCheck } from 'lucide-react';
@@ -37,6 +38,7 @@ import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
 import { useListShortcuts } from '@/hooks/use-list-shortcuts';
 import projectsRoutes from '@/routes/projects';
 import type { IssueRow, LifecycleRow } from '@/types';
+import { patchLocationQuery } from '@/lib/admin-query-params';
 import { relativeTime, findingKey } from '@/lib/report-format';
 import { useDateFormat } from '@/lib/date-format';
 import { useFindingFilters } from '@/components/projects/use-finding-filters';
@@ -90,7 +92,7 @@ export function FindingsView({
     const [openKey, setOpenKey] = useState<string | null>(null);
     // `?finding=` holds the row key, or the fingerprint the global search links with (#619).
     const openFinding =
-        [...rows, ...(linkedFinding === null ? [] : [linkedFinding])].find(
+        [...(linkedFinding === null ? [] : [linkedFinding]), ...rows].find(
             (row) => findingKey(row) === openKey || row.fingerprint === openKey,
         ) ?? null;
     const { syncEdit, syncClosed } = useDrawerDeepLink({
@@ -361,6 +363,7 @@ export function FindingsView({
                 if (!open) {
                     setOpenKey(null);
                     syncClosed();
+                    patchLocationQuery({ finding_history: null });
                 }
             }}
         >
@@ -413,6 +416,16 @@ export function FindingsView({
                     />
                 }
             >
+                <CollectionCoverage
+                    shown={inbox.checks.length}
+                    total={inbox.checkOptionsTotal}
+                    label={t('report.check')}
+                />
+                <CollectionCoverage
+                    shown={inbox.assignees.length}
+                    total={inbox.assigneeOptionsTotal}
+                    label={t('assignee.column')}
+                />
                 {rows.length === 0 && hasActiveFilters ? (
                     <FilterBarNoResults onClearAll={clearAllFilters} />
                 ) : rows.length === 0 ? (

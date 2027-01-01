@@ -1,3 +1,7 @@
+import {
+    CollectionCoverage,
+    type CollectionCoverageData,
+} from '@/components/admin/collection-coverage';
 import { Link } from '@inertiajs/react';
 import { Scale } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -22,7 +26,13 @@ import type { LicenseRow } from '@/types/dashboard';
  * Fleet licenses (#108): which projects use a denied, strong copyleft or unknown license, and
  * through which packages. Empty when no latest report flags one.
  */
-export function LicensesCard({ rows }: { rows: LicenseRow[] }) {
+export function LicensesCard({
+    rows,
+    coverage,
+}: {
+    coverage: CollectionCoverageData;
+    rows: LicenseRow[];
+}) {
     const { t } = useTranslation();
 
     return (
@@ -38,6 +48,7 @@ export function LicensesCard({ rows }: { rows: LicenseRow[] }) {
                         {t('licenses.fleetDescription')}
                     </InfoHint>
                 </CardTitle>
+                <CollectionCoverage {...coverage} />
             </CardHeader>
             <CardContent>
                 {rows.length === 0 ? (

@@ -28,7 +28,7 @@ it('preserves the dashboard scope for the KPI drill-down links', function (): vo
     $stale = route('projects.index', [...$scope, 'staleness' => 'stale'], false);
     $endOfSupport = route('fleet.view', ['eol', ...$scope, 'deadline' => 'near-or-ended'], false);
     $requests = route('projects.view', [$project->slug, 'runtime', 'period' => 90], false).'#runtime-routes';
-    $dashboard = ['group' => $group->id, 'period' => 90];
+    $dashboard = ['group' => $group->public_id, 'period' => 90];
 
     visit(route('dashboard', [...$dashboard, 'project' => $project->slug], false))
         ->assertPresent('section a[href="'.$findings.'"]')

@@ -1,3 +1,5 @@
+import { CollectionCoverage } from '@/components/admin/collection-coverage';
+import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Link, usePage } from '@inertiajs/react';
 import type { TFunction } from 'i18next';
@@ -16,7 +18,7 @@ import projectsRoutes from '@/routes/projects';
 import { useDateFormat } from '@/lib/date-format';
 import { formatNumber } from '@/lib/format';
 import { Rocket } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { dismissalText, ProjectLink } from '@/components/fleet/project-details';
 import type { Dismissal, ProjectRef } from '@/components/fleet/project-details';
 import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
@@ -34,12 +36,23 @@ type Blocker = {
 export type Readiness = {
     targets: { targetMajor: number; ready: number; total: number }[];
     unknown: number;
+    targetsTotal: number;
+    readyCount: number;
+    targetTotal: number;
+    projectTotal: number;
+    blockedCount: number;
+    plansCount: number;
+    planStepsTotal: number;
+    blockerPackages: number;
+    worstBlocker: { package: string; count: number } | null;
     projects: {
         project: ProjectRef;
         laravelVersion: string | null;
         targetMajor: number | null;
         status: 'ready' | 'blocked' | 'unknown';
         blockers: Blocker[];
+        blockerCount: number;
+        dismissedBlockerCount: number;
         dismissedBlockers: (Blocker & { dismissal: Dismissal })[];
         uncheckedPackages: number;
         hasReport: boolean;
@@ -71,12 +84,23 @@ function blockerLabel(t: TFunction, blocker: Blocker): string {
  * Upgrade readiness (#19): per next Laravel major, how many projects can move today, then each
  * project with the packages that block it and a link to its upgrade plan.
  */
-export function ReadinessView({ readiness }: { readiness: Readiness }) {
+export function ReadinessView({
+    readiness,
+    serverSearch,
+}: {
+    readiness: Readiness;
+    serverSearch: string;
+}) {
     const { t, i18n } = useTranslation();
     const dates = useDateFormat();
     const visit = useFilterBarVisit();
     const { url } = usePage();
-    const [search, setSearch] = useState('');
+    const [search, setSearch] = useState(serverSearch);
+    const visitSearch = useCallback(
+        (value: string) => visit({ search: value }),
+        [visit],
+    );
+    useDebouncedServerSearch(search.trim(), serverSearch, visitSearch);
     const queryStatus = getQueryParam(url, 'status');
     const status =
         queryStatus === 'ready' ||
@@ -90,10 +114,10 @@ export function ReadinessView({ readiness }: { readiness: Readiness }) {
         fleetRoutes.show.url({ query }) + `#${READINESS_ID}`;
     const clearFilters = () => {
         setSearch('');
-        visit({ status: null, plan: null });
+        visit({ status: null, plan: null, search: null });
     };
 
-    if (readiness.projects.length === 0) {
+    if (readiness.projectTotal === 0) {
         return (
             <PageEmptyState
                 icon={Rocket}
@@ -104,52 +128,17 @@ export function ReadinessView({ readiness }: { readiness: Readiness }) {
     }
 
     const locale = i18n.language;
-    const readyCount = readiness.targets.reduce(
-        (sum, target) => sum + target.ready,
-        0,
-    );
-    const targetTotal = readiness.targets.reduce(
-        (sum, target) => sum + target.total,
-        0,
-    );
-    const blockedCount = readiness.projects.filter(
-        (row) => row.status === 'blocked',
-    ).length;
-    // How many blocked projects each package holds back, so the tile names the worst one. Only
-    // blocked rows count: a row the check skipped may still carry an older blocker.
-    const projectsPerBlocker = new Map<string, number>();
-
-    for (const row of readiness.projects.filter(
-        (project) => project.status === 'blocked',
-    )) {
-        for (const blocker of row.blockers) {
-            projectsPerBlocker.set(
-                blocker.package,
-                (projectsPerBlocker.get(blocker.package) ?? 0) + 1,
-            );
-        }
-    }
-
-    const worstBlocker = [...projectsPerBlocker].sort(
-        (first, second) => second[1] - first[1],
-    )[0];
-    const projectsWithPlan = readiness.projects.filter(
-        (row) => row.hasReport && row.planSteps > 0,
-    );
-    const searchTerm = search.trim().toLowerCase();
-    const filteredProjects = (
-        hasPlan ? projectsWithPlan : readiness.projects
-    ).filter(
-        (row) =>
-            (status === undefined || row.status === status) &&
-            `${row.project.name} ${row.project.slug}`
-                .toLowerCase()
-                .includes(searchTerm),
-    );
-    const planStepTotal = projectsWithPlan.reduce(
-        (sum, row) => sum + row.planSteps,
-        0,
-    );
+    const {
+        readyCount,
+        targetTotal,
+        blockedCount,
+        projectTotal,
+        worstBlocker,
+        plansCount,
+        planStepsTotal,
+        blockerPackages,
+    } = readiness;
+    const filteredProjects = readiness.projects;
 
     return (
         // When the KPI tiles stack, let the card grow with the rows and let PageLayout scroll.
@@ -184,24 +173,17 @@ export function ReadinessView({ readiness }: { readiness: Readiness }) {
                     label={t('fleet.readiness.kpi.blocked')}
                     href={drilldown({ status: 'blocked' })}
                     value={
-                        <KpiRatio
-                            value={blockedCount}
-                            total={readiness.projects.length}
-                        />
+                        <KpiRatio value={blockedCount} total={projectTotal} />
                     }
                 />
                 <KpiTile
                     label={t('fleet.readiness.blockers')}
-                    value={formatNumber(
-                        projectsPerBlocker.size,
-                        undefined,
-                        locale,
-                    )}
+                    value={formatNumber(blockerPackages, undefined, locale)}
                     secondary={
                         worstBlocker
                             ? t('fleet.readiness.kpi.worstBlocker', {
-                                  package: worstBlocker[0],
-                                  count: worstBlocker[1],
+                                  package: worstBlocker.package,
+                                  count: worstBlocker.count,
                               })
                             : undefined
                     }
@@ -209,21 +191,20 @@ export function ReadinessView({ readiness }: { readiness: Readiness }) {
                 <KpiTile
                     label={t('fleet.readiness.kpi.plans')}
                     href={drilldown({ plan: '1' })}
-                    value={
-                        <KpiRatio
-                            value={projectsWithPlan.length}
-                            total={readiness.projects.length}
-                        />
-                    }
+                    value={<KpiRatio value={plansCount} total={projectTotal} />}
                     secondary={
-                        planStepTotal > 0
+                        planStepsTotal > 0
                             ? t('fleet.readiness.kpi.steps', {
-                                  count: planStepTotal,
+                                  count: planStepsTotal,
                               })
                             : undefined
                     }
                 />
             </section>
+            <CollectionCoverage
+                shown={readiness.targets.length}
+                total={readiness.targetsTotal}
+            />
             <Card id={READINESS_ID} className="scroll-mt-4 gap-4 py-4 xl:grow">
                 <CardHeader className="shrink-0 pb-0">
                     <CardTitle className="flex items-center gap-1">
@@ -379,7 +360,9 @@ function readinessColumns(
                                 title={t('fleet.readiness.blockers')}
                                 triggerLabel={t(
                                     'fleet.readiness.showBlockers',
-                                    { count: row.blockers.length },
+                                    {
+                                        count: row.blockers.length,
+                                    },
                                 )}
                                 items={row.blockers.map((blocker) => ({
                                     id: blocker.package,
@@ -387,6 +370,14 @@ function readinessColumns(
                                 }))}
                             />
                         )}
+                        {row.blockerCount > row.blockers.length ? (
+                            <span className="text-xs text-muted-foreground">
+                                {t('common.showingCount', {
+                                    shown: row.blockers.length,
+                                    total: row.blockerCount,
+                                })}
+                            </span>
+                        ) : null}
                         {row.dismissedBlockers.length > 0 ||
                         row.uncheckedPackages > 0 ? (
                             <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">

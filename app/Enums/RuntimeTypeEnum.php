@@ -188,7 +188,7 @@ enum RuntimeTypeEnum: string
      * `status` keeps the worst of HEALTH_STATUSES, `severity` the most serious and `union` the
      * sorted union of both lists, cut to HEALTH_FINGERPRINTS.
      *
-     * @return array<string, 'sum'|'max'|'or'|'status'|'severity'|'union'>
+     * @return array<literal-string, 'sum'|'max'|'or'|'status'|'severity'|'union'>
      */
     public function metrics(): array
     {

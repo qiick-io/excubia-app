@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\PersonalDataExportService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -32,7 +33,21 @@ class ExportPersonalDataCommand extends Command
             return self::FAILURE;
         }
 
-        $this->output->writeln(json_encode($exports->export($user, 'cli'), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), OutputInterface::OUTPUT_RAW);
+        $stream = $exports->openStream($user, 'cli');
+
+        try {
+            while (! feof($stream)) {
+                $chunk = fread($stream, 8192);
+
+                if ($chunk === false) {
+                    throw new RuntimeException('Unable to read the personal data export.');
+                }
+
+                $this->output->write($chunk, options: OutputInterface::OUTPUT_RAW);
+            }
+        } finally {
+            fclose($stream);
+        }
 
         return self::SUCCESS;
     }

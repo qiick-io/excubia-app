@@ -15,6 +15,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\LazyCollection;
 
 /**
  * The runtime of a project over a time range (#24, #107, #113), from the aggregates excubia-core
@@ -29,12 +30,14 @@ use Illuminate\Support\Facades\Date;
  * are readings: the card shows each server's latest sample. The deploys of the range (#106) come
  * along for the chart markers.
  *
- * @phpstan-type Series array{type: string, sampleRate: float, dimensions: array<string, string>, count: int, errorCount: int, totalMs: float|null, maxMs: float|null, lastAt: CarbonImmutable, histogram: list<float>|null, metrics: array<string, float|null>}
+ * @phpstan-type Series array{type: string, sampleRate: float, dimensions: array<string, string>, count: int, errorCount: int, totalMs: float|null, maxMs: float|null, lastAt: CarbonImmutable, histogram: list<float>|null, metrics: array<string, float|null>, estimated: array<string, float>, tableCount: int}
  */
 class ProjectRuntimeService
 {
     /** Rows per table, so the page stays light. */
     public const TABLE_LIMIT = 20;
+
+    private const int SERIES_BATCH_SIZE = 200;
 
     /** Upper bounds (inclusive, ms) of histogram buckets 0 to 10; bucket 11 is the overflow. */
     private const HISTOGRAM_BOUNDS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
@@ -103,6 +106,20 @@ class ProjectRuntimeService
     /** The levels the error-log chart counts. */
     private const ERROR_LOG_LEVELS = ['emergency', 'alert', 'critical', 'error'];
 
+    /** Display keys, excluding release and other dimensions that a table folds together. */
+    private const DIMENSION_ALIASES = ['dimension_0', 'dimension_1', 'dimension_2', 'dimension_3'];
+
+    private const TABLE_DIMENSIONS = [
+        'request' => ['route', 'method'], 'slowQuery' => ['sql', 'connection'], 'job' => ['job', 'queue'],
+        'scheduledTask' => ['task'], 'outgoingHttp' => ['host'], 'queueWait' => ['job', 'queue'],
+        'command' => ['command'], 'cache' => ['store', 'keyPrefix'], 'mail' => ['mailable', 'mailer'],
+        'notification' => ['notification', 'channel'], 'requestMemory' => ['route', 'method'],
+        'jobMemory' => ['job', 'queue'], 'logLevel' => ['level', 'channel'],
+        'deprecation' => ['source', 'message', 'phpVersion'], 'duplicateQuery' => ['origin', 'name', 'sql', 'connection'],
+        'octane' => ['server', 'octaneServer', 'workerType'], 'reverb' => ['server', 'appId'],
+        'billingWebhook' => ['provider', 'eventType'], 'auth' => ['guard'], 'scout' => ['model', 'engine', 'operation'], 'pennant' => ['feature'],
+    ];
+
     /** A `pennant` feature core hashed: the first 12 hex characters of the name's sha256 (core #226). */
     private const PENNANT_HASHED_FEATURE = '/^[0-9a-f]{12}$/';
 
@@ -122,16 +139,16 @@ class ProjectRuntimeService
 
         $now = CarbonImmutable::instance(Date::now());
         $range ??= TimeRangeData::fromPreset(TimeRangeEnum::DEFAULT, $now);
-        $from = $range->from;
-        $series = $this->series($project, $from, array_filter(RuntimeTypeEnum::cases(), fn (RuntimeTypeEnum $type): bool => ! in_array($type, self::AI_TYPES, true)), $range->until->addSecond());
-        $byType = $series->groupBy('type');
+        [$byType, $tableCounts] = $this->tableSeries($project, $range, array_keys(self::TABLE_DIMENSIONS), $routeFilters);
         $of = fn (RuntimeTypeEnum $type): Collection => $byType->get($type->value, collect());
-        $tables = $this->runtimeTables($byType, $routeFilters);
+        $tables = $this->runtimeTables($project, $range, $byType, $routeFilters);
+        [$servers, $tableCounts['server']] = $this->servers($project, $range);
 
         return [
             'range' => $range->value(),
             'hours' => intdiv($range->seconds(), 3600),
-            'isSampled' => $series->contains(fn (array $one): bool => $one['sampleRate'] < 1),
+            'isSampled' => $this->hasSampledRuntime($project, $range),
+            'tableCounts' => $tableCounts,
             'skippedAggregates' => $project->skipped_runtime_aggregates,
             ...$tables,
             'requests' => [...$tables['requests'], 'timeline' => $this->requestTimeline($project, $range)],
@@ -141,10 +158,10 @@ class ProjectRuntimeService
             'logLevels' => $this->logLevels($project, $of(RuntimeTypeEnum::LogLevel), $range),
             'deprecations' => $this->countTable($of(RuntimeTypeEnum::Deprecation), ['source', 'message', 'phpVersion']),
             'duplicateQueries' => $this->duplicateQueries($of(RuntimeTypeEnum::DuplicateQuery)),
-            'servers' => $this->servers($project, $of(RuntimeTypeEnum::Server)),
+            'servers' => $servers,
             'octane' => $this->octane($project, $of(RuntimeTypeEnum::Octane)),
             'reverb' => $this->reverb($project, $of(RuntimeTypeEnum::Reverb)),
-            'billing' => $this->billing($of(RuntimeTypeEnum::BillingWebhook)),
+            'billing' => $this->billing($of(RuntimeTypeEnum::BillingWebhook), $this->wholeRangeSeries($project, $range, RuntimeTypeEnum::BillingWebhook)),
             'auth' => $this->auth($of(RuntimeTypeEnum::Auth)),
             'scout' => $this->scout($of(RuntimeTypeEnum::Scout)),
             'pennant' => $this->pennant($project, $of(RuntimeTypeEnum::Pennant), $now),
@@ -163,13 +180,13 @@ class ProjectRuntimeService
             return null;
         }
 
-        $requests = $this->series($project, $range->from, [RuntimeTypeEnum::Request], $range->until->addSecond());
+        [$requests, $total] = $this->boundedSeries($project, $range, RuntimeTypeEnum::Request, self::TABLE_DIMENSIONS['request']);
 
         return [
             'range' => $range->value(),
             'hours' => intdiv($range->seconds(), 3600),
-            'isSampled' => $this->hasSampledRuntime($project, $range, $requests, [RuntimeTypeEnum::Request]),
-            'requests' => $this->requestTotals($requests),
+            'isSampled' => $this->hasSampledRuntime($project, $range),
+            'requests' => $this->requestTotals($project, $range, $requests, total: $total),
             'jobTimeline' => $this->jobTimeline($project, $range),
         ];
     }
@@ -181,16 +198,27 @@ class ProjectRuntimeService
      */
     public function assistantSummary(Project $project, TimeRangeData $range): ?array
     {
-        if (! $this->hasRuntime($project)) {
+        $summaryTypes = array_column(self::ASSISTANT_TYPES, 'value');
+        // One summary of the finite type set avoids querying each empty table. The minimum
+        // sample rate also tells us if a selected table was sampled below its display cap.
+        $observed = $this->window($project, null, $range->from, $range->until)
+            ->whereIn('type', $summaryTypes)->selectRaw('type, min(sample_rate) as minimum_rate')
+            ->groupBy('type')->pluck('minimum_rate', 'type');
+
+        if ($observed->isEmpty() && ! $this->hasRuntime($project)) {
             return null;
         }
 
-        $series = $this->series($project, $range->from, self::ASSISTANT_TYPES, $range->until->addSecond());
+        $presentTypes = array_values(array_intersect($summaryTypes, $observed->keys()->all()));
+        [$byType, $tableCounts] = $this->tableSeries($project, $range, $presentTypes);
+        $otherTypes = array_values(array_diff(array_column(RuntimeTypeEnum::cases(), 'value'), [...$summaryTypes, ...array_column(self::AI_TYPES, 'value')]));
 
         return [
             'range' => $range->value(),
-            'isSampled' => $this->hasSampledRuntime($project, $range, $series, self::ASSISTANT_TYPES),
-            ...$this->runtimeTables($series->groupBy('type')),
+            'isSampled' => $observed->contains(fn (mixed $rate): bool => (float) $rate < 1)
+                || $this->window($project, null, $range->from, $range->until)->where('sample_rate', '<', 1)->whereIn('type', $otherTypes)->exists(),
+            'tableCounts' => $tableCounts + array_fill_keys($summaryTypes, 0),
+            ...$this->runtimeTables($project, $range, $byType, availableTypes: $presentTypes),
         ];
     }
 
@@ -199,41 +227,33 @@ class ProjectRuntimeService
         return $project->skipped_runtime_aggregates !== 0 || $project->runtimeAggregates()->exists();
     }
 
-    /**
-     * Sampling describes the whole range, including series outside a narrower summary.
-     *
-     * @param  Collection<int, Series>  $series
-     * @param  list<RuntimeTypeEnum>  $summarisedTypes
-     */
-    private function hasSampledRuntime(Project $project, TimeRangeData $range, Collection $series, array $summarisedTypes): bool
+    /** Sampling describes the whole range, including rows outside the displayed tables. */
+    private function hasSampledRuntime(Project $project, TimeRangeData $range): bool
     {
-        $otherTypes = array_diff(array_column(RuntimeTypeEnum::cases(), 'value'), array_column([...self::AI_TYPES, ...$summarisedTypes], 'value'));
-
-        return $series->contains(fn (array $one): bool => $one['sampleRate'] < 1)
-            || $this->window($project, null, $range->from)
-                ->where('bucket', '<', $range->until->addSecond())
-                ->where('sample_rate', '<', 1)
-                ->whereIn('type', $otherTypes)
-                ->exists();
+        return $this->window($project, null, $range->from, $range->until)
+            ->where('sample_rate', '<', 1)->whereNotIn('type', array_column(self::AI_TYPES, 'value'))->exists();
     }
 
     /**
      * @param  Collection<string, Collection<int, Series>>  $byType
+     * @param  list<string>|null  $availableTypes
      * @return array{requests: array<string, mixed>, slowQueries: array<mixed>, jobs: array<mixed>, scheduledTasks: array<mixed>, outgoingHttp: array<mixed>, queueWait: array<mixed>, commands: array<mixed>, cache: array<mixed>, mail: array<mixed>, notifications: array<mixed>}
      */
-    private function runtimeTables(Collection $byType, ?RuntimeRoutesQueryData $routeFilters = null): array
+    private function runtimeTables(Project $project, TimeRangeData $range, Collection $byType, ?RuntimeRoutesQueryData $routeFilters = null, ?array $availableTypes = null): array
     {
         $of = fn (RuntimeTypeEnum $type): Collection => $byType->get($type->value, collect());
 
+        $hasType = fn (RuntimeTypeEnum $type): bool => $availableTypes === null || in_array($type->value, $availableTypes, true);
+
         return [
-            'requests' => $this->requestTotals($of(RuntimeTypeEnum::Request), $routeFilters),
+            'requests' => $this->requestTotals($project, $range, $of(RuntimeTypeEnum::Request), $routeFilters, hasRequests: $hasType(RuntimeTypeEnum::Request)),
             'slowQueries' => $this->timedTable($of(RuntimeTypeEnum::SlowQuery), ['sql', 'connection']),
             'jobs' => $this->timedTable($of(RuntimeTypeEnum::Job), ['job', 'queue']),
             'scheduledTasks' => $this->timedTable($of(RuntimeTypeEnum::ScheduledTask), ['task']),
             'outgoingHttp' => $this->timedTable($of(RuntimeTypeEnum::OutgoingHttp), ['host']),
             'queueWait' => $this->timedTable($of(RuntimeTypeEnum::QueueWait), ['job', 'queue']),
             'commands' => $this->timedTable($of(RuntimeTypeEnum::Command), ['command']),
-            'cache' => $this->cache($of(RuntimeTypeEnum::Cache)),
+            'cache' => $this->cache($of(RuntimeTypeEnum::Cache), $hasType(RuntimeTypeEnum::Cache) ? $this->wholeRangeSeries($project, $range, RuntimeTypeEnum::Cache) : collect()),
             'mail' => $this->countTable($of(RuntimeTypeEnum::Mail), ['mailable', 'mailer']),
             'notifications' => $this->countTable($of(RuntimeTypeEnum::Notification), ['notification', 'channel']),
         ];
@@ -243,10 +263,11 @@ class ProjectRuntimeService
      * @param  Collection<int, Series>  $requests
      * @return array<string, mixed>
      */
-    private function requestTotals(Collection $requests, ?RuntimeRoutesQueryData $routeFilters = null): array
+    private function requestTotals(Project $project, TimeRangeData $range, Collection $requests, ?RuntimeRoutesQueryData $routeFilters = null, ?int $total = null, bool $hasRequests = true): array
     {
         return [
-            ...$this->totals($requests),
+            ...$this->totals($hasRequests ? $this->wholeRangeSeries($project, $range, RuntimeTypeEnum::Request) : collect()),
+            ...($total === null ? [] : ['routesTotal' => $total]),
             'routes' => $this->timedTable($requests, ['route', 'method'], $routeFilters),
         ];
     }
@@ -340,7 +361,7 @@ class ProjectRuntimeService
     /**
      * Text inside a JSON column as SQL (a dimension such as `statusClass`); missing is NULL.
      *
-     * @param  'dimensions'  $column
+     * @param  'dimensions'|'metrics'  $column
      * @param  literal-string  $key
      * @return literal-string
      */
@@ -354,6 +375,159 @@ class ProjectRuntimeService
     }
 
     /**
+     * @param  list<string>  $types
+     * @return array{Collection<string, Collection<int, Series>>, array<string, int>}
+     */
+    private function tableSeries(Project $project, TimeRangeData $range, array $types, ?RuntimeRoutesQueryData $routeFilters = null): array
+    {
+        $series = [];
+        $counts = [];
+
+        foreach ($types as $value) {
+            $type = RuntimeTypeEnum::from($value);
+            [$series[$value], $counts[$value]] = $this->boundedSeries($project, $range, $type, self::TABLE_DIMENSIONS[$value],
+                $type === RuntimeTypeEnum::Request ? $routeFilters : null);
+        }
+
+        return [collect($series), $counts];
+    }
+
+    /**
+     * Rank display groups before fetching any histogram or metrics payload. The SQL aggregates
+     * fold releases and sample rates while retaining both estimated and recorded values.
+     *
+     * @param  list<literal-string>  $dimensions
+     * @return array{Collection<int, Series>, int}
+     */
+    private function boundedSeries(Project $project, TimeRangeData $range, RuntimeTypeEnum $type, array $dimensions, ?RuntimeRoutesQueryData $filters = null): array
+    {
+        $driver = $this->driver();
+        $base = $this->window($project, $type, $range->from, $range->until);
+
+        if ($filters !== null && $filters->search !== '') {
+            $method = $this->jsonText($driver, 'dimensions', 'method');
+            $route = $this->jsonText($driver, 'dimensions', 'route');
+            $searchText = in_array($driver, ['mysql', 'mariadb'], true)
+                ? "concat(coalesce({$method}, ''), ' ', coalesce({$route}, ''))"
+                : "coalesce({$method}, '') || ' ' || coalesce({$route}, '')";
+            $pattern = '%'.strtr(mb_strtolower($filters->search), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $base->whereRaw("lower({$searchText}) like ? escape '!'", [$pattern]);
+        }
+
+        $ranked = clone $base;
+        $expressions = [];
+
+        foreach ($dimensions as $index => $dimension) {
+            $expression = 'coalesce('.$this->jsonText($driver, 'dimensions', $dimension).", '')";
+            $alias = self::DIMENSION_ALIASES[$index];
+            $expressions[$alias] = $expression;
+            $ranked->selectRaw("{$expression} as {$alias}")->groupByRaw($expression);
+        }
+
+        if ($filters?->isErrorsOnly === true) {
+            $ranked->havingRaw('round(sum(1.0 * error_count / sample_rate), 0) > 0');
+        }
+
+        $ranked->selectRaw('count(*) over () as table_count');
+
+        $sort = match ($type) {
+            RuntimeTypeEnum::Octane => 'sum(1.0 * '.$this->jsonNumber($driver, 'metrics', 'requests').' / sample_rate)',
+            RuntimeTypeEnum::Reverb => 'sum(1.0 * '.$this->jsonNumber($driver, 'metrics', 'messagesSent').' / sample_rate)',
+            default => match ($filters?->sortColumn) {
+                'errors' => 'round(sum(1.0 * error_count / sample_rate), 0)',
+                'averageMs' => 'round(sum(total_ms) / nullif(sum(count), 0), 1)',
+                'maxMs' => 'round(max(max_ms), 1)',
+                default => 'round(sum(1.0 * count / sample_rate), 0)',
+            },
+        };
+        $direction = $filters?->isDescending === false ? 'asc' : 'desc';
+        // All databases use the same null ordering as the table comparator.
+        $ranked->orderByRaw("case when {$sort} is null then 0 else 1 end {$direction}")->orderByRaw("{$sort} {$direction}");
+
+        foreach ($expressions as $alias => $expression) {
+            $ranked->orderBy($alias);
+        }
+
+        $base->joinSub($ranked->limit(self::TABLE_LIMIT), 'top_dimensions', function ($join) use ($expressions): void {
+            foreach ($expressions as $alias => $expression) {
+                $join->whereRaw("{$expression} = top_dimensions.{$alias}");
+            }
+        });
+
+        if (in_array($type, [RuntimeTypeEnum::Job, RuntimeTypeEnum::ScheduledTask], true)) {
+            $outcome = $this->jsonText($driver, 'dimensions', 'outcome');
+            // Unknown sender-defined outcomes share a bucket to keep the selected groups bounded.
+            $expressions['outcome'] = "case when {$outcome} is null or {$outcome} = '' then '' when {$outcome} in ('processed', 'failed', 'released', 'finished', 'skipped', 'started') then {$outcome} else 'other' end";
+        }
+
+        $rows = $this->rollups($base, $type, $expressions, [...$dimensions, ...array_intersect(['outcome'], array_keys($expressions))], hasTableCount: true);
+
+        return [$rows, $rows->first()['tableCount'] ?? 0];
+    }
+
+    /** @return Collection<int, Series> */
+    private function wholeRangeSeries(Project $project, TimeRangeData $range, RuntimeTypeEnum $type): Collection
+    {
+        return $this->rollups($this->window($project, $type, $range->from, $range->until)->havingRaw('count(*) > 0'), $type, [], []);
+    }
+
+    /**
+     * @param  array<literal-string, literal-string>  $expressions
+     * @param  list<string>  $dimensions
+     * @return Collection<int, Series>
+     */
+    private function rollups(Builder $query, RuntimeTypeEnum $type, array $expressions, array $dimensions, bool $hasTableCount = false): Collection
+    {
+        $driver = $this->driver();
+        $query->selectRaw('0 as id, ? as type, 1 as sample_rate, sum(count) as count, sum(error_count) as error_count, sum(total_ms) as total_ms, max(max_ms) as max_ms, max(bucket) as last_at, count(histogram) as histogram_rows', [$type->value])
+            ->selectRaw('sum(1.0 * count / sample_rate) as estimated_count, sum(1.0 * error_count / sample_rate) as estimated_errors');
+
+        if ($hasTableCount) {
+            $query->selectRaw('max(top_dimensions.table_count) as table_count');
+        }
+
+        foreach ($expressions as $alias => $expression) {
+            $query->selectRaw("{$expression} as {$alias}")->groupByRaw($expression);
+        }
+
+        foreach (self::HISTOGRAM_INDEXES as $index) {
+            $number = $this->jsonNumber($driver, 'histogram', $index);
+            $query->selectRaw("sum(1.0 * {$number} / sample_rate) as histogram_{$index}");
+        }
+
+        $metrics = array_intersect_key(self::SQL_METRICS, $type->metrics());
+
+        foreach ($metrics as $metric => $aggregate) {
+            $number = $this->jsonNumber($driver, 'metrics', $metric);
+            $alias = strtolower($metric);
+            $query->selectRaw("{$aggregate}({$number}) as metric_{$alias}")
+                ->selectRaw("{$aggregate}(1.0 * {$number} / sample_rate) as estimated_{$alias}");
+        }
+
+        return $query->get()->map(fn (object $row): array => $this->estimatedSeries((array) $row, array_keys($expressions), $dimensions, array_keys($metrics)))->values();
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @param  list<string>  $aliases
+     * @param  list<string>  $dimensions
+     * @param  list<string>  $metrics
+     * @return Series
+     */
+    private function estimatedSeries(array $values, array $aliases, array $dimensions, array $metrics): array
+    {
+        $keys = array_map(fn (string $alias): string => (string) $values[$alias], $aliases);
+        $series = $this->toSeries($values, [0 => array_combine($dimensions, $keys)]);
+        $series['estimated'] = ['count' => (float) $values['estimated_count'], 'errorCount' => (float) $values['estimated_errors']];
+
+        foreach ($metrics as $metric) {
+            $series['estimated'][$metric] = (float) $values['estimated_'.strtolower($metric)];
+        }
+
+        return $series;
+    }
+
+    /**
      * Every series of the given types in the window, summed in SQL: counts, durations, histogram
      * buckets and the summed or maxed metrics of those types (server gauges excluded, see
      * servers()). A JSON number is cast to decimal so MySQL and PostgreSQL add it like SQLite
@@ -362,9 +536,9 @@ class ProjectRuntimeService
      * tab can sum the minutes of each price period apart (#202).
      *
      * @param  array<int, RuntimeTypeEnum>  $types
-     * @return Collection<int, Series>
+     * @return LazyCollection<int, Series>
      */
-    public function series(Project $project, CarbonImmutable $from, array $types, ?CarbonImmutable $until = null): Collection
+    public function series(Project $project, CarbonImmutable $from, array $types, ?CarbonImmutable $until = null): LazyCollection
     {
         $query = $this->window($project, null, $from)
             ->whereIn('type', array_map(fn (RuntimeTypeEnum $type): string => $type->value, $types))
@@ -381,22 +555,21 @@ class ProjectRuntimeService
             $selects[] = $merge.'('.$this->jsonNumber($driver, 'metrics', $metric).') as metric_'.$metric;
         }
 
-        $rows = $query
-            ->select(['type', 'dimension_key', 'sample_rate'])
+        $grouped = $query->select(['type', 'dimension_key', 'sample_rate'])
             ->addSelect(array_map(fn (string $select): Expression => new Expression($select), $selects))
-            ->groupBy('type', 'dimension_key', 'sample_rate')
-            ->get();
+            ->groupBy('type', 'dimension_key', 'sample_rate');
+        // The first row ID is unique to each group. Page the grouped result before joining its
+        // dimensions so the database sends only one bounded batch at a time.
+        $rows = $query->newQuery()->fromSub($grouped, 'runtime_series')
+            ->join('runtime_aggregates', 'runtime_aggregates.id', '=', 'runtime_series.id')
+            ->select(['runtime_series.*', 'runtime_aggregates.dimensions'])
+            ->lazyById(self::SERIES_BATCH_SIZE, 'runtime_series.id', 'id');
 
-        /** @var array<int, array<string, string>> $dimensions */
-        $dimensions = [];
+        return $rows->map(function (object $row): array {
+            $dimensions = json_decode((string) $row->dimensions, true, flags: JSON_THROW_ON_ERROR);
 
-        foreach ($rows->pluck('id')->chunk(500) as $ids) {
-            foreach (RuntimeAggregate::query()->whereKey($ids->all())->get(['id', 'dimensions']) as $aggregate) {
-                $dimensions[$aggregate->id] = $aggregate->dimensions;
-            }
-        }
-
-        return $rows->map(fn (object $row): array => $this->toSeries((array) $row, $dimensions))->values();
+            return $this->toSeries((array) $row, [(int) $row->id => $dimensions]);
+        });
     }
 
     /**
@@ -438,6 +611,8 @@ class ProjectRuntimeService
             'lastAt' => CarbonImmutable::parse((string) $values['last_at'], 'UTC'),
             'histogram' => $histogram,
             'metrics' => $metrics,
+            'estimated' => [],
+            'tableCount' => (int) ($values['table_count'] ?? 0),
         ];
     }
 
@@ -446,7 +621,7 @@ class ProjectRuntimeService
      * JSON values as text) add and compare it like SQLite does. Missing or JSON null is NULL.
      *
      * @param  'histogram'|'metrics'  $column
-     * @param  key-of<self::SQL_METRICS>|value-of<self::HISTOGRAM_INDEXES>  $key  a metric name or a histogram index
+     * @param  literal-string|value-of<self::HISTOGRAM_INDEXES>  $key  a fixed metric name or a histogram index
      * @return literal-string
      */
     public function jsonNumber(string $driver, string $column, string|int $key): string
@@ -471,8 +646,8 @@ class ProjectRuntimeService
         $recorded = $series->sum('count');
 
         return [
-            'count' => $this->estimate($series, fn (array $one): float => $one['count']),
-            'errors' => $this->estimate($series, fn (array $one): float => $one['errorCount']),
+            'count' => $this->estimate($series, 'count'),
+            'errors' => $this->estimate($series, 'errorCount'),
             // Null without any duration, as for a Scout search (#184).
             'averageMs' => $recorded > 0 && $series->contains(fn (array $one): bool => $one['totalMs'] !== null) ? round($series->sum('totalMs') / $recorded, 1) : null,
             'maxMs' => $series->max('maxMs') === null ? null : round((float) $series->max('maxMs'), 1),
@@ -543,15 +718,18 @@ class ProjectRuntimeService
         return $result;
     }
 
-    /**
-     * The estimated real total of a per-series value (`value / sample_rate`), rounded.
-     *
-     * @param  Collection<int, Series>  $series
-     * @param  callable(Series): (int|float|null)  $value
-     */
-    private function estimate(Collection $series, callable $value): int
+    /** @param Collection<int, Series> $series */
+    private function estimate(Collection $series, string $field): int
     {
-        return (int) round($series->sum(fn (array $one): float => (float) $value($one) / $one['sampleRate']));
+        return (int) round($series->sum(function (array $one) use ($field): float {
+            $recorded = match ($field) {
+                'count' => $one['count'],
+                'errorCount' => $one['errorCount'],
+                default => $one['metrics'][$field] ?? 0,
+            };
+
+            return $one['estimated'][$field] ?? ($recorded / $one['sampleRate']);
+        }));
     }
 
     /**
@@ -598,7 +776,7 @@ class ProjectRuntimeService
             // An object even when empty, so JSON always carries a map of outcome => count (#439).
             'outcomes' => (object) $group->groupBy(fn (array $one): string => $one['dimensions']['outcome'] ?? '')
                 ->filter(fn (Collection $rows, string $outcome): bool => $outcome !== '')
-                ->map(fn (Collection $rows): int => $this->estimate($rows, fn (array $one): float => $one['count']))
+                ->map(fn (Collection $rows): int => $this->estimate($rows, 'count'))
                 ->all(),
         ],
             sortBy: $routeFilters->sortColumn ?? 'count',
@@ -620,7 +798,7 @@ class ProjectRuntimeService
             $recorded = $group->sum('count');
 
             return [
-                'count' => $this->estimate($group, fn (array $one): float => $one['count']),
+                'count' => $this->estimate($group, 'count'),
                 'averageMb' => $recorded > 0 ? round($group->sum(fn (array $one): float => (float) $one['metrics']['totalMb']) / $recorded, 1) : null,
                 'maxMb' => $group->isEmpty() ? null : round((float) $group->max(fn (array $one): float => (float) $one['metrics']['maxMb']), 1),
             ];
@@ -637,8 +815,8 @@ class ProjectRuntimeService
     private function countTable(Collection $series, array $dimensions): array
     {
         return $this->table($series, $dimensions, fn (Collection $group): array => [
-            'count' => $this->estimate($group, fn (array $one): float => $one['count']),
-            'errors' => $this->estimate($group, fn (array $one): float => $one['errorCount']),
+            'count' => $this->estimate($group, 'count'),
+            'errors' => $this->estimate($group, 'errorCount'),
         ]);
     }
 
@@ -647,25 +825,26 @@ class ProjectRuntimeService
      * and the hit rate of all of them.
      *
      * @param  Collection<int, Series>  $series
+     * @param  Collection<int, Series>  $wholeRange
      * @return array{hits: int, misses: int, hitRate: float|null, hint: string|null, rows: list<array<string, mixed>>}
      */
-    private function cache(Collection $series): array
+    private function cache(Collection $series, Collection $wholeRange): array
     {
         $counters = fn (Collection $group): array => [
-            'hits' => $hits = $this->estimate($group, fn (array $one): ?float => $one['metrics']['hits']),
-            'misses' => $misses = $this->estimate($group, fn (array $one): ?float => $one['metrics']['misses']),
+            'hits' => $hits = $this->estimate($group, 'hits'),
+            'misses' => $misses = $this->estimate($group, 'misses'),
             'hitRate' => $hits + $misses > 0 ? round($hits / ($hits + $misses) * 100, 1) : null,
         ];
 
         return [
-            ...$counters($series),
+            ...$counters($wholeRange),
             // The cache type is off by default in excubia-core: say so, so zeros do not read as "no cache use" (MCP, assistant).
-            'hint' => $series->isEmpty() ? self::CACHE_NOT_COLLECTED_HINT : null,
+            'hint' => $wholeRange->isEmpty() ? self::CACHE_NOT_COLLECTED_HINT : null,
             'rows' => $this->table($series, ['store', 'keyPrefix'], fn (Collection $group): array => [
-                'count' => $this->estimate($group, fn (array $one): float => $one['count']),
+                'count' => $this->estimate($group, 'count'),
                 ...$counters($group),
-                'writes' => $this->estimate($group, fn (array $one): ?float => $one['metrics']['writes']),
-                'deletes' => $this->estimate($group, fn (array $one): ?float => $one['metrics']['deletes']),
+                'writes' => $this->estimate($group, 'writes'),
+                'deletes' => $this->estimate($group, 'deletes'),
             ]),
         ];
     }
@@ -679,7 +858,8 @@ class ProjectRuntimeService
      */
     private function logLevels(Project $project, Collection $series, TimeRangeData $range): array
     {
-        $byLevel = $series->groupBy(fn (array $one): string => $one['dimensions']['level'] ?? 'unknown');
+        [$levelSeries] = $this->boundedSeries($project, $range, RuntimeTypeEnum::LogLevel, ['level']);
+        $byLevel = $levelSeries->groupBy(fn (array $one): string => $one['dimensions']['level'] ?: 'unknown');
         $levels = [];
 
         // Levels this app does not know (#169) follow the known ones, by name.
@@ -689,7 +869,7 @@ class ProjectRuntimeService
             $group = $byLevel->get($level);
 
             if ($group !== null) {
-                $levels[] = ['level' => $level, 'count' => $this->estimate($group, fn (array $one): float => $one['count'])];
+                $levels[] = ['level' => $level, 'count' => $this->estimate($group, 'count')];
             }
         }
 
@@ -703,7 +883,7 @@ class ProjectRuntimeService
             'rows' => array_map(
                 fn (array $row): array => [...$row, 'channel' => $row['channel'] === '' ? null : $row['channel']],
                 $this->table($series, ['level', 'channel'], fn (Collection $group): array => [
-                    'count' => $this->estimate($group, fn (array $one): float => $one['count']),
+                    'count' => $this->estimate($group, 'count'),
                 ]),
             ),
             'timeline' => array_map(fn (array $point): array => ['at' => $point['at'], 'count' => $point['count']], $timeline),
@@ -723,48 +903,51 @@ class ProjectRuntimeService
             $recorded = $group->sum('count');
 
             return [
-                'count' => $this->estimate($group, fn (array $one): float => $one['count']),
+                'count' => $this->estimate($group, 'count'),
                 'averageRepeats' => $recorded > 0 ? round($group->sum(fn (array $one): float => (float) $one['metrics']['totalRepeats']) / $recorded, 1) : null,
                 'maxRepeats' => (int) $group->max(fn (array $one): float => (float) $one['metrics']['maxRepeats']),
             ];
         });
     }
 
-    /**
-     * The latest sample of each server: its gauges merged by MAX across the entries of that
-     * minute (never summed or scaled by sample rate), and whether it runs in a container.
-     *
-     * @param  Collection<int, Series>  $series
-     * @return list<array<string, mixed>>
-     */
-    private function servers(Project $project, Collection $series): array
+    /** @return array{list<array<string, mixed>>, int} */
+    private function servers(Project $project, TimeRangeData $range): array
     {
-        if ($series->isEmpty()) {
-            return [];
+        $driver = $this->driver();
+        $server = 'coalesce('.$this->jsonText($driver, 'dimensions', 'server').", '')";
+        $samples = $this->window($project, RuntimeTypeEnum::Server, $range->from, $range->until);
+        $latest = (clone $samples)->selectRaw("{$server} as server_name, max(bucket) as latest_bucket")
+            ->groupByRaw($server);
+        $total = $samples->newQuery()->fromSub(clone $latest, 'servers')->count();
+        $latest->orderBy('server_name')->limit(self::TABLE_LIMIT);
+        $samples->joinSub($latest, 'latest', fn ($join) => $join->on('bucket', '=', 'latest.latest_bucket')->whereRaw("{$server} = latest.server_name"))
+            ->select(['latest.server_name', 'latest.latest_bucket'])->groupBy('latest.server_name', 'latest.latest_bucket')->orderBy('latest.server_name');
+        $container = $this->jsonText($driver, 'metrics', 'isContainer');
+        $textType = in_array($driver, ['mysql', 'mariadb'], true) ? 'char' : 'text';
+        $samples->selectRaw("max(case when cast({$container} as {$textType}) in ('true', '1') then 1 else 0 end) as is_container");
+
+        foreach (array_keys(RuntimeTypeEnum::Server->metrics()) as $metric) {
+            if ($metric !== 'isContainer') {
+                $number = $this->jsonNumber($driver, 'metrics', $metric);
+                $samples->selectRaw("max({$number}) as {$metric}");
+            }
         }
 
-        $latest = $series->groupBy(fn (array $one): string => $one['dimensions']['server'] ?? '')
-            ->map(fn (Collection $group): CarbonImmutable => $group->max('lastAt'));
-        $samples = RuntimeAggregate::query()
-            ->where('project_id', $project->id)
-            ->where('type', RuntimeTypeEnum::Server->value)
-            ->whereIn('bucket', $latest->unique()->values()->all())
-            ->get();
-        $servers = [];
+        $rows = $samples->get()->map(function (object $sample): array {
+            $values = array_change_key_case((array) $sample);
+            $metrics = ['isContainer' => (bool) $sample->is_container];
 
-        foreach ($latest->sortKeys() as $server => $lastAt) {
-            $gauges = $samples
-                ->filter(fn (RuntimeAggregate $sample): bool => ($sample->dimensions['server'] ?? '') === $server && $sample->bucket->equalTo($lastAt))
-                ->reduce(fn (array $merged, RuntimeAggregate $sample): array => RuntimeTypeEnum::Server->mergeMetrics($merged, $sample->metrics ?? []), []);
+            foreach (array_keys(RuntimeTypeEnum::Server->metrics()) as $metric) {
+                if ($metric !== 'isContainer') {
+                    $value = $values[strtolower($metric)];
+                    $metrics[$metric] = $value === null ? null : (float) $value;
+                }
+            }
 
-            $servers[] = [
-                'server' => (string) $server,
-                ...RuntimeTypeEnum::Server->mergeMetrics($gauges, []),
-                'lastAt' => $lastAt->toIso8601ZuluString(),
-            ];
-        }
+            return ['server' => (string) $sample->server_name, ...$metrics, 'lastAt' => CarbonImmutable::parse($sample->latest_bucket, 'UTC')->toIso8601ZuluString()];
+        })->values()->all();
 
-        return $servers;
+        return [array_values($rows), $total];
     }
 
     /**
@@ -785,7 +968,7 @@ class ProjectRuntimeService
             $counters = [];
 
             foreach (RuntimeTypeEnum::OCTANE_COUNTERS as $counter) {
-                $counters[$counter] = $this->estimate($group, fn (array $one): ?float => $one['metrics'][$counter]);
+                $counters[$counter] = $this->estimate($group, $counter);
             }
 
             // Both are the recorded stops' own counts, so the average is not scaled by sample rate.
@@ -798,7 +981,7 @@ class ProjectRuntimeService
                 'ticks' => $counters['ticks'],
                 'workerStarts' => $counters['workerStarts'],
                 'workerStops' => $counters['workerStops'],
-                'errors' => $this->estimate($group, fn (array $one): float => $one['errorCount']),
+                'errors' => $this->estimate($group, 'errorCount'),
                 'maxMb' => round($metric('maxMb'), 3),
                 'maxGrowthMb' => $maxGrowthMb,
                 'isPossibleLeak' => $maxGrowthMb >= self::OCTANE_LEAK_GROWTH_MB,
@@ -839,7 +1022,7 @@ class ProjectRuntimeService
     private function reverb(Project $project, Collection $series): array
     {
         $rows = $this->table($series, ['server', 'appId'], function (Collection $group): array {
-            $counter = fn (string $name): int => $this->estimate($group, fn (array $one): ?float => $one['metrics'][$name]);
+            $counter = fn (string $name): int => $this->estimate($group, $name);
             $channels = fn (string $event): array => array_combine(
                 self::REVERB_CHANNEL_PREFIXES,
                 array_map(fn (string $prefix): int => $counter($prefix.'Channels'.$event), self::REVERB_CHANNEL_PREFIXES),
@@ -851,7 +1034,7 @@ class ProjectRuntimeService
                 'connectionsOpened' => $counter('connectionsOpened'),
                 'connectionsRejected' => $counter('connectionsRejected'),
                 'connectionsPruned' => $counter('connectionsPruned'),
-                'errors' => $this->estimate($group, fn (array $one): float => $one['errorCount']),
+                'errors' => $this->estimate($group, 'errorCount'),
                 'channelsCreated' => $channels('Created'),
                 'channelsRemoved' => $channels('Removed'),
                 'peakConnections' => (int) $group->max(fn (array $one): float => (float) $one['metrics']['maxConnections']),
@@ -901,24 +1084,25 @@ class ProjectRuntimeService
      * failed.
      *
      * @param  Collection<int, Series>  $series
+     * @param  Collection<int, Series>  $wholeRange
      * @return array{totals: array{paymentFailed: int, paymentActionRequired: int, subscriptionCanceled: int}, rows: list<array<string, mixed>>}
      */
-    private function billing(Collection $series): array
+    private function billing(Collection $series, Collection $wholeRange): array
     {
         $signals = fn (Collection $group): array => [
-            'paymentFailed' => $this->estimate($group, fn (array $one): ?float => $one['metrics']['paymentFailedCount']),
-            'paymentActionRequired' => $this->estimate($group, fn (array $one): ?float => $one['metrics']['paymentActionRequiredCount']),
-            'subscriptionCanceled' => $this->estimate($group, fn (array $one): ?float => $one['metrics']['subscriptionCanceledCount']),
+            'paymentFailed' => $this->estimate($group, 'paymentFailedCount'),
+            'paymentActionRequired' => $this->estimate($group, 'paymentActionRequiredCount'),
+            'subscriptionCanceled' => $this->estimate($group, 'subscriptionCanceledCount'),
         ];
 
         return [
-            'totals' => $signals($series),
+            'totals' => $signals($wholeRange),
             'rows' => $this->table($series, ['provider', 'eventType'], function (Collection $group) use ($signals): array {
                 $totals = $this->totals($group);
 
                 return [
                     ...$totals,
-                    'handled' => $this->estimate($group, fn (array $one): ?float => $one['metrics']['handledCount']),
+                    'handled' => $this->estimate($group, 'handledCount'),
                     'errorRate' => $totals['count'] > 0 ? round($totals['errors'] / $totals['count'] * 100, 1) : null,
                     ...$signals($group),
                 ];
@@ -937,16 +1121,16 @@ class ProjectRuntimeService
     private function auth(Collection $series): array
     {
         return $this->table($series, ['guard'], function (Collection $group): array {
-            $logins = $this->estimate($group, fn (array $one): ?float => $one['metrics']['loginCount']);
-            $failed = $this->estimate($group, fn (array $one): float => $one['errorCount']);
+            $logins = $this->estimate($group, 'loginCount');
+            $failed = $this->estimate($group, 'errorCount');
 
             return [
-                'count' => $this->estimate($group, fn (array $one): float => $one['count']),
+                'count' => $this->estimate($group, 'count'),
                 'logins' => $logins,
                 'failed' => $failed,
                 'failureRate' => $logins + $failed > 0 ? round($failed / ($logins + $failed) * 100, 1) : null,
-                'lockouts' => $this->estimate($group, fn (array $one): ?float => $one['metrics']['lockoutCount']),
-                'tokenAuthentications' => $this->estimate($group, fn (array $one): ?float => $one['metrics']['tokenAuthenticationCount']),
+                'lockouts' => $this->estimate($group, 'lockoutCount'),
+                'tokenAuthentications' => $this->estimate($group, 'tokenAuthenticationCount'),
             ];
         });
     }
@@ -968,7 +1152,7 @@ class ProjectRuntimeService
             return [
                 ...$totals,
                 'errorRate' => $totals['count'] > 0 ? round($totals['errors'] / $totals['count'] * 100, 1) : null,
-                'records' => $this->estimate($group, fn (array $one): ?float => $one['metrics']['modelCount']),
+                'records' => $this->estimate($group, 'modelCount'),
             ];
         });
     }
@@ -980,7 +1164,7 @@ class ProjectRuntimeService
      * stalePennantFeatures(), which look further back than the range.
      *
      * @param  Collection<int, Series>  $series
-     * @return array{staleAfterDays: int, staleWindowDays: int, stale: list<array{feature: string, isHashed: bool, value: 'active'|'inactive', checks: int}>, rows: list<array<string, mixed>>}
+     * @return array{staleAfterDays: int, staleWindowDays: int, staleTotal: int, stale: list<array{feature: string, isHashed: bool, value: 'active'|'inactive', checks: int}>, rows: list<array<string, mixed>>}
      */
     private function pennant(Project $project, Collection $series, CarbonImmutable $now): array
     {
@@ -988,23 +1172,26 @@ class ProjectRuntimeService
         // Older minutes are pruned, so a retention shorter than the setting caps the window.
         $staleWindowDays = min($staleAfterDays, $this->settings->runtimeRetentionDays());
 
+        [$stale, $staleTotal] = $this->stalePennantFeatures($project, $staleWindowDays, $now);
+
         return [
             'staleAfterDays' => $staleAfterDays,
             'staleWindowDays' => $staleWindowDays,
-            'stale' => $this->stalePennantFeatures($project, $staleWindowDays, $now),
+            'stale' => $stale,
+            'staleTotal' => $staleTotal,
             'rows' => $this->table($series, ['feature'], function (Collection $group): array {
-                $active = $this->estimate($group, fn (array $one): ?float => $one['metrics']['activeCount']);
-                $inactive = $this->estimate($group, fn (array $one): ?float => $one['metrics']['inactiveCount']);
+                $active = $this->estimate($group, 'activeCount');
+                $inactive = $this->estimate($group, 'inactiveCount');
 
                 return [
                     'isHashed' => preg_match(self::PENNANT_HASHED_FEATURE, (string) ($group->first()['dimensions']['feature'] ?? '')) === 1,
-                    'count' => $this->estimate($group, fn (array $one): float => $one['count']),
+                    'count' => $this->estimate($group, 'count'),
                     'checks' => $active + $inactive,
                     'active' => $active,
                     'inactive' => $inactive,
                     'activeShare' => $active + $inactive > 0 ? round($active / ($active + $inactive) * 100, 1) : null,
-                    'resolved' => $this->estimate($group, fn (array $one): ?float => $one['metrics']['resolvedCount']),
-                    'unknown' => $this->estimate($group, fn (array $one): ?float => $one['metrics']['unknownCount']),
+                    'resolved' => $this->estimate($group, 'resolvedCount'),
+                    'unknown' => $this->estimate($group, 'unknownCount'),
                 ];
             }),
         ];
@@ -1017,7 +1204,7 @@ class ProjectRuntimeService
      * checks of the window. Summed per feature and day in SQL. With the window as long as the
      * retention, its first day is partly pruned already.
      *
-     * @return list<array{feature: string, isHashed: bool, value: 'active'|'inactive', checks: int}>
+     * @return array{list<array{feature: string, isHashed: bool, value: 'active'|'inactive', checks: int}>, int}
      */
     private function stalePennantFeatures(Project $project, int $days, CarbonImmutable $now): array
     {
@@ -1026,45 +1213,33 @@ class ProjectRuntimeService
         $active = $this->jsonNumber($driver, 'metrics', 'activeCount');
         $inactive = $this->jsonNumber($driver, 'metrics', 'inactiveCount');
 
-        $rows = $this->window($project, RuntimeTypeEnum::Pennant, $today->subDays($days))
-            ->select('dimension_key')
-            ->addSelect([
-                new Expression('min(id) as id'),
-                new Expression('date(bucket) as day'),
-                new Expression("sum(1.0 * {$active} / sample_rate) as active"),
-                new Expression("sum(1.0 * {$inactive} / sample_rate) as inactive"),
-            ])
-            ->groupBy('dimension_key', new Expression('date(bucket)'))
-            ->get();
+        $feature = 'coalesce('.$this->jsonText($driver, 'dimensions', 'feature').", '')";
+        $activeTotal = "round(sum(1.0 * coalesce({$active}, 0) / sample_rate), 0)";
+        $inactiveTotal = "round(sum(1.0 * coalesce({$inactive}, 0) / sample_rate), 0)";
+        $checkedDays = "count(distinct case when coalesce({$active}, 0) + coalesce({$inactive}, 0) > 0 and date(bucket) < ? then date(bucket) end)";
+        $query = $this->window($project, RuntimeTypeEnum::Pennant, $today->subDays($days))
+            ->selectRaw("{$feature} as feature, {$activeTotal} as active, {$inactiveTotal} as inactive")
+            ->groupByRaw($feature)->havingRaw("{$checkedDays} >= ? and ({$activeTotal} = 0 or {$inactiveTotal} = 0)", [$today->toDateString(), $days]);
 
-        /** @var array<int, array<string, string>> $dimensions */
-        $dimensions = RuntimeAggregate::query()->whereKey($rows->pluck('id')->unique()->all())->pluck('dimensions', 'id')->all();
-        $stale = [];
+        $total = $query->newQuery()->fromSub(clone $query, 'stale_features')->count();
+        $features = $query->orderByRaw("{$activeTotal} + {$inactiveTotal} desc")->orderBy('feature')->limit(self::TABLE_LIMIT)->get();
+        $rows = [];
 
-        // One group per feature: a release or sample rate change is a new dimension key.
-        foreach ($rows->groupBy(fn (object $row): string => (string) ($dimensions[(int) $row->id]['feature'] ?? '')) as $feature => $featureRows) {
-            $activeChecks = (int) round($featureRows->sum(fn (object $row): float => (float) $row->active));
-            $inactiveChecks = (int) round($featureRows->sum(fn (object $row): float => (float) $row->inactive));
-            $checkedDays = $featureRows
-                ->filter(fn (object $row): bool => (float) $row->active + (float) $row->inactive > 0 && substr((string) $row->day, 0, 10) < $today->toDateString())
-                ->map(fn (object $row): string => substr((string) $row->day, 0, 10))
-                ->unique()
-                ->count();
-
-            if ($checkedDays < $days || ($activeChecks > 0 && $inactiveChecks > 0)) {
-                continue;
-            }
-
-            $stale[] = [
-                'feature' => (string) $feature,
-                'isHashed' => preg_match(self::PENNANT_HASHED_FEATURE, (string) $feature) === 1,
-                'value' => $inactiveChecks === 0 ? 'active' : 'inactive',
-                'checks' => $activeChecks + $inactiveChecks,
-            ];
+        foreach ($features as $row) {
+            $rows[] = $this->staleFeatureRow((string) $row->feature, (int) $row->active, (int) $row->inactive);
         }
 
-        usort($stale, fn (array $left, array $right): int => $right['checks'] <=> $left['checks']);
+        return [$rows, $total];
+    }
 
-        return array_slice($stale, 0, self::TABLE_LIMIT);
+    /** @return array{feature: string, isHashed: bool, value: 'active'|'inactive', checks: int} */
+    private function staleFeatureRow(string $feature, int $active, int $inactive): array
+    {
+        return [
+            'feature' => $feature,
+            'isHashed' => preg_match(self::PENNANT_HASHED_FEATURE, $feature) === 1,
+            'value' => $inactive === 0 ? 'active' : 'inactive',
+            'checks' => $active + $inactive,
+        ];
     }
 }

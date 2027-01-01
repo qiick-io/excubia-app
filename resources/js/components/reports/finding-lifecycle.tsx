@@ -1,9 +1,12 @@
+import { router } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import { CopySnippet } from '@/components/projects/copy-snippet';
 import {
     AssigneeSelect,
     type AssigneeOption,
 } from '@/components/reports/assignee-select';
+import { Button } from '@/components/ui/button';
+import { patchLocationQuery } from '@/lib/admin-query-params';
 import { Badge } from '@/components/ui/badge';
 import { FindingDismissalDialog } from '@/components/reports/finding-dismissal-dialog';
 import { useClipboard } from '@/hooks/use-clipboard';
@@ -79,6 +82,14 @@ export function FindingLifecycleSection({
                   null,
                   4,
               );
+
+    const visitHistory = (cursor: string | null): void => {
+        patchLocationQuery({
+            finding: finding.fingerprint ?? lifecycle.id,
+            finding_history: cursor,
+        });
+        router.reload({ only: ['linkedFinding'] });
+    };
 
     return (
         <>
@@ -160,6 +171,15 @@ export function FindingLifecycleSection({
             </section>
             <section className="flex flex-col gap-2">
                 <h3 className="text-sm font-medium">{t('findings.history')}</h3>
+                {lifecycle.isOlderHistory ? (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => visitHistory(null)}
+                    >
+                        {t('findings.latestHistory')}
+                    </Button>
+                ) : null}
                 <ol className="divide-y rounded-md border">
                     {[...lifecycle.history].reverse().map((event, index) => (
                         <li
@@ -219,6 +239,17 @@ export function FindingLifecycleSection({
                         </li>
                     ))}
                 </ol>
+                {lifecycle.olderHistoryCursor ? (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                            visitHistory(lifecycle.olderHistoryCursor ?? null)
+                        }
+                    >
+                        {t('findings.olderHistory')}
+                    </Button>
+                ) : null}
             </section>
         </>
     );

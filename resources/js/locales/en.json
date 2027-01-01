@@ -5,6 +5,9 @@
         }
     },
     "common": {
+        "showingCount": "Showing {{shown}} of {{total}}",
+        "previousPage": "Previous page",
+        "nextPage": "Next page",
         "retry": "Retry",
         "search": "Search…",
         "noResults": "No results.",
@@ -1480,6 +1483,8 @@
         "panelDescription": "Quick assistant drawer. Open the full page for history.",
         "openFullPage": "Open full page",
         "openPanel": "Open in side panel",
+        "olderMessages": "Older messages",
+        "latestMessages": "Latest messages",
         "unreachable": "The assistant is not reachable. Check the AI provider settings.",
         "deleteSelected": "Delete selected chats",
         "selectConversation": "Select {{title}}",
@@ -2556,6 +2561,8 @@
         "reopened_other": "Came back {{count}} times",
         "notInLatest": "Its check did not run in the latest report",
         "lifecycle": "Lifecycle",
+        "olderHistory": "Older events",
+        "latestHistory": "Latest events",
         "history": "History",
         "event": {
             "opened": "First seen",

@@ -5,6 +5,9 @@
         }
     },
     "common": {
+        "showingCount": "{{shown}} von {{total}} angezeigt",
+        "previousPage": "Vorherige Seite",
+        "nextPage": "Nächste Seite",
         "retry": "Erneut versuchen",
         "search": "Suchen…",
         "noResults": "Keine Ergebnisse.",
@@ -1480,6 +1483,8 @@
         "panelDescription": "Schnelle Assistenten-Schublade. Öffnen Sie die Vollseite für den Verlauf.",
         "openFullPage": "Ganze Seite öffnen",
         "openPanel": "Im Seitenbereich öffnen",
+        "olderMessages": "Ältere Nachrichten",
+        "latestMessages": "Neueste Nachrichten",
         "unreachable": "Der Assistent ist nicht erreichbar. Prüfe die Einstellungen des KI-Anbieters.",
         "deleteSelected": "Ausgewählte Chats löschen",
         "selectConversation": "{{title}} auswählen",
@@ -2556,6 +2561,8 @@
         "reopened_other": "{{count}}-mal wieder aufgetreten",
         "notInLatest": "Seine Prüfung lief im letzten Bericht nicht",
         "lifecycle": "Lebenszyklus",
+        "olderHistory": "Ältere Ereignisse",
+        "latestHistory": "Neueste Ereignisse",
         "history": "Verlauf",
         "event": {
             "opened": "Zuerst gesehen",

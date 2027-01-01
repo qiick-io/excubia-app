@@ -1,6 +1,6 @@
 import { useNumberFormat } from '@/hooks/use-number-format';
 import { Gauge, Info } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CardTableScroll } from '@/components/layout/card-table-scroll';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
@@ -66,6 +66,19 @@ export const RUNTIME_GUIDE_URL =
 const LOG_LEVELS_ID = 'runtime-log-levels';
 const JOBS_ID = 'runtime-jobs';
 
+const RuntimeTableCounts = createContext<RuntimeSummary['tableCounts']>({});
+const TABLE_TYPES: Record<string, string> = {
+    slowQueries: 'slowQuery',
+    duplicateQueries: 'duplicateQuery',
+    jobs: 'job',
+    scheduler: 'scheduledTask',
+    commands: 'command',
+    notifications: 'notification',
+    deprecations: 'deprecation',
+    billing: 'billingWebhook',
+    logLevels: 'logLevel',
+};
+
 const ERROR_LOG_LEVELS = ['emergency', 'alert', 'critical', 'error'];
 
 /** One column of a runtime card: a header and a right-aligned numeric cell. */
@@ -89,15 +102,22 @@ type Formatters = {
  * data names the `runtime.*` key of excubia.json that turns it on. Estimated counts carry a `~`
  * when the project samples. Deploys of the range (#106) are dashed markers on the charts.
  */
-export function RuntimeView({
-    runtime,
-    slug,
-    kpiHistory,
-}: {
+type RuntimeViewProps = {
     runtime: RuntimeSummary | null;
     slug: string;
     kpiHistory: DashboardHistory;
-}) {
+};
+
+export function RuntimeView(props: RuntimeViewProps) {
+    return (
+        <RuntimeTableCounts.Provider value={props.runtime?.tableCounts ?? {}}>
+            <RuntimeViewContent {...props} />
+        </RuntimeTableCounts.Provider>
+    );
+}
+
+/** Renders the project runtime charts and their bounded tables. */
+function RuntimeViewContent({ runtime, slug, kpiHistory }: RuntimeViewProps) {
     const { t } = useTranslation();
     const formatNumber = useNumberFormat();
 
@@ -278,10 +298,11 @@ export function RuntimeView({
             </section>
 
             {/* Timed tables (count, errors, average, p50 to p99, max) need the full width: side
-                by side, their percentiles scroll out of sight even at 1440px (#194). */}
+            by side, their percentiles scroll out of sight even at 1440px (#194). */}
             <section className="grid grid-cols-1 gap-4">
                 <RuntimeRoutesCard
                     rows={requests.routes}
+                    total={runtime.tableCounts.request}
                     formatCount={format.count}
                     formatMs={format.ms}
                     empty={<NoData configKey="runtime.requests" />}
@@ -933,6 +954,10 @@ function PennantCard({
                         className="flex flex-wrap gap-2"
                         aria-label={t('runtime.pennantStaleFlags')}
                     >
+                        <TableCoverage
+                            shown={pennant.stale.length}
+                            total={pennant.staleTotal}
+                        />
                         {pennant.stale.length === 0 ? (
                             <Badge variant="muted">
                                 {t('runtime.pennantNoStaleFlags')}
@@ -1205,6 +1230,10 @@ function RuntimeCard<Row extends Record<string, unknown>>({
 }) {
     const { t } = useTranslation();
 
+    const counts = useContext(RuntimeTableCounts);
+    const nameKey = configKey.slice('runtime.'.length);
+    const total = counts[TABLE_TYPES[nameKey] ?? nameKey] ?? rows.length;
+
     return (
         <Card id={id} className={cn('scroll-mt-4', className)}>
             <CardHeader className="pb-3">
@@ -1219,6 +1248,7 @@ function RuntimeCard<Row extends Record<string, unknown>>({
                 ) : (
                     <>
                         {summary}
+                        <TableCoverage shown={rows.length} total={total} />
                         <CardTableScroll className="max-h-80">
                             <Table>
                                 <TableHeader>
@@ -1293,6 +1323,9 @@ function LogLevelsCard({
         0,
     );
 
+    const total =
+        useContext(RuntimeTableCounts).logLevel ?? logLevels.rows.length;
+
     return (
         <Card id={LOG_LEVELS_ID} className="scroll-mt-4">
             <CardHeader className="pb-3">
@@ -1302,6 +1335,7 @@ function LogLevelsCard({
                 </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
+                <TableCoverage shown={logLevels.rows.length} total={total} />
                 {logLevels.levels.length === 0 ? (
                     <NoData configKey="runtime.logLevels" />
                 ) : (
@@ -1411,12 +1445,15 @@ function ServersCard({
               ? `${format.number(value, 0)} ${unit}`
               : `${format.number(value, 0)} / ${format.number(total, 0)} ${unit} (${Math.round((value / total) * 100)}%)`;
 
+    const total = useContext(RuntimeTableCounts).server ?? servers.length;
+
     return (
         <Card>
             <CardHeader className="pb-3">
                 <CardTitle>{t('runtime.servers')}</CardTitle>
             </CardHeader>
             <CardContent>
+                <TableCoverage shown={servers.length} total={total} />
                 {servers.length === 0 ? (
                     <NoData configKey="runtime.server" />
                 ) : (
@@ -1526,4 +1563,15 @@ function ServersCard({
             </CardContent>
         </Card>
     );
+}
+
+/** Discloses a trimmed table without adding noise to complete results. */
+function TableCoverage({ shown, total }: { shown: number; total: number }) {
+    const { t } = useTranslation();
+
+    return shown < total ? (
+        <p className="text-sm text-muted-foreground">
+            {t('common.showingCount', { shown, total })}
+        </p>
+    ) : null;
 }

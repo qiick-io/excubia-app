@@ -58,10 +58,14 @@ export default function AssistantIndex({
     conversations,
     conversationId,
     messages,
+    olderMessageId,
+    isOlderPage,
 }: {
     conversations: AssistantConversation[];
     conversationId: string | null;
     messages: AssistantMessage[];
+    olderMessageId: string | null;
+    isOlderPage: boolean;
 }) {
     const { t } = useTranslation();
     const endRef = useRef<HTMLDivElement>(null);
@@ -98,8 +102,10 @@ export default function AssistantIndex({
     }, [conversationId]);
 
     useEffect(() => {
-        endRef.current?.scrollIntoView({ block: 'end' });
-    }, [messages.length, form.processing]);
+        if (!isOlderPage) {
+            endRef.current?.scrollIntoView({ block: 'end' });
+        }
+    }, [messages.length, form.processing, isOlderPage]);
 
     const toggleSelected = (id: string, isChecked: boolean): void => {
         setSelectedIds((current) => {
@@ -283,6 +289,11 @@ export default function AssistantIndex({
                             </>
                         }
                     >
+                        <TranscriptPageLinks
+                            conversationId={conversationId}
+                            olderMessageId={olderMessageId}
+                            isOlderPage={isOlderPage}
+                        />
                         <div aria-live="polite" className="contents">
                             {messages.length === 0 && !form.processing ? (
                                 <Empty className="m-auto">
@@ -353,6 +364,46 @@ export default function AssistantIndex({
                 onConfirm={deleteSelected}
             />
         </AppLayout>
+    );
+}
+
+/** Links to older messages and back to the latest page of the transcript. */
+function TranscriptPageLinks({
+    conversationId,
+    olderMessageId,
+    isOlderPage,
+}: {
+    conversationId: string | null;
+    olderMessageId: string | null;
+    isOlderPage: boolean;
+}) {
+    const { t } = useTranslation();
+
+    if (conversationId === null || (olderMessageId === null && !isOlderPage)) {
+        return null;
+    }
+
+    return (
+        <nav className="flex justify-center gap-2">
+            {olderMessageId !== null ? (
+                <Button asChild variant="outline" size="sm">
+                    <Link
+                        href={aiRoutes.show.url(conversationId, {
+                            query: { before: olderMessageId },
+                        })}
+                    >
+                        {t('assistant.olderMessages')}
+                    </Link>
+                </Button>
+            ) : null}
+            {isOlderPage ? (
+                <Button asChild variant="outline" size="sm">
+                    <Link href={aiRoutes.show.url(conversationId)}>
+                        {t('assistant.latestMessages')}
+                    </Link>
+                </Button>
+            ) : null}
+        </nav>
     );
 }
 

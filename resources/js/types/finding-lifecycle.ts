@@ -41,6 +41,8 @@ export type FindingLifecycle = {
     /** Who is on it (#254). */
     assignee: { id: string; name: string } | null;
     history: FindingHistoryEvent[];
+    olderHistoryCursor?: string | null;
+    isOlderHistory?: boolean;
 };
 
 /** A row of the Findings tab: the last report row of the finding and its lifecycle. */
