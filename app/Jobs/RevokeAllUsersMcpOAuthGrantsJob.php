@@ -14,12 +14,18 @@ final class RevokeAllUsersMcpOAuthGrantsJob implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public readonly int $lastUserId) {}
+    // Older queued sweeps have no actor.
+    public ?int $actorId = null;
+
+    public function __construct(public readonly int $lastUserId, ?int $actorId = null)
+    {
+        $this->actorId = $actorId;
+    }
 
     public function handle(): void
     {
         foreach (User::query()->useWritePdo()->where('id', '<=', $this->lastUserId)->select('id')->lazyById() as $user) {
-            RevokeUserMcpOAuthGrantsJob::dispatch($user->id, RevocationReasonEnum::SessionsRevoked);
+            RevokeUserMcpOAuthGrantsJob::dispatch($user->id, RevocationReasonEnum::SessionsRevoked, $this->actorId);
         }
     }
 }

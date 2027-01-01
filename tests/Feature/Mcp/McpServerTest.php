@@ -664,21 +664,24 @@ it('preserves API-key authentication when the OAuth transport adapter receives a
 });
 
 it('reports whether its revoke moved an OAuth grant from active to revoked', function (): void {
-    $grant = ApiKey::factory()->for(mcpUser(), 'owner')->create([
+    $owner = mcpUser();
+    $grant = ApiKey::factory()->for($owner, 'owner')->create([
         'credential_kind' => CredentialKindEnum::OauthGrant->value,
         'oauth_client_id' => Str::uuid()->toString(),
     ]);
     $grants = app(GrantStoreContract::class);
 
-    expect($grants->revoke($grant->public_id, null, RevocationReasonEnum::User))->toBeTrue()
+    expect($grants->revoke($grant->public_id, (string) $owner->id, RevocationReasonEnum::User))->toBeTrue()
         // Already revoked, here or by another path: the package records no second revoke.
         ->and($grants->revoke($grant->public_id, null, RevocationReasonEnum::Client))->toBeFalse()
         ->and($grants->revoke(Str::uuid()->toString(), null, RevocationReasonEnum::User))->toBeFalse()
-        ->and($grant->fresh()->revocation_reason)->toBe(RevocationReasonEnum::User->value);
+        ->and($grant->fresh()->revocation_reason)->toBe(RevocationReasonEnum::User->value)
+        ->and($grant->fresh()->revoked_by)->toBe($owner->id);
 });
 
 it('limits OAuth grant retention to revoked credentials and preserves API keys', function (): void {
     $owner = mcpUser();
+    $administrator = User::factory()->create();
     $client = Str::uuid()->toString();
     $active = ApiKey::factory()->for($owner, 'owner')->create([
         'credential_kind' => CredentialKindEnum::OauthGrant->value,
@@ -689,8 +692,9 @@ it('limits OAuth grant retention to revoked credentials and preserves API keys',
 
     expect($grants->everAuthorized([$client, Str::uuid()->toString()]))->toBe([$client])
         ->and($grants->purgeRevokedBefore(now()->subDays(90)->toDateTimeImmutable()))->toBe(0);
-    $grants->revokeAllForClient($client, null, RevocationReasonEnum::Admin);
-    expect($active->fresh()->revocation_reason)->toBe(RevocationReasonEnum::Admin->value);
+    $grants->revokeAllForClient($client, (string) $administrator->id, RevocationReasonEnum::Admin);
+    expect($active->fresh()->revocation_reason)->toBe(RevocationReasonEnum::Admin->value)
+        ->and($active->fresh()->revoked_by)->toBe($administrator->id);
     $active->fresh()->forceFill(['revoked_at' => now()->subDays(100)])->saveQuietly();
     expect($grants->purgeRevokedBefore(now()->subDays(90)->toDateTimeImmutable()))->toBe(1)
         ->and($active->fresh())->toBeNull()

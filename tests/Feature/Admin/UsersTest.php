@@ -399,7 +399,9 @@ it('revokes the target account credentials when an admin sets its password', fun
 
     expect(Hash::check('correct-horse-battery', $user->fresh()->password))->toBeTrue()
         ->and($credentials['key']->fresh()->revocationReason())->toBe(ApiKeyRevocationReasonEnum::Security)
+        ->and($credentials['key']->fresh()->revoked_by)->toBe($admin->id)
         ->and($credentials['grant']->fresh()->revoked_at)->not->toBeNull()
+        ->and($credentials['grant']->fresh()->revoked_by)->toBe($admin->id)
         ->and($credentials['otherKey']->fresh()->revoked_at)->toBeNull()
         ->and($targetBrowser->fresh()->revoked_at)->not->toBeNull()
         ->and($adminBrowser->fresh()->revoked_at)->toBeNull();
@@ -434,12 +436,15 @@ it('asks the user to verify an email an admin changed and always notifies the ol
 
 it('deactivates a user, who can then not log in', function () {
     $user = managedUser();
+    $admin = managedUser(RoleEnum::Admin);
+    $credentials = recoveryCredentials($user);
 
-    $this->actingAs(managedUser(RoleEnum::Admin))
+    $this->actingAs($admin)
         ->put(route('users.update', $user), userPayload(['email' => $user->email, 'password' => '', 'is_active' => false]))
         ->assertRedirect(route('users.index'));
 
-    expect($user->fresh()->is_active)->toBeFalse();
+    expect($user->fresh()->is_active)->toBeFalse()
+        ->and($credentials['grant']->fresh()->revoked_by)->toBe($admin->id);
 
     auth()->logout();
 

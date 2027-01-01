@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Fortify;
 
 use App\Actions\RevokeRecoveredAccountCredentialsAction;
@@ -31,8 +33,8 @@ class ResetUserPassword implements ResetsUserPasswords
             $user->forceFill([
                 'password' => $input['password'],
             ])->save();
-            $this->revokeCredentials->revokeKeysAndSessions($user);
+            $this->revokeCredentials->revokeKeysAndSessions($user, actor: $user);
         });
-        $this->revokeCredentials->revokeOAuthGrants($user);
+        $this->revokeCredentials->revokeOAuthGrants($user, actor: $user);
     }
 }

@@ -36,12 +36,12 @@ class AdminRevokeBrowserSessionsAction
         });
 
         if ($target !== null) {
-            return $this->revokeOAuth->execute($target, RevocationReasonEnum::SessionsRevoked);
+            return $this->revokeOAuth->execute($target, RevocationReasonEnum::SessionsRevoked, actor: $administrator);
         }
 
-        return rescue(function (): ?bool {
+        return rescue(function () use ($administrator): ?bool {
             $lastUserId = (int) User::query()->useWritePdo()->max('id');
-            RevokeAllUsersMcpOAuthGrantsJob::dispatch($lastUserId);
+            RevokeAllUsersMcpOAuthGrantsJob::dispatch($lastUserId, $administrator->id);
 
             return null;
         }, false);

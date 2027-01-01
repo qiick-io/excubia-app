@@ -39,7 +39,7 @@ class BrowserSessionController extends Controller
         abort_if($publicId !== null && $revoked === 0, 404);
 
         if ($publicId === null) {
-            $isComplete = $revokeOAuth->execute($user, RevocationReasonEnum::SignedOutEverywhere);
+            $isComplete = $revokeOAuth->execute($user, RevocationReasonEnum::SignedOutEverywhere, actor: $user);
             $redirect = $this->signOut($request);
             if (! $isComplete) {
                 Inertia::flash('toast', ['type' => 'warning', 'message' => __('Browser sessions signed out. Some connected apps could not be fully revoked.')]);

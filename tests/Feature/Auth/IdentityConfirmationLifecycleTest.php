@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Jobs\RetryMcpOAuthGrantRevocationJob;
 use App\Models\BrowserSession;
 use App\Models\User;
 use App\Notifications\AccountConfirmationChangedNotification;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Session;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
@@ -27,6 +29,7 @@ use Laravel\Passkeys\Passkey;
 use PragmaRX\Google2FA\Google2FA;
 use Qiick\Access\Enums\StepUpMethodEnum;
 use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
+use Qiick\McpOAuth\Contracts\AuditLoggerContract;
 use Qiick\Oidc\Models\UserIdentity;
 use Tests\TestCase;
 use Webauthn\PublicKeyCredential;
@@ -207,6 +210,7 @@ it('issues a recovery batch on the first passkey, then restores one code after v
     expect($user->fresh()->recoveryCodes())->toHaveCount(8)->not->toContain($codes[0])
         ->and($credentials['key']->fresh()->revocationReason())->toBe(ApiKeyRevocationReasonEnum::Security)
         ->and($credentials['grant']->fresh()->revoked_at)->not->toBeNull()
+        ->and($credentials['grant']->fresh()->revoked_by)->toBe($user->id)
         ->and($credentials['otherKey']->fresh()->revoked_at)->toBeNull();
     $this->get(route('dashboard'))->assertOk();
     $this->call('GET', route('dashboard'), cookies: $otherCookies)->assertRedirect(route('login'));
@@ -408,8 +412,30 @@ it('removes a passkey with the proof that same passkey confirmed', function () {
     $this->from($security)->delete($url, headers: $proof)->assertRedirect($security)->assertSessionHasNoErrors();
     expect($user->passkeys()->exists())->toBeFalse()
         ->and($credentials['grant']->fresh()->revoked_at)->not->toBeNull()
+        ->and($credentials['grant']->fresh()->revoked_by)->toBe($user->id)
         ->and($credentials['key']->fresh()->revoked_at)->toBeNull();
     $this->get($security, $proof)->assertOk();
+});
+
+it('shows an error when removing a passkey succeeds but connected app revocation needs a retry', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+    $credentials = recoveryCredentials($user);
+    $passkey = $user->passkeys()->create(['name' => 'Security key', 'credential_id' => 'a2V5', 'credential' => []]);
+    $this->mock(VerifyPasskey::class)->shouldReceive('__invoke')->once()->andReturn($passkey);
+    $this->mock(AuditLoggerContract::class)->shouldReceive('record')->once()->andThrow(new RuntimeException('Audit storage unavailable'));
+    signInForConfirmation($this, $user);
+    $url = route('passkey.destroy', $passkey);
+    $security = route('security.edit');
+
+    $this->from($security)->delete($url, headers: passkeyProofHeaders($this, $url))
+        ->assertRedirect($security)
+        ->assertInertiaFlash('toast.type', 'error');
+
+    expect($user->passkeys()->exists())->toBeFalse()
+        ->and($credentials['grant']->fresh()->revoked_at)->toBeNull();
+    Queue::assertPushed(RetryMcpOAuthGrantRevocationJob::class,
+        fn (RetryMcpOAuthGrantRevocationJob $job): bool => $job->grantId === $credentials['grant']->public_id);
 });
 
 it('keeps the last passkey of an account that has no other way to sign in', function () {

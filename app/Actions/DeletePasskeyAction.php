@@ -44,7 +44,11 @@ final class DeletePasskeyAction extends DeletePasskey
         parent::__invoke($user, $passkey);
 
         if ($user instanceof User) {
-            $user->getConnection()->afterCommit(fn () => $this->revokeOAuth->execute($user, RevocationReasonEnum::TwoFactorDisabled));
+            $user->getConnection()->afterCommit(function () use ($user): void {
+                if (! $this->revokeOAuth->execute($user, RevocationReasonEnum::TwoFactorDisabled, actor: $user)) {
+                    Inertia::flash('toast', ['type' => 'error', 'message' => __('Some connected apps could not be fully revoked. Check Connected apps for their current status.')]);
+                }
+            });
         }
     }
 }
