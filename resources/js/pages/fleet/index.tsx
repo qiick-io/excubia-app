@@ -189,7 +189,7 @@ function FleetTabs({ view }: { view: FleetView }) {
 /** "Dismissed until 2026-12-31: reason", the reason only when given. */
 /**
  * Advisory exposure (#20): package or advisory → projects with locked and fixed versions,
- * searchable by package or advisory id and filtered by kind, in the browser. The dismissed
+ * searchable by package or advisory id on the server and filtered by kind in the browser. The dismissed
  * findings (#148) follow in their own table, with the same filters.
  */
 function AdvisoriesView({
@@ -204,21 +204,7 @@ function AdvisoriesView({
     coverage: { shown: number; total: number } | null;
 }) {
     const { t } = useTranslation();
-    const [search, setSearch] = useState(serverSearch);
-    const visit = useFilterBarVisit({
-        only: [
-            'search',
-            'advisories',
-            'dismissedAdvisories',
-            'advisoryCoverage',
-            'projectPage',
-        ],
-    });
-    const visitSearch = useCallback(
-        (value: string) => visit({ search: value, projects_cursor: null }),
-        [visit],
-    );
-    useDebouncedServerSearch(search.trim(), serverSearch, visitSearch);
+    const [search, setSearch] = useAdvisorySearch(serverSearch);
     const [kind, setKind] = useState<ExposureKind | ''>('');
     const isMatch = (row: Exposure | DismissedExposure): boolean =>
         kind === '' || row.kind === kind;
@@ -452,27 +438,11 @@ function AdvisoriesView({
             // Two tables: the page scrolls instead of the first table.
             scrollContent={dismissed.length > 0}
             filters={
-                <FilterBar
-                    // Nothing exposed at all: search and kind cannot change the empty result.
-                    isDisabled={rows.length === 0}
+                <AdvisoryFilters
                     search={search}
+                    kind={kind}
                     onSearchChange={setSearch}
-                    searchPlaceholder={t('fleet.advisories.search')}
-                    filters={[
-                        {
-                            key: 'kind',
-                            label: t('fleet.advisories.kindLabel'),
-                            type: 'select',
-                            options: EXPOSURE_KINDS.map((item) => ({
-                                value: item,
-                                label: t(`fleet.advisories.kind.${item}`),
-                            })),
-                        },
-                    ]}
-                    values={{ kind: kind === '' ? undefined : kind }}
-                    onValuesChange={(next) =>
-                        setKind((next.kind as ExposureKind | undefined) ?? '')
-                    }
+                    onKindChange={setKind}
                 />
             }
         >
@@ -505,5 +475,64 @@ function AdvisoriesView({
                 exposure
             )}
         </PageLayout>
+    );
+}
+
+/** Keeps the text search in the URL so it filters the whole portfolio before the cap. */
+function useAdvisorySearch(serverSearch: string) {
+    const [search, setSearch] = useState(serverSearch);
+    const visit = useFilterBarVisit({
+        only: [
+            'search',
+            'advisories',
+            'dismissedAdvisories',
+            'advisoryCoverage',
+            'projectPage',
+        ],
+    });
+    const visitSearch = useCallback(
+        (value: string) => visit({ search: value, projects_cursor: null }),
+        [visit],
+    );
+    useDebouncedServerSearch(search.trim(), serverSearch, visitSearch);
+
+    return [search, setSearch] as const;
+}
+
+/** The server search and the displayed rows' kind filter. */
+function AdvisoryFilters({
+    search,
+    kind,
+    onSearchChange,
+    onKindChange,
+}: {
+    search: string;
+    kind: ExposureKind | '';
+    onSearchChange: (value: string) => void;
+    onKindChange: (value: ExposureKind | '') => void;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <FilterBar
+            search={search}
+            onSearchChange={onSearchChange}
+            searchPlaceholder={t('fleet.advisories.search')}
+            filters={[
+                {
+                    key: 'kind',
+                    label: t('fleet.advisories.kindLabel'),
+                    type: 'select',
+                    options: EXPOSURE_KINDS.map((item) => ({
+                        value: item,
+                        label: t(`fleet.advisories.kind.${item}`),
+                    })),
+                },
+            ]}
+            values={{ kind: kind === '' ? undefined : kind }}
+            onValuesChange={(next) =>
+                onKindChange((next.kind as ExposureKind | undefined) ?? '')
+            }
+        />
     );
 }
