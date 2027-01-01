@@ -9,6 +9,7 @@ use App\Services\SettingsRepositoryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Sleep;
+use Inertia\Support\SessionKey;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
@@ -112,7 +113,8 @@ class AuthenticationTest extends TestCase
 
         $response = $this->actingAs($user)->post(route('logout'));
 
-        $response->assertRedirect(route('home'));
+        $response->assertRedirect(route('home'))
+            ->assertSessionHas(SessionKey::CLEAR_HISTORY, true);
 
         $this->assertGuest();
     }

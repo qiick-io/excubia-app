@@ -1,29 +1,38 @@
 import { Download } from 'lucide-react';
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import PersonalDataExportController from '@/actions/App/Http/Controllers/Settings/PersonalDataExportController';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
+import { downloadConfirmedAttachment } from '@/lib/download-confirmed-attachment';
+import { toast } from '@/lib/toast';
 
-/**
- * Settings → Profile: the signed-in person downloads their personal data as JSON (#608, GDPR
- * Art. 15 / 20). A plain link, not an Inertia visit: the server may first send them to the
- * password confirmation, then answers with a file download.
- */
-export default function ExportPersonalData({
-    startsDownload = false,
-}: {
-    startsDownload?: boolean;
-}) {
+/** Settings → Profile: confirms and downloads the signed-in person's personal data as JSON. */
+export default function ExportPersonalData() {
     const { t } = useTranslation();
+    const [isExporting, setIsExporting] = useState(false);
 
-    // After the confirmation page the server returns here: an Inertia visit cannot save a
-    // file, so the download starts as a native navigation.
-    useEffect(() => {
-        if (startsDownload) {
-            window.location.assign(PersonalDataExportController.url());
+    async function download() {
+        if (isExporting) {
+            return;
         }
-    }, [startsDownload]);
+
+        setIsExporting(true);
+        try {
+            await downloadConfirmedAttachment(
+                PersonalDataExportController.url(),
+                'excubia-personal-data.json',
+            );
+        } catch (error) {
+            if (!(
+                error instanceof DOMException && error.name === 'AbortError'
+            )) {
+                toast.error(t('settings.exportData.failed'));
+            }
+        } finally {
+            setIsExporting(false);
+        }
+    }
 
     return (
         <div className="space-y-6">
@@ -32,14 +41,15 @@ export default function ExportPersonalData({
                 title={t('settings.exportData.title')}
                 description={t('settings.exportData.description')}
             />
-            <Button variant="outline" asChild>
-                <a
-                    href={PersonalDataExportController.url()}
-                    data-test="export-personal-data-button"
-                >
-                    <Download aria-hidden="true" />
-                    {t('settings.exportData.button')}
-                </a>
+            <Button
+                type="button"
+                variant="outline"
+                aria-disabled={isExporting}
+                onClick={download}
+                data-test="export-personal-data-button"
+            >
+                <Download aria-hidden="true" />
+                {t('settings.exportData.button')}
             </Button>
         </div>
     );

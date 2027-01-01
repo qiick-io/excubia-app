@@ -403,9 +403,12 @@ it('revokes the target account credentials when an admin sets its password', fun
         ->and($adminBrowser->fresh()->revoked_at)->toBeNull();
 });
 
-it('asks the user to verify an email an admin changed', function () {
+it('asks the user to verify an email an admin changed and always notifies the old address', function (bool $wasVerified) {
     Notification::fake();
     $user = managedUser();
+    if (! $wasVerified) {
+        $user->forceFill(['email_verified_at' => null])->save();
+    }
     $this->actingAs(managedUser(RoleEnum::Admin));
     $update = fn (string $email) => $this
         ->put(route('users.update', $user), userPayload(['email' => $email, 'password' => '']))
@@ -414,7 +417,7 @@ it('asks the user to verify an email an admin changed', function () {
     $oldEmail = $user->email;
     $update($oldEmail);
 
-    expect($user->refresh()->hasVerifiedEmail())->toBeTrue();
+    expect($user->refresh()->hasVerifiedEmail())->toBe($wasVerified);
     Notification::assertNothingSent();
 
     $update('grace@example.com');
@@ -425,7 +428,7 @@ it('asks the user to verify an email an admin changed', function () {
     // The old address hears of it too, as after the person's own change.
     Notification::assertSentOnDemandTimes(AccountConfirmationChangedNotification::class, 1);
     Notification::assertSentOnDemand(AccountConfirmationChangedNotification::class, fn ($notification, array $channels, object $notifiable): bool => $notifiable->routes['mail'] === $oldEmail);
-});
+})->with([true, false]);
 
 it('deactivates a user, who can then not log in', function () {
     $user = managedUser();

@@ -28,14 +28,17 @@ use Symfony\Component\HttpFoundation\Response;
 /** Resolves assurance from named routes and binds each proof to the original action and draft. */
 final class StepUpActionService
 {
-    /** @var list<string> */
+    /** @var array<string, string> A page flow may include its read-only continuation. */
     public const array RECENT = [
-        'security.edit', 'profile.export', 'activity-logs.export', 'browser-sessions.index', 'browser-sessions.confirm',
-        'passkey.registration-options',
+        'security.edit' => 'security.edit',
+        'passkey.registration-options' => 'security.edit',
+        'browser-sessions.index' => 'browser-sessions.index',
+        'browser-sessions.confirm' => 'browser-sessions.index',
     ];
 
     /** @var list<string> */
     public const array PROTECTED = [
+        'profile.export', 'activity-logs.export',
         'profile.update', 'profile.destroy', 'user-password.update', 'browser-sessions.destroy',
         'passkey.store', 'passkey.destroy', 'two-factor.enable', 'two-factor.confirm', 'two-factor.disable',
         'two-factor.qr-code', 'two-factor.secret-key', 'two-factor.recovery-codes', 'two-factor.regenerate-recovery-codes',
@@ -52,8 +55,6 @@ final class StepUpActionService
         'project.integrations.update', 'project.integrations.webhook-secret', 'project.integrations.webhook-enable',
     ];
 
-    public const string REUSABLE = 'recent';
-
     private const string CONTEXTS = 'identity_confirmation.contexts';
 
     private const string ENROLLMENT = 'identity_confirmation.totp_enrollment';
@@ -62,8 +63,12 @@ final class StepUpActionService
 
     public function resolve(Request $request, User $user, ?string $reference): ?StepUpActionData
     {
-        if ($reference === self::REUSABLE) {
-            return $this->recent();
+        if ($reference === 'recent') {
+            return $this->recent($this->intendedFlow($request));
+        }
+
+        if ($reference !== null && isset(self::RECENT[$reference])) {
+            return $this->recent(self::RECENT[$reference]);
         }
 
         if ($reference !== null) {
@@ -92,8 +97,8 @@ final class StepUpActionService
         }
 
         $name = $request->route()?->getName();
-        if (in_array($name, self::RECENT, true)) {
-            return $this->recent();
+        if (isset(self::RECENT[$name])) {
+            return $this->recent(self::RECENT[$name]);
         }
 
         if (! in_array($name, self::PROTECTED, true) || ! $this->requiresProof($request, $user)
@@ -399,11 +404,28 @@ final class StepUpActionService
         return $reference;
     }
 
-    private function recent(): StepUpActionData
+    private function intendedFlow(Request $request): string
     {
+        $target = $request->session()->get('url.intended');
+        $path = is_string($target) ? parse_url($target, PHP_URL_PATH) : null;
+
+        foreach (self::RECENT as $name => $flow) {
+            if ($path === route($name, absolute: false)) {
+                return $flow;
+            }
+        }
+
+        return 'security.edit';
+    }
+
+    private function recent(string $flow): StepUpActionData
+    {
+        $routes = array_keys(self::RECENT, $flow, strict: true);
+        sort($routes);
+
         return new StepUpActionData(
-            self::REUSABLE,
-            self::REUSABLE,
+            $flow,
+            hash('sha256', serialize($routes)),
             Requirement::Recent,
             continuation: route('identity-confirmation.complete', absolute: false),
         );

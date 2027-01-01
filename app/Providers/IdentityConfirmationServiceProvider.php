@@ -63,15 +63,17 @@ final class IdentityConfirmationServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        RateLimiter::for('browser-session-revocation', static fn (Request $request): Limit => Limit::perMinute(6)
-            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip()))
-            ->after(static fn (Response $response): bool => $response->getStatusCode() !== 423));
+        foreach (['browser-session-revocation' => [6, 1], 'activity-export' => [10, 1], 'personal-data-export' => [5, 60]] as $name => [$attempts, $minutes]) {
+            RateLimiter::for($name, static fn (Request $request): Limit => Limit::perMinutes($minutes, $attempts)
+                ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip()))
+                ->after(static fn (Response $response): bool => $response->getStatusCode() !== 423));
+        }
 
         $this->app->booted(function (): void {
             $routes = Route::getRoutes();
             $routes->refreshNameLookups();
 
-            foreach (StepUpActionService::RECENT as $name) {
+            foreach (array_keys(StepUpActionService::RECENT) as $name) {
                 $routes->getByName($name)?->middleware(RequireRecentIdentityMiddleware::class);
             }
 

@@ -11,7 +11,7 @@ import { PageLayout } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
 import AppLayout from '@/layouts/app-layout';
-import { identityFetch } from '@/lib/identity-confirmation';
+import { downloadConfirmedAttachment } from '@/lib/download-confirmed-attachment';
 import { listPerPageQuery } from '@/lib/list-per-page';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
@@ -294,25 +294,7 @@ export default function AdminActivityLogsIndex({
 
         setIsExporting(true);
         try {
-            const response = await identityFetch(url, {
-                headers: { Accept: 'application/json' },
-            });
-            const attachment = response.headers.get('Content-Disposition');
-            if (!response.ok || !attachment) {
-                toast.error(t('activityLog.exportFailed'));
-
-                return;
-            }
-
-            const fileUrl = URL.createObjectURL(await response.blob());
-            const link = document.createElement('a');
-            link.href = fileUrl;
-            link.download =
-                attachment.match(
-                    /filename="?(activity-logs-[0-9-]+\.(?:csv|json))"?/i,
-                )?.[1] ?? `activity-logs.${format}`;
-            link.click();
-            window.setTimeout(() => URL.revokeObjectURL(fileUrl), 0);
+            await downloadConfirmedAttachment(url, `activity-logs.${format}`);
         } catch (error) {
             if (!(
                 error instanceof DOMException && error.name === 'AbortError'

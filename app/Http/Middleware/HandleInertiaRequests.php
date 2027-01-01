@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Middleware;
 
 use App\Models\User;
@@ -10,6 +12,7 @@ use App\Services\SystemHealthService;
 use App\Services\ThemePresetService;
 use App\Services\UserNotificationsService;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 use Qiick\Access\Passwords\PasswordPolicyService;
 
@@ -44,6 +47,10 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        if ($user === null) {
+            // A revoked session may already have been deleted from session storage.
+            Inertia::clearHistory();
+        }
         $settings = app(SettingsRepositoryService::class);
 
         return [

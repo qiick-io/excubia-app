@@ -7,6 +7,7 @@ namespace App\Actions;
 use App\Jobs\RetryMcpOAuthGrantRevocationJob;
 use App\Jobs\RevokeUserMcpOAuthGrantsJob;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 use Qiick\McpOAuth\Actions\RevokeUserOAuthGrantsAction;
 use Qiick\McpOAuth\Enums\RevocationReasonEnum;
 use Qiick\McpOAuth\Exceptions\AccountGrantRevocationException;
@@ -24,7 +25,7 @@ final readonly class RevokeAccountMcpOAuthGrantsAction
 
             return true;
         } catch (AccountGrantRevocationException $incomplete) {
-            report($incomplete);
+            Log::warning('OAuth account revocation did not complete for every grant.');
             foreach ($incomplete->failures as $grantId => $failure) {
                 report($failure);
                 if ($shouldQueueAccountRetry) {

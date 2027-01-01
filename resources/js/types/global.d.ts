@@ -37,6 +37,8 @@ declare module '@inertiajs/core' {
         flashDataType: {
             toast?: FlashToast;
             pushToken?: PushTokenFlash;
+            /** One-time IdP sign-out URL, which can carry an ID token hint. */
+            oidcLogoutUrl?: string;
             /** One-time API key secret; Inertia strips flash from history.state. */
             issuedApiKey?: {
                 secret: string;

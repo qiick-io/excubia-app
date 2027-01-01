@@ -77,8 +77,7 @@ class UpdateUserAction
             }
         };
 
-        $previousEmail = null;
-        $updatedUser = $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [$user->id], function () use ($actor, $user, $firstName, $lastName, $email, $username, $passwordHash, $roles, $isActive, $timezone, $groupIds, &$previousEmail): User {
+        $updatedUser = $this->superAdminGuard->guardRoleWrite($actor, fn (): array => [$user->id], function () use ($actor, $user, $firstName, $lastName, $email, $username, $passwordHash, $roles, $isActive, $timezone, $groupIds): User {
             $user->forceFill([
                 'first_name' => $firstName,
                 'last_name' => $lastName,
@@ -88,14 +87,20 @@ class UpdateUserAction
                 'is_active' => $isActive,
             ]);
 
-            // Kept from the first attempt: after a deadlock the model already holds the new address.
-            $previousEmail ??= $user->isDirty('email') && $user->hasVerifiedEmail() ? $user->getRawOriginal('email') : null;
+            $previousEmail = $user->isDirty('email') ? $user->getRawOriginal('email') : null;
 
             if ($passwordHash !== null) {
                 $user->password = $passwordHash;
             }
 
             $user->save();
+            if (is_string($previousEmail)) {
+                $connection = $user->getConnection();
+                $connection->table(config()->string('auth.passwords.'.config()->string('fortify.passwords').'.table'))
+                    ->whereIn('email', [$previousEmail, $user->email])->delete();
+                $connection->afterCommit(fn () => rescue(fn () => Notification::route('mail', $previousEmail)
+                    ->notify(new AccountConfirmationChangedNotification(emailChanged: true))));
+            }
             $this->syncRoles->execute($user, $roles);
 
             if ($groupIds !== null) {
@@ -121,11 +126,6 @@ class UpdateUserAction
 
             return $user;
         }, $authorize);
-
-        // As after the person's own change: the old address is where a takeover would be noticed.
-        if (is_string($previousEmail)) {
-            Notification::route('mail', $previousEmail)->notify(new AccountConfirmationChangedNotification(emailChanged: true));
-        }
 
         if (! $isActive && $passwordHash === null) {
             $this->revokeOAuth->execute($user, RevocationReasonEnum::SessionsRevoked);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Services\StepUp\StepUpActionService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -53,7 +54,7 @@ final readonly class RequireRecentIdentityMiddleware
         if ($request->expectsJson() || $request->headers->has('X-Inertia')) {
             return response()->json([
                 'code' => 'identity_confirmation_required',
-                'context' => 'recent',
+                'context' => StepUpActionService::RECENT[$request->route()?->getName()] ?? 'security.edit',
                 'purpose' => $request->route()?->getName(),
             ], 423)->header('Cache-Control', 'no-store');
         }

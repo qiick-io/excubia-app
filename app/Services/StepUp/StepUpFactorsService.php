@@ -38,7 +38,7 @@ final readonly class StepUpFactorsService
         private VerifyPasskey $passkey,
     ) {}
 
-    public function read(Request $request, User $user): StepUpFactorsData
+    public function read(Request $request, User $user, ?string $recentFlow = null): StepUpFactorsData
     {
         $live = $user->newQuery()->useWritePdo()->findOrFail($user->id);
         $passkeyIds = $live->passkeys()->useWritePdo()->orderBy('credential_id')->get(['credential_id'])->map(fn ($passkey): string => $passkey->credential_id)->values()->all();
@@ -47,14 +47,18 @@ final readonly class StepUpFactorsService
             : null;
         $hasPassword = $live->password !== null && $this->ssoOnly->canUseLocalLogin($live);
         $recoveryGeneration = DB::table('user_recovery_code_generations')->useWritePdo()->where('user_id', $live->id)->value('generation');
-        $version = hash_hmac('sha256', serialize([
+        $credentials = [
             $live->email, $live->password, $hasPassword, $live->two_factor_secret,
             $live->two_factor_confirmed_at?->getTimestamp(), $recoveryGeneration,
             $identity?->issuer, $identity?->subject, $passkeyIds,
-        ]), Crypt::getKey());
+        ];
+        if ($recentFlow !== null) {
+            // shortcut: Access compares versions for reusable grants, remove the flow here when it compares actions.
+            $credentials['recent_flow'] = $recentFlow;
+        }
 
         return new StepUpFactorsData(
-            credentialVersion: $version,
+            credentialVersion: hash_hmac('sha256', serialize($credentials), Crypt::getKey()),
             hasPassword: $hasPassword,
             hasTotp: $live->hasEnabledTwoFactorAuthentication(),
             passkeyIds: array_values($passkeyIds),
