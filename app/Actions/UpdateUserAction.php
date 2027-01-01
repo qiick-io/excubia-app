@@ -42,6 +42,7 @@ class UpdateUserAction
         private PasswordPolicyService $passwordPolicy,
         private RevokeApiKeyAction $revokeApiKey,
         private RevokeAccountMcpOAuthGrantsAction $revokeOAuth,
+        private RevokeRecoveredAccountCredentialsAction $revokeRecoveredCredentials,
     ) {}
 
     /**
@@ -113,6 +114,11 @@ class UpdateUserAction
 
             $this->revokeRetiredApiKeys($user, $actor);
 
+            if ($passwordHash !== null) {
+                $this->revokeRecoveredCredentials->revokeKeysAndSessions($user, actor: $actor);
+                $user->getConnection()->afterCommit(fn () => $this->revokeRecoveredCredentials->revokeOAuthGrants($user));
+            }
+
             return $user;
         }, $authorize);
 
@@ -121,7 +127,7 @@ class UpdateUserAction
             Notification::route('mail', $previousEmail)->notify(new AccountConfirmationChangedNotification(emailChanged: true));
         }
 
-        if (! $isActive) {
+        if (! $isActive && $passwordHash === null) {
             $this->revokeOAuth->execute($user, RevocationReasonEnum::SessionsRevoked);
         }
 

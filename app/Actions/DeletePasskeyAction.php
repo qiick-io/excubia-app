@@ -11,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Passkeys\Actions\DeletePasskey;
 use Laravel\Passkeys\Passkey;
+use Qiick\McpOAuth\Enums\RevocationReasonEnum;
 
 /**
  * Removes a passkey unless the account could not sign in afterwards. The package's own action
@@ -19,7 +20,10 @@ use Laravel\Passkeys\Passkey;
  */
 final class DeletePasskeyAction extends DeletePasskey
 {
-    public function __construct(private readonly StepUpFactorsService $factors) {}
+    public function __construct(
+        private readonly StepUpFactorsService $factors,
+        private readonly RevokeAccountMcpOAuthGrantsAction $revokeOAuth,
+    ) {}
 
     public function __invoke(Authenticatable $user, Passkey $passkey): void
     {
@@ -38,5 +42,9 @@ final class DeletePasskeyAction extends DeletePasskey
         }
 
         parent::__invoke($user, $passkey);
+
+        if ($user instanceof User) {
+            $user->getConnection()->afterCommit(fn () => $this->revokeOAuth->execute($user, RevocationReasonEnum::TwoFactorDisabled));
+        }
     }
 }
