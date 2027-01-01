@@ -10,8 +10,10 @@ use App\Models\Principal;
 use App\Models\Project;
 use App\Models\User;
 use DateTimeInterface;
+use Generator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\LazyCollection;
 use Qiick\Access\Export\AccessExporter;
 use Qiick\AiConversations\Export\ConversationExporterService;
 use Qiick\AiConversations\Models\ConversationContext;
@@ -22,6 +24,8 @@ use Qiick\McpOAuth\Export\McpOAuthExporter;
 use Qiick\Oidc\Export\OidcExporter;
 use Qiick\Outbound\Export\OutboundExporter;
 use Qiick\Settings\Export\SettingsExporter;
+use RuntimeException;
+use Throwable;
 
 /**
  * Excubia's export orchestrator (fleet F37, GDPR Art. 15 access and Art. 20 portability): the
@@ -33,17 +37,21 @@ use Qiick\Settings\Export\SettingsExporter;
  * (portable) or `observed` (access only), and a row may override the store's basis.
  *
  * Fail closed: an exporter that throws aborts the whole export, so a partial document is never
- * handed out as complete. Nothing is written and the cache is never read; records the person only
+ * handed out as complete. The document is spooled to a private temporary file before download. Records the person only
  * acted on for someone else are references, secrets the person set are presence rows
  * (`value: null, is_secret: true`), and internal digests (token hashes, 2FA secrets, session ids,
  * passkey credentials) are left out.
  *
  * @phpstan-type ExportRow array<string, scalar|null>
- * @phpstan-type ExportStore array{basis: 'provided'|'observed', rows: list<ExportRow>}
+ * @phpstan-type ExportStore array{basis: 'provided'|'observed', rows: iterable<ExportRow>}
  */
 class PersonalDataExportService
 {
     private const PROVIDED = 'provided';
+
+    private const int BATCH_SIZE = 200;
+
+    private const int JSON_FLAGS = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR;
 
     private const OBSERVED = 'observed';
 
@@ -69,53 +77,110 @@ class PersonalDataExportService
      */
     public function export(User $user, string $surface, ?User $requestedBy = null): array
     {
-        $document = $this->document($user);
+        $stream = $this->openStream($user, $surface, $requestedBy);
 
-        $activity = activity('auth')->performedOn($user)->event(ActivityEventEnum::PersonalDataExported->value)->withProperties(['surface' => $surface]);
-
-        if ($requestedBy instanceof User) {
-            $activity->causedBy($requestedBy);
+        try {
+            return json_decode((string) stream_get_contents($stream), true, flags: JSON_THROW_ON_ERROR);
+        } finally {
+            fclose($stream);
         }
-
-        $activity->log('Personal data exported');
-
-        return $document;
     }
 
     /**
-     * @return array{product: string, exported_at: string, packages: array<string, array<string, array{basis: string, rows: list<array<string, mixed>>}>>}
+     * Build the complete file before sending a response or writing the audit entry. Spooling to
+     * disk keeps the failure behavior of both entry points without building a PHP document.
+     *
+     * @param  'profile'|'cli'  $surface
+     * @return resource
      */
-    private function document(User $user): array
+    public function openStream(User $user, string $surface, ?User $requestedBy = null)
+    {
+        $stream = tmpfile();
+
+        if ($stream === false) {
+            throw new RuntimeException('Unable to allocate the personal data export.');
+        }
+
+        try {
+            $this->write($stream, '{"product":"excubia","exported_at":'.json_encode(now()->utc()->toRfc3339String(), self::JSON_FLAGS).',"packages":{');
+            $packageSeparator = '';
+
+            foreach ($this->packages($user) as $package => $stores) {
+                $this->write($stream, $packageSeparator.json_encode($package, self::JSON_FLAGS).':{');
+                $storeSeparator = '';
+
+                foreach ($stores as $name => $store) {
+                    $this->write($stream, $storeSeparator.json_encode($name, self::JSON_FLAGS).':{"basis":'.json_encode($store['basis'], self::JSON_FLAGS).',"rows":[');
+                    $rowSeparator = '';
+
+                    foreach ($store['rows'] as $row) {
+                        $this->write($stream, $rowSeparator.json_encode($row, self::JSON_FLAGS));
+                        $rowSeparator = ',';
+                    }
+
+                    $this->write($stream, ']}');
+                    $storeSeparator = ',';
+                }
+
+                $this->write($stream, '}');
+                $packageSeparator = ',';
+            }
+
+            $this->write($stream, '}}
+');
+
+            if (! rewind($stream)) {
+                throw new RuntimeException('Unable to rewind the personal data export.');
+            }
+
+            $activity = activity('auth')->performedOn($user)->event(ActivityEventEnum::PersonalDataExported->value)->withProperties(['surface' => $surface]);
+
+            if ($requestedBy instanceof User) {
+                $activity->causedBy($requestedBy);
+            }
+
+            $activity->log('Personal data exported');
+
+            return $stream;
+        } catch (Throwable $exception) {
+            fclose($stream);
+
+            throw $exception;
+        }
+    }
+
+    /** @param resource $stream */
+    private function write($stream, string $json): void
+    {
+        if (fwrite($stream, $json) !== strlen($json)) {
+            throw new RuntimeException('Unable to write the personal data export.');
+        }
+    }
+
+    /** @return Generator<string, array<string, array{basis: string, rows: iterable<array<string, mixed>>}>> */
+    private function packages(User $user): Generator
     {
         // Every column, whatever the caller loaded; a read, never PrincipalDirectoryContract::forMember(),
         // which would create a principal.
         $user = User::query()->whereKey($user->getKey())->firstOrFail();
         $userId = (string) $user->getKey();
         $userPublicId = $user->public_id;
-        $publicIds = array_values(array_unique([
-            ...Principal::query()->where('type', 'user')->where('user_id', $user->id)->pluck('id')->map(fn (mixed $id): string => (string) $id)->all(),
-            ...$user->apiKeys()->pluck('public_id')->map(fn (mixed $id): string => (string) $id)->all(),
-        ]));
+        // Package exporters currently accept the complete subject-key array. Read the keys
+        // in batches and retain only their UUIDs for that contract.
+        $publicIds = array_values(Principal::query()->where('type', 'user')->where('user_id', $user->id)
+            ->select('id')->lazyById(self::BATCH_SIZE)->map(fn (Principal $principal): string => (string) $principal->id)
+            ->concat($user->apiKeys()->select(['id', 'public_id'])->lazyById(self::BATCH_SIZE)->map(fn ($key): string => $key->public_id))
+            ->unique()->all());
 
-        return [
-            'product' => 'excubia',
-            'exported_at' => now()->utc()->toRfc3339String(),
-            'packages' => [
-                'access' => $this->accessExporter->export($userId, $userPublicId, $publicIds),
-                'mcp-oauth' => app(McpOAuthExporter::class)->export($userId, $userPublicId, $publicIds),
-                'api-keys' => $this->apiKeysExporter->export($userId, $userPublicId, $publicIds),
-                'oidc' => $this->oidcExporter->export($userId, $userPublicId, $publicIds),
-                'outbound' => $this->outboundExporter->export($userId, $userPublicId, $publicIds),
-                'http-basics' => $this->httpBasicsExporter->export($userId, $userPublicId, $publicIds),
-                // The rows are read when iterated. Read them now, before the entry that records this export.
-                'audit' => array_map(
-                    static fn (array $store): array => [...$store, 'rows' => iterator_to_array($store['rows'], false)],
-                    $this->auditExporter->export($userId, $userPublicId, $publicIds),
-                ),
-                'settings' => $this->settingsExporter->export($userId, $userPublicId, $publicIds),
-                'excubia' => $this->productData($user),
-            ],
-        ];
+        yield 'access' => $this->accessExporter->export($userId, $userPublicId, $publicIds);
+        yield 'mcp-oauth' => app(McpOAuthExporter::class)->export($userId, $userPublicId, $publicIds);
+        yield 'api-keys' => $this->apiKeysExporter->export($userId, $userPublicId, $publicIds);
+        yield 'oidc' => $this->oidcExporter->export($userId, $userPublicId, $publicIds);
+        yield 'outbound' => $this->outboundExporter->stream($userId, $userPublicId, $publicIds);
+        yield 'http-basics' => $this->httpBasicsExporter->export($userId, $userPublicId, $publicIds);
+        yield 'audit' => $this->auditExporter->export($userId, $userPublicId, $publicIds);
+        yield 'settings' => $this->settingsExporter->export($userId, $userPublicId, $publicIds);
+        yield 'excubia' => $this->productData($user);
     }
 
     /**
@@ -125,18 +190,17 @@ class PersonalDataExportService
      */
     private function productData(User $user): array
     {
-        $morphClass = $user->getMorphClass();
         $projects = Project::query()->visibleTo($user)->select('id', 'slug');
 
         return [
             'users' => $this->store(self::OBSERVED, $this->userRows($user)),
-            'sessions' => $this->store(self::OBSERVED, DB::table('sessions')->where('user_id', $user->id)->orderBy('last_activity')->get()
+            'sessions' => $this->store(self::OBSERVED, DB::table('sessions')->where('user_id', $user->id)->select(['id', 'ip_address', 'user_agent', 'last_activity'])->lazyById(self::BATCH_SIZE)
                 ->map(fn (object $session): array => [
                     'ip_address' => $session->ip_address,
                     'user_agent' => $session->user_agent,
                     'last_activity_at' => $this->instant(Carbon::createFromTimestampUTC((int) $session->last_activity)),
-                ])->all()),
-            'browser_sessions' => $this->store(self::OBSERVED, DB::table('browser_sessions')->where('user_id', $user->id)->orderBy('authenticated_at')->get()
+                ])),
+            'browser_sessions' => $this->store(self::OBSERVED, DB::table('browser_sessions')->where('user_id', $user->id)->select(['id', 'public_id', 'ip_address', 'user_agent_summary', 'is_remembered', 'authenticated_at', 'last_activity_at', 'expires_at', 'revoked_at'])->lazyById(self::BATCH_SIZE)
                 ->map(fn (object $session): array => [
                     'public_id' => $session->public_id,
                     'ip_address' => $session->ip_address,
@@ -146,21 +210,22 @@ class PersonalDataExportService
                     'last_activity_at' => $this->instant($session->last_activity_at),
                     'expires_at' => $this->instant($session->expires_at),
                     'revoked_at' => $this->instant($session->revoked_at),
-                ])->all()),
+                ])),
             // The token is a digest: only that a reset is pending.
-            'password_reset_tokens' => $this->store(self::OBSERVED, DB::table('password_reset_tokens')->where('email', $user->email)->get()
-                ->map(fn (object $token): array => ['created_at' => $this->instant($token->created_at)])->all()),
+            'password_reset_tokens' => $this->store(self::OBSERVED, DB::table('password_reset_tokens')->where('email', $user->email)->get(['created_at'])
+                ->map(fn (object $token): array => ['created_at' => $this->instant($token->created_at)])),
             // The credential is the authenticator's key material: the name and the stamps only.
-            'passkeys' => $this->store(self::OBSERVED, DB::table('passkeys')->where('user_id', $user->id)->orderBy('id')->get()
+            'passkeys' => $this->store(self::OBSERVED, DB::table('passkeys')->where('user_id', $user->id)->select(['id', 'name', 'created_at', 'last_used_at'])->lazyById(self::BATCH_SIZE)
                 ->map(fn (object $passkey): array => [
                     'name' => $passkey->name,
                     'created_at' => $this->instant($passkey->created_at),
                     'last_used_at' => $this->instant($passkey->last_used_at),
-                ])->all()),
+                ])),
             'user_project_pins' => $this->store(self::PROVIDED, DB::table('user_project_pins')->useWritePdo()->joinSub($projects, 'projects', 'projects.id', '=', 'user_project_pins.project_id')
-                ->where('user_project_pins.user_id', $user->id)->orderBy('user_project_pins.position')
-                ->get(['projects.slug', 'user_project_pins.position', 'user_project_pins.created_at'])
-                ->map(fn (object $pin): array => ['project' => $pin->slug, 'position' => (int) $pin->position, 'created_at' => $this->instant($pin->created_at)])->all()),
+                ->where('user_project_pins.user_id', $user->id)
+                ->select(['user_project_pins.id', 'projects.slug', 'user_project_pins.position', 'user_project_pins.created_at'])
+                ->lazyById(self::BATCH_SIZE, 'user_project_pins.id', 'id')
+                ->map(fn (object $pin): array => ['project' => $pin->slug, 'position' => (int) $pin->position, 'created_at' => $this->instant($pin->created_at)])),
             ...$this->conversationExport->export($user, static fn (ConversationContext $context): array => [
                 'always_approved_tools' => json_encode(
                     array_values(array_intersect(
@@ -172,33 +237,34 @@ class PersonalDataExportService
                     JSON_THROW_ON_ERROR,
                 ),
             ]),
-            'notifications' => $this->store(self::OBSERVED, app(UserNotificationsService::class)->visibleTo($user)->get()
+            'notifications' => $this->store(self::OBSERVED, app(UserNotificationsService::class)->visibleTo($user)->reorder()
+                ->select(['id', 'type', 'data', 'read_at', 'created_at'])->lazyById(self::BATCH_SIZE)
                 ->map(fn (object $notification): array => [
                     'type' => class_basename($notification->type),
                     'data' => (string) $notification->getRawOriginal('data'),
                     'read_at' => $this->instant($notification->read_at),
                     'created_at' => $this->instant($notification->getAttribute('created_at')),
-                ])->all()),
+                ])),
             // Alerts that name the person (an assignee), found by public id as the erasure does.
             'alert_logs' => $this->store(self::OBSERVED, DB::table('alert_logs')->useWritePdo()->joinSub($projects, 'projects', 'projects.id', '=', 'alert_logs.project_id')
-                ->where('alert_logs.subject_public_id', $user->public_id)->orderBy('alert_logs.created_at')
-                ->get(['projects.slug', 'alert_logs.event', 'alert_logs.summary', 'alert_logs.created_at'])
-                ->map(fn (object $alert): array => ['project' => $alert->slug, 'event' => $alert->event, 'summary' => $alert->summary, 'created_at' => $this->instant($alert->created_at)])->all()),
+                ->where('alert_logs.subject_public_id', $user->public_id)
+                ->select(['alert_logs.id', 'projects.slug', 'alert_logs.event', 'alert_logs.summary', 'alert_logs.created_at'])
+                ->lazyById(self::BATCH_SIZE, 'alert_logs.id', 'id')
+                ->map(fn (object $alert): array => ['project' => $alert->slug, 'event' => $alert->event, 'summary' => $alert->summary, 'created_at' => $this->instant($alert->created_at)])),
             // Records the person acted on: references, never the project's data.
-            'findings' => $this->store(self::OBSERVED, [
-                ...$this->references('findings', 'assigned_user_id', $user, 'assigned', 'updated_at'),
-                ...$this->references('findings', 'dismissed_by_user_id', $user, 'dismissed', 'dismissed_at', ['dismissed_reason']),
-            ]),
+            'findings' => $this->store(self::OBSERVED, $this->references('findings', 'assigned_user_id', $user, 'assigned', 'updated_at')
+                ->concat($this->references('findings', 'dismissed_by_user_id', $user, 'dismissed', 'dismissed_at', ['dismissed_reason']))),
             'finding_events' => $this->store(self::OBSERVED, DB::table('finding_events')->useWritePdo()->join('findings', 'findings.id', '=', 'finding_events.finding_id')
                 ->where('finding_events.user_id', $user->id)
-                ->whereIn('findings.project_id', (clone $projects)->select('id'))->orderBy('finding_events.occurred_at')
-                ->get(['findings.public_id', 'finding_events.event', 'finding_events.reason', 'finding_events.occurred_at'])
+                ->whereIn('findings.project_id', (clone $projects)->select('id'))
+                ->select(['finding_events.id', 'findings.public_id', 'finding_events.event', 'finding_events.reason', 'finding_events.occurred_at'])
+                ->lazyById(self::BATCH_SIZE, 'finding_events.id', 'id')
                 ->map(fn (object $event): array => [
                     'finding_id' => (string) $event->public_id,
                     'event' => $event->event,
                     'reason' => $event->reason,
                     'occurred_at' => $this->instant($event->occurred_at),
-                ])->all()),
+                ])),
             'exception_groups' => $this->store(self::OBSERVED, $this->references('exception_groups', 'assigned_user_id', $user, 'assigned', 'updated_at')),
             'alert_mutes' => $this->store(self::OBSERVED, $this->references('alert_mutes', 'user_id', $user, 'created', 'created_at')),
             // Anonymous rows whose typed identifier is the only link, so only when and that it failed.
@@ -209,18 +275,15 @@ class PersonalDataExportService
     /**
      * Anonymous attempts on the account's verified email since the account acquired the address.
      *
-     * @return list<ExportRow>
+     * @return Generator<int, ExportRow>
      */
-    private function failedSignIns(User $user): array
+    private function failedSignIns(User $user): Generator
     {
         $dates = app(UserIdentifierDatesService::class);
-        $rows = [];
 
         foreach ($dates->failedSignIns($dates->verifiedFailedSignInIdentifiers($user)) as $activity) {
-            $rows[] = ['event' => 'failed', 'at' => $this->instant($activity->created_at)];
+            yield ['event' => 'failed', 'at' => $this->instant($activity->created_at)];
         }
-
-        return $rows;
     }
 
     /**
@@ -274,15 +337,16 @@ class PersonalDataExportService
      * Reference rows for project records the person acted on: which record, what, when.
      *
      * @param  list<string>  $ownColumns  free text the person wrote on the record
-     * @return list<ExportRow>
+     * @return LazyCollection<int, non-empty-array<string, string|null>>
      */
-    private function references(string $table, string $userColumn, User $user, string $action, string $atColumn, array $ownColumns = []): array
+    private function references(string $table, string $userColumn, User $user, string $action, string $atColumn, array $ownColumns = []): LazyCollection
     {
         $projects = Project::query()->visibleTo($user)->select('id', 'slug');
 
-        return array_values(DB::table($table)->useWritePdo()->joinSub($projects, 'projects', 'projects.id', '=', $table.'.project_id')
-            ->where($table.'.'.$userColumn, $user->id)->orderBy($table.'.id')
-            ->get([$table.'.public_id', 'projects.slug', $table.'.'.$atColumn.' as at', ...array_map(fn (string $column): string => $table.'.'.$column, $ownColumns)])
+        return DB::table($table)->useWritePdo()->joinSub($projects, 'projects', 'projects.id', '=', $table.'.project_id')
+            ->where($table.'.'.$userColumn, $user->id)
+            ->select([$table.'.id as cursor_id', $table.'.public_id', 'projects.slug', $table.'.'.$atColumn.' as at', ...array_map(fn (string $column): string => $table.'.'.$column, $ownColumns)])
+            ->lazyById(self::BATCH_SIZE, $table.'.id', 'cursor_id')
             ->map(fn (object $record): array => [
                 'type' => $table,
                 'id' => (string) $record->public_id,
@@ -290,17 +354,17 @@ class PersonalDataExportService
                 'action' => $action,
                 'at' => $this->instant($record->at),
                 ...array_map(fn (string $column): ?string => $record->{$column} === null ? null : (string) $record->{$column}, array_combine($ownColumns, $ownColumns)),
-            ])->all());
+            ]);
     }
 
     /**
      * @param  'provided'|'observed'  $basis
-     * @param  array<array-key, ExportRow>  $rows
+     * @param  iterable<ExportRow>  $rows
      * @return ExportStore
      */
-    private function store(string $basis, array $rows): array
+    private function store(string $basis, iterable $rows): array
     {
-        return ['basis' => $basis, 'rows' => array_values($rows)];
+        return ['basis' => $basis, 'rows' => $rows];
     }
 
     /** Stored timestamps are UTC (the app timezone); RFC 3339 UTC out. */

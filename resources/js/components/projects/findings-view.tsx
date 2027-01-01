@@ -37,6 +37,7 @@ import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
 import { useListShortcuts } from '@/hooks/use-list-shortcuts';
 import projectsRoutes from '@/routes/projects';
 import type { IssueRow, LifecycleRow } from '@/types';
+import { patchLocationQuery } from '@/lib/admin-query-params';
 import { relativeTime, findingKey } from '@/lib/report-format';
 import { useDateFormat } from '@/lib/date-format';
 import { useFindingFilters } from '@/components/projects/use-finding-filters';
@@ -90,7 +91,7 @@ export function FindingsView({
     const [openKey, setOpenKey] = useState<string | null>(null);
     // `?finding=` holds the row key, or the fingerprint the global search links with (#619).
     const openFinding =
-        [...rows, ...(linkedFinding === null ? [] : [linkedFinding])].find(
+        [...(linkedFinding === null ? [] : [linkedFinding]), ...rows].find(
             (row) => findingKey(row) === openKey || row.fingerprint === openKey,
         ) ?? null;
     const { syncEdit, syncClosed } = useDrawerDeepLink({
@@ -361,6 +362,7 @@ export function FindingsView({
                 if (!open) {
                     setOpenKey(null);
                     syncClosed();
+                    patchLocationQuery({ finding_history: null });
                 }
             }}
         >

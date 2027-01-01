@@ -27,7 +27,6 @@ use App\Models\User;
 use App\Services\AiUsageService;
 use App\Services\DashboardHistoryService;
 use App\Services\FindingInboxService;
-use App\Services\FindingLifecycleService;
 use App\Services\FixSuggestionService;
 use App\Services\HealthStatusService;
 use App\Services\IngestRejectionService;
@@ -115,24 +114,15 @@ class ProjectReportController extends Controller
         $schedule = function () use (&$scheduleData, $view, $telemetry, $project, $range): array {
             return $scheduleData ??= $view === 'schedule' ? $telemetry->schedule($project, $range) : ['tasks' => [], 'timeline' => []];
         };
-        // The Findings tab lists the lifecycle (#18): every open finding, also from checks the
-        // latest report did not run, and the latest resolved ones.
-        $lifecycleData = null;
-        $lifecycleFindings = function () use (&$lifecycleData, $view, $project): array {
-            return $lifecycleData ??= $view === 'findings' ? app(FindingLifecycleService::class)->forPage($project) : [];
-        };
         $findingInbox = $view === 'findings' ? app(FindingInboxQueryRequest::class)->inbox() : null;
         $inboxData = null;
-        $inbox = function () use (&$inboxData, $findingInbox, $lifecycleFindings, $request, $now): ?array {
-            return $findingInbox === null ? null : $inboxData ??= app(FindingInboxService::class)->paginate($lifecycleFindings(), $findingInbox, $request->user()?->public_id, $now);
+        $inbox = function () use (&$inboxData, $findingInbox, $project, $request, $now): ?array {
+            return $findingInbox === null ? null : $inboxData ??= app(FindingInboxService::class)->paginate($project, $findingInbox, $request->user(), $now);
         };
-        // `?finding=` opens a finding beyond the page or its filters, by row key or by the
-        // fingerprint the global search links with (#619).
         $findingReference = $request->query('finding');
-        $linkedFinding = fn (): ?array => ! is_string($findingReference) ? null : array_find(
-            $lifecycleFindings(),
-            fn (array $finding): bool => in_array($findingReference, [$finding['fingerprint'], $findings->identity($finding)], true),
-        );
+        $historyCursor = $request->query('finding_history');
+        $linkedFinding = fn (): ?array => $view !== 'findings' || ! is_string($findingReference) ? null
+            : app(FindingInboxService::class)->linkedFinding($project, $findingReference, is_string($historyCursor) ? $historyCursor : null);
         $attentionData = null;
         // Shared by `issues` and `findingFixes`, computed once.
         $attention = function () use (&$attentionData, $view, $report, $findings): ?array {

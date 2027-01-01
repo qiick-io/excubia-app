@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Data\PortfolioPageData;
 use App\Data\TimeRangeData;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
@@ -17,9 +18,9 @@ use App\Services\HealthStatusService;
 use App\Services\InstanceHealthService;
 use App\Services\ProjectAssigneeService;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -35,6 +36,8 @@ use Inertia\Response;
 class DashboardController extends Controller
 {
     public const DEFAULT_PERIOD = 14;
+
+    public const int PORTFOLIO_PAGE_SIZE = 25;
 
     public function index(Request $request, DashboardOverviewService $overview, FindingsTrendService $trend, HealthStatusService $health, InstanceHealthService $instanceHealth): Response
     {
@@ -57,32 +60,50 @@ class DashboardController extends Controller
             ]);
         }
 
-        $projectGroups = ProjectGroup::query()
-            ->whereHas('projects', fn ($groupProjects) => $groupProjects->visibleTo($request->user()))
-            ->orderBy('name')
-            ->get(['id', 'public_id', 'name']);
-        $group = $projectGroups->firstWhere('id', $request->integer('group'));
-        $projects = Project::query()
-            ->visibleTo($request->user())
-            ->when($group !== null, fn ($query) => $query->whereHas('projectGroups', fn ($groups) => $groups->whereKey($group?->id)))
-            ->orderBy('name')
-            ->get();
-        $selected = $projects->firstWhere('slug', $request->string('project')->toString());
-        // `?assigned=me` narrows the top issues to the user's findings (#332), as on the lists.
+        $visibleProjects = Project::query()->visibleTo($request->user());
+        $visibleGroups = ProjectGroup::query()->whereHas('projects', fn ($projects) => $projects->visibleTo($request->user()));
+        $groupReference = $request->query('group');
+        // Numeric bookmarks from the original filter remain readable.
+        $group = is_string($groupReference) && Str::isUuid($groupReference)
+            ? (clone $visibleGroups)->firstWhere('public_id', $groupReference)
+            : (clone $visibleGroups)->find($request->integer('group'));
+        $projectQuery = (clone $visibleProjects)
+            ->when($group !== null, fn ($query) => $query->whereHas('projectGroups', fn ($groups) => $groups->whereKey($group?->id)));
+        $selected = (clone $projectQuery)->firstWhere('slug', $request->string('project')->toString());
         $isAssignedToMe = $request->query('assigned') === 'me';
-        $scoped = fn (): Collection => ($selected === null ? $projects : $projects->where('id', $selected->id)->values())->loadMissing('latestReport');
+        $scope = (clone $projectQuery)->when($selected !== null, fn ($projects) => $projects->whereKey($selected?->id));
+        $projectPage = (clone $projectQuery)->orderBy('name')->orderBy('public_id')->cursorPaginate(
+            self::PORTFOLIO_PAGE_SIZE, ['projects.*'], 'projects_cursor', PortfolioPageData::cursor($request->query('projects_cursor')),
+        )->withQueryString();
+        $projects = $projectPage->getCollection();
+
+        if ($selected !== null && ! $projects->contains($selected)) {
+            $projects = $projects->concat([$selected]);
+        }
+
+        $groupPage = (clone $visibleGroups)->orderBy('name')->orderBy('public_id')->cursorPaginate(
+            self::PORTFOLIO_PAGE_SIZE, ['id', 'public_id', 'name'], 'groups_cursor', PortfolioPageData::cursor($request->query('groups_cursor')),
+        )->withQueryString();
+        $projectGroups = $groupPage->getCollection();
+
+        if ($group !== null && ! $projectGroups->contains($group)) {
+            $projectGroups = $projectGroups->concat([$group]);
+        }
+
+        $scoped = fn () => ($selected === null ? $projects : $projects->where('id', $selected->id)->values())->loadMissing('latestReport');
+        $projectIds = (clone $scope)->select('projects.id')->toBase();
 
         return Inertia::render('dashboard', [
             'canViewProjects' => true,
             'projects' => fn (): array => ProjectResource::collection($projects->loadMissing('latestReport'))->resolve(),
-            'projectGroups' => fn (): array => $projectGroups->map(fn (ProjectGroup $projectGroup): array => ['id' => $projectGroup->id, 'publicId' => $projectGroup->public_id, 'name' => $projectGroup->name])->all(),
-            'scope' => ['project' => $selected?->slug, 'group' => $group?->id, 'period' => $period, 'isAssignedToMe' => $isAssignedToMe],
-            'overview' => fn (): array => $overview->overview($scoped(), $period, $isAssignedToMe ? $request->user() : null),
-            'trend' => fn (): array => $trend->daily($scoped(), $period),
-            'kpiHistory' => function () use ($scoped, $period): array {
+            'projectGroups' => fn (): array => $projectGroups->map(fn (ProjectGroup $projectGroup): array => ['id' => $projectGroup->public_id, 'name' => $projectGroup->name])->all(),
+            'projectsPage' => fn (): array => PortfolioPageData::links($projectPage, $projectQuery->count()),
+            'groupsPage' => fn (): array => PortfolioPageData::links($groupPage, $visibleGroups->count()),
+            'scope' => ['project' => $selected?->slug, 'group' => $group?->public_id, 'period' => $period, 'isAssignedToMe' => $isAssignedToMe],
+            'overview' => fn (): array => $overview->overview($scoped(), $period, $isAssignedToMe ? $request->user() : null, $scope),
+            'trend' => fn (): array => $trend->dailyFor(clone $scope, $period),
+            'kpiHistory' => function () use ($projectIds, $period): array {
                 $now = CarbonImmutable::instance(Date::now());
-                $projects = $scoped();
-                $projectIds = array_values($projects->pluck('id')->all());
                 $history = app(DashboardHistoryService::class);
 
                 return [

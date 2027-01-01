@@ -8,6 +8,7 @@ use App\Enums\SeverityEnum;
 use App\Models\HealthReport;
 use App\Models\Project;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,35 @@ use Illuminate\Support\Facades\DB;
  */
 class FindingsTrendService
 {
+    private const int PROJECT_BATCH_SIZE = 100;
+
+    /**
+     * Fold a bounded report window per batch of visible projects into the fixed daily output.
+     *
+     * @param  Builder<Project>  $projects
+     * @return list<array{date: string, critical: int, high: int, medium: int, low: int, info: int}>
+     */
+    public function dailyFor(Builder $projects, int $days): array
+    {
+        $totals = [];
+
+        $projects->reorder()->select('projects.id')->chunkById(self::PROJECT_BATCH_SIZE, function (Collection $batch) use ($days, &$totals): void {
+            foreach ($this->daily($batch, $days) as $point) {
+                $date = $point['date'];
+                $totals[$date] ??= ['date' => $date, 'critical' => 0, 'high' => 0, 'medium' => 0, 'low' => 0, 'info' => 0];
+
+                $totals[$date]['critical'] += $point['critical'];
+                $totals[$date]['high'] += $point['high'];
+                $totals[$date]['medium'] += $point['medium'];
+                $totals[$date]['low'] += $point['low'];
+                $totals[$date]['info'] += $point['info'];
+            }
+        }, 'projects.id', 'id');
+        ksort($totals);
+
+        return array_values($totals);
+    }
+
     /**
      * One point per day from the start of the period, or from the first day with a report when
      * that is later, up to today.

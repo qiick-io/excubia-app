@@ -5,61 +5,214 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Data\FindingInboxData;
+use App\Enums\CheckCategoryEnum;
+use App\Enums\SeverityEnum;
+use App\Models\Finding;
+use App\Models\Project;
+use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Collection;
 
-/**
- * One page of the Findings tab (#18, #276): the rows of FindingLifecycleService::forPage() after
- * the filters, with the counts of the saved views and the options of the filters.
- *
- * shortcut: filters the project's rows in memory, as their order and check group come from PHP.
- * Move it to SQL when a project keeps more than a few thousand open findings.
- */
+/** Filters project findings before hydrating the displayed page. */
 class FindingInboxService
 {
-    /**
-     * @param  list<array<string, mixed>>  $rows
-     * @return array<string, mixed>
-     */
-    public function paginate(array $rows, FindingInboxData $inbox, ?string $userId, CarbonImmutable $now): array
+    private const int FILTER_OPTIONS_LIMIT = 100;
+
+    public function __construct(private FindingLifecycleService $lifecycle) {}
+
+    /** @return array<string, mixed> */
+    public function paginate(Project $project, FindingInboxData $inbox, ?User $user, CarbonImmutable $now): array
     {
-        $all = new Collection($rows);
-        $isMine = fn (array $row): bool => $userId !== null && ($row['lifecycle']['assignee']['id'] ?? null) === $userId;
-        $isNew = fn (array $row): bool => CarbonImmutable::parse($row['lifecycle']['firstSeenAt'])->gte($now->subDay());
-        $open = $all->filter(fn (array $row): bool => $row['lifecycle']['status'] === 'open');
-        $search = mb_strtolower($inbox->search);
-
-        $matching = $all->filter(fn (array $row): bool => ($inbox->status === 'all' || $row['lifecycle']['status'] === $inbox->status)
-            && ($inbox->dismissalKind === null || ($row['lifecycle']['dismissal']['kind'] ?? null) === $inbox->dismissalKind->value)
-            && (! $inbox->isMine || $isMine($row))
-            && (! $inbox->isNewOnly || $isNew($row))
-            && ($inbox->assignees === [] || in_array($row['lifecycle']['assignee']['id'] ?? 'none', $inbox->assignees, true))
-            && ($inbox->severity === null || ($row['severity'] ?? null) === $inbox->severity->value)
-            && ($inbox->category === null || $row['category'] === $inbox->category->value)
-            && ($inbox->checkId === '' || $row['checkId'] === $inbox->checkId)
-            && ($search === '' || str_contains(mb_strtolower(($row['subject'] ?? '').' '.($row['message'] ?? '').' '.($row['advisoryId'] ?? '')), $search)));
-
-        if ($inbox->assigneeSortDirection !== null) {
-            // Unassigned rows last when ascending, first when descending.
-            $matching = $matching->sortBy(
-                fn (array $row): array => [$row['lifecycle']['assignee'] === null ? 1 : 0, mb_strtolower($row['lifecycle']['assignee']['name'] ?? '')],
-                descending: $inbox->assigneeSortDirection === 'desc',
-            );
-        }
-
-        // Dismissing the last row of the last page leaves a page that no longer exists.
-        $page = min($inbox->page, max(1, (int) ceil($matching->count() / $inbox->perPage)));
-        $findings = new LengthAwarePaginator($matching->forPage($page, $inbox->perPage)->values(), $matching->count(), $inbox->perPage, $page, ['path' => LengthAwarePaginator::resolveCurrentPath()]);
+        $all = Finding::query()->whereBelongsTo($project);
+        $open = (clone $all)->active();
+        $newSince = $now->subDay();
+        $matching = $this->filter(clone $all, $inbox, $user, $newSince);
+        $total = $matching->count();
+        $page = min($inbox->page, max(1, (int) ceil($total / $inbox->perPage)));
+        $rows = $this->order($matching, $inbox)->forPage($page, $inbox->perPage)->get();
+        $this->lifecycle->loadSummaries($rows);
+        $findings = new LengthAwarePaginator($rows->map(fn (Finding $finding): array => $this->lifecycle->row($finding)), $total, $inbox->perPage, $page, ['path' => LengthAwarePaginator::resolveCurrentPath()]);
+        $checkName = $this->jsonField($all, 'checkName');
+        $checks = (clone $all)->select('check_id')->addSelect(new Expression("min({$checkName}) as check_name"))
+            ->groupBy('check_id')->orderBy('check_id')->limit(self::FILTER_OPTIONS_LIMIT)->toBase()->get();
+        $assignees = User::query()->whereIn('id', (clone $all)->select('assigned_user_id'))
+            ->orderBy('first_name')->orderBy('last_name')->orderBy('public_id')->limit(self::FILTER_OPTIONS_LIMIT)
+            ->get(['public_id', 'first_name', 'last_name']);
 
         return [
             'findings' => $findings->withQueryString()->toArray(),
             'filters' => $inbox->filters(),
-            'counts' => ['all' => $all->count(), 'open' => $open->count(), 'mine' => $open->filter($isMine)->count(), 'new' => $open->filter($isNew)->count()],
-            // The filters' options come from every row, not from the page.
-            'checks' => $all->map(fn (array $row): array => ['id' => $row['checkId'], 'name' => $row['checkName'] ?? null])->unique('id')->values()->all(),
-            'categories' => $all->pluck('category')->unique()->values()->all(),
-            'assignees' => $all->pluck('lifecycle.assignee')->filter()->unique('id')->values()->all(),
+            'counts' => ['all' => $all->count(), 'open' => $open->count(), 'mine' => $user === null ? 0 : (clone $open)->where('assigned_user_id', $user->id)->count(), 'new' => $open->where('first_seen_at', '>=', $newSince)->count()],
+            'checks' => $checks->map(fn (object $check): array => ['id' => $check->check_id, 'name' => $check->check_name])->all(),
+            'categories' => array_values(array_map(fn (CheckCategoryEnum $category): string => $category->value, array_filter(
+                CheckCategoryEnum::cases(), fn (CheckCategoryEnum $category): bool => $this->category(clone $all, $category)->exists(),
+            ))),
+            'assignees' => $assignees->map(fn (User $assignee): array => ['id' => $assignee->public_id, 'name' => $assignee->name])->all(),
         ];
+    }
+
+    /**
+     * Resolve a public reference within the same project even when the row is outside the page.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function linkedFinding(Project $project, string $reference, ?string $historyCursor): ?array
+    {
+        $query = Finding::query()->whereBelongsTo($project);
+        $subject = $this->jsonField($query, 'subject');
+        $advisory = $this->jsonField($query, 'advisoryId');
+        $identity = $this->concatenate($query, ['check_id', "'|'", "coalesce({$subject}, '')", "'|'", "coalesce({$advisory}, '')"]);
+        $finding = $query->where(fn (Builder $matches) => $matches->where('fingerprint', $reference)->orWhere(new Expression($identity), '=', $reference))
+            ->with(['dismisser:id,first_name,last_name', 'assignee:id,public_id,first_name,last_name'])->first();
+
+        return $finding === null ? null : $this->lifecycle->row($finding, $historyCursor, isDetail: true);
+    }
+
+    /**
+     * @param  Builder<Finding>  $query
+     * @return Builder<Finding>
+     */
+    private function filter(Builder $query, FindingInboxData $inbox, ?User $user, CarbonImmutable $newSince): Builder
+    {
+        match ($inbox->status) {
+            'open' => $query->active(),
+            'dismissed' => $query->where('status', 'open')->dismissed(),
+            'resolved' => $query->where('status', 'resolved'),
+            default => null,
+        };
+
+        if ($inbox->dismissalKind !== null) {
+            $query->dismissed()->where('dismissed_kind', $inbox->dismissalKind->value);
+        }
+
+        if ($inbox->isMine) {
+            $query->where('assigned_user_id', $user->id ?? 0);
+        }
+
+        if ($inbox->assignees !== []) {
+            $query->where(function (Builder $assignees) use ($inbox): void {
+                $assignees->whereHas('assignee', fn (Builder $userQuery) => $userQuery->whereIn('public_id', $inbox->assignees));
+
+                if (in_array('none', $inbox->assignees, true)) {
+                    $assignees->orWhereNull('assigned_user_id');
+                }
+            });
+        }
+
+        if ($inbox->search !== '') {
+            $subject = $this->jsonField($query, 'subject');
+            $message = $this->jsonField($query, 'message');
+            $advisory = $this->jsonField($query, 'advisoryId');
+            $searchText = $this->concatenate($query, ["coalesce({$subject}, '')", "' '", "coalesce({$message}, '')", "' '", "coalesce({$advisory}, '')"]);
+            $pattern = '%'.strtr(mb_strtolower($inbox->search), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $query->whereRaw(new Expression("lower({$searchText}) like ? escape '!'"), [$pattern]);
+        }
+
+        $query->when($inbox->isNewOnly, fn (Builder $findings) => $findings->where('first_seen_at', '>=', $newSince))
+            ->when($inbox->severity !== null, fn (Builder $findings) => $findings->where('severity', $inbox->severity?->value))
+            ->when($inbox->checkId !== '', fn (Builder $findings) => $findings->where('check_id', $inbox->checkId));
+
+        return $inbox->category === null ? $query : $this->category($query, $inbox->category);
+    }
+
+    /**
+     * @param  Builder<Finding>  $query
+     * @return Builder<Finding>
+     */
+    private function category(Builder $query, CheckCategoryEnum $category): Builder
+    {
+        $checkIds = CheckCategoryEnum::knownCheckIds();
+
+        return $category === CheckCategoryEnum::Other ? $query->whereNotIn('check_id', $checkIds)
+            : $query->whereIn('check_id', array_values(array_filter($checkIds, fn (string $id): bool => CheckCategoryEnum::forCheck($id) === $category)));
+    }
+
+    /**
+     * Mirrors report priority, with the established opening and resolution tie-breaks.
+     *
+     * @param  Builder<Finding>  $query
+     * @return Builder<Finding>
+     */
+    private function order(Builder $query, FindingInboxData $inbox): Builder
+    {
+        if ($inbox->assigneeSortDirection !== null) {
+            $name = $this->concatenate($query, ['first_name', "' '", 'last_name']);
+            $assignee = User::query()->whereColumn('users.id', 'findings.assigned_user_id')->select(new Expression("lower(trim({$name}))"));
+            $query->orderByRaw('case when assigned_user_id is null then 1 else 0 end '.$inbox->assigneeSortDirection)
+                ->orderBy($assignee, $inbox->assigneeSortDirection);
+        }
+
+        $checkGroups = [];
+
+        foreach (CheckCategoryEnum::knownCheckIds() as $checkId) {
+            $checkGroups[$checkId] = CheckCategoryEnum::forCheck($checkId)->rank();
+        }
+
+        $infrastructure = array_keys($checkGroups, CheckCategoryEnum::Infrastructure->rank());
+        $marks = implode(', ', array_fill(0, count($infrastructure), '?'));
+        $status = $this->jsonField($query, 'status');
+        $severityRanks = [];
+
+        foreach (SeverityEnum::cases() as $severity) {
+            $severityRanks[$severity->value] = $severity->rank();
+        }
+
+        return $query->orderByRaw("case when check_id in ({$marks}) and {$status} = 'fail' then 0 else 1 end", $infrastructure)
+            ->orderByRaw($this->rankCase('severity', count($severityRanks)), [...$this->rankBindings($severityRanks), count($severityRanks)])
+            ->orderByRaw($this->rankCase('check_id', count($checkGroups)), [...$this->rankBindings($checkGroups), CheckCategoryEnum::Other->rank()])
+            ->orderBy('status')->orderByDesc('resolved_at')
+            ->orderByRaw("case when status = 'resolved' then findings.id end desc")
+            ->orderBy('findings.id');
+    }
+
+    /** @param literal-string $column
+     * @return literal-string
+     */
+    private function rankCase(string $column, int $count): string
+    {
+        return 'case '.$column.str_repeat(' when ? then ?', $count).' else ? end';
+    }
+
+    /**
+     * @param  array<string, int>  $ranks
+     * @return list<string|int>
+     */
+    private function rankBindings(array $ranks): array
+    {
+        $bindings = [];
+
+        foreach ($ranks as $value => $rank) {
+            $bindings[] = $value;
+            $bindings[] = $rank;
+        }
+
+        return $bindings;
+    }
+
+    /**
+     * @param  Builder<Finding>  $query
+     * @param  literal-string  $field
+     * @return literal-string
+     */
+    private function jsonField(Builder $query, string $field): string
+    {
+        return match ($query->getModel()->getConnection()->getDriverName()) {
+            'mysql', 'mariadb' => "json_unquote(json_extract(finding, '$.{$field}'))",
+            'pgsql' => "(finding->>'{$field}')",
+            default => "json_extract(finding, '$.{$field}')",
+        };
+    }
+
+    /**
+     * @param  Builder<Finding>  $query
+     * @param  list<literal-string>  $expressions
+     * @return literal-string
+     */
+    private function concatenate(Builder $query, array $expressions): string
+    {
+        return in_array($query->getModel()->getConnection()->getDriverName(), ['mysql', 'mariadb'], true)
+            ? 'concat('.implode(', ', $expressions).')' : implode(' || ', $expressions);
     }
 }

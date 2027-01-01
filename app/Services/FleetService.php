@@ -8,7 +8,9 @@ use App\Enums\FindingStatusEnum;
 use App\Enums\SeverityEnum;
 use App\Models\Finding;
 use App\Models\Project;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Collection;
 
 /**
@@ -22,6 +24,10 @@ use Illuminate\Support\Collection;
  */
 class FleetService
 {
+    private const int BLOCKERS_PER_PROJECT = 20;
+
+    private const int ADVISORY_FINDINGS_LIMIT = 200;
+
     private const READINESS_RANK = ['blocked' => 0, 'ready' => 1, 'unknown' => 2];
 
     public function __construct(
@@ -42,19 +48,26 @@ class FleetService
     {
         $rows = [];
         $targets = [];
-        $findings = $this->openFindings($projects, [ReportHealthService::UPGRADE_BLOCKER_CHECK]);
+        $blockers = $this->openFindings($projects, [ReportHealthService::UPGRADE_BLOCKER_CHECK]);
+        $activeBlockers = (clone $blockers)->active();
+        $dismissedBlockers = (clone $blockers)->dismissed();
+        $activeCounts = $this->countsByProject($activeBlockers);
+        $dismissedCounts = $this->countsByProject($dismissedBlockers);
+        $active = $this->blockerPreviews($activeBlockers);
+        $dismissed = $this->blockerPreviews($dismissedBlockers);
 
         foreach ($projects as $project) {
-            $projectFindings = $findings->get($project->id) ?? new EloquentCollection;
-            $dismissed = $projectFindings->filter(fn (Finding $finding): bool => $this->lifecycle->isDismissed($finding));
-            $active = $projectFindings->reject(fn (Finding $finding): bool => $this->lifecycle->isDismissed($finding));
+            $projectActive = $active->get($project->id, new EloquentCollection);
+            $projectDismissed = $dismissed->get($project->id, new EloquentCollection);
             $readiness = $project->latestReport === null
                 ? ['laravelVersion' => null, 'targetMajor' => null, 'status' => 'unknown', 'blockers' => [], 'uncheckedPackages' => 0]
-                : $this->health->upgradeReadiness($project->latestReport->report, array_values($active->map(fn (Finding $finding): array => $finding->finding)->all()));
+                : $this->health->upgradeReadiness($project->latestReport->report, array_values($projectActive->map(fn (Finding $finding): array => $finding->finding)->all()));
             $rows[] = [
                 'project' => $this->reference($project),
                 ...$readiness,
-                'dismissedBlockers' => $dismissed
+                'blockerCount' => $activeCounts[$project->id] ?? 0,
+                'dismissedBlockerCount' => $dismissedCounts[$project->id] ?? 0,
+                'dismissedBlockers' => $projectDismissed
                     ->map(fn (Finding $finding): array => [...$this->health->upgradeBlocker($finding->finding), 'dismissal' => $this->dismissal($finding)])
                     ->sortBy('package')
                     ->values()
@@ -72,8 +85,8 @@ class FleetService
         }
 
         ksort($targets);
-        usort($rows, fn (array $first, array $second): int => [self::READINESS_RANK[$first['status']], -count($first['blockers']), $first['project']['name']]
-            <=> [self::READINESS_RANK[$second['status']], -count($second['blockers']), $second['project']['name']]);
+        usort($rows, fn (array $first, array $second): int => [self::READINESS_RANK[$first['status']], -$first['blockerCount'], $first['project']['name']]
+            <=> [self::READINESS_RANK[$second['status']], -$second['blockerCount'], $second['project']['name']]);
 
         return [
             'targets' => array_values($targets),
@@ -91,10 +104,10 @@ class FleetService
      * @param  Collection<int, Project>  $projects
      * @return list<array<string, mixed>>
      */
-    public function advisoryExposure(Collection $projects): array
+    public function advisoryExposure(Collection $projects, string $search = ''): array
     {
         $groups = [];
-        $findings = $this->openFindings($projects, array_keys(ReportHealthService::PACKAGE_RISK_CHECKS));
+        $findings = $this->advisoryFindings($projects, $search);
 
         foreach ($projects as $project) {
             foreach ($findings->get($project->id, new EloquentCollection) as $finding) {
@@ -144,10 +157,10 @@ class FleetService
      * @param  Collection<int, Project>  $projects
      * @return list<array<string, mixed>>
      */
-    public function dismissedAdvisories(Collection $projects): array
+    public function dismissedAdvisories(Collection $projects, string $search = ''): array
     {
         $rows = [];
-        $findings = $this->openFindings($projects, array_keys(ReportHealthService::PACKAGE_RISK_CHECKS));
+        $findings = $this->advisoryFindings($projects, $search, isDismissed: true);
 
         foreach ($projects as $project) {
             foreach ($findings->get($project->id, new EloquentCollection) as $finding) {
@@ -178,22 +191,110 @@ class FleetService
     }
 
     /**
-     * The open lifecycle findings of the given checks for the projects, per project id.
-     *
      * @param  Collection<int, Project>  $projects
-     * @param  list<string>  $checkIds
+     * @return array{shown: int, total: int}
+     */
+    public function advisoryCoverage(Collection $projects, string $search): array
+    {
+        $matches = $this->advisoryQuery($projects, $search);
+        $active = (clone $matches)->active()->count();
+        $dismissed = (clone $matches)->dismissed()->count();
+
+        return [
+            'shown' => min($active, self::ADVISORY_FINDINGS_LIMIT) + min($dismissed, self::ADVISORY_FINDINGS_LIMIT),
+            'total' => $active + $dismissed,
+        ];
+    }
+
+    /**
+     * @param  Collection<int, Project>  $projects
      * @return Collection<array-key, EloquentCollection<int, Finding>>
      */
-    private function openFindings(Collection $projects, array $checkIds): Collection
+    private function advisoryFindings(Collection $projects, string $search, bool $isDismissed = false): Collection
     {
-        return Finding::query()
-            ->whereIn('project_id', $projects->pluck('id'))
-            ->whereIn('check_id', $checkIds)
-            ->where('status', FindingStatusEnum::Open->value)
-            ->orderBy('id')
-            ->get()
-            ->groupBy('project_id')
-            ->toBase();
+        $query = $this->advisoryQuery($projects, $search);
+        $isDismissed ? $query->dismissed() : $query->active();
+
+        return $query->orderByRaw("case severity when 'critical' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 else 4 end")
+            ->orderBy('id')->limit(self::ADVISORY_FINDINGS_LIMIT)->get()->groupBy('project_id')->toBase();
+    }
+
+    /**
+     * @param  Builder<Project>  $projects
+     */
+    public function narrowToAdvisoryMatches(Builder $projects, string $search): void
+    {
+        if ($search !== '') {
+            $projects->whereHas('findings', fn (Builder $findings) => $this->filterAdvisories($findings, $search));
+        }
+    }
+
+    /**
+     * @param  Collection<int, Project>  $projects
+     * @return Builder<Finding>
+     */
+    private function advisoryQuery(Collection $projects, string $search): Builder
+    {
+        return $this->filterAdvisories(Finding::query()->whereIn('project_id', $projects->pluck('id')), $search);
+    }
+
+    /**
+     * @param  Builder<Finding>  $query
+     * @return Builder<Finding>
+     */
+    private function filterAdvisories(Builder $query, string $search): Builder
+    {
+        $query->whereIn('check_id', array_keys(ReportHealthService::PACKAGE_RISK_CHECKS))->where('status', FindingStatusEnum::Open->value);
+
+        if ($search !== '') {
+            [$package, $subject, $advisory] = match ($query->getModel()->getConnection()->getDriverName()) {
+                'mysql', 'mariadb' => [
+                    "json_unquote(json_extract(finding, '$.details.package'))", "json_unquote(json_extract(finding, '$.subject'))", "json_unquote(json_extract(finding, '$.advisoryId'))",
+                ],
+                'pgsql' => ["(finding->'details'->>'package')", "(finding->>'subject')", "(finding->>'advisoryId')"],
+                default => ["json_extract(finding, '$.details.package')", "json_extract(finding, '$.subject')", "json_extract(finding, '$.advisoryId')"],
+            };
+            $pattern = '%'.strtr(mb_strtolower($search), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $query->where(fn (Builder $matches) => $matches
+                ->whereRaw(new Expression("lower(coalesce({$package}, {$subject})) like ? escape '!'"), [$pattern])
+                ->whereRaw(new Expression("lower({$advisory}) like ? escape '!'"), [$pattern], 'or'));
+        }
+
+        return $query;
+    }
+
+    /**
+     * @param  Collection<int, Project>  $projects
+     * @param  list<string>  $checkIds
+     * @return Builder<Finding>
+     */
+    private function openFindings(Collection $projects, array $checkIds): Builder
+    {
+        return Finding::query()->whereIn('project_id', $projects->pluck('id'))->whereIn('check_id', $checkIds)
+            ->where('status', FindingStatusEnum::Open->value);
+    }
+
+    /**
+     * @param  Builder<Finding>  $findings
+     * @return array<int, int>
+     */
+    private function countsByProject(Builder $findings): array
+    {
+        return (clone $findings)->toBase()->selectRaw('project_id, count(*) as amount')->groupBy('project_id')
+            ->pluck('amount', 'project_id')->map(fn ($amount): int => (int) $amount)->all();
+    }
+
+    /**
+     * @param  Builder<Finding>  $findings
+     * @return Collection<array-key, EloquentCollection<int, Finding>>
+     */
+    private function blockerPreviews(Builder $findings): Collection
+    {
+        $ranked = (clone $findings)->selectRaw('id, row_number() over (partition by project_id order by id desc) as preview_rank');
+
+        return Finding::query()->joinSub($ranked, 'ranked_findings', 'ranked_findings.id', '=', 'findings.id')
+            ->where('preview_rank', '<=', self::BLOCKERS_PER_PROJECT)->orderBy('findings.id')->get(['findings.*'])
+            ->groupBy('project_id')->toBase();
     }
 
     /**

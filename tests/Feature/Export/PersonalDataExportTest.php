@@ -183,8 +183,9 @@ it('lets only the signed-in person download their own data after confirming the 
     $response->assertOk()
         ->assertHeader('Cache-Control', 'no-store, private')
         ->assertDownload('excubia-personal-data-'.now()->utc()->format('Y-m-d').'.json');
-    expect($response->json('packages.excubia.users.rows.0.email'))->toBe('export-me@example.test')
-        ->and($response->getContent())->not->toContain($other->email);
+    $content = $response->streamedContent();
+    expect(data_get(json_decode($content, true, flags: JSON_THROW_ON_ERROR), 'packages.excubia.users.rows.0.email'))->toBe('export-me@example.test')
+        ->and($content)->not->toContain($other->email);
 });
 
 it('explains when a throttled download can be retried', function () {
@@ -628,4 +629,30 @@ it('fails closed: an exporter error yields no document and no audit entry', func
     expect(fn () => $this->artisan('excubia:export-personal-data', ['user' => $user->public_id])->run())
         ->toThrow(RuntimeException::class, 'OIDC store unreadable.');
     expect(Activity::query()->where('event', ActivityEventEnum::PersonalDataExported->value)->exists())->toBeFalse();
+});
+
+it('streams every session across batches while omitting internal session IDs', function () {
+    $user = exportSubject();
+    $sessions = [];
+
+    foreach (range(1, 205) as $position) {
+        $sessions[] = ['id' => 'hidden-session-'.$position, 'user_id' => $user->id, 'ip_address' => '198.51.100.8',
+            'user_agent' => 'Browser '.$position, 'payload' => 'PRIVATE', 'last_activity' => now()->timestamp];
+    }
+
+    DB::table('sessions')->insert($sessions);
+    $stream = app(PersonalDataExportService::class)->openStream($user, 'cli');
+
+    try {
+        $content = stream_get_contents($stream);
+    } finally {
+        fclose($stream);
+    }
+
+    $document = json_decode($content, true, flags: JSON_THROW_ON_ERROR);
+    $rows = $document['packages']['excubia']['sessions']['rows'];
+
+    expect($rows)->toHaveCount(206)
+        ->and(array_column($rows, 'user_agent'))->toContain('Browser 205')
+        ->and($content)->not->toContain('hidden-session-', 'PRIVATE');
 });

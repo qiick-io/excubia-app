@@ -87,6 +87,44 @@ it('continues a conversation', function () {
         ->assertInertia(fn (Assert $page) => $page->has('messages', 4)->where('messages.3.content', 'Second answer.'));
 });
 
+it('loads bounded transcript pages at a stable UUID boundary', function () {
+    app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
+    ExcubiaAssistantAgent::fake(['Answer.']);
+    $owner = assistantUser();
+    $this->actingAs($owner)->post(route('ai.store'), ['message' => 'First question']);
+    $conversation = Conversation::query()->sole();
+    $messageRows = [];
+    $createdAt = now()->addMinute();
+
+    foreach (range(1, 52) as $position) {
+        $messageRows[] = [
+            'id' => sprintf('00000000-0000-7000-8000-%012d', $position),
+            'conversation_id' => $conversation->getKey(),
+            'participant_type' => $owner->getMorphClass(),
+            'participant_id' => $owner->id,
+            'agent' => ExcubiaAssistantAgent::class,
+            'role' => 'assistant',
+            'content' => 'Message '.$position,
+            'attachments' => '[]',
+            'steps' => '[]',
+            'usage' => '[]',
+            'meta' => '[]',
+            'status' => 'completed',
+            'created_at' => $createdAt,
+            'updated_at' => $createdAt,
+        ];
+    }
+
+    DB::table('agent_conversation_messages')->insert($messageRows);
+    $response = $this->get(route('ai.show', $conversation->getKey()))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('messages', 50)->where('messages.0.content', 'Message 3')->where('messages.49.content', 'Message 52'));
+    $cursor = $response->inertiaProps()['olderMessageId'];
+
+    $this->get(route('ai.show', ['conversation' => $conversation->getKey(), 'before' => $cursor]))
+        ->assertInertia(fn (Assert $page) => $page->has('messages', 4)
+            ->where('messages.2.content', 'Message 1')->where('messages.3.content', 'Message 2')->where('olderMessageId', null));
+});
+
 it('shows and continues only the user own conversations', function () {
     app(SettingsRepositoryService::class)->setMany(['ai_enabled' => true]);
     ExcubiaAssistantAgent::fake(['Answer.']);

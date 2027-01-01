@@ -64,10 +64,10 @@ class DashboardHistoryService
      * The current open count and a reverse replay of count changes among retained groups.
      * History before the first tracked transition is unknown on an upgraded installation.
      *
-     * @param  list<int>  $projectIds
+     * @param  list<int>|Builder  $projectIds
      * @return ExceptionHistory
      */
-    public function exceptions(array $projectIds, CarbonImmutable $now, int $comparisonDays = self::DAYS): array
+    public function exceptions(array|Builder $projectIds, CarbonImmutable $now, int $comparisonDays = self::DAYS): array
     {
         $today = $now->utc()->startOfDay();
         $historyFrom = $today->subDays(self::DAYS);
@@ -119,10 +119,10 @@ class DashboardHistoryService
      * Completed UTC days keep a partial day from looking like a traffic drop.
      * A missing day is unknown; a recorded day with zero requests stays zero.
      *
-     * @param  list<int>  $projectIds
+     * @param  list<int>|Builder  $projectIds
      * @return RequestHistory
      */
-    public function requests(array $projectIds, CarbonImmutable $now, ?TimeRangeData $range = null): array
+    public function requests(array|Builder $projectIds, CarbonImmutable $now, ?TimeRangeData $range = null): array
     {
         $today = $now->utc()->startOfDay();
         $from = $today->subDays(self::DAYS);
@@ -158,10 +158,10 @@ class DashboardHistoryService
     /**
      * A partially retained period would make the current requests or latency delta misleading.
      *
-     * @param  list<int>  $projectIds
+     * @param  list<int>|Builder  $projectIds
      * @return RequestWindow|null
      */
-    public function previousRequestWindow(array $projectIds, CarbonImmutable $from, CarbonImmutable $until, CarbonImmutable $now): ?array
+    public function previousRequestWindow(array|Builder $projectIds, CarbonImmutable $from, CarbonImmutable $until, CarbonImmutable $now): ?array
     {
         return $from->lt($now->subDays($this->settings->runtimeRetentionDays()))
             ? null
@@ -173,10 +173,10 @@ class DashboardHistoryService
      * Estimates scale by each sample rate. Average latency matches the runtime reporting
      * calculation by dividing total measured milliseconds by the measured request count.
      *
-     * @param  list<int>  $projectIds
+     * @param  list<int>|Builder  $projectIds
      * @return RequestWindow|null
      */
-    public function requestWindow(array $projectIds, CarbonImmutable $from, CarbonImmutable $until): ?array
+    public function requestWindow(array|Builder $projectIds, CarbonImmutable $from, CarbonImmutable $until): ?array
     {
         $firstHour = $from->ceilHour();
         $lastHour = $until->startOfHour();
@@ -214,8 +214,8 @@ class DashboardHistoryService
         return $hasData ? ['requests' => (int) round($requests), 'errors' => (int) round($errors), 'averageMs' => $this->average($samples, $duration)] : null;
     }
 
-    /** @param list<int> $projectIds */
-    private function requestQuery(array $projectIds, CarbonImmutable $from, CarbonImmutable $until, bool $usesRollups): Builder
+    /** @param list<int>|Builder $projectIds */
+    private function requestQuery(array|Builder $projectIds, CarbonImmutable $from, CarbonImmutable $until, bool $usesRollups): Builder
     {
         return ($usesRollups ? RuntimeHourlyRollup::query() : RuntimeAggregate::query())->toBase()
             ->whereIn('project_id', $projectIds)

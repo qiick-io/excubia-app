@@ -5,6 +5,9 @@
         }
     },
     "common": {
+        "showingCount": "{{shown}} di {{total}} visualizzati",
+        "previousPage": "Pagina precedente",
+        "nextPage": "Pagina successiva",
         "retry": "Riprova",
         "search": "Cerca…",
         "noResults": "Nessun risultato.",
@@ -1509,6 +1512,8 @@
         "panelDescription": "Drawer rapido dell'assistente. Apri la pagina completa per la cronologia.",
         "openFullPage": "Apri a schermo intero",
         "openPanel": "Apri nel pannello laterale",
+        "olderMessages": "Messaggi precedenti",
+        "latestMessages": "Ultimi messaggi",
         "unreachable": "L'assistente non è raggiungibile. Controlla le impostazioni del provider AI.",
         "deleteSelected": "Elimina le chat selezionate",
         "selectConversation": "Seleziona {{title}}",
@@ -2627,6 +2632,8 @@
         "reopened_other": "Tornato {{count}} volte",
         "notInLatest": "Il suo controllo non è stato eseguito nell'ultimo report",
         "lifecycle": "Ciclo di vita",
+        "olderHistory": "Eventi precedenti",
+        "latestHistory": "Ultimi eventi",
         "history": "Cronologia",
         "event": {
             "opened": "Visto la prima volta",

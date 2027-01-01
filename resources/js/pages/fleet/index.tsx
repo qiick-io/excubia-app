@@ -8,8 +8,14 @@ import {
     ShieldAlert,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+    CursorPageControls,
+    type CursorPage,
+} from '@/components/admin/cursor-page-controls';
+import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
+import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
 import { DataTable } from '@/components/admin/data-table';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
@@ -84,6 +90,8 @@ export default function FleetIndex({
     dismissedAdvisories = null,
     search = '',
     calendar = null,
+    projectPage,
+    advisoryCoverage = null,
 }: {
     view: FleetView;
     readiness?: Readiness | null;
@@ -91,6 +99,8 @@ export default function FleetIndex({
     dismissedAdvisories?: DismissedExposure[] | null;
     search?: string;
     calendar?: FleetCalendar | null;
+    projectPage?: CursorPage;
+    advisoryCoverage?: { shown: number; total: number } | null;
 }) {
     const { t } = useTranslation();
     const breadcrumbs: BreadcrumbItem[] = useMemo(
@@ -108,11 +118,20 @@ export default function FleetIndex({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`${t('fleet.title')}: ${t(`fleet.views.${view}`)}`} />
             <FleetTabs view={view} />
+            {projectPage ? (
+                <div className="px-4 pt-2">
+                    <CursorPageControls
+                        page={projectPage}
+                        label={t('dashboard.scope.project')}
+                    />
+                </div>
+            ) : null}
             {view === 'advisories' && advisories !== null ? (
                 <AdvisoriesView
                     rows={advisories}
                     dismissedRows={dismissedAdvisories ?? []}
-                    initialSearch={search}
+                    serverSearch={search}
+                    coverage={advisoryCoverage}
                 />
             ) : view === 'eol' && calendar !== null ? (
                 <CalendarView calendar={calendar} />
@@ -176,21 +195,33 @@ function FleetTabs({ view }: { view: FleetView }) {
 function AdvisoriesView({
     rows,
     dismissedRows,
-    initialSearch,
+    serverSearch,
+    coverage,
 }: {
     rows: Exposure[];
     dismissedRows: DismissedExposure[];
-    initialSearch: string;
+    serverSearch: string;
+    coverage: { shown: number; total: number } | null;
 }) {
     const { t } = useTranslation();
-    const [search, setSearch] = useState(initialSearch);
+    const [search, setSearch] = useState(serverSearch);
+    const visit = useFilterBarVisit({
+        only: [
+            'search',
+            'advisories',
+            'dismissedAdvisories',
+            'advisoryCoverage',
+            'projectPage',
+        ],
+    });
+    const visitSearch = useCallback(
+        (value: string) => visit({ search: value, projects_cursor: null }),
+        [visit],
+    );
+    useDebouncedServerSearch(search.trim(), serverSearch, visitSearch);
     const [kind, setKind] = useState<ExposureKind | ''>('');
-    const needle = search.trim().toLowerCase();
     const isMatch = (row: Exposure | DismissedExposure): boolean =>
-        (kind === '' || row.kind === kind) &&
-        (needle === '' ||
-            row.package.toLowerCase().includes(needle) ||
-            (row.advisoryId ?? '').toLowerCase().includes(needle));
+        kind === '' || row.kind === kind;
     const filtered = rows.filter(isMatch);
     const dismissed = dismissedRows.filter(isMatch);
     const exposureColumns: ColumnDef<(typeof filtered)[number]>[] = [
@@ -445,6 +476,11 @@ function AdvisoriesView({
                 />
             }
         >
+            {coverage && coverage.shown < coverage.total ? (
+                <p className="text-sm text-muted-foreground">
+                    {t('common.showingCount', coverage)}
+                </p>
+            ) : null}
             {dismissed.length > 0 ? (
                 <div className="flex flex-col gap-6">
                     {exposure}

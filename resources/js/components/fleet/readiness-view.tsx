@@ -40,6 +40,8 @@ export type Readiness = {
         targetMajor: number | null;
         status: 'ready' | 'blocked' | 'unknown';
         blockers: Blocker[];
+        blockerCount: number;
+        dismissedBlockerCount: number;
         dismissedBlockers: (Blocker & { dismissal: Dismissal })[];
         uncheckedPackages: number;
         hasReport: boolean;
@@ -379,7 +381,9 @@ function readinessColumns(
                                 title={t('fleet.readiness.blockers')}
                                 triggerLabel={t(
                                     'fleet.readiness.showBlockers',
-                                    { count: row.blockers.length },
+                                    {
+                                        count: row.blockers.length,
+                                    },
                                 )}
                                 items={row.blockers.map((blocker) => ({
                                     id: blocker.package,
@@ -387,6 +391,14 @@ function readinessColumns(
                                 }))}
                             />
                         )}
+                        {row.blockerCount > row.blockers.length ? (
+                            <span className="text-xs text-muted-foreground">
+                                {t('common.showingCount', {
+                                    shown: row.blockers.length,
+                                    total: row.blockerCount,
+                                })}
+                            </span>
+                        ) : null}
                         {row.dismissedBlockers.length > 0 ||
                         row.uncheckedPackages > 0 ? (
                             <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">

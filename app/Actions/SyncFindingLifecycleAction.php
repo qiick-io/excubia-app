@@ -8,12 +8,13 @@ use App\Data\FindingChangesData;
 use App\Enums\ActivityEventEnum;
 use App\Enums\FindingEventEnum;
 use App\Enums\FindingStatusEnum;
+use App\Enums\SeverityEnum;
 use App\Models\Finding;
 use App\Models\HealthReport;
 use App\Models\Project;
 use App\Services\FindingLifecycleService;
+use App\Services\ReportAlertsService;
 use App\Services\ReportFindingsService;
-use Illuminate\Support\Collection;
 
 /**
  * Moves a project's findings through their lifecycle (#18) with a newly stored report, keyed by
@@ -29,6 +30,8 @@ use Illuminate\Support\Collection;
  */
 class SyncFindingLifecycleAction
 {
+    private const int BATCH_SIZE = 200;
+
     public function __construct(
         private ReportFindingsService $findings,
         private FindingLifecycleService $lifecycle,
@@ -43,15 +46,41 @@ class SyncFindingLifecycleAction
             $issues[$this->findings->fingerprint($issue)] = $issue;
         }
 
-        /** @var Collection<string, Finding> $known */
-        $known = $project->findings()
-            ->where(fn ($query) => $query->where('status', FindingStatusEnum::Open->value)->orWhereIn('fingerprint', array_keys($issues)))
-            ->get()
-            ->keyBy('fingerprint');
+        $worstBefore = $this->worstOpenSeverity($project);
+        $ranCheckIds = array_fill_keys($this->findings->ranCheckIds($report), true);
+        $new = $resolved = [];
 
-        $worstBefore = $this->lifecycle->worstSeverity($known);
-        $ranCheckIds = $this->findings->ranCheckIds($report);
-        $new = $resolved = $unchanged = [];
+        foreach (array_chunk($issues, self::BATCH_SIZE, preserve_keys: true) as $issueBatch) {
+            $this->applyIssues($project, $report, $issueBatch, $new);
+        }
+
+        foreach ($project->findings()->where('status', FindingStatusEnum::Open->value)->lazyById(self::BATCH_SIZE) as $finding) {
+            if (isset($issues[$finding->fingerprint]) || ! isset($ranCheckIds[$finding->check_id])) {
+                continue;
+            }
+
+            $finding->forceFill(['status' => FindingStatusEnum::Resolved, 'resolved_at' => $seenAt])->save();
+            $this->record($finding, FindingEventEnum::Resolved, $report);
+
+            if (count($resolved) < ReportAlertsService::FINDINGS_LIMIT && ! $this->lifecycle->isDismissed($finding)) {
+                $resolved[] = $finding->finding;
+            }
+        }
+
+        return new FindingChangesData($new, $resolved, $worstBefore, $this->worstOpenSeverity($project));
+    }
+
+    /**
+     * Match only fingerprints in the current report batch and combine unchanged-row writes.
+     *
+     * @param  array<string, array<string, mixed>>  $issues
+     * @param  list<array<string, mixed>>  $new
+     */
+    private function applyIssues(Project $project, HealthReport $report, array $issues, array &$new): void
+    {
+        $seenAt = $report->received_at;
+        $known = $project->findings()->whereIn('fingerprint', array_keys($issues))->get()->keyBy('fingerprint');
+        $unchanged = [];
 
         foreach ($issues as $fingerprint => $issue) {
             $finding = $known->get($fingerprint);
@@ -67,7 +96,6 @@ class SyncFindingLifecycleAction
                     'first_seen_at' => $seenAt,
                     'last_seen_at' => $seenAt,
                 ]);
-                $known->put($fingerprint, $finding);
                 $this->record($finding, FindingEventEnum::Opened, $report);
                 $new[] = $issue;
 
@@ -112,20 +140,13 @@ class SyncFindingLifecycleAction
             Finding::query()->whereKey($unchanged)->update(['last_seen_at' => $seenAt]);
         }
 
-        foreach ($known as $fingerprint => $finding) {
-            if (isset($issues[$fingerprint]) || $finding->status !== FindingStatusEnum::Open || ! in_array($finding->check_id, $ranCheckIds, true)) {
-                continue;
-            }
+    }
 
-            $finding->forceFill(['status' => FindingStatusEnum::Resolved, 'resolved_at' => $seenAt])->save();
-            $this->record($finding, FindingEventEnum::Resolved, $report);
+    private function worstOpenSeverity(Project $project): ?SeverityEnum
+    {
+        $severities = $project->findings()->active()->whereIn('severity', array_column(SeverityEnum::cases(), 'value'))->distinct()->pluck('severity');
 
-            if (! $this->lifecycle->isDismissed($finding)) {
-                $resolved[] = $finding->finding;
-            }
-        }
-
-        return new FindingChangesData($new, $resolved, $worstBefore, $this->lifecycle->worstSeverity($known));
+        return $severities->map(SeverityEnum::from(...))->sortBy(fn (SeverityEnum $severity): int => $severity->rank())->first();
     }
 
     private function record(Finding $finding, FindingEventEnum $event, HealthReport $report): void

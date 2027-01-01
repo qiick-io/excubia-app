@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\CheckCategoryEnum;
 use App\Enums\FindingEventEnum;
 use App\Enums\FindingStatusEnum;
 use App\Enums\SeverityEnum;
@@ -11,7 +12,10 @@ use App\Models\Finding;
 use App\Models\FindingEvent;
 use App\Models\Project;
 use Carbon\CarbonInterface;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Date;
 
 /**
@@ -20,10 +24,16 @@ use Illuminate\Support\Facades\Date;
  */
 class FindingLifecycleService
 {
-    /** Resolved findings on the Findings tab, newest first, so a long history stays light. */
-    public const RESOLVED_ROWS = 200;
+    public const int HISTORY_PAGE_SIZE = 20;
 
-    public function __construct(private ReportFindingsService $findings) {}
+    /** @param Collection<int, Finding> $findings */
+    public function loadSummaries(Collection $findings): void
+    {
+        $findings->load(['dismisser:id,first_name,last_name', 'assignee:id,public_id,first_name,last_name',
+            'events' => fn ($events) => $events->reorder()->orderByDesc('occurred_at')->orderByDesc('id')
+                ->limit(self::HISTORY_PAGE_SIZE + 1)->with(['healthReport:id,release', 'user:id,first_name,last_name', 'assignee:id,first_name,last_name']),
+        ]);
+    }
 
     /**
      * A dismissal is active from `dismissed_at` through `dismissed_until` (inclusive, as an
@@ -82,77 +92,71 @@ class FindingLifecycleService
         return null;
     }
 
-    /**
-     * The worst severity of the open findings without an active dismissal.
-     *
-     * @param  iterable<Finding>  $findings
-     */
-    public function worstSeverity(iterable $findings): ?SeverityEnum
+    /** @return array<string, mixed> */
+    public function row(Finding $finding, ?string $historyCursor = null, bool $isDetail = false): array
     {
-        $worst = null;
+        $events = $isDetail ? $this->historyPage($finding, $historyCursor) : $finding->events;
+        $shown = $events->take(self::HISTORY_PAGE_SIZE);
+        $oldest = $shown->last();
+        $next = $events->count() > self::HISTORY_PAGE_SIZE && $oldest !== null ? Crypt::encryptString(json_encode([
+            'finding' => $finding->public_id,
+            'occurred_at' => $oldest->getRawOriginal('occurred_at'),
+            'id' => $oldest->id,
+        ], JSON_THROW_ON_ERROR)) : null;
 
-        foreach ($findings as $finding) {
-            $severity = SeverityEnum::tryFrom($finding->severity);
-
-            if ($severity === null || $finding->status !== FindingStatusEnum::Open || $this->isDismissed($finding)) {
-                continue;
-            }
-
-            if ($worst === null || $severity->rank() < $worst->rank()) {
-                $worst = $severity;
-            }
-        }
-
-        return $worst;
+        return [
+            ...$finding->finding,
+            'category' => CheckCategoryEnum::forCheck($finding->check_id)->value,
+            'fingerprint' => $finding->fingerprint,
+            'lifecycle' => $this->lifecycle($finding, $shown->reverse(), $next, $historyCursor !== null),
+        ];
     }
 
-    /**
-     * The Findings tab: every open finding (also those whose check did not run in the latest
-     * report) and the latest resolved ones, in page order, each the last report row with its
-     * check group and a `lifecycle` block (state, dates, dismissal, history).
-     *
-     * @return list<array<string, mixed>>
-     */
-    public function forPage(Project $project): array
+    /** @return Collection<int, FindingEvent> */
+    private function historyPage(Finding $finding, ?string $historyCursor): Collection
     {
-        // The inbox keeps this order when findings tie on priority or assignee.
-        $open = $project->findings()->where('status', FindingStatusEnum::Open->value)->orderBy('id')->get();
-        $resolved = $project->findings()->where('status', FindingStatusEnum::Resolved->value)
-            ->orderByDesc('resolved_at')->orderByDesc('id')->limit(self::RESOLVED_ROWS)->get();
-        $all = $open->concat($resolved);
-        $all->load(['dismisser:id,first_name,last_name', 'assignee:id,public_id,first_name,last_name', 'events.healthReport:id,release', 'events.user:id,first_name,last_name', 'events.assignee:id,first_name,last_name']);
+        $query = $finding->events()->reorder()->orderByDesc('occurred_at')->orderByDesc('id');
 
-        return $this->findings->prioritize(array_values($all->map(fn (Finding $finding): array => [
-            ...$finding->finding,
-            // The canonical fingerprint, also for legacy reports that sent none: the global
-            // search opens a finding's drawer by it (#619).
-            'fingerprint' => $finding->fingerprint,
-            'lifecycle' => $this->lifecycle($finding),
-        ])->all()));
+        if ($historyCursor !== null) {
+            try {
+                $cursor = json_decode(Crypt::decryptString($historyCursor), true, flags: JSON_THROW_ON_ERROR);
+            } catch (DecryptException|\JsonException) {
+                abort(404);
+            }
+
+            abort_unless(is_array($cursor) && ($cursor['finding'] ?? null) === $finding->public_id
+                && is_string($cursor['occurred_at'] ?? null) && is_int($cursor['id'] ?? null), 404);
+            $query->where(fn ($older) => $older->where('occurred_at', '<', $cursor['occurred_at'])
+                ->orWhere(fn ($sameTime) => $sameTime->where('occurred_at', $cursor['occurred_at'])->where('id', '<', $cursor['id'])));
+        }
+
+        return $query->limit(self::HISTORY_PAGE_SIZE + 1)->with(['healthReport:id,release', 'user:id,first_name,last_name', 'assignee:id,first_name,last_name'])->get();
     }
 
     /**
      * Findings that opened or came back since `$since` and are still open and not dismissed, in
      * the order they first appeared (weekly digest).
      *
-     * @return list<array<string, mixed>>
+     * @return array{rows: list<array<string, mixed>>, total: int}
      */
-    public function newSince(Project $project, CarbonInterface $since): array
+    public function newSince(Project $project, CarbonInterface $since, int $limit): array
     {
-        return array_values($project->findings()->active()
+        $query = $project->findings()->active()
             ->where(fn ($query) => $query->where('first_seen_at', '>=', $since)
                 ->orWhereHas('events', fn ($events) => $events->whereIn('event', [FindingEventEnum::Reopened->value, FindingEventEnum::Resurfaced->value])->where('occurred_at', '>=', $since)))
-            ->orderBy('first_seen_at')
-            ->orderBy('id')
-            ->get()
-            ->map(fn (Finding $finding): array => $finding->finding)
-            ->all());
+            ->orderBy('first_seen_at')->orderBy('id');
+
+        return [
+            'rows' => array_values((clone $query)->limit($limit)->get(['finding'])->map(fn (Finding $finding): array => $finding->finding)->all()),
+            'total' => $query->count(),
+        ];
     }
 
     /**
+     * @param  Collection<int, FindingEvent>  $events
      * @return array<string, mixed>
      */
-    private function lifecycle(Finding $finding): array
+    private function lifecycle(Finding $finding, Collection $events, ?string $next, bool $isOlderHistory): array
     {
         $isDismissed = $this->isDismissed($finding);
 
@@ -172,7 +176,9 @@ class FindingLifecycleService
                 'at' => $finding->dismissed_at?->toIso8601String(),
             ] : null,
             'assignee' => $finding->assignee === null ? null : ['id' => $finding->assignee->public_id, 'name' => $finding->assignee->name],
-            'history' => $finding->events->map(fn (FindingEvent $event): array => [
+            'olderHistoryCursor' => $next,
+            'isOlderHistory' => $isOlderHistory,
+            'history' => $events->map(fn (FindingEvent $event): array => [
                 'event' => $event->event->value,
                 'occurredAt' => $event->occurred_at->toIso8601String(),
                 'release' => $event->healthReport?->release,

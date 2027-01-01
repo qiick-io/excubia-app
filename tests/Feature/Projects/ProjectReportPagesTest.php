@@ -567,3 +567,18 @@ it('names the MCP upgrade plan tool on the plan tab only while an AI client can 
     app(SettingsRepositoryService::class)->save(['ai_disabled_tools' => ['get-upgrade-plan']]);
     expect($isAvailable())->toBeFalse();
 });
+
+it('pages visible dashboard projects with public keys and keeps the portfolio KPI totals', function () {
+    foreach (range(1, 27) as $position) {
+        Project::factory()->create(['name' => sprintf('Project %02d', $position)]);
+    }
+
+    $response = $this->actingAs(reportReader())->get(route('dashboard'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('projects', 25)
+            ->where('projectsPage.total', 27)->where('overview.kpis.stale.total', 27));
+
+    $next = $response->inertiaProps()['projectsPage']['next'];
+    $this->get($next)->assertInertia(fn (Assert $page) => $page
+        ->has('projects', 2)->where('projects.0.name', 'Project 26')
+        ->where('overview.kpis.stale.total', 27)->where('projectsPage.next', null));
+});

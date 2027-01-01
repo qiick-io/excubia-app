@@ -84,7 +84,7 @@ it('sends every card, empty, to a project whose core sends only the default type
         ->where('runtime.billing', ['totals' => ['paymentFailed' => 0, 'paymentActionRequired' => 0, 'subscriptionCanceled' => 0], 'rows' => []])
         ->where('runtime.auth', [])
         ->where('runtime.scout', [])
-        ->where('runtime.pennant', ['staleAfterDays' => 30, 'staleWindowDays' => 14, 'stale' => [], 'rows' => []]));
+        ->where('runtime.pennant', ['staleAfterDays' => 30, 'staleWindowDays' => 14, 'stale' => [], 'staleTotal' => 0, 'rows' => []]));
 });
 
 it('shows the skipped aggregates of unknown types, even before any known type arrives', function () {
@@ -540,4 +540,21 @@ it('shows the URI template of an unnamed route, with its method, as core records
     runtimePage($this->viewer, $this->project)->assertInertia(fn (Assert $page) => $page
         ->where('runtime.requests.routes.0.route', '/mcp/{server}')
         ->where('runtime.requests.routes.0.method', 'POST'));
+});
+
+it('caps runtime rows after aggregating and searching while keeping unfiltered request totals', function () {
+    foreach (range(1, 25) as $number) {
+        cardRow($this->project, 'request', ['route' => '/number-'.$number, 'method' => 'GET'], ['count' => $number]);
+    }
+
+    runtimePage($this->viewer, $this->project)->assertInertia(fn (Assert $page) => $page
+        ->where('runtime.requests.count', 325)
+        ->where('runtime.tableCounts.request', 25)
+        ->has('runtime.requests.routes', 20)
+        ->where('runtime.requests.routes.0.route', '/number-25'));
+
+    $this->get(route('projects.view', ['project' => $this->project->slug, 'view' => 'runtime', 'route_search' => 'GET /number-1']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('runtime.requests.count', 325)->where('runtime.tableCounts.request', 11)
+            ->has('runtime.requests.routes', 11)->where('runtime.requests.routes.10.route', '/number-1'));
 });

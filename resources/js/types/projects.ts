@@ -453,6 +453,7 @@ export type TimeRangeWindow = {
  * counts; `timeline` has one point per chart bucket, `at` being its ISO start.
  */
 export type RuntimeSummary = {
+    tableCounts: Record<string, number>;
     range: TimeRange;
     hours: number;
     isSampled: boolean;
@@ -534,6 +535,7 @@ export type RuntimeSummary = {
     pennant: {
         staleAfterDays: number;
         staleWindowDays: number;
+        staleTotal: number;
         stale: RuntimePennantStaleFeature[];
         rows: RuntimePennantRow[];
     };

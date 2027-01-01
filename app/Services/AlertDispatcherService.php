@@ -40,6 +40,8 @@ class AlertDispatcherService
     /** Lines listed in one grouped Slack or Telegram message; Telegram caps a message at 4096 characters. */
     public const GROUPED_LINES = 15;
 
+    private const int SUBSCRIBER_BATCH_SIZE = 200;
+
     /**
      * The messages held back by grouped(), per channel.
      *
@@ -273,11 +275,11 @@ class AlertDispatcherService
             ->where(fn ($subscribed) => $subscribed
                 ->where('has_alert_in_app', true)
                 ->orWhere(fn ($mailed) => $mailed->where('has_alert_emails', true)->whereNotNull('email_verified_at')))
-            ->orderBy('id')
-            ->get()
+            ->lazyById(self::SUBSCRIBER_BATCH_SIZE)
             ->filter(fn (User $user): bool => AlertFilterData::fromStored($user->alert_email_filters, SeverityEnum::High)->accepts($event, $severity, $project)
                 && app(ProjectPerimeterService::class)->asRecipient($user, fn (): bool => $user->can('view', $project)));
 
+        // Retain channel names for the existing per-delivery history, not hydrated users.
         foreach ($subscribers as $user) {
             if ($user->has_alert_emails && $user->email_verified_at !== null) {
                 $channels[] = DeliverAlertJob::EMAIL.':'.$user->id;

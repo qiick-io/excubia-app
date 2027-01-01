@@ -131,3 +131,25 @@ it('sends a linked finding that is not on the page, with its fix', function () {
     expect(findingInboxProps($this->project, ['finding' => $foreign->fingerprint])['linkedFinding'])->toBeNull();
     $this->get(route('projects.view', ['shop', 'findings']).'?finding[]=x')->assertOk();
 });
+
+it('bounds eager finding history and pages older events without exposing an internal id', function () {
+    $finding = inboxFinding($this->project, 'history/example');
+
+    foreach (range(1, 23) as $position) {
+        $finding->events()->create(['event' => 'opened', 'reason' => 'Event '.$position, 'occurred_at' => now()]);
+    }
+
+    $props = findingInboxProps($this->project);
+    $summary = $props['findingInbox']['findings']['data'][0]['lifecycle'];
+    expect($summary['history'])->toHaveCount(20)
+        ->and($summary['history'][0])->not->toHaveKey('id')
+        ->and($summary['history'][0]['reason'])->toBe('Event 4');
+
+    $linked = findingInboxProps($this->project, [
+        'finding' => $finding->fingerprint,
+        'finding_history' => $summary['olderHistoryCursor'],
+    ])['linkedFinding']['lifecycle'];
+
+    expect(array_column($linked['history'], 'reason'))->toBe(['Event 1', 'Event 2', 'Event 3'])
+        ->and($linked['olderHistoryCursor'])->toBeNull();
+});

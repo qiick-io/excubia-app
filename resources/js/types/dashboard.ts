@@ -72,6 +72,7 @@ export type LicenseRow = {
 };
 
 export type Overview = {
+    checkCounts: { pass: number; warn: number; fail: number; skipped: number };
     kpis: {
         findings: {
             open: number;
@@ -96,7 +97,7 @@ export type Overview = {
         open: number;
         new: number;
         top: {
-            id: number;
+            id: string;
             class: string;
             message: string;
             count: number;

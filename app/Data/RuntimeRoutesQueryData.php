@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Data;
 
+use Illuminate\Support\Str;
+
 /** Route table controls need to run before the result limit so the KPI links find their rows. */
 final readonly class RuntimeRoutesQueryData
 {
@@ -11,6 +13,7 @@ final readonly class RuntimeRoutesQueryData
         public string $sortColumn,
         public bool $isDescending,
         public bool $isErrorsOnly,
+        public string $search,
     ) {}
 
     /** @param array<string, mixed> $query */
@@ -25,6 +28,7 @@ final readonly class RuntimeRoutesQueryData
             },
             isDescending: ($query['route_direction'] ?? null) !== 'asc',
             isErrorsOnly: ($query['server_errors'] ?? null) === '1',
+            search: is_string($query['route_search'] ?? null) ? Str::limit(trim($query['route_search']), 255, '') : '',
         );
     }
 }

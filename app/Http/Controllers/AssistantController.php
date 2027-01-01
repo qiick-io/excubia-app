@@ -20,6 +20,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Ai\Responses\AgentResponse;
@@ -47,7 +48,10 @@ class AssistantController extends Controller
 
         abort_unless($this->conversations->belongsTo($conversation, $user), 404);
 
-        return $this->render($user, $conversation);
+        $before = $request->query('before');
+        abort_unless($before === null || (is_string($before) && Str::isUuid($before)), 404);
+
+        return $this->render($user, $conversation, $before);
     }
 
     public function store(StoreAssistantMessageRequest $request): RedirectResponse|JsonResponse
@@ -114,7 +118,7 @@ class AssistantController extends Controller
         if ($request->wantsJson()) {
             return response()->json([
                 'conversationId' => $conversationId,
-                'messages' => $this->conversations->messages($user, $conversationId),
+                ...$this->conversations->messages($user, $conversationId),
             ]);
         }
 
@@ -145,12 +149,13 @@ class AssistantController extends Controller
         return $user;
     }
 
-    private function render(User $user, ?string $conversationId): Response
+    private function render(User $user, ?string $conversationId, ?string $before = null): Response
     {
         return Inertia::render('assistant/index', [
             'conversations' => $this->conversations->conversationsFor($user),
             'conversationId' => $conversationId,
-            'messages' => $conversationId === null ? [] : $this->conversations->messages($user, $conversationId),
+            'isOlderPage' => $before !== null,
+            ...($conversationId === null ? ['messages' => [], 'olderMessageId' => null] : $this->conversations->messages($user, $conversationId, $before)),
         ]);
     }
 }

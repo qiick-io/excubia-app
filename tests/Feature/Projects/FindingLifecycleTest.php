@@ -283,3 +283,14 @@ it('returns a snoozed finding after its inclusive last day and alerts once on th
         ->and($finding->events()->where('event', FindingEventEnum::Resurfaced)->sole()->reason)->toBe('resurfaced: snooze expired')
         ->and(alertEvents())->toBe(['finding.new']);
 });
+
+it('reconciles all open findings across batches and keeps findings from unchecked checks', function () {
+    [$project, $token] = lifecycleProject();
+    $findings = array_map(fn (int $number): array => ['example/package-'.$number, 'high'], range(1, 205));
+    pushLifecycleReport($token, ['composer-audit' => $findings, 'npm-audit' => [['left-pad', 'critical']]]);
+    pushLifecycleReport($token, ['composer-audit' => [$findings[204]]]);
+
+    expect($project->findings()->where('status', 'resolved')->count())->toBe(204)
+        ->and($project->findings()->where('status', 'open')->count())->toBe(2)
+        ->and($project->findings()->where('status', 'open')->pluck('severity')->all())->toEqualCanonicalizing(['high', 'critical']);
+});
