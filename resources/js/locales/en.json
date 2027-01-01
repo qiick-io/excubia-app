@@ -746,7 +746,8 @@
         "exportData": {
             "title": "Export your data",
             "description": "Download everything Excubia stores about you as a JSON file. You will be asked for your password.",
-            "button": "Export my data"
+            "button": "Export my data",
+            "failed": "Your data could not be downloaded."
         },
         "deleteAccount": {
             "title": "Delete account",

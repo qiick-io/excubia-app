@@ -14,6 +14,7 @@ use App\Http\Middleware\ScrubInvalidUtf8Middleware;
 use App\Http\Middleware\SetResponseLanguageMiddleware;
 use App\Http\Middleware\UseHostBoundCookiesMiddleware;
 use App\Http\Responses\ErrorPageResponse;
+use App\Services\DatabaseExceptionLogContextService;
 use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
 use Illuminate\Contracts\Auth\PasswordBroker;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -25,6 +26,7 @@ use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Qiick\Access\ExclusiveSuperAdminException;
@@ -98,6 +100,17 @@ $application = Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(fn (UniqueConstraintViolationException $exception, Request $request): ?Response => $isConcurrentPasswordReset($exception)
             ? app(SuccessfulPasswordResetLinkRequestResponse::class, ['status' => PasswordBroker::RESET_LINK_SENT])->toResponse($request)
             : null);
+
+        $exceptions->report(function (Throwable $exception): ?bool {
+            $context = DatabaseExceptionLogContextService::forException($exception);
+            if ($context === null) {
+                return null;
+            }
+
+            Log::error('Database operation failed.', $context);
+
+            return false;
+        });
 
         // Never flashed back as old input on a validation error (the session is not encrypted).
         $exceptions->dontFlash([

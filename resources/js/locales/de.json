@@ -698,7 +698,8 @@
         "exportData": {
             "title": "Ihre Daten exportieren",
             "description": "Laden Sie alles, was Excubia über Sie speichert, als JSON-Datei herunter. Sie werden nach Ihrem Passwort gefragt.",
-            "button": "Meine Daten exportieren"
+            "button": "Meine Daten exportieren",
+            "failed": "Ihre Daten konnten nicht heruntergeladen werden."
         },
         "deleteAccount": {
             "title": "Konto löschen",

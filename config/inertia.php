@@ -6,6 +6,8 @@ return [
 
     'devtools_enabled' => (bool) env('INERTIA_DEVTOOLS_ENABLED', false),
 
+    'history' => ['encrypt' => true],
+
     /*
     |--------------------------------------------------------------------------
     | Server Side Rendering

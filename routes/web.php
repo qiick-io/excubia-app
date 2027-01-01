@@ -31,6 +31,7 @@ use App\Http\Controllers\UserGroupController;
 use App\Http\Controllers\UserGroupTrashController;
 use App\Http\Controllers\UserPasswordResetController;
 use App\Http\Middleware\BindUserGroupWriteTeamMiddleware;
+use App\Http\Responses\SsoLogoutResponse;
 use App\Models\Activity;
 use App\Models\Project;
 use App\Services\SettingsRepositoryService;
@@ -38,6 +39,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 // No public welcome page: guests land on the login page through the `auth` middleware.
 Route::redirect('/', '/dashboard')->name('home');
@@ -56,6 +58,16 @@ Route::middleware('throttle:6,1')->group(function (): void {
 
 // SSO (auth/oidc/redirect, callback and backchannel-logout) is registered by qiick/laravel-oidc
 // (#356), throttled in config/oidc.php.
+Route::get('auth/oidc/continue-logout', function (Request $request) {
+    if ($request->user() !== null || ! is_string(Inertia::getFlashed($request)[SsoLogoutResponse::END_SESSION_URL_FLASH] ?? null)) {
+        return to_route('login');
+    }
+
+    $response = Inertia::render('auth/sso-logout')->toResponse($request);
+    $response->headers->add(['Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer']);
+
+    return $response;
+})->name('oidc.continue-logout');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -131,7 +143,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
     Route::get('activity-logs/export', [ActivityLogController::class, 'export'])
         ->can('viewAny', Activity::class)
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:activity-export')
         ->name('activity-logs.export');
 
     // Users and groups are created and edited in drawers on their list pages.

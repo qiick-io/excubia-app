@@ -1,4 +1,4 @@
-import { http } from '@inertiajs/react';
+import { http, router } from '@inertiajs/react';
 import type {
     StepUpConfirmation,
     StepUpTransport,
@@ -6,6 +6,7 @@ import type {
 import { browserCookieName, csrfHeaders } from '@/lib/browser-cookies';
 import { begin, verify } from '@/routes/access/step-up';
 import { result } from '@/routes/identity-confirmation';
+import { login } from '@/routes';
 
 type IdentityChallenge = {
     code: 'identity_confirmation_required';
@@ -112,6 +113,10 @@ async function postStepUp<ResponseData>(
     });
 
     if (!response.ok) {
+        if (response.status === 401) {
+            router.clearHistory();
+            window.location.replace(login.url());
+        }
         throw response.status;
     }
 

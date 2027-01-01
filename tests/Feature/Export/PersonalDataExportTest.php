@@ -176,8 +176,8 @@ it('lets only the signed-in person download their own data after confirming the 
 
     $this->get(route('profile.export'))->assertRedirect(route('login'));
     signInForConfirmation($this, $user);
-    $this->get(route('profile.export'))->assertRedirect(route('password.confirm'));
-    identityProof($this, 'recent');
+    $this->getJson(route('profile.export'))->assertStatus(423);
+    $this->confirmOrdinarySensitiveRequests();
     $response = $this->get(route('profile.export'));
 
     $response->assertOk()
@@ -192,7 +192,7 @@ it('explains when a throttled download can be retried', function () {
     $this->freezeTime();
     $user = exportSubject();
     signInForConfirmation($this, $user);
-    identityProof($this, 'recent');
+    $this->confirmOrdinarySensitiveRequests();
 
     foreach (range(1, 5) as $attempt) {
         $this->get(route('profile.export'))->assertOk();
@@ -217,7 +217,6 @@ it('explains when a throttled download can be retried', function () {
         ->assertJsonMissingPath('component');
 
     $this->travel(38)->minutes();
-    identityProof($this, 'recent');
     $this->get(route('profile.export'))->assertOk();
 });
 
@@ -616,7 +615,7 @@ it('fails closed: an exporter error yields no document and no audit entry', func
     $user = exportSubject();
     // The OIDC store fails mid-document, after the earlier packages were already read.
     signInForConfirmation($this, $user);
-    identityProof($this, 'recent');
+    $this->confirmOrdinarySensitiveRequests();
     DB::connection()->beforeExecuting(function (string $query): void {
         if (str_contains($query, 'user_identities')) {
             throw new RuntimeException('OIDC store unreadable.');

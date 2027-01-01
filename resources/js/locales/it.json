@@ -703,7 +703,8 @@
         "exportData": {
             "title": "Esporta i tuoi dati",
             "description": "Scarica in un file JSON tutto ciò che Excubia conserva su di te. Ti verrà chiesta la password.",
-            "button": "Esporta i miei dati"
+            "button": "Esporta i miei dati",
+            "failed": "Impossibile scaricare i tuoi dati."
         },
         "deleteAccount": {
             "title": "Elimina account",

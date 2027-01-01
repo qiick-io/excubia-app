@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { AppErrorBoundary } from '@/components/app-error-boundary';
 import { FlashToasts } from '@/components/flash-toasts';
 import { IdentityConfirmation } from '@/components/identity-confirmation';
@@ -10,6 +10,7 @@ import { initializeAccessibilityPreferences } from '@/hooks/use-accessibility-pr
 import { initializeTheme } from '@/hooks/use-appearance';
 import { identityHttpClient } from '@/lib/identity-confirmation';
 import { initI18n } from '@/lib/i18n';
+import { installPrivateInertiaHistoryGuard } from '@/lib/private-inertia-history';
 import { routeProgress } from '@/lib/route-progress';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
@@ -25,6 +26,8 @@ function IdentityLayout({ children }: { children: ReactNode }) {
 }
 
 // Pages wrap themselves in AppLayout / AuthLayout, as in externa-core.
+installPrivateInertiaHistoryGuard(() => router.clearHistory());
+
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     strictMode: true,

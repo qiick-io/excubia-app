@@ -214,7 +214,8 @@ class ErasureOrchestratorService
                     : $this->runFencedStep($erasureRequest, $step, $subject, $claimToken);
             } catch (Throwable $exception) {
                 // No message and no exception: a query's bindings would carry the person's data.
-                Log::warning('A user erasure step failed.', ['erasure_request_id' => $erasureRequest->id, 'step' => $step, 'exception' => $exception::class]);
+                Log::warning('A user erasure step failed.', DatabaseExceptionLogContextService::forException($exception)
+                    ?? ['erasure_request_id' => $erasureRequest->id, 'step' => $step, 'exception' => $exception::class]);
                 $this->checkpoint($erasureRequest, $claimToken, ['status' => ErasureRequest::STATUS_FAILED, 'last_error_code' => 'step_failed:'.$step, 'claim_token' => null, 'claimed_until' => null]);
 
                 return false;

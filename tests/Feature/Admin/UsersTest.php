@@ -217,7 +217,8 @@ it('lets group managers search users for the group picker', function () {
         ->assertJsonPath('data.0.id', $keeper->public_id);
 });
 
-it('creates a verified user with roles', function () {
+it('creates an unverified user with roles and sends the verification link', function () {
+    Notification::fake();
     $this->actingAs(managedUser(RoleEnum::Admin))
         ->post(route('users.store'), userPayload())
         ->assertRedirect(route('users.index'));
@@ -225,8 +226,9 @@ it('creates a verified user with roles', function () {
     $user = User::query()->where('email', 'grace@example.com')->sole();
 
     expect($user->hasRole(RoleEnum::Reader->value))->toBeTrue()
-        ->and($user->hasVerifiedEmail())->toBeTrue()
+        ->and($user->hasVerifiedEmail())->toBeFalse()
         ->and($user->is_active)->toBeTrue();
+    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
 });
 
 it('creates and updates users from role_ids and keeps the roles name alias', function () {
@@ -405,9 +407,12 @@ it('revokes the target account credentials when an admin sets its password', fun
         ->and($adminBrowser->fresh()->revoked_at)->toBeNull();
 });
 
-it('asks the user to verify an email an admin changed', function () {
+it('asks the user to verify an email an admin changed and always notifies the old address', function (bool $wasVerified) {
     Notification::fake();
     $user = managedUser();
+    if (! $wasVerified) {
+        $user->forceFill(['email_verified_at' => null])->save();
+    }
     $this->actingAs(managedUser(RoleEnum::Admin));
     $update = fn (string $email) => $this
         ->put(route('users.update', $user), userPayload(['email' => $email, 'password' => '']))
@@ -416,7 +421,7 @@ it('asks the user to verify an email an admin changed', function () {
     $oldEmail = $user->email;
     $update($oldEmail);
 
-    expect($user->refresh()->hasVerifiedEmail())->toBeTrue();
+    expect($user->refresh()->hasVerifiedEmail())->toBe($wasVerified);
     Notification::assertNothingSent();
 
     $update('grace@example.com');
@@ -427,7 +432,7 @@ it('asks the user to verify an email an admin changed', function () {
     // The old address hears of it too, as after the person's own change.
     Notification::assertSentOnDemandTimes(AccountConfirmationChangedNotification::class, 1);
     Notification::assertSentOnDemand(AccountConfirmationChangedNotification::class, fn ($notification, array $channels, object $notifiable): bool => $notifiable->routes['mail'] === $oldEmail);
-});
+})->with([true, false]);
 
 it('deactivates a user, who can then not log in', function () {
     $user = managedUser();

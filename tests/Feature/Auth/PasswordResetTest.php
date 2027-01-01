@@ -7,6 +7,7 @@ namespace Tests\Feature\Auth;
 use App\Models\User;
 use App\Notifications\ResetPasswordNotification;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
@@ -200,6 +201,40 @@ class PasswordResetTest extends TestCase
         ]);
 
         $response->assertSessionHasErrors(['email' => trans('passwords.token')]);
+    }
+
+    public function test_recovery_requires_the_current_address_to_be_verified(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create();
+        $user->update(['email' => 'changed-mailbox@example.test']);
+        $broker = Password::broker(config('fortify.passwords'));
+        $known = $this->postJson(route('password.email'), ['email' => $user->email])->assertOk();
+        $unknown = $this->postJson(route('password.email'), ['email' => 'unknown-mailbox@example.test'])->assertOk();
+        $this->assertSame($known->json(), $unknown->json());
+        Notification::assertNotSentTo($user, ResetPasswordNotification::class);
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
+
+        $payload = ['email' => $user->email, 'password' => 'changed-password', 'password_confirmation' => 'changed-password'];
+        $this->post(route('password.update'), [...$payload, 'token' => $broker->createToken($user)])
+            ->assertSessionHasErrors(['email' => trans('passwords.token')]);
+        $this->assertTrue(Hash::check('password', $user->refresh()->password));
+
+        $broker->deleteToken($user);
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])->assertRedirect();
+        $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+        $this->post(route('verification.send'))->assertRedirect();
+        $verification = Notification::sent($user, VerifyEmail::class)->last();
+        $this->get($verification->toMail($user)->actionUrl)->assertRedirect();
+        $this->assertTrue($user->refresh()->hasVerifiedEmail());
+        $this->post(route('logout'))->assertRedirect(route('home'));
+
+        $this->postJson(route('password.email'), ['email' => $user->email])->assertOk();
+        $notification = Notification::sent($user, ResetPasswordNotification::class)->sole();
+        $this->assertTrue($notification->shouldSend($user));
+        $this->post(route('password.update'), [...$payload, 'token' => $notification->token])
+            ->assertSessionHasNoErrors()->assertRedirect(route('login'));
+        $this->assertFalse($notification->shouldSend($user->refresh()));
     }
 
     public function test_a_throttled_forgot_password_form_goes_back_with_a_toast(): void

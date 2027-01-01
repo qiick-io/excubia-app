@@ -384,9 +384,7 @@ export default function Profile({
 
                     <Separator />
 
-                    <ExportPersonalData
-                        startsDownload={status === 'personal-data-export-ready'}
-                    />
+                    <ExportPersonalData />
 
                     <Separator />
 

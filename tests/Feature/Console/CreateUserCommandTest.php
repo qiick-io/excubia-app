@@ -7,7 +7,9 @@ use App\Models\Activity;
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Prompts\Prompt;
 
 /**
@@ -90,6 +92,7 @@ it('refuses the new account\'s name from excubia:create-user on a server', funct
 });
 
 it('accepts a strong password from excubia:create-user on a server after setup is closed', function () {
+    Notification::fake();
     $this->seed(PermissionSeeder::class);
     assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value);
     app()['env'] = 'production';
@@ -104,7 +107,9 @@ it('accepts a strong password from excubia:create-user on a server after setup i
         ->expectsChoice('Role', 'reader', ['admin', 'reader'])
         ->assertSuccessful();
 
-    expect(User::query()->where('email', 'ada@example.com')->exists())->toBeTrue();
+    $user = User::query()->where('email', 'ada@example.com')->sole();
+    expect($user->hasVerifiedEmail())->toBeFalse();
+    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
 });
 
 it('reports a clean error when asked to provision another super-admin', function () {

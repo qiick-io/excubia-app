@@ -25,9 +25,8 @@ use function Laravel\Prompts\text;
 /**
  * Creates a dashboard user from the CLI after the first owner exists.
  *
- * This is the way in when mail is not configured: there is no public sign-up. The email is
- * marked as verified because the operator created the account on the server. The first owner
- * is created only through the browser setup link; later users default to reader.
+ * There is no public sign-up. The first owner is created through the browser setup link.
+ * Later users default to reader and verify their email before accessing the dashboard.
  */
 class CreateUserCommand extends Command
 {
