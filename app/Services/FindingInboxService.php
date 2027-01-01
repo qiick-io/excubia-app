@@ -37,14 +37,16 @@ class FindingInboxService
         $checkName = $this->jsonField($all, 'checkName');
         $checks = (clone $all)->select('check_id')->addSelect(new Expression("min({$checkName}) as check_name"))
             ->groupBy('check_id')->orderBy('check_id')->limit(self::FILTER_OPTIONS_LIMIT)->toBase()->get();
-        $assignees = User::query()->whereIn('id', (clone $all)->select('assigned_user_id'))
-            ->orderBy('first_name')->orderBy('last_name')->orderBy('public_id')->limit(self::FILTER_OPTIONS_LIMIT)
+        $assigneeOptions = User::query()->whereIn('id', (clone $all)->select('assigned_user_id'));
+        $assignees = (clone $assigneeOptions)->orderBy('first_name')->orderBy('last_name')->orderBy('public_id')->limit(self::FILTER_OPTIONS_LIMIT)
             ->get(['public_id', 'first_name', 'last_name']);
 
         return [
             'findings' => $findings->withQueryString()->toArray(),
             'filters' => $inbox->filters(),
             'counts' => ['all' => $all->count(), 'open' => $open->count(), 'mine' => $user === null ? 0 : (clone $open)->where('assigned_user_id', $user->id)->count(), 'new' => $open->where('first_seen_at', '>=', $newSince)->count()],
+            'checkOptionsTotal' => (clone $all)->distinct()->count('check_id'),
+            'assigneeOptionsTotal' => $assigneeOptions->count(),
             'checks' => $checks->map(fn (object $check): array => ['id' => $check->check_id, 'name' => $check->check_name])->all(),
             'categories' => array_values(array_map(fn (CheckCategoryEnum $category): string => $category->value, array_filter(
                 CheckCategoryEnum::cases(), fn (CheckCategoryEnum $category): bool => $this->category(clone $all, $category)->exists(),
@@ -92,10 +94,15 @@ class FindingInboxService
         }
 
         if ($inbox->assignees !== []) {
-            $query->where(function (Builder $assignees) use ($inbox): void {
-                $assignees->whereHas('assignee', fn (Builder $userQuery) => $userQuery->whereIn('public_id', $inbox->assignees));
+            $assignedPublicIds = array_values(array_filter($inbox->assignees, fn (string $assignee): bool => $assignee !== 'none'));
+            $includesUnassigned = in_array('none', $inbox->assignees, true);
 
-                if (in_array('none', $inbox->assignees, true)) {
+            $query->where(function (Builder $assignees) use ($assignedPublicIds, $includesUnassigned): void {
+                if ($assignedPublicIds !== []) {
+                    $assignees->whereHas('assignee', fn (Builder $users) => $users->whereIn('public_id', $assignedPublicIds));
+                }
+
+                if ($includesUnassigned) {
                     $assignees->orWhereNull('assigned_user_id');
                 }
             });

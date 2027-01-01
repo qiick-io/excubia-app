@@ -24,33 +24,50 @@ use Illuminate\Support\Facades\DB;
  */
 class FindingsTrendService
 {
-    private const int PROJECT_BATCH_SIZE = 100;
-
     /**
-     * Fold a bounded report window per batch of visible projects into the fixed daily output.
+     * Aggregate each project's report-to-report changes by day. Only one row per day leaves SQL.
      *
      * @param  Builder<Project>  $projects
      * @return list<array{date: string, critical: int, high: int, medium: int, low: int, info: int}>
      */
     public function dailyFor(Builder $projects, int $days): array
     {
-        $totals = [];
+        $now = CarbonImmutable::instance(Date::now());
+        $from = $now->startOfDay()->subDays($days - 1);
+        $snapshots = $this->snapshotQuery($projects, $from, $now)->reorder()->select(['health_reports.id', 'project_id', 'received_at'])
+            ->selectRaw('case when received_at < ? then date(?) else date(received_at) end as report_day', [$from, $from->toDateString()]);
+        $window = 'partition by project_id order by received_at, health_reports.id';
 
-        $projects->reorder()->select('projects.id')->chunkById(self::PROJECT_BATCH_SIZE, function (Collection $batch) use ($days, &$totals): void {
-            foreach ($this->daily($batch, $days) as $point) {
-                $date = $point['date'];
-                $totals[$date] ??= ['date' => $date, 'critical' => 0, 'high' => 0, 'medium' => 0, 'low' => 0, 'info' => 0];
+        foreach (['critical', 'high', 'medium', 'low', 'info'] as $severity) {
+            // Individual counts can be unsigned; the change between reports can be negative.
+            $count = "cast({$severity}_count as decimal(20, 0))";
+            $snapshots->selectRaw("{$count} - coalesce(lag({$count}) over ({$window}), 0) as {$severity}_change");
+        }
 
-                $totals[$date]['critical'] += $point['critical'];
-                $totals[$date]['high'] += $point['high'];
-                $totals[$date]['medium'] += $point['medium'];
-                $totals[$date]['low'] += $point['low'];
-                $totals[$date]['info'] += $point['info'];
+        $deltas = $snapshots->getQuery()->newQuery()->fromSub($snapshots, 'daily_changes')
+            ->select('report_day')->selectRaw('sum(critical_change) as critical, sum(high_change) as high, sum(medium_change) as medium, sum(low_change) as low, sum(info_change) as info')
+            ->groupBy('report_day')->orderBy('report_day')->get()->keyBy('report_day');
+        $firstDay = $deltas->keys()->first();
+
+        if (! is_string($firstDay)) {
+            return [];
+        }
+
+        $counts = ['critical' => 0, 'high' => 0, 'medium' => 0, 'low' => 0, 'info' => 0];
+        $trend = [];
+
+        for ($day = CarbonImmutable::parse($firstDay); $day->lte($now); $day = $day->addDay()) {
+            $date = $day->toDateString();
+            $change = $deltas->get($date);
+
+            foreach (array_keys($counts) as $severity) {
+                $counts[$severity] += (int) ($change->{$severity} ?? 0);
             }
-        }, 'projects.id', 'id');
-        ksort($totals);
 
-        return array_values($totals);
+            $trend[] = ['date' => $date, ...$counts];
+        }
+
+        return $trend;
     }
 
     /**
@@ -112,26 +129,7 @@ class FindingsTrendService
      */
     public function snapshots(array $projectIds, CarbonImmutable $from, CarbonImmutable $until, bool $shouldIncludeChecks = false): array
     {
-        $ranked = HealthReport::query()
-            ->whereIntegerInRaw('project_id', $projectIds)
-            ->whereBetween('received_at', [$from, $until])
-            ->selectRaw('id, row_number() over (partition by project_id, date(received_at) order by received_at desc, id desc) as daily_rank');
-        $daily = DB::query()->fromSub($ranked, 'ranked_reports')->where('daily_rank', 1)->select('id');
-        $previous = HealthReport::query()
-            ->whereColumn('project_id', 'projects.id')
-            ->where('received_at', '<', $from)
-            ->latest('received_at')
-            ->latest('id')
-            ->limit(1)
-            ->select('id');
-        $baseline = Project::query()->whereKey($projectIds)->selectSub($previous, 'id')->toBase();
-        // The baseline and daily IDs cannot overlap. Joining them once lets MySQL drive the
-        // report lookup from that small set instead of reevaluating an IN/UNION per report.
-        $snapshots = HealthReport::query()
-            ->joinSub($daily->unionAll($baseline), 'snapshot_ids', 'snapshot_ids.id', '=', 'health_reports.id')
-            ->select(['health_reports.id', 'project_id', 'received_at', 'critical_count', 'high_count', 'medium_count', 'low_count', 'info_count'])
-            ->orderBy('received_at')
-            ->orderBy('health_reports.id');
+        $snapshots = $this->snapshotQuery(Project::query()->whereKey($projectIds), $from, $until);
 
         if ($shouldIncludeChecks) {
             $passCount = match ($snapshots->getModel()->getConnection()->getDriverName()) {
@@ -148,5 +146,34 @@ class FindingsTrendService
         }
 
         return array_values($snapshots->get()->all());
+    }
+
+    /**
+     * @param  Builder<Project>  $projects
+     * @return Builder<HealthReport>
+     */
+    private function snapshotQuery(Builder $projects, CarbonImmutable $from, CarbonImmutable $until): Builder
+    {
+        $ranked = HealthReport::query()
+            ->whereIn('project_id', (clone $projects)->reorder()->select('projects.id'))
+            ->whereBetween('received_at', [$from, $until])
+            ->selectRaw('id, row_number() over (partition by project_id, date(received_at) order by received_at desc, id desc) as daily_rank');
+        $daily = DB::query()->fromSub($ranked, 'ranked_reports')->where('daily_rank', 1)->select('id');
+        $previous = HealthReport::query()
+            ->whereColumn('project_id', 'projects.id')
+            ->where('received_at', '<', $from)
+            ->latest('received_at')
+            ->latest('id')
+            ->limit(1)
+            ->select('id');
+        $baseline = (clone $projects)->reorder()->selectSub($previous, 'id')->toBase();
+
+        // The baseline and daily IDs cannot overlap. Joining them once lets MySQL drive the
+        // report lookup from that small set instead of reevaluating an IN/UNION per report.
+        return HealthReport::query()
+            ->joinSub($daily->unionAll($baseline), 'snapshot_ids', 'snapshot_ids.id', '=', 'health_reports.id')
+            ->select(['health_reports.id', 'project_id', 'received_at', 'critical_count', 'high_count', 'medium_count', 'low_count', 'info_count'])
+            ->orderBy('received_at')
+            ->orderBy('health_reports.id');
     }
 }

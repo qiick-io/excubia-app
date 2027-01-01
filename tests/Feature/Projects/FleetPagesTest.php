@@ -557,18 +557,40 @@ it('returns 404 for an unknown fleet view', function () {
 });
 
 it('caps the fleet project and blocker previews and keeps their total counts', function () {
-    $project = Project::factory()->create(['name' => 'A storefront']);
+    $project = Project::factory()->create(['name' => 'Z storefront']);
     $blockers = array_map(fn (int $number): array => fleetFinding('laravel-next-blocker', 'fail', 'medium', 'package/example-'.$number), range(1, 24));
     fleetReport($project, ['laravel-next-blocker' => $blockers], ['laravel' => fleetRuntime('13.1.0', '13', '2028-03-17')]);
+    fleetReport(Project::factory()->create(['name' => 'A portfolio']), ['laravel-next-blocker' => []], ['laravel' => fleetRuntime('13.1.0', '13', '2028-03-17')]);
     foreach (range(1, 51) as $position) {
         Project::factory()->create(['name' => sprintf('Other project %02d', $position)]);
     }
 
     $response = $this->actingAs(fleetReader())->get(route('fleet.show'))
         ->assertInertia(fn (Assert $page) => $page->has('readiness.projects', 50)
-            ->where('projectPage.total', 52)->where('readiness.projects.0.blockerCount', 24)
+            ->where('projectPage.total', 53)->where('readiness.targets', [['targetMajor' => 14, 'ready' => 1, 'total' => 2]])->where('readiness.projects.0.blockerCount', 24)
             ->has('readiness.projects.0.blockers', 20));
 
     $this->get($response->inertiaProps()['projectPage']['next'])->assertInertia(fn (Assert $page) => $page
-        ->has('readiness.projects', 2)->where('projectPage.total', 52)->where('projectPage.next', null));
+        ->has('readiness.projects', 3)->where('projectPage.total', 53)->where('readiness.targets', [['targetMajor' => 14, 'ready' => 1, 'total' => 2]])->where('projectPage.next', null));
+
+    $this->get(route('fleet.show', ['status' => 'ready']))->assertInertia(fn (Assert $page) => $page
+        ->has('readiness.projects', 1)->where('readiness.projects.0.project.name', 'A portfolio')
+        ->where('readiness.readyCount', 1)->where('readiness.blockedCount', 1)
+        ->where('readiness.projectTotal', 53)->where('readiness.blockerPackages', 24));
+
+});
+
+it('counts advisory exposure across the portfolio and caps the affected project preview', function () {
+    Project::factory()->count(35)->create();
+    $advisory = fleetFinding('composer-advisories', 'fail', 'high', 'example/package', ['package' => 'example/package'], 'GHSA-fleet');
+
+    foreach (range(1, 22) as $position) {
+        $project = Project::factory()->create(['name' => sprintf('ZZ Fleet %02d', $position)]);
+        fleetReport($project, ['composer-advisories' => [$advisory]]);
+    }
+
+    $this->actingAs(fleetReader())->get(route('fleet.view', 'advisories'))->assertInertia(fn (Assert $page) => $page
+        ->has('advisories', 1)->where('advisories.0.advisoryId', 'GHSA-fleet')
+        ->has('advisories.0.projects', 20)->where('advisories.0.projectCount', 22)
+        ->where('advisoryCoverage', ['shown' => 20, 'total' => 22]));
 });

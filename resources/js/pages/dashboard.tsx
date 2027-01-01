@@ -456,7 +456,16 @@ export default function Dashboard({
                         />
                     ) : null}
 
-                    <FleetFindings projects={scopedProjects} trend={trend} />
+                    <FleetFindings
+                        projects={
+                            selected ||
+                            (projectsPage?.total ?? projects.length) <=
+                                projects.length
+                                ? scopedProjects
+                                : []
+                        }
+                        trend={trend}
+                    />
 
                     <TopIssuesCard
                         issues={overview.topIssues}
@@ -470,6 +479,7 @@ export default function Dashboard({
                     <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
                         <ConfigurationCard
                             rows={overview.configuration}
+                            coverage={overview.previewCoverage.configuration}
                             className={selected ? 'xl:col-span-12' : undefined}
                         />
                         {selected ? null : (
@@ -482,8 +492,14 @@ export default function Dashboard({
 
                     {/* Two short cards share a row instead of each taking a whole one. */}
                     <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                        <EndOfSupportCard rows={overview.endOfSupport} />
-                        <LicensesCard rows={overview.licenses} />
+                        <EndOfSupportCard
+                            rows={overview.endOfSupport}
+                            coverage={overview.previewCoverage.endOfSupport}
+                        />
+                        <LicensesCard
+                            rows={overview.licenses}
+                            coverage={overview.previewCoverage.licenses}
+                        />
                     </section>
 
                     {instanceHealth !== undefined ? (

@@ -63,13 +63,14 @@ class DashboardController extends Controller
         $visibleProjects = Project::query()->visibleTo($request->user());
         $visibleGroups = ProjectGroup::query()->whereHas('projects', fn ($projects) => $projects->visibleTo($request->user()));
         $groupReference = $request->query('group');
-        // Numeric bookmarks from the original filter remain readable.
+        abort_if(is_string($groupReference) && ctype_digit($groupReference), 404);
         $group = is_string($groupReference) && Str::isUuid($groupReference)
             ? (clone $visibleGroups)->firstWhere('public_id', $groupReference)
-            : (clone $visibleGroups)->find($request->integer('group'));
+            : null;
         $projectQuery = (clone $visibleProjects)
             ->when($group !== null, fn ($query) => $query->whereHas('projectGroups', fn ($groups) => $groups->whereKey($group?->id)));
-        $selected = (clone $projectQuery)->firstWhere('slug', $request->string('project')->toString());
+        $selectedSlug = $request->string('project')->toString();
+        $selected = $selectedSlug === '' ? null : (clone $projectQuery)->firstWhere('slug', $selectedSlug);
         $isAssignedToMe = $request->query('assigned') === 'me';
         $scope = (clone $projectQuery)->when($selected !== null, fn ($projects) => $projects->whereKey($selected?->id));
         $projectPage = (clone $projectQuery)->orderBy('name')->orderBy('public_id')->cursorPaginate(

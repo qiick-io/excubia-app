@@ -35,11 +35,15 @@ class DashboardOverviewService
     /** Most grouped issues returned, so the page stays light. */
     public const TOP_ISSUES_LIMIT = 25;
 
+    private const int DETAIL_PREVIEW_LIMIT = 100;
+
+    private const int TOP_ISSUE_FINDINGS_LIMIT = 20;
+
     /** End-of-support dates listed up to this many days ahead. */
     private const END_OF_SUPPORT_HORIZON_DAYS = 365;
 
     public function __construct(
-        private ReportFindingsService $findings,
+        private PortfolioReportService $portfolioReports,
         private ProjectStalenessService $staleness,
         private FixSuggestionService $fixes,
         private ReportHealthService $health,
@@ -59,24 +63,20 @@ class DashboardOverviewService
      * Fleet license view (#108): each denied, copyleft or unknown license of the latest reports
      * with the projects and packages that use it, denied first, then by the number of projects.
      *
-     * @param  Collection<int, Project>  $projects
+     * @param  list<array{project: array{slug: string, name: string}, finding: array<string, mixed>}>  $findings
      * @return list<array{license: string, kind: string, packages: list<string>, projects: list<array{slug: string, name: string}>}>
      */
-    private function licenses(Collection $projects): array
+    private function licenses(array $findings): array
     {
         $rows = [];
 
-        foreach ($projects as $project) {
-            if ($project->latestReport === null) {
-                continue;
-            }
-
-            foreach ($this->health->flaggedLicenses($project->latestReport->report) as $flagged) {
+        foreach ($findings as ['project' => $project, 'finding' => $finding]) {
+            foreach ($this->health->flaggedLicenses(['checks' => [['checkId' => 'dependency-licenses', 'findings' => [$finding]]]]) as $flagged) {
                 foreach ($flagged['licenses'] === [] ? ['NOASSERTION'] : $flagged['licenses'] as $license) {
                     $key = $flagged['kind'].'|'.$license;
                     $rows[$key] ??= ['license' => $license, 'kind' => $flagged['kind'], 'packages' => [], 'projects' => []];
                     $rows[$key]['packages'][$flagged['package']] = $flagged['package'];
-                    $rows[$key]['projects'][$project->slug] = ['slug' => $project->slug, 'name' => $project->name];
+                    $rows[$key]['projects'][$project['slug']] = $project;
                 }
             }
         }
@@ -105,7 +105,10 @@ class DashboardOverviewService
         $projectIds = (clone $scope)->reorder()->select('projects.id')->toBase();
         $current = $this->reportTotals($scope, $today);
         $previous = $this->reportTotals($scope, $previousAt, $previousAt);
-        $stale = (clone $scope)->where(fn (Builder $query) => $query->whereNull('last_report_at')->orWhere('last_report_at', '<', $this->staleness->cutoff()))->count();
+        $projectTotals = (clone $scope)->toBase()->selectRaw('count(*) as total, sum(case when last_report_at is null or last_report_at < ? then 1 else 0 end) as stale', [$this->staleness->cutoff()])->first();
+        $previews = $this->findingPreviews($scope, $onlyAssignedTo);
+        $support = $this->endOfSupport($scope, $today);
+        $topIssues = $this->topIssues($previews['rows']['topIssues'] ?? []);
 
         return [
             'kpis' => [
@@ -115,13 +118,19 @@ class DashboardOverviewService
                 ],
                 'atRisk' => ['value' => $current['atRisk'], 'previous' => $previous['reports'] === 0 ? null : $previous['atRisk']],
                 'endOfSupport' => ['value' => $current['ending'], 'previous' => $previous['reports'] === 0 ? null : $previous['ending']],
-                'stale' => ['value' => $stale, 'total' => $scope->count()],
+                'stale' => ['value' => (int) ($projectTotals->stale ?? 0), 'total' => (int) ($projectTotals->total ?? 0)],
             ],
             'checkCounts' => $current['checks'],
-            ...$this->topIssues($projects, $onlyAssignedTo),
-            'endOfSupport' => $this->endOfSupport($projects, $today),
-            'configuration' => $this->configuration($projects),
-            'licenses' => $this->licenses($projects),
+            'topIssues' => $topIssues,
+            'topIssuesTotal' => $previews['issueGroups'],
+            'endOfSupport' => $support['rows'],
+            'configuration' => $this->configuration($previews['rows']['configuration'] ?? []),
+            'licenses' => $this->licenses($previews['rows']['licenses'] ?? []),
+            'previewCoverage' => [
+                'configuration' => ['shown' => count($previews['rows']['configuration'] ?? []), 'total' => $previews['totals']['configuration'] ?? 0],
+                'licenses' => ['shown' => count($previews['rows']['licenses'] ?? []), 'total' => $previews['totals']['licenses'] ?? 0],
+                'endOfSupport' => ['shown' => count($support['rows']), 'total' => $support['total']],
+            ],
             ...$this->telemetry($projectIds, $today, $periodDays),
         ];
     }
@@ -195,101 +204,83 @@ class DashboardOverviewService
      * With `$onlyAssignedTo`, only the findings assigned to that user count (#332), before the
      * limit, so the "Assigned to me" view is complete.
      *
-     * @param  Collection<int, Project>  $projects
-     * @return array{topIssues: list<array<string, mixed>>, topIssuesTotal: int}
+     * @param  list<array{project: array{slug: string, name: string}, finding: array<string, mixed>, affected: int}>  $findings
+     * @return list<array<string, mixed>>
      */
-    private function topIssues(Collection $projects, ?User $onlyAssignedTo = null): array
+    private function topIssues(array $findings): array
     {
         $groups = [];
-        foreach ($projects as $project) {
-            if ($project->latestReport === null) {
-                continue;
+
+        foreach ($findings as ['project' => $project, 'finding' => $finding, 'affected' => $affected]) {
+            $checkId = (string) ($finding['checkId'] ?? '');
+            $details = is_array($finding['details'] ?? null) ? $finding['details'] : [];
+            $package = is_string($details['package'] ?? null) ? $details['package'] : (string) ($finding['subject'] ?? '');
+            $advisoryId = isset($finding['advisoryId']) ? (string) $finding['advisoryId'] : null;
+            $key = implode('|', [$checkId, $package, $advisoryId ?? '']);
+            $severity = SeverityEnum::tryFrom((string) ($finding['severity'] ?? '')) ?? SeverityEnum::Info;
+            $locked = is_string($details['lockedVersion'] ?? null) ? ltrim($details['lockedVersion'], 'vV') : null;
+
+            $message = (string) ($finding['message'] ?? '');
+            $packageGroup = $key.'|'.$message;
+            $group = $groups[$packageGroup] ?? [
+                'key' => $key,
+                'severity' => $severity,
+                'checkId' => $checkId,
+                'checkName' => $finding['checkName'] ?? null,
+                'package' => $package,
+                'message' => $message,
+                'projectCount' => $affected,
+                'fixHint' => (string) ($finding['fixHint'] ?? ''),
+                'advisoryId' => $advisoryId,
+                'evidenceUrl' => $finding['evidenceUrl'] ?? null,
+                'targetMajor' => is_int($details['targetMajor'] ?? null) ? $details['targetMajor'] : null,
+                'installed' => [],
+                'fixedVersions' => [],
+                'projects' => [],
+                'fix' => $this->fixes->forFinding($finding),
+            ];
+
+            if ($severity->rank() < $group['severity']->rank()) {
+                $group['severity'] = $severity;
             }
 
-            $issues = $this->findings->issues($project->latestReport);
-            $assignedFindingKeys = [];
+            if ($locked !== null) {
+                $group['installed'][$locked] = $locked;
+            }
 
-            if ($onlyAssignedTo !== null) {
-                // Check only fingerprints present in this report, in bounded binding lists.
-                foreach (array_chunk(array_filter(array_column($issues, 'fingerprint'), is_string(...)), 200) as $fingerprints) {
-                    $assigned = $project->findings()->where('assigned_user_id', $onlyAssignedTo->id)
-                        ->whereIn('fingerprint', $fingerprints)->pluck('fingerprint');
-                    $assignedFindingKeys += array_fill_keys($assigned->all(), true);
+            foreach ((array) ($details['fixedVersions'] ?? []) as $fixed) {
+                if (is_string($fixed)) {
+                    $group['fixedVersions'][$fixed] = $fixed;
                 }
             }
 
-            foreach ($issues as $finding) {
-                $checkId = (string) ($finding['checkId'] ?? '');
+            $group['projects'][$project['slug']] = [...$project, 'installed' => $locked];
+            $groups[$packageGroup] = $group;
+        }
 
-                if ($this->isPosture($checkId)) {
-                    continue;
-                }
+        $keys = array_count_values(array_column($groups, 'key'));
 
-                if ($onlyAssignedTo !== null && ! isset($assignedFindingKeys[$finding['fingerprint'] ?? ''])) {
-                    continue;
-                }
-
-                $details = is_array($finding['details'] ?? null) ? $finding['details'] : [];
-                $package = is_string($details['package'] ?? null) ? $details['package'] : (string) ($finding['subject'] ?? '');
-                $advisoryId = isset($finding['advisoryId']) ? (string) $finding['advisoryId'] : null;
-                $key = implode('|', [$checkId, $package, $advisoryId ?? '']);
-                $severity = SeverityEnum::tryFrom((string) ($finding['severity'] ?? '')) ?? SeverityEnum::Info;
-                $locked = is_string($details['lockedVersion'] ?? null) ? ltrim($details['lockedVersion'], 'vV') : null;
-
-                $group = $groups[$key] ?? [
-                    'key' => $key,
-                    'severity' => $severity,
-                    'checkId' => $checkId,
-                    'checkName' => $finding['checkName'] ?? null,
-                    'package' => $package,
-                    'message' => (string) ($finding['message'] ?? ''),
-                    'fixHint' => (string) ($finding['fixHint'] ?? ''),
-                    'advisoryId' => $advisoryId,
-                    'evidenceUrl' => $finding['evidenceUrl'] ?? null,
-                    'targetMajor' => is_int($details['targetMajor'] ?? null) ? $details['targetMajor'] : null,
-                    'installed' => [],
-                    'fixedVersions' => [],
-                    'projects' => [],
-                    'fix' => $this->fixes->forFinding($finding),
-                ];
-
-                if ($severity->rank() < $group['severity']->rank()) {
-                    $group['severity'] = $severity;
-                }
-
-                if ($locked !== null) {
-                    $group['installed'][$locked] = $locked;
-                }
-
-                foreach ((array) ($details['fixedVersions'] ?? []) as $fixed) {
-                    if (is_string($fixed)) {
-                        $group['fixedVersions'][$fixed] = $fixed;
-                    }
-                }
-
-                $group['projects'][$project->slug] = ['slug' => $project->slug, 'name' => $project->name, 'installed' => $locked];
-                $groups[$key] = $group;
+        foreach ($groups as $groupKey => $group) {
+            if ($keys[$group['key']] > 1) {
+                $groups[$groupKey]['key'] = $groupKey;
             }
         }
 
         $issues = $this->groupRepeatedMessages(array_values($groups));
-        usort($issues, fn (array $first, array $second): int => [$first['severity']->rank(), -count($first['projects'])] <=> [$second['severity']->rank(), -count($second['projects'])]);
+        usort($issues, fn (array $first, array $second): int => [$first['severity']->rank(), -$first['projectCount']] <=> [$second['severity']->rank(), -$second['projectCount']]);
 
-        return [
-            'topIssues' => array_map(fn (array $issue): array => [
-                ...$issue,
-                'severity' => $issue['severity']->value,
-                'installed' => array_values($issue['installed']),
-                'fixedVersions' => array_values($issue['fixedVersions']),
-                'projects' => array_values($issue['projects']),
-                'packages' => array_map(fn (array $member): array => [
-                    'key' => $member['key'],
-                    'package' => $member['package'],
-                    'projects' => array_values($member['projects']),
-                ], $issue['packages']),
-            ], array_slice($issues, 0, self::TOP_ISSUES_LIMIT)),
-            'topIssuesTotal' => count($issues),
-        ];
+        return array_map(fn (array $issue): array => [
+            ...$issue,
+            'severity' => $issue['severity']->value,
+            'installed' => array_values($issue['installed']),
+            'fixedVersions' => array_values($issue['fixedVersions']),
+            'projects' => array_values($issue['projects']),
+            'packages' => array_map(fn (array $member): array => [
+                'key' => $member['key'],
+                'package' => $member['package'],
+                'projects' => array_values($member['projects']),
+            ], $issue['packages']),
+        ], $issues);
     }
 
     /**
@@ -343,64 +334,145 @@ class DashboardOverviewService
     }
 
     /**
-     * Runtimes whose security support has ended or ends within a year, soonest first.
+     * Fetch bounded previews for the three finding sections using the full report scope.
+     * Counting in the window keeps the displayed totals independent of project pagination.
      *
-     * @param  Collection<int, Project>  $projects
-     * @return list<array<string, mixed>>
+     * @param  Builder<Project>  $scope
+     * @return array{rows: array<string, list<array{project: array{slug: string, name: string}, finding: array<string, mixed>, affected: int}>>, totals: array<string, int>, issueGroups: int}
      */
-    private function endOfSupport(Collection $projects, CarbonImmutable $today): array
+    private function findingPreviews(Builder $scope, ?User $onlyAssignedTo): array
     {
-        $horizon = $today->addDays(self::END_OF_SUPPORT_HORIZON_DAYS)->toDateString();
+        $reports = $this->portfolioReports;
+        $latest = $reports->latest($scope);
+        $checks = $reports->checkValue('report_checks');
+        $finding = $reports->checkValue('report_findings');
+        $checkId = $reports->field($finding, 'checkId');
+        $checkName = $reports->field($checks, 'name');
+        $status = $reports->field($finding, 'status');
+        $severity = $reports->field($finding, 'severity');
+        $message = $reports->field($finding, 'message');
+        $postureChecks = array_values(array_filter(CheckCategoryEnum::knownCheckIds(), $this->isPosture(...)));
+        $marks = implode(', ', array_fill(0, count($postureChecks), '?'));
+        $section = "case when preview_kinds.kind = 'licenses' then 'licenses' when {$checkId} in ({$marks}) then 'configuration' else 'topIssues' end";
+        // A license finding feeds both the top issues and the license card, each with its own cap.
+        $kinds = $latest->newQuery()->selectRaw("'findings' as kind")->unionAll($latest->newQuery()->selectRaw("'licenses' as kind"));
+
+        $qualified = $latest->newQuery()->fromSub($latest, 'latest')
+            ->crossJoin($reports->arrayRows('latest.report', 'checks', 'report_checks'))
+            ->crossJoin($reports->arrayRows($checks, 'findings', 'report_findings'))
+            ->crossJoinSub($kinds, 'preview_kinds')
+            ->where(fn (QueryBuilder $query) => $query->where('preview_kinds.kind', 'findings')->orWhere(new Expression($checkId), 'dependency-licenses'))
+            ->select(['project_id', 'project_slug', 'project_name', 'report_findings.value as payload'])
+            ->selectRaw("{$checkName} as check_name, coalesce({$checkId}, '') as check_id, coalesce({$message}, '') as issue_message")
+            ->selectRaw("{$section} as section", $postureChecks)
+            ->selectRaw("case {$severity} when 'critical' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 else 4 end as severity_rank")
+            ->whereIn(new Expression($status), ['warn', 'fail']);
+
+        if ($onlyAssignedTo !== null) {
+            $fingerprint = $reports->field($finding, 'fingerprint');
+            $qualified->where(fn (QueryBuilder $query) => $query
+                ->whereRaw("{$section} <> 'topIssues'", $postureChecks)
+                ->orWhereExists(Finding::query()->selectRaw('1')->whereColumn('findings.project_id', 'latest.project_id')
+                    ->where('assigned_user_id', $onlyAssignedTo->id)->whereRaw("findings.fingerprint = {$fingerprint}")));
+        }
+
+        $issue = 'partition by section, check_id, issue_message';
+        $grouped = $qualified->newQuery()->fromSub($qualified, 'qualified')
+            ->select('qualified.*')
+            ->selectRaw("row_number() over ({$issue} order by severity_rank, project_name, project_id) as issue_member")
+            ->selectRaw("row_number() over ({$issue}, project_id order by severity_rank) as project_member");
+        $summary = $grouped->newQuery()->fromSub($grouped, 'grouped')
+            ->select('grouped.*')
+            ->selectRaw("min(severity_rank) over ({$issue}) as issue_severity, sum(case when project_member = 1 then 1 else 0 end) over ({$issue}) as affected");
+        $ranked = $summary->newQuery()->fromSub($summary, 'summary')
+            ->select('summary.*')
+            ->selectRaw('dense_rank() over (partition by section order by issue_severity, affected desc, check_id, issue_message) as issue_rank')
+            ->selectRaw('row_number() over (partition by section order by severity_rank, project_name, project_id, check_id, issue_message) as preview_rank')
+            ->selectRaw('count(*) over (partition by section) as section_total, sum(case when issue_member = 1 then 1 else 0 end) over (partition by section) as issue_groups');
+        $previews = $ranked->newQuery()->fromSub($ranked, 'ranked')
+            ->where(fn (QueryBuilder $query) => $query
+                ->where(fn (QueryBuilder $issues) => $issues->where('section', 'topIssues')
+                    ->where('issue_rank', '<=', self::TOP_ISSUES_LIMIT)->where('issue_member', '<=', self::TOP_ISSUE_FINDINGS_LIMIT))
+                ->orWhere(fn (QueryBuilder $details) => $details->where('section', '!=', 'topIssues')->where('preview_rank', '<=', self::DETAIL_PREVIEW_LIMIT)))
+            ->orderBy('project_name')->orderBy('project_id')->orderBy('preview_rank')->get();
         $rows = [];
+        $totals = [];
+        $groups = 0;
 
-        foreach ($projects as $project) {
-            if ($project->latestReport === null) {
-                continue;
-            }
+        foreach ($previews as $preview) {
+            $sectionName = (string) $preview->section;
+            $payload = json_decode((string) $preview->payload, true, flags: JSON_THROW_ON_ERROR);
+            $rows[$sectionName][] = ['project' => ['slug' => (string) $preview->project_slug, 'name' => (string) $preview->project_name],
+                'finding' => ['checkName' => $preview->check_name, ...$payload],
+                'affected' => (int) $preview->affected,
+            ];
+            $totals[$sectionName] = (int) $preview->section_total;
 
-            foreach ($this->health->runtimes($project->latestReport->report) as $name => $runtime) {
-                if ($runtime['securitySupportEndsOn'] !== null && $runtime['securitySupportEndsOn'] <= $horizon) {
-                    $rows[] = ['project' => ['slug' => $project->slug, 'name' => $project->name], 'runtime' => $name, ...$runtime];
-                }
+            if ($sectionName === 'topIssues') {
+                $groups = (int) $preview->issue_groups;
             }
         }
 
-        usort($rows, fn (array $first, array $second): int => $first['securitySupportEndsOn'] <=> $second['securitySupportEndsOn']);
+        return ['rows' => $rows, 'totals' => $totals, 'issueGroups' => $groups];
+    }
 
-        return $rows;
+    /**
+     * @param  Builder<Project>  $scope
+     * @return array{rows: list<array<string, mixed>>, total: int}
+     */
+    private function endOfSupport(Builder $scope, CarbonImmutable $today): array
+    {
+        $horizon = $today->addDays(self::END_OF_SUPPORT_HORIZON_DAYS)->toDateString();
+        $reports = $this->portfolioReports;
+        $latest = $reports->latest($scope);
+        $runtimes = null;
+
+        foreach (['php', 'laravel', 'node'] as $runtime) {
+            $deadline = $reports->field('upcoming.report', "project.{$runtime}.securitySupportEndsOn");
+            $version = $reports->field('upcoming.report', "project.{$runtime}.version");
+            $cycle = $reports->field('upcoming.report', "project.{$runtime}.cycle");
+            $activeUntil = $reports->field('upcoming.report', "project.{$runtime}.activeSupportEndsOn");
+            $query = $latest->newQuery()->fromSub($latest, 'upcoming')->select(['project_slug', 'project_name'])
+                ->selectRaw("'{$runtime}' as runtime, {$deadline} as deadline, {$version} as version, {$cycle} as cycle, {$activeUntil} as active_until")
+                ->where(new Expression($deadline), '<=', $horizon);
+            $runtimes = $runtimes === null ? $query : $runtimes->unionAll($query);
+        }
+
+        $previews = $runtimes->newQuery()->fromSub($runtimes, 'support_rows')->select('support_rows.*')
+            ->selectRaw('count(*) over () as total')->orderBy('deadline')->orderBy('project_name')->orderBy('runtime')
+            ->limit(self::DETAIL_PREVIEW_LIMIT)->get();
+
+        return [
+            'rows' => array_values($previews->map(fn (object $row): array => [
+                'project' => ['slug' => (string) $row->project_slug, 'name' => (string) $row->project_name],
+                'runtime' => (string) $row->runtime, 'version' => $row->version === null ? null : ltrim((string) $row->version, 'vV'),
+                'cycle' => $row->cycle, 'securitySupportEndsOn' => (string) $row->deadline, 'activeSupportEndsOn' => $row->active_until,
+            ])->all()),
+            'total' => (int) ($previews->first()->total ?? 0),
+        ];
     }
 
     /**
      * The configuration (posture) checks that warn or fail, per project, worst first.
      *
-     * @param  Collection<int, Project>  $projects
+     * @param  list<array{project: array{slug: string, name: string}, finding: array<string, mixed>}>  $findings
      * @return list<array<string, mixed>>
      */
-    private function configuration(Collection $projects): array
+    private function configuration(array $findings): array
     {
         $rows = [];
 
-        foreach ($projects as $project) {
-            if ($project->latestReport === null) {
-                continue;
-            }
-
-            foreach ($this->findings->issues($project->latestReport) as $finding) {
-                if (! $this->isPosture((string) ($finding['checkId'] ?? ''))) {
-                    continue;
-                }
-
-                $rows[] = [
-                    'project' => ['slug' => $project->slug, 'name' => $project->name],
-                    'checkId' => (string) $finding['checkId'],
-                    'checkName' => $finding['checkName'] ?? null,
-                    'severity' => (string) ($finding['severity'] ?? 'info'),
-                    'subject' => (string) ($finding['subject'] ?? ''),
-                    'message' => (string) ($finding['message'] ?? ''),
-                    'fixHint' => (string) ($finding['fixHint'] ?? ''),
-                    'fix' => $this->fixes->forFinding($finding),
-                ];
-            }
+        foreach ($findings as ['project' => $project, 'finding' => $finding]) {
+            $rows[] = [
+                'project' => $project,
+                'checkId' => (string) $finding['checkId'],
+                'checkName' => $finding['checkName'] ?? null,
+                'severity' => (string) ($finding['severity'] ?? 'info'),
+                'subject' => (string) ($finding['subject'] ?? ''),
+                'message' => (string) ($finding['message'] ?? ''),
+                'fixHint' => (string) ($finding['fixHint'] ?? ''),
+                'fix' => $this->fixes->forFinding($finding),
+            ];
         }
 
         usort($rows, fn (array $first, array $second): int => (SeverityEnum::tryFrom($first['severity'])?->rank() ?? 9) <=> (SeverityEnum::tryFrom($second['severity'])?->rank() ?? 9));

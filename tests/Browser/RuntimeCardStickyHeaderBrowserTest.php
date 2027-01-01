@@ -155,7 +155,7 @@ it('keeps Routes, Slow queries and Servers headers sticky while their bodies scr
     // Sorted by count desc: the highest index is visible; the lowest is below the scroll fold.
     $page->assertSeeIn('#runtime-routes', 'routes.item-39')
         ->assertSee('Slow queries')
-        ->assertSee('web-39')
+        ->assertSee('web-0')->assertDontSee('web-39')
         ->assertNoJavaScriptErrors();
 
     $results = collect(stickyHeaderScrollResults($page));

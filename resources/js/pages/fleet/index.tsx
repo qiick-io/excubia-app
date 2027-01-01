@@ -1,3 +1,4 @@
+import { CollectionCoverage } from '@/components/admin/collection-coverage';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Head, Link } from '@inertiajs/react';
 import {
@@ -47,6 +48,7 @@ type Exposure = {
     advisoryId: string | null;
     evidenceUrl: string | null;
     replacement: string | null;
+    projectCount?: number;
     severity: Severity;
     projects: (ProjectRef & {
         lockedVersion: string;
@@ -137,7 +139,10 @@ export default function FleetIndex({
                 <CalendarView calendar={calendar} />
             ) : view === 'readiness' && readiness !== null ? (
                 <PageLayout scrollContent>
-                    <ReadinessView readiness={readiness} />
+                    <ReadinessView
+                        readiness={readiness}
+                        serverSearch={search}
+                    />
                 </PageLayout>
             ) : null}
         </AppLayout>
@@ -317,6 +322,12 @@ function AdvisoriesView({
                                 </li>
                             ))}
                         </ul>
+                        {row.projectCount !== undefined ? (
+                            <CollectionCoverage
+                                shown={row.projects.length}
+                                total={row.projectCount}
+                            />
+                        ) : null}
                     </>
                 );
             },

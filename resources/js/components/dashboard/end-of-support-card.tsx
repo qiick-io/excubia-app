@@ -1,3 +1,7 @@
+import {
+    CollectionCoverage,
+    type CollectionCoverageData,
+} from '@/components/admin/collection-coverage';
 import { Link } from '@inertiajs/react';
 import { CalendarClock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -20,7 +24,13 @@ import { useDateFormat } from '@/lib/date-format';
  * Dashboard card of the runtimes whose security support has ended or ends soon, per project,
  * or an empty state when every runtime is supported.
  */
-export function EndOfSupportCard({ rows }: { rows: EndOfSupportRow[] }) {
+export function EndOfSupportCard({
+    rows,
+    coverage,
+}: {
+    coverage: CollectionCoverageData;
+    rows: EndOfSupportRow[];
+}) {
     const { t } = useTranslation();
     const dates = useDateFormat();
 
@@ -31,6 +41,7 @@ export function EndOfSupportCard({ rows }: { rows: EndOfSupportRow[] }) {
                 <CardDescription>
                     {t('dashboard.endOfSupport.description')}
                 </CardDescription>
+                <CollectionCoverage {...coverage} />
             </CardHeader>
             <CardContent>
                 {rows.length === 0 ? (

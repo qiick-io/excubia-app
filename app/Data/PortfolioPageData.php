@@ -6,6 +6,7 @@ namespace App\Data;
 
 use Illuminate\Pagination\Cursor;
 use Illuminate\Pagination\CursorPaginator;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 
 /** Navigation for collections ordered by name and public UUID. */
@@ -22,10 +23,10 @@ final readonly class PortfolioPageData
     }
 
     /**
-     * @param  CursorPaginator<int, mixed>  $page
+     * @param  CursorPaginator<int, mixed>|LengthAwarePaginator<int, mixed>  $page
      * @return array{shown: int, total: int, previous: string|null, next: string|null}
      */
-    public static function links(CursorPaginator $page, int $total): array
+    public static function links(CursorPaginator|LengthAwarePaginator $page, int $total): array
     {
         return ['shown' => $page->count(), 'total' => $total, 'previous' => $page->previousPageUrl(), 'next' => $page->nextPageUrl()];
     }

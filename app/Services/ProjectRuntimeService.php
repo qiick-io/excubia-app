@@ -30,7 +30,7 @@ use Illuminate\Support\LazyCollection;
  * are readings: the card shows each server's latest sample. The deploys of the range (#106) come
  * along for the chart markers.
  *
- * @phpstan-type Series array{type: string, sampleRate: float, dimensions: array<string, string>, count: int, errorCount: int, totalMs: float|null, maxMs: float|null, lastAt: CarbonImmutable, histogram: list<float>|null, metrics: array<string, float|null>, estimated: array<string, float>}
+ * @phpstan-type Series array{type: string, sampleRate: float, dimensions: array<string, string>, count: int, errorCount: int, totalMs: float|null, maxMs: float|null, lastAt: CarbonImmutable, histogram: list<float>|null, metrics: array<string, float|null>, estimated: array<string, float>, tableCount: int}
  */
 class ProjectRuntimeService
 {
@@ -198,17 +198,27 @@ class ProjectRuntimeService
      */
     public function assistantSummary(Project $project, TimeRangeData $range): ?array
     {
-        if (! $this->hasRuntime($project)) {
+        $summaryTypes = array_column(self::ASSISTANT_TYPES, 'value');
+        // One summary of the finite type set avoids querying each empty table. The minimum
+        // sample rate also tells us if a selected table was sampled below its display cap.
+        $observed = $this->window($project, null, $range->from, $range->until)
+            ->whereIn('type', $summaryTypes)->selectRaw('type, min(sample_rate) as minimum_rate')
+            ->groupBy('type')->pluck('minimum_rate', 'type');
+
+        if ($observed->isEmpty() && ! $this->hasRuntime($project)) {
             return null;
         }
 
-        [$byType, $tableCounts] = $this->tableSeries($project, $range, array_column(self::ASSISTANT_TYPES, 'value'));
+        $presentTypes = array_values(array_intersect($summaryTypes, $observed->keys()->all()));
+        [$byType, $tableCounts] = $this->tableSeries($project, $range, $presentTypes);
+        $otherTypes = array_values(array_diff(array_column(RuntimeTypeEnum::cases(), 'value'), [...$summaryTypes, ...array_column(self::AI_TYPES, 'value')]));
 
         return [
             'range' => $range->value(),
-            'isSampled' => $this->hasSampledRuntime($project, $range),
-            'tableCounts' => $tableCounts,
-            ...$this->runtimeTables($project, $range, $byType),
+            'isSampled' => $observed->contains(fn (mixed $rate): bool => (float) $rate < 1)
+                || $this->window($project, null, $range->from, $range->until)->where('sample_rate', '<', 1)->whereIn('type', $otherTypes)->exists(),
+            'tableCounts' => $tableCounts + array_fill_keys($summaryTypes, 0),
+            ...$this->runtimeTables($project, $range, $byType, availableTypes: $presentTypes),
         ];
     }
 
@@ -226,21 +236,24 @@ class ProjectRuntimeService
 
     /**
      * @param  Collection<string, Collection<int, Series>>  $byType
+     * @param  list<string>|null  $availableTypes
      * @return array{requests: array<string, mixed>, slowQueries: array<mixed>, jobs: array<mixed>, scheduledTasks: array<mixed>, outgoingHttp: array<mixed>, queueWait: array<mixed>, commands: array<mixed>, cache: array<mixed>, mail: array<mixed>, notifications: array<mixed>}
      */
-    private function runtimeTables(Project $project, TimeRangeData $range, Collection $byType, ?RuntimeRoutesQueryData $routeFilters = null): array
+    private function runtimeTables(Project $project, TimeRangeData $range, Collection $byType, ?RuntimeRoutesQueryData $routeFilters = null, ?array $availableTypes = null): array
     {
         $of = fn (RuntimeTypeEnum $type): Collection => $byType->get($type->value, collect());
 
+        $hasType = fn (RuntimeTypeEnum $type): bool => $availableTypes === null || in_array($type->value, $availableTypes, true);
+
         return [
-            'requests' => $this->requestTotals($project, $range, $of(RuntimeTypeEnum::Request), $routeFilters),
+            'requests' => $this->requestTotals($project, $range, $of(RuntimeTypeEnum::Request), $routeFilters, hasRequests: $hasType(RuntimeTypeEnum::Request)),
             'slowQueries' => $this->timedTable($of(RuntimeTypeEnum::SlowQuery), ['sql', 'connection']),
             'jobs' => $this->timedTable($of(RuntimeTypeEnum::Job), ['job', 'queue']),
             'scheduledTasks' => $this->timedTable($of(RuntimeTypeEnum::ScheduledTask), ['task']),
             'outgoingHttp' => $this->timedTable($of(RuntimeTypeEnum::OutgoingHttp), ['host']),
             'queueWait' => $this->timedTable($of(RuntimeTypeEnum::QueueWait), ['job', 'queue']),
             'commands' => $this->timedTable($of(RuntimeTypeEnum::Command), ['command']),
-            'cache' => $this->cache($of(RuntimeTypeEnum::Cache), $this->wholeRangeSeries($project, $range, RuntimeTypeEnum::Cache)),
+            'cache' => $this->cache($of(RuntimeTypeEnum::Cache), $hasType(RuntimeTypeEnum::Cache) ? $this->wholeRangeSeries($project, $range, RuntimeTypeEnum::Cache) : collect()),
             'mail' => $this->countTable($of(RuntimeTypeEnum::Mail), ['mailable', 'mailer']),
             'notifications' => $this->countTable($of(RuntimeTypeEnum::Notification), ['notification', 'channel']),
         ];
@@ -250,10 +263,10 @@ class ProjectRuntimeService
      * @param  Collection<int, Series>  $requests
      * @return array<string, mixed>
      */
-    private function requestTotals(Project $project, TimeRangeData $range, Collection $requests, ?RuntimeRoutesQueryData $routeFilters = null, ?int $total = null): array
+    private function requestTotals(Project $project, TimeRangeData $range, Collection $requests, ?RuntimeRoutesQueryData $routeFilters = null, ?int $total = null, bool $hasRequests = true): array
     {
         return [
-            ...$this->totals($this->wholeRangeSeries($project, $range, RuntimeTypeEnum::Request)),
+            ...$this->totals($hasRequests ? $this->wholeRangeSeries($project, $range, RuntimeTypeEnum::Request) : collect()),
             ...($total === null ? [] : ['routesTotal' => $total]),
             'routes' => $this->timedTable($requests, ['route', 'method'], $routeFilters),
         ];
@@ -415,11 +428,7 @@ class ProjectRuntimeService
             $ranked->havingRaw('round(sum(1.0 * error_count / sample_rate), 0) > 0');
         }
 
-        $total = $base->newQuery()->fromSub(clone $ranked, 'table_dimensions')->count();
-
-        if ($total === 0) {
-            return [collect(), 0];
-        }
+        $ranked->selectRaw('count(*) over () as table_count');
 
         $sort = match ($type) {
             RuntimeTypeEnum::Octane => 'sum(1.0 * '.$this->jsonNumber($driver, 'metrics', 'requests').' / sample_rate)',
@@ -451,7 +460,9 @@ class ProjectRuntimeService
             $expressions['outcome'] = "case when {$outcome} is null or {$outcome} = '' then '' when {$outcome} in ('processed', 'failed', 'released', 'finished', 'skipped', 'started') then {$outcome} else 'other' end";
         }
 
-        return [$this->rollups($base, $type, $expressions, [...$dimensions, ...array_intersect(['outcome'], array_keys($expressions))]), $total];
+        $rows = $this->rollups($base, $type, $expressions, [...$dimensions, ...array_intersect(['outcome'], array_keys($expressions))], hasTableCount: true);
+
+        return [$rows, $rows->first()['tableCount'] ?? 0];
     }
 
     /** @return Collection<int, Series> */
@@ -465,11 +476,15 @@ class ProjectRuntimeService
      * @param  list<string>  $dimensions
      * @return Collection<int, Series>
      */
-    private function rollups(Builder $query, RuntimeTypeEnum $type, array $expressions, array $dimensions): Collection
+    private function rollups(Builder $query, RuntimeTypeEnum $type, array $expressions, array $dimensions, bool $hasTableCount = false): Collection
     {
         $driver = $this->driver();
         $query->selectRaw('0 as id, ? as type, 1 as sample_rate, sum(count) as count, sum(error_count) as error_count, sum(total_ms) as total_ms, max(max_ms) as max_ms, max(bucket) as last_at, count(histogram) as histogram_rows', [$type->value])
             ->selectRaw('sum(1.0 * count / sample_rate) as estimated_count, sum(1.0 * error_count / sample_rate) as estimated_errors');
+
+        if ($hasTableCount) {
+            $query->selectRaw('max(top_dimensions.table_count) as table_count');
+        }
 
         foreach ($expressions as $alias => $expression) {
             $query->selectRaw("{$expression} as {$alias}")->groupByRaw($expression);
@@ -597,6 +612,7 @@ class ProjectRuntimeService
             'histogram' => $histogram,
             'metrics' => $metrics,
             'estimated' => [],
+            'tableCount' => (int) ($values['table_count'] ?? 0),
         ];
     }
 

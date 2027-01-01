@@ -24,6 +24,7 @@ export type DashboardHistory = {
 };
 
 export type TopIssue = {
+    projectCount: number;
     key: string;
     severity: Severity;
     checkId: string;
@@ -82,6 +83,10 @@ export type Overview = {
         endOfSupport: { value: number; previous: number | null };
         stale: { value: number; total: number };
     };
+    previewCoverage: Record<
+        'configuration' | 'licenses' | 'endOfSupport',
+        { shown: number; total: number }
+    >;
     topIssues: TopIssue[];
     topIssuesTotal: number;
     endOfSupport: EndOfSupportRow[];

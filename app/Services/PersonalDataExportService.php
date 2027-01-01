@@ -172,6 +172,7 @@ class PersonalDataExportService
             ->concat($user->apiKeys()->select(['id', 'public_id'])->lazyById(self::BATCH_SIZE)->map(fn ($key): string => $key->public_id))
             ->unique()->all());
 
+        // shortcut: the bounded personal data export contract keeps package export() results as arrays for 1.0, switch each package to its stream when it ships one after 1.0.
         yield 'access' => $this->accessExporter->export($userId, $userPublicId, $publicIds);
         yield 'mcp-oauth' => app(McpOAuthExporter::class)->export($userId, $userPublicId, $publicIds);
         yield 'api-keys' => $this->apiKeysExporter->export($userId, $userPublicId, $publicIds);

@@ -1,3 +1,4 @@
+import { CollectionCoverage } from '@/components/admin/collection-coverage';
 import type { ColumnDef } from '@tanstack/react-table';
 import { router } from '@inertiajs/react';
 import { ExternalLink, ListChecks, Sparkles, UserCheck } from 'lucide-react';
@@ -415,6 +416,16 @@ export function FindingsView({
                     />
                 }
             >
+                <CollectionCoverage
+                    shown={inbox.checks.length}
+                    total={inbox.checkOptionsTotal}
+                    label={t('findings.check')}
+                />
+                <CollectionCoverage
+                    shown={inbox.assignees.length}
+                    total={inbox.assigneeOptionsTotal}
+                    label={t('assignee.column')}
+                />
                 {rows.length === 0 && hasActiveFilters ? (
                     <FilterBarNoResults onClearAll={clearAllFilters} />
                 ) : rows.length === 0 ? (
