@@ -247,3 +247,28 @@ it('keeps the status of a failed Inertia change and offers the retry only to a p
     // A bare /api path keeps Laravel's own answer.
     $this->get('/api', $inertia)->assertHeaderMissing('X-Inertia');
 });
+
+it('keeps rate-limit headers on any status and gives an Inertia forgot-password form the real 429', function () {
+    config(['app.debug' => false]);
+    $limits = ['Retry-After' => '60', 'X-RateLimit-Limit' => '5', 'X-RateLimit-Remaining' => '0'];
+    Route::middleware('web')->get('/__error-limited-503', fn () => abort(503, headers: $limits));
+    // Stands in for the throttled forgot-password route (#472).
+    Route::middleware('web')->post('/__error-forgot', fn () => abort(429, headers: $limits))->name('password.email');
+    $inertia = [
+        'X-Inertia' => 'true',
+        'X-Requested-With' => 'XMLHttpRequest',
+        'Accept' => 'text/html, application/xhtml+xml',
+        'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(Request::create('/')),
+    ];
+
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value))
+        ->get('/__error-limited-503', $inertia)->assertStatus(503)
+        ->assertHeader('Retry-After', '60')->assertHeader('X-RateLimit-Limit', '5')->assertHeader('X-RateLimit-Remaining', '0');
+    auth()->logout();
+
+    $this->post('/__error-forgot', [], $inertia)->assertTooManyRequests()
+        ->assertJsonPath('component', 'errors/error-page')
+        ->assertHeader('Retry-After', '60')->assertHeader('X-RateLimit-Remaining', '0');
+    // A full-page form stays on its page with a toast.
+    $this->from('/forgot-password')->post('/__error-forgot')->assertStatus(303)->assertRedirect('/forgot-password');
+});

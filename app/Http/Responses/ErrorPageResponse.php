@@ -62,8 +62,9 @@ final class ErrorPageResponse
         }
 
         try {
-            if ($status === self::TOO_MANY_REQUESTS && $request->routeIs('password.email') && $request->hasSession()) {
-                // A throttled form (forgot password, #472) stays on its page with a toast.
+            if ($status === self::TOO_MANY_REQUESTS && $request->routeIs('password.email') && $request->hasSession() && ! $isInertia) {
+                // A throttled full-page form (forgot password, #472) stays on its page with a toast. An
+                // Inertia request gets the 429 page with its rate-limit headers.
                 return self::backWithToast($request, __('Too many attempts. Please wait a minute and try again.'));
             }
 
@@ -95,7 +96,7 @@ final class ErrorPageResponse
                 ...self::retryAfterProps($response, $request, $status),
                 'locale' => app()->getLocale(),
                 'name' => config('app.name'),
-            ]), $status);
+            ]));
         } catch (Throwable) {
             return $response;
         }
@@ -149,7 +150,7 @@ final class ErrorPageResponse
             $props['locale'] = $locale;
         }
 
-        return self::keepHeaders($response, self::page($request, $status, $props), $status);
+        return self::keepHeaders($response, self::page($request, $status, $props));
     }
 
     /**
@@ -195,13 +196,9 @@ final class ErrorPageResponse
     }
 
     /** Keep the retry metadata from the route throttle and maintenance mode, and a 405's Allow. */
-    private static function keepHeaders(Response $response, Response $page, int $status): Response
+    private static function keepHeaders(Response $response, Response $page): Response
     {
-        $headers = $status === self::TOO_MANY_REQUESTS
-            ? ['Retry-After', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset']
-            : ['Retry-After', 'Refresh', 'Allow'];
-
-        foreach ($headers as $header) {
+        foreach (['Retry-After', 'Refresh', 'Allow', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset'] as $header) {
             if ($response->headers->has($header)) {
                 $page->headers->set($header, $response->headers->get($header));
             }
