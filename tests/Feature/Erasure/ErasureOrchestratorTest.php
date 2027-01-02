@@ -462,6 +462,25 @@ it('scrubs failed logins, the request data of the rows they caused and the alert
         ->and(User::withTrashed()->findOrFail($user->id)->locale)->toBe('en');
 });
 
+it('scrubs the alerts that name the person beyond the first ID page', function () {
+    $user = erasableUser();
+    $project = Project::factory()->create();
+    $rows = array_map(fn (int $index): array => ['uuid' => (string) Str::uuid(), 'project_id' => $project->id, 'event' => 'finding.new', 'severity' => 'high',
+        'summary' => "package {$index} (assigned to Erasmus Old)", 'subject_public_id' => $user->public_id, 'status' => AlertLog::QUEUED, 'deliveries' => '[]',
+        'created_at' => now(), 'updated_at' => now()], range(1, 501));
+    AlertLog::query()->insert($rows);
+    $last = AlertLog::query()->latest('id')->firstOrFail();
+    $reader = User::factory()->create();
+    $reader->notifyNow(new AlertNotification(['id' => $last->uuid, 'event' => 'finding.new', 'severity' => 'high', 'data' => ['assignee' => 'Erasmus Old']], 'package 501 (assigned to Erasmus Old)'));
+
+    app(DeleteUserAction::class)->execute($user);
+
+    // The last alert sorts on the second page; its notification is scrubbed with it.
+    expect(AlertLog::query()->where('subject_public_id', $user->public_id)->exists())->toBeFalse()
+        ->and($last->fresh()->summary)->toBe('package 501 (assigned to [erased])')
+        ->and($reader->notifications()->sole()->data['body'])->toBe('package 501 (assigned to [erased])');
+});
+
 it('lets only the executor holding a case advance or close it', function () {
     $user = erasableUser();
     $erasureRequest = DB::transaction(fn () => app(ErasureOrchestratorService::class)->begin($user));

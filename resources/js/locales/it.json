@@ -3003,7 +3003,8 @@
         "signIn": "Accedi",
         "tryAgain": "Riprova",
         "dashboard": "Torna alla dashboard",
-        "requestId": "ID richiesta: {{id}}"
+        "requestId": "ID richiesta: {{id}}",
+        "unexpectedResponse": "Il server ha inviato una risposta inattesa. Ricarica la pagina per riprovare."
     },
     "datePicker": {
         "timeFormat": "Usa il formato a 24 ore, ad esempio {{example}}.",

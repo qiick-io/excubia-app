@@ -19,17 +19,24 @@ class ResumeErasuresCommand extends Command
 
     protected $description = 'Resume interrupted or failed user erasures';
 
+    /** The erasure requests one ID page of a run holds. */
+    private const int REQUEST_PAGE_SIZE = 100;
+
     public function handle(ErasureOrchestratorService $erasure): int
     {
         $isDryRun = (bool) $this->option('dry-run');
+        // ID pages, oldest first (IDs follow the request order): a backlog never loads at once, and
+        // a request that completes on the way does not shift the pages.
         $openRequests = ErasureRequest::query()
             ->where('status', '!=', ErasureRequest::STATUS_COMPLETED)
             ->where(fn ($query) => $query->whereNull('last_error_code')->orWhere('last_error_code', '!=', ErasureRequest::ERROR_SNAPSHOT_UNREADABLE))
-            ->orderBy('requested_at')
-            ->get();
+            ->lazyById(self::REQUEST_PAGE_SIZE);
+        $count = 0;
         $failedCount = 0;
 
         foreach ($openRequests as $openRequest) {
+            $count++;
+
             if (! $erasure->run($openRequest, $isDryRun)) {
                 $failedCount++;
                 $this->components->warn("Erasure {$openRequest->id} failed: {$openRequest->last_error_code}");
@@ -37,18 +44,20 @@ class ResumeErasuresCommand extends Command
         }
 
         $verb = $isDryRun ? 'Would resume' : 'Resumed';
-        $this->components->info("{$verb} {$openRequests->count()} erasures, {$failedCount} failed.");
+        $this->components->info("{$verb} {$count} erasures, {$failedCount} failed.");
 
         // Never retried, so listed on every run until an admin acts (case ids only).
-        $unreadableIds = ErasureRequest::query()
+        $hasUnreadable = false;
+
+        foreach (ErasureRequest::query()
             ->where('status', '!=', ErasureRequest::STATUS_COMPLETED)
             ->where('last_error_code', ErasureRequest::ERROR_SNAPSHOT_UNREADABLE)
-            ->pluck('id');
-
-        foreach ($unreadableIds as $unreadableId) {
-            $this->components->error("Erasure {$unreadableId} cannot read its snapshot (APP_KEY changed?): it needs an admin.");
+            ->select('id')
+            ->lazyById(self::REQUEST_PAGE_SIZE) as $unreadable) {
+            $hasUnreadable = true;
+            $this->components->error("Erasure {$unreadable->id} cannot read its snapshot (APP_KEY changed?): it needs an admin.");
         }
 
-        return $failedCount === 0 && $unreadableIds->isEmpty() ? self::SUCCESS : self::FAILURE;
+        return $failedCount === 0 && ! $hasUnreadable ? self::SUCCESS : self::FAILURE;
     }
 }

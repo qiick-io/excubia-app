@@ -17,6 +17,9 @@ use Qiick\McpOAuth\Enums\RevocationReasonEnum;
  */
 final readonly class RevokeRecoveredAccountCredentialsAction
 {
+    /** The keys one ID page of a recovery revocation holds. */
+    private const int KEY_PAGE_SIZE = 100;
+
     public function __construct(
         private RevokeApiKeyAction $revokeApiKey,
         private RevokeBrowserSessionsAction $revokeSessions,
@@ -34,8 +37,8 @@ final readonly class RevokeRecoveredAccountCredentialsAction
             $user->apiKeys()
                 ->whereNull('revoked_at')
                 ->where('credential_kind', CredentialKindEnum::ApiKey->value)
-                ->get()
-                ->each(fn (ApiKey $apiKey) => $this->revokeApiKey->execute($apiKey, $actor, ApiKeyRevocationReasonEnum::Security));
+                // ID pages: a revoked key leaves the filter, so the keyset never skips one.
+                ->chunkById(self::KEY_PAGE_SIZE, fn ($apiKeys) => $apiKeys->each(fn (ApiKey $apiKey) => $this->revokeApiKey->execute($apiKey, $actor, ApiKeyRevocationReasonEnum::Security)));
             $this->revokeSessions->execute($user->id, exceptPublicId: $keptSessionPublicId);
         });
     }

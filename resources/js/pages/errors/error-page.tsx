@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorPage as SharedErrorPage } from '@/components/error-page';
@@ -27,9 +27,12 @@ type ErrorStatus = 403 | 404 | 429 | 500 | 503;
 export default function ErrorPage({
     status,
     retryAfterSeconds = 0,
+    isRetryable = false,
 }: {
     status: ErrorStatus;
     retryAfterSeconds?: number;
+    /** False after a form post or other change: a retry would repeat it as a GET. */
+    isRetryable?: boolean;
 }) {
     const { t } = useTranslation();
     const isSignedIn = Boolean(
@@ -102,6 +105,14 @@ export default function ErrorPage({
                 recoveryHref={recoveryHref}
                 isSignedIn={isSignedIn}
             />
+            {/* A server failure may pass: retry the same page. After a change, the recovery link stays the only action. */}
+            {status >= 500 && isRetryable && (
+                <div className="mt-4 flex justify-center">
+                    <Button variant="outline" onClick={() => router.reload()}>
+                        {t('errors.tryAgain')}
+                    </Button>
+                </div>
+            )}
         </div>
     );
 

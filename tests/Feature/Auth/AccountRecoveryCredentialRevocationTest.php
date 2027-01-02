@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\RegisterBrowserSessionAction;
 use App\Actions\RevokeBrowserSessionsAction;
 use App\Actions\RevokeRecoveredAccountCredentialsAction;
+use App\Models\ApiKey;
 use App\Models\BrowserSession;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -81,6 +82,17 @@ it('keeps API key revocation unattributed when recovery cleanup has no initiatin
 
     expect($credentials['key']->fresh()->revocationReason())->toBe(ApiKeyRevocationReasonEnum::Security)
         ->and($credentials['key']->fresh()->revoked_by)->toBeNull();
+});
+
+it('revokes every key of a recovered account in ID pages', function (): void {
+    $user = User::factory()->create();
+    $keys = ApiKey::factory()->count(101)->create(['owner_id' => $user->id]);
+
+    app(RevokeRecoveredAccountCredentialsAction::class)->revokeKeysAndSessions($user, actor: null);
+
+    // The last key sorts on the second page.
+    expect(ApiKey::query()->whereKey($keys->modelKeys())->whereNull('revoked_at')->exists())->toBeFalse()
+        ->and($keys->last()->fresh()->revocationReason())->toBe(ApiKeyRevocationReasonEnum::Security);
 });
 
 it('rolls the factor restore back when the credential revocation fails, so the recovery can be retried', function (): void {

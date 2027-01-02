@@ -2923,7 +2923,8 @@
         "signIn": "Anmelden",
         "tryAgain": "Erneut versuchen",
         "dashboard": "Zurück zum Dashboard",
-        "requestId": "Anfrage-ID: {{id}}"
+        "requestId": "Anfrage-ID: {{id}}",
+        "unexpectedResponse": "Der Server hat eine unerwartete Antwort gesendet. Laden Sie die Seite neu, um es erneut zu versuchen."
     },
     "datePicker": {
         "timeFormat": "Verwenden Sie das 24-Stunden-Format, zum Beispiel {{example}}.",
