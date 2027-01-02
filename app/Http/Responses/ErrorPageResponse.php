@@ -17,10 +17,15 @@ use Throwable;
  * #423): 403, 404, 500, 503 and a throttled personal data export render `errors/error-page` in
  * the app shell (or the auth layout for guests). JSON, API and MCP requests keep Laravel's JSON
  * errors; a 500 with debug mode on keeps the framework's debug page.
+ *
+ * An Inertia request gets the page for every other error status too, because Inertia shows any
+ * response that is not an Inertia page in a modal filled with the raw HTML.
  */
 final class ErrorPageResponse
 {
     private const array STATUSES = [403, 404, 500, 503];
+
+    private const int TOO_MANY_REQUESTS = 429;
 
     /**
      * The response to send instead of `$response`, which the exception handler has already rendered.
@@ -29,17 +34,22 @@ final class ErrorPageResponse
      * user was on with a toast, so a reload never re-sends to an action URL. Guests get the page in
      * the auth layout: signed-in routes send them to the login before any 404, so the page reveals
      * nothing about what exists. If the page itself cannot be rendered (the database is down), the
-     * framework's response stands.
+     * framework's response stands, except for an Inertia request, which gets the page without
+     * shared props.
      */
     public static function from(Response $response, Request $request): Response
     {
         $status = $response->getStatusCode();
 
-        if ($request->is('api/*') || $request->is('mcp') || $request->expectsJson()) {
+        $isInertia = $request->headers->has('X-Inertia');
+
+        if ($request->is('api/*') || $request->is('mcp') || $request->expectsJson()
+            || $response->isRedirection() || $response->headers->has('X-Inertia')) {
             return $response;
         }
 
-        if (! in_array($status, [419, 429, ...self::STATUSES], true) || ($status === 500 && app()->hasDebugModeEnabled())) {
+        $isPageStatus = in_array($status, [419, 429, ...self::STATUSES], true) || ($isInertia && $status >= 400);
+        if (! $isPageStatus || ($status === 500 && app()->hasDebugModeEnabled())) {
             return $response;
         }
 
@@ -49,7 +59,7 @@ final class ErrorPageResponse
                 return self::backWithToast($request, __('Too many attempts. Please wait a minute and try again.'));
             }
 
-            if ($status === 429 && ! $request->routeIs('profile.export')) {
+            if ($status === 429 && ! $request->routeIs('profile.export') && ! $isInertia) {
                 return $response;
             }
 
@@ -61,15 +71,48 @@ final class ErrorPageResponse
 
             return self::errorPage($response, $request, $status);
         } catch (Throwable) {
+            return $isInertia ? self::withoutSharedProps($response, $request, $status) : $response;
+        }
+    }
+
+    /** The guest-layout page with no props that need the session user or the database. */
+    private static function withoutSharedProps(Response $response, Request $request, int $status): Response
+    {
+        try {
+            Inertia::flushShared();
+            $page = Inertia::render('errors/error-page', [
+                'status' => self::copyStatus($status, $request),
+                'locale' => app()->getLocale(),
+                'name' => config('app.name'),
+            ])->toResponse($request)->setStatusCode($status);
+
+            return self::keepHeaders($response, $page, $status);
+        } catch (Throwable) {
             return $response;
         }
     }
 
+    /**
+     * The status whose copy the page shows. The 429 copy is about the data export; another status
+     * keeps its HTTP code and shows the nearest standard copy.
+     */
+    private static function copyStatus(int $status, Request $request): int
+    {
+        return match (true) {
+            in_array($status, self::STATUSES, true) => $status,
+            $status === self::TOO_MANY_REQUESTS && $request->routeIs('profile.export') => self::TOO_MANY_REQUESTS,
+            $status === self::TOO_MANY_REQUESTS => 503,
+            $status === Response::HTTP_UNAUTHORIZED => 403,
+            $status >= 500 => 500,
+            default => 404,
+        };
+    }
+
     private static function errorPage(Response $response, Request $request, int $status): Response
     {
-        $props = ['status' => $status];
+        $props = ['status' => self::copyStatus($status, $request)];
 
-        if ($status === 429) {
+        if ($props['status'] === self::TOO_MANY_REQUESTS) {
             // Laravel's route throttle reports the remaining wait in seconds.
             $props['retryAfterSeconds'] = (int) $response->headers->get('Retry-After');
         }
@@ -100,7 +143,12 @@ final class ErrorPageResponse
             $page->headers->set('Content-Type', 'text/html; charset=UTF-8');
         }
 
-        // Keep the retry metadata from the route throttle and maintenance mode.
+        return self::keepHeaders($response, $page, $status);
+    }
+
+    /** Keep the retry metadata from the route throttle and maintenance mode. */
+    private static function keepHeaders(Response $response, Response $page, int $status): Response
+    {
         $headers = $status === 429
             ? ['Retry-After', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset']
             : ['Retry-After', 'Refresh'];

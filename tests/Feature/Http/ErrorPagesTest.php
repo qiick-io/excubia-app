@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use App\Enums\RoleEnum;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
@@ -132,3 +134,33 @@ it('never leaks shared props of one request into the next request in the same pr
     'after an error page' => ['/__test/forbidden-page', 403],
     'after a normal page' => ['/dashboard', 200],
 ]);
+
+it('gives an Inertia request the error page for every error status, never the raw modal', function () {
+    config(['app.debug' => false]);
+    Route::middleware('web')->get('/__error-broken-shared-props', function (): never {
+        // A shared prop that fails while the page renders, as when the database is down.
+        Inertia::share('broken', fn () => throw new RuntimeException('database down'));
+        abort(403);
+    });
+    $inertia = [
+        'X-Inertia' => 'true',
+        'X-Requested-With' => 'XMLHttpRequest',
+        'Accept' => 'text/html, application/xhtml+xml',
+        'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(Request::create('/')),
+    ];
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::SuperAdmin->value));
+
+    $this->get('/__error/405', $inertia)
+        ->assertStatus(405)
+        ->assertJsonPath('component', 'errors/error-page')
+        ->assertJsonPath('props.status', 404);
+    $this->get('/__error/429', $inertia)
+        ->assertTooManyRequests()
+        ->assertJsonPath('component', 'errors/error-page')
+        ->assertJsonPath('props.status', 503);
+    $this->get('/__error-broken-shared-props', $inertia)
+        ->assertForbidden()
+        ->assertJsonPath('component', 'errors/error-page')
+        ->assertJsonMissingPath('props.auth')
+        ->assertJsonMissingPath('props.broken');
+});

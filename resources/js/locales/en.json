@@ -2921,7 +2921,8 @@
         "signIn": "Sign in",
         "tryAgain": "Try again",
         "dashboard": "Back to dashboard",
-        "requestId": "Request ID: {{id}}"
+        "requestId": "Request ID: {{id}}",
+        "unexpectedResponse": "The server sent an unexpected response. Reload the page to try again."
     },
     "datePicker": {
         "timeFormat": "Use a 24-hour time such as {{example}}.",
