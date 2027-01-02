@@ -27,6 +27,7 @@ use App\Services\AlertDispatcherService;
 use App\Services\AlertSuppressionService;
 use App\Services\AlertWebhookService;
 use App\Services\ProjectAlertsService;
+use App\Services\RuntimeAlertsService;
 use App\Services\SettingsRepositoryService;
 use App\Services\WeeklyDigestService;
 use Database\Seeders\PermissionSeeder;
@@ -433,6 +434,30 @@ it('raises the runtime alert rules once per hour and subject, only when they are
     $this->artisan('excubia:evaluate-runtime-alerts')->assertSuccessful();
 
     expect(AlertLog::query()->where('event', 'runtime.log_spike')->count())->toBe(2);
+});
+
+it('alerts series number 1001 that crosses its threshold, whatever the series before it', function () {
+    $project = Project::factory()->create();
+    $bucket = Date::now()->subMinutes(10)->startOfMinute();
+    $rows = array_map(function (int $index) use ($project, $bucket): array {
+        $dimensions = ['mailable' => sprintf('App\\Mail\\M%04d', $index), 'mailer' => 'smtp'];
+
+        // The first thousand fail more often: a cap by failures would drop the last one.
+        return ['project_id' => $project->id, 'type' => 'mail', 'bucket' => $bucket, 'sample_rate' => 1, 'dimension_key' => hash('sha256', (string) json_encode($dimensions)),
+            'dimensions' => json_encode($dimensions), 'count' => 5, 'error_count' => $index === 1001 ? 1 : 5];
+    }, range(1, 1001));
+
+    foreach (array_chunk($rows, 200) as $chunk) {
+        RuntimeAggregate::query()->insert($chunk);
+    }
+
+    app(SettingsRepositoryService::class)->save(['alert_delivery_failures_enabled' => true]);
+    $this->artisan('excubia:evaluate-runtime-alerts')->assertSuccessful();
+
+    // 1001 series span three keyset pages of 500; every failing one alerts.
+    expect(RuntimeAlertsService::SERIES_PAGE_SIZE)->toBeLessThan(1001)
+        ->and(AlertLog::query()->where('event', 'runtime.delivery_failed')->count())->toBe(1001)
+        ->and(AlertLog::query()->where('subject', 'mail:App\\Mail\\M1001')->exists())->toBeTrue();
 });
 
 it('cools down a runtime alert whose subject is longer than the column (#193)', function () {

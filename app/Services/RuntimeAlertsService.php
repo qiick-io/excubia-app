@@ -51,8 +51,8 @@ class RuntimeAlertsService
     /** The sample rate as SQL, floored as the estimate in PHP was. */
     private const SAMPLE_RATE = 'case when sample_rate < 0.0001 then 0.0001 else sample_rate end';
 
-    /** The series per type one alert run reads, the most failing first. */
-    private const SERIES_LIMIT = 1000;
+    /** The series names one keyset page of a type holds. */
+    public const SERIES_PAGE_SIZE = 500;
 
     public function __construct(
         private SettingsRepositoryService $settings,
@@ -78,7 +78,23 @@ class RuntimeAlertsService
      */
     public function evaluate(Project $project): int
     {
-        $totals = $this->totals($project);
+        $sent = 0;
+
+        // Every series is judged: the rules run on each keyset page of one type's series.
+        foreach ($this->seriesPages($project) as $totals) {
+            $sent += $this->evaluatePage($project, $totals);
+        }
+
+        return $sent;
+    }
+
+    /**
+     * The rules over one page of series totals.
+     *
+     * @param  array<string, array<string, array{count: float, errors: float, hits: float, misses: float, payments: float}>>  $totals
+     */
+    private function evaluatePage(Project $project, array $totals): int
+    {
         $sent = 0;
 
         $ratio = $this->settings->alertCacheHitRatioBelow();
@@ -145,57 +161,59 @@ class RuntimeAlertsService
 
     /**
      * The last hour's estimated totals (`value / sample_rate`) per type and series name, summed
-     * in SQL: one grouped row per series leaves the database.
+     * in SQL and read in keyset pages of series names: one grouped row per series leaves the
+     * database, a page holds at most SERIES_PAGE_SIZE of them, and no series is left out.
      *
-     * shortcut: at most SERIES_LIMIT series per type, the most failing first (then misses, failed
-     * payments, count), since ingest does not cap sender-defined names; raise the limit or cap
-     * names at ingest if a real app sends more.
-     *
-     * @return array<string, array<string, array{count: float, errors: float, hits: float, misses: float, payments: float}>>
+     * @return iterable<array<string, array<string, array{count: float, errors: float, hits: float, misses: float, payments: float}>>>
      */
-    private function totals(Project $project): array
+    private function seriesPages(Project $project): iterable
     {
         $driver = (new RuntimeAggregate)->getConnection()->getDriverName();
         $rate = self::SAMPLE_RATE;
-        $totals = [];
 
         foreach (self::SERIES_DIMENSIONS as $type => $dimension) {
             $default = $type === RuntimeTypeEnum::LogLevel->value ? 'default' : '';
             $name = 'coalesce('.$this->jsonText($driver, 'dimensions', $dimension).", '{$default}')";
-            $rows = RuntimeAggregate::query()->toBase()
-                ->where('project_id', $project->id)
-                ->where('type', $type)
-                ->where('bucket', '>=', Date::now()->subHour())
-                ->when($type === RuntimeTypeEnum::LogLevel->value, fn ($levels) => $levels
-                    ->whereIn(new Expression($this->jsonText($driver, 'dimensions', 'level')), self::ERROR_LOG_LEVELS))
-                ->select([
-                    new Expression("{$name} as series_name"),
-                    new Expression("sum(1.0 * count / {$rate}) as count_total"),
-                    new Expression("sum(1.0 * error_count / {$rate}) as error_total"),
-                    new Expression("{$this->metricSum($driver, 'hits')} as hit_total"),
-                    new Expression("{$this->metricSum($driver, 'misses')} as miss_total"),
-                    new Expression("{$this->metricSum($driver, 'paymentFailedCount')} as payment_total"),
-                ])
-                ->groupBy(new Expression($name))
-                ->orderByDesc('error_total')
-                ->orderByDesc('miss_total')
-                ->orderByDesc('payment_total')
-                ->orderByDesc('count_total')
-                ->limit(self::SERIES_LIMIT)
-                ->get();
+            $after = null;
 
-            foreach ($rows as $row) {
-                $totals[$type][(string) $row->series_name] = [
-                    'count' => (float) $row->count_total,
-                    'errors' => (float) $row->error_total,
-                    'hits' => (float) $row->hit_total,
-                    'misses' => (float) $row->miss_total,
-                    'payments' => (float) $row->payment_total,
-                ];
-            }
+            do {
+                $rows = RuntimeAggregate::query()->toBase()
+                    ->where('project_id', $project->id)
+                    ->where('type', $type)
+                    ->where('bucket', '>=', Date::now()->subHour())
+                    ->when($type === RuntimeTypeEnum::LogLevel->value, fn ($levels) => $levels
+                        ->whereIn(new Expression($this->jsonText($driver, 'dimensions', 'level')), self::ERROR_LOG_LEVELS))
+                    ->when($after !== null, fn ($page) => $page->where(new Expression($name), '>', $after))
+                    ->select([
+                        new Expression("{$name} as series_name"),
+                        new Expression("sum(1.0 * count / {$rate}) as count_total"),
+                        new Expression("sum(1.0 * error_count / {$rate}) as error_total"),
+                        new Expression("{$this->metricSum($driver, 'hits')} as hit_total"),
+                        new Expression("{$this->metricSum($driver, 'misses')} as miss_total"),
+                        new Expression("{$this->metricSum($driver, 'paymentFailedCount')} as payment_total"),
+                    ])
+                    ->groupBy(new Expression($name))
+                    ->orderBy('series_name')
+                    ->limit(self::SERIES_PAGE_SIZE)
+                    ->get();
+                $page = [];
+
+                foreach ($rows as $row) {
+                    $after = (string) $row->series_name;
+                    $page[$after] = [
+                        'count' => (float) $row->count_total,
+                        'errors' => (float) $row->error_total,
+                        'hits' => (float) $row->hit_total,
+                        'misses' => (float) $row->miss_total,
+                        'payments' => (float) $row->payment_total,
+                    ];
+                }
+
+                if ($page !== []) {
+                    yield [$type => $page];
+                }
+            } while ($rows->count() === self::SERIES_PAGE_SIZE);
         }
-
-        return $totals;
     }
 
     /**
