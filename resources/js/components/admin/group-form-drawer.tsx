@@ -7,7 +7,7 @@ import {
     withSelectedRoles,
 } from '@/components/admin/role-multi-select';
 import { UserMultiSelect } from '@/components/admin/user-multi-select';
-import { IdCheckboxGrid } from '@/components/settings/alert-filter-fields';
+import { PaginatedMultiSelect } from '@/components/admin/paginated-multi-select';
 import { Button } from '@/components/ui/button';
 import {
     DrawerBody,
@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input';
 import type { RecordId } from '@/lib/record-id';
 import { STRING_LIMITS } from '@/lib/string-limits';
 import groups from '@/routes/groups';
+import projectGroupsRoutes from '@/routes/project-groups';
 import type { AdminGroupRow, AdminRoleRef } from '@/types/admin';
 
 const EMPTY_GROUP_FORM = {
@@ -42,8 +43,8 @@ export type GroupFormDrawerProps = {
     editing: AdminGroupRow | null;
     /** Roles the current user may assign. */
     roles: AdminRoleRef[];
-    /** Project groups the group may be scoped to (#253). */
-    projectGroups?: { id: number; name: string }[];
+    /** Whether the organisation has project groups to scope the group to (#253). */
+    hasProjectGroups?: boolean;
     /** Only admins change the project scope; the server enforces it too. */
     canChangeProjectScope?: boolean;
     readOnly?: boolean;
@@ -60,7 +61,7 @@ export type GroupFormDrawerProps = {
 export function GroupFormDrawer({
     editing,
     roles,
-    projectGroups = [],
+    hasProjectGroups = false,
     canChangeProjectScope = false,
     readOnly = false,
     open = true,
@@ -107,6 +108,21 @@ export function GroupFormDrawer({
                 onSuccess?.();
             },
         };
+
+        // A list the drawer could not show whole is left out, so the server keeps it (#953).
+        form.transform((data) => {
+            const payload: Partial<typeof data> = { ...data };
+
+            if (editing?.is_user_list_complete === false) {
+                delete payload.users;
+            }
+
+            if (editing?.is_project_group_list_complete === false) {
+                delete payload.project_groups;
+            }
+
+            return payload;
+        });
 
         if (editing) {
             form.put(groups.update.url(editing.public_id), opts);
@@ -245,34 +261,75 @@ export function GroupFormDrawer({
                                     form.setData('users', userIds)
                                 }
                                 initialUsers={editing?.users}
-                                disabled={readOnly}
+                                disabled={
+                                    readOnly ||
+                                    editing?.is_user_list_complete === false
+                                }
                             />
+                            {editing?.is_user_list_complete === false && (
+                                <FieldDescription>
+                                    {t('groups.form.usersPartial', {
+                                        total: editing.users_count ?? 0,
+                                    })}
+                                </FieldDescription>
+                            )}
                             <FieldError id="group-users-error">
                                 {form.errors.users}
                             </FieldError>
                         </Field>
 
-                        {projectGroups.length > 0 && (
-                            <IdCheckboxGrid
-                                id="group_project_groups"
-                                name="project_groups"
-                                label={t('groups.projectScope.label')}
-                                hint={
-                                    canChangeProjectScope
-                                        ? t('groups.projectScope.hint')
-                                        : t('groups.projectScope.adminsOnly')
-                                }
-                                options={projectGroups}
-                                selected={form.data.project_groups}
-                                onChange={(selected) =>
-                                    form.setData('project_groups', selected)
-                                }
-                                error={
-                                    form.errors.project_groups ??
+                        {hasProjectGroups && (
+                            <Field
+                                data-invalid={
+                                    form.errors.project_groups ||
                                     form.errors['project_groups.0']
+                                        ? true
+                                        : undefined
                                 }
-                                disabled={readOnly || !canChangeProjectScope}
-                            />
+                            >
+                                <FieldLabel>
+                                    {t('groups.projectScope.label')}
+                                </FieldLabel>
+                                <PaginatedMultiSelect
+                                    aria-label={t('groups.projectScope.label')}
+                                    fetchUrl={projectGroupsRoutes.index.url()}
+                                    value={form.data.project_groups}
+                                    onChange={(selected) =>
+                                        form.setData(
+                                            'project_groups',
+                                            selected.map(Number),
+                                        )
+                                    }
+                                    initialOptions={editing?.project_groups?.map(
+                                        (group) => ({
+                                            id: group.id,
+                                            label: group.name,
+                                        }),
+                                    )}
+                                    disabled={
+                                        readOnly ||
+                                        !canChangeProjectScope ||
+                                        editing?.is_project_group_list_complete ===
+                                            false
+                                    }
+                                />
+                                <FieldDescription>
+                                    {editing?.is_project_group_list_complete ===
+                                    false
+                                        ? t('groups.projectScope.partial', {
+                                              total:
+                                                  editing.project_groups_count ??
+                                                  0,
+                                          })
+                                        : canChangeProjectScope
+                                          ? t('groups.projectScope.hint')
+                                          : t('groups.projectScope.adminsOnly')}
+                                </FieldDescription>
+                                <FieldError>
+                                    {form.errors.project_groups ??
+                                        form.errors['project_groups.0']}
+                                </FieldError>
+                            </Field>
                         )}
                     </FieldGroup>
                 </DrawerBody>

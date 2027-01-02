@@ -93,7 +93,7 @@ function toggle<T>(items: T[], item: T, isChecked: boolean): T[] {
  * A checkbox grid of named records (projects, project groups) posted as `<name>[]` hidden
  * inputs, for the project scope of an alert filter or of a user group (#253).
  */
-export function IdCheckboxGrid({
+function IdCheckboxGrid({
     id,
     name,
     label,

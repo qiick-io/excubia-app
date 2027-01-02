@@ -271,6 +271,27 @@ it('no longer accepts a group membership proof after the group reaches more proj
         ->and($group->users()->count())->toBe(0);
 });
 
+it('binds a group membership proof to projects beyond the first locked page', function () {
+    accessAdmin($this);
+    $target = assignTestRole(User::factory()->create(), RoleEnum::Reader->value);
+    $group = UserGroup::query()->create(['name' => 'Client team']);
+    $projects = ProjectGroup::query()->create(['name' => 'Client A']);
+    $projects->projects()->attach(Project::factory()->count(1000)->create()->modelKeys());
+    app(SyncUserGroupProjectGrantsAction::class)->execute($group, [$projects->id], isProvisioning: true);
+    $url = route('users.update', $target);
+    $draft = [
+        'first_name' => 'Grace', 'last_name' => 'Hopper', 'email' => $target->email, 'timezone' => 'UTC',
+        'is_active' => true, 'roles' => [RoleEnum::Reader->value], 'group_ids' => [$group->public_id],
+    ];
+    $proof = accessProof($this, 'PUT', $url, $draft);
+
+    // The 1001st project sorts on the second page of the locked scan.
+    $projects->projects()->attach(Project::factory()->create()->id);
+
+    $this->putJson($url, $draft, $proof)->assertStatus(423);
+    expect($group->users()->count())->toBe(0);
+});
+
 it('no longer accepts a group restore proof after a role the group carries grants something else', function () {
     accessAdmin($this);
     $group = UserGroup::query()->create(['name' => 'Operators']);

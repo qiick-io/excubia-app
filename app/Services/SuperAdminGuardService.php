@@ -49,10 +49,11 @@ class SuperAdminGuardService
             return false;
         }
 
-        return $this->activeUsers->query()
+        // Only super-admin role holders can be the other one: ID pages of those, stopping at the first.
+        return $this->activeUsers->superAdminRoleHolders()
             ->whereKeyNot($user->getKey())
-            ->get()
-            ->doesntContain(fn ($otherUser): bool => $otherUser instanceof User && $this->resolver->isSuperAdmin($otherUser));
+            ->lazyById(self::LOCK_PAGE_SIZE)
+            ->doesntContain(fn (User $otherUser): bool => $this->resolver->isSuperAdmin($otherUser));
     }
 
     /**
@@ -108,6 +109,9 @@ class SuperAdminGuardService
 
     /** Attempts of a guarded transaction: a deadlock between two writes is retried, not shown. */
     public const TRANSACTION_ATTEMPTS = 3;
+
+    /** The user rows one ascending page of a lock or holder scan holds. */
+    private const int LOCK_PAGE_SIZE = 500;
 
     /**
      * Runs a role or group write for every user it affects, all locks first, in one canonical
@@ -167,14 +171,24 @@ class SuperAdminGuardService
      */
     public function lockUsers(array $userIds): array
     {
-        $lockedUsers = User::query()
-            ->where(fn ($users) => $users->where('is_active', true)->orWhereKey($userIds))
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get();
+        // Ascending ID pages of IDs only: the canonical lock order without hydrating every active user.
+        $afterId = 0;
+
+        do {
+            $lockedIds = User::query()
+                ->where(fn ($users) => $users->where('is_active', true)->orWhereKey($userIds))
+                ->where('id', '>', $afterId)
+                ->orderBy('id')
+                ->limit(self::LOCK_PAGE_SIZE)
+                ->lockForUpdate()
+                ->pluck('id');
+            $afterId = (int) $lockedIds->last();
+        } while ($lockedIds->count() === self::LOCK_PAGE_SIZE);
+
         $this->resolver->flush();
 
-        return array_values($lockedUsers->whereIn('id', $userIds)->all());
+        // Already locked above; the locking read returns their current state.
+        return $userIds === [] ? [] : array_values(User::query()->whereKey($userIds)->orderBy('id')->lockForUpdate()->get()->all());
     }
 
     /**

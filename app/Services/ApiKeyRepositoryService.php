@@ -30,6 +30,9 @@ use Throwable;
  */
 class ApiKeyRepositoryService implements ApiKeyRepositoryContract
 {
+    /** The expiring keys one ID page of the notice run holds. */
+    private const int EXPIRY_PAGE_SIZE = 200;
+
     public function __construct(
         private readonly RecordApiKeyUseAction $recordApiKeyUse,
         private readonly IpAllowlistService $ipAllowlist,
@@ -146,11 +149,13 @@ class ApiKeyRepositoryService implements ApiKeyRepositoryContract
     }
 
     /**
-     * @return list<ApiKey>
+     * ID pages, with owner and creator loaded per page: a day of many expiries never loads at once.
+     *
+     * @return iterable<ApiKey>
      */
     public function expiringUnnotified(DateTimeImmutable $from, DateTimeImmutable $until): iterable
     {
-        return array_values(ApiKey::query()
+        return ApiKey::query()
             ->with(['owner', 'creator'])
             ->where('credential_kind', CredentialKindEnum::ApiKey->value)
             ->whereNull('revoked_at')
@@ -158,8 +163,7 @@ class ApiKeyRepositoryService implements ApiKeyRepositoryContract
             ->whereNotNull('expires_at')
             ->where('expires_at', '>', $from)
             ->where('expires_at', '<=', $until)
-            ->get()
-            ->all());
+            ->lazyById(self::EXPIRY_PAGE_SIZE);
     }
 
     /**

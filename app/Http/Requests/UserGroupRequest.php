@@ -12,6 +12,7 @@ use App\Services\EffectivePermissionResolverService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -96,17 +97,22 @@ class UserGroupRequest extends FormRequest
 
             $permissions = app(EffectivePermissionResolverService::class);
             $group = $this->route('group');
-            $currentProjectGroupIds = $group instanceof UserGroup ? self::projectGroupIdsOf($group) : [];
-            $requestedProjectGroupIds = collect($this->projectGroupIds())->unique()->sort()->values()->all();
+            $requestedProjectGroupIds = $this->projectGroupIds();
+            $hasCurrentScope = $group instanceof UserGroup && $group->projectGroups()->exists();
+            $isSameScope = $requestedProjectGroupIds === null
+                || ($group instanceof UserGroup ? self::hasExactProjectGroups($group, $requestedProjectGroupIds) : $requestedProjectGroupIds === []);
 
-            if ($currentProjectGroupIds !== $requestedProjectGroupIds && ! $permissions->isAdmin($actor)) {
+            if (! $isSameScope && ! $permissions->isAdmin($actor)) {
                 $validator->errors()->add('project_groups', __('Only admins change which projects a group sees.'));
             }
 
             // Through any mix of direct and group roles, a member who ends up with super-admin
-            // holds nothing else (#474).
+            // holds nothing else (#474). SQL narrows the members to those who can break it.
+            $candidateIds = array_flip($this->exclusiveSuperAdminCandidateIds($group instanceof UserGroup ? $group : null));
+            $candidates = $candidateIds === [] ? collect() : User::query()->whereKey(array_keys($candidateIds))->get()->keyBy('id');
+
             foreach ($this->userIds() as $index => $userId) {
-                $member = User::query()->find($userId);
+                $member = $candidates->get($userId);
 
                 if ($member instanceof User && self::breaksExclusiveSuperAdmin([...self::directRoleNamesOf($member), ...self::groupRoleNamesOf($member, $group instanceof UserGroup ? $group : null), ...$this->roles()])) {
                     $validator->errors()->add("users.{$index}", __('This member would hold the super-admin role together with other roles.'));
@@ -120,9 +126,9 @@ class UserGroupRequest extends FormRequest
             $currentRoles = $group instanceof UserGroup ? $group->roles()->orderBy('name')->pluck('name')->all() : [];
             $requestedRoles = collect($this->roles())->unique()->sort()->values()->all();
             $wasMember = $group instanceof UserGroup && $group->users()->whereKey($actor->getKey())->exists();
-            $willBeMember = in_array((int) $actor->getKey(), $this->userIds(), true);
+            $willBeMember = $this->has('users') ? in_array((int) $actor->getKey(), $this->userIds(), true) : $wasMember;
 
-            $grantsAccess = $currentRoles !== [] || $requestedRoles !== [] || $currentProjectGroupIds !== [] || $requestedProjectGroupIds !== [];
+            $grantsAccess = $currentRoles !== [] || $requestedRoles !== [] || $hasCurrentScope || ($requestedProjectGroupIds ?? []) !== [];
 
             if ($wasMember !== $willBeMember && $grantsAccess) {
                 $validator->errors()->add('users', __('You cannot join or leave a group that carries roles or projects.'));
@@ -205,28 +211,78 @@ class UserGroupRequest extends FormRequest
     }
 
     /**
-     * The requested project scope; a request without `project_groups` keeps the group's own.
+     * The requested project scope, sorted and distinct; null keeps the group's own (a request
+     * without `project_groups`).
      *
-     * @return list<int>
+     * @return list<int>|null
      */
-    public function projectGroupIds(): array
+    public function projectGroupIds(): ?array
     {
-        $group = $this->route('group');
-
         if (! $this->has('project_groups')) {
-            return $group instanceof UserGroup ? self::projectGroupIdsOf($group) : [];
+            return null;
         }
 
-        return array_values(array_map(intval(...), array_filter($this->array('project_groups'), is_numeric(...))));
+        $ids = array_values(array_unique(array_map(intval(...), array_filter($this->array('project_groups'), is_numeric(...)))));
+        sort($ids);
+
+        return $ids;
     }
 
     /**
-     * The group's current project scope, sorted, to compare with the request.
+     * Whether the group's project scope is exactly these project groups, counted in SQL instead
+     * of reading the whole scope.
+     *
+     * @param  list<int>  $projectGroupIds  distinct
+     */
+    public static function hasExactProjectGroups(UserGroup $group, array $projectGroupIds): bool
+    {
+        $scope = $group->projectGroups()->getQuery();
+
+        return (clone $scope)->count() === count($projectGroupIds)
+            && ($projectGroupIds === [] || (clone $scope)->whereIntegerInRaw('project_groups.id', $projectGroupIds)->count() === count($projectGroupIds));
+    }
+
+    /**
+     * The submitted members who could break super-admin exclusivity, a superset the exact check
+     * then confirms: with super-admin requested, members holding another role; without it,
+     * members holding super-admin. Direct roles in any team and roles of any other group count.
      *
      * @return list<int>
      */
-    public static function projectGroupIdsOf(UserGroup $group): array
+    private function exclusiveSuperAdminCandidateIds(?UserGroup $group): array
     {
-        return array_values(array_map(intval(...), $group->projectGroups()->orderBy('project_groups.id')->pluck('project_groups.id')->all()));
+        $userIds = $this->userIds();
+
+        if ($userIds === []) {
+            return [];
+        }
+
+        $requested = array_values(array_unique($this->roles()));
+        $isSuperAdminRequested = in_array(RoleEnum::SuperAdmin->value, $requested, true);
+
+        if ($isSuperAdminRequested && count($requested) > 1) {
+            // Every member breaks it; ExclusiveSuperAdminRoleRule flags the roles too.
+            return array_values(array_map(intval(...), User::query()->whereIntegerInRaw('id', $userIds)->pluck('id')->all()));
+        }
+
+        $operator = $isSuperAdminRequested ? '!=' : '=';
+        $roles = config()->string('permission.table_names.roles');
+        $direct = DB::table(config()->string('permission.table_names.model_has_roles'))
+            ->join($roles, "{$roles}.id", '=', 'model_has_roles.role_id')
+            ->where('model_has_roles.model_type', (new User)->getMorphClass())
+            ->whereIntegerInRaw('model_has_roles.model_id', $userIds)
+            ->where("{$roles}.name", $operator, RoleEnum::SuperAdmin->value)
+            ->distinct()
+            ->pluck('model_has_roles.model_id');
+        $throughGroups = DB::table('user_group_user')
+            ->join('user_group_role', 'user_group_role.user_group_id', '=', 'user_group_user.user_group_id')
+            ->join($roles, "{$roles}.id", '=', 'user_group_role.role_id')
+            ->whereIntegerInRaw('user_group_user.user_id', $userIds)
+            ->when($group !== null, fn (QueryBuilder $memberships) => $memberships->where('user_group_user.user_group_id', '!=', $group?->getKey()))
+            ->where("{$roles}.name", $operator, RoleEnum::SuperAdmin->value)
+            ->distinct()
+            ->pluck('user_group_user.user_id');
+
+        return array_values(array_unique(array_map(intval(...), [...$direct->all(), ...$throughGroups->all()])));
     }
 }

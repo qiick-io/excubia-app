@@ -1070,14 +1070,16 @@
         "projectScope": {
             "label": "Project scope",
             "hint": "Members also see the projects of these project groups, admin-only ones included. Their roles still decide what they can do there.",
-            "adminsOnly": "Only admins change which projects a group sees."
+            "adminsOnly": "Only admins change which projects a group sees.",
+            "partial": "This group covers {{total}} project groups, more than the drawer lists: saving keeps them all."
         },
         "form": {
             "editTitle": "Edit group",
             "description": "Members inherit the roles you pick here. Prefer groups for large memberships instead of assigning roles user-by-user.",
             "rolesHint": "Members inherit these roles’ permissions.",
             "rolesLocked": "You cannot change the roles of a group you belong to.",
-            "users": "Users"
+            "users": "Users",
+            "usersPartial": "This group has {{total}} members, more than the drawer lists: saving keeps them all. Change a member's groups in the user's drawer."
         }
     },
     "projectGroups": {
@@ -2921,7 +2923,8 @@
         "signIn": "Sign in",
         "tryAgain": "Try again",
         "dashboard": "Back to dashboard",
-        "requestId": "Request ID: {{id}}"
+        "requestId": "Request ID: {{id}}",
+        "unexpectedResponse": "The server sent an unexpected response. Reload the page to try again."
     },
     "datePicker": {
         "timeFormat": "Use a 24-hour time such as {{example}}.",

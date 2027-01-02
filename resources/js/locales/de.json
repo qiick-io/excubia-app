@@ -1061,14 +1061,16 @@
         "projectScope": {
             "label": "Projektbereich",
             "hint": "Mitglieder sehen auch die Projekte dieser Projektgruppen, auch die nur für Admins. Ihre Rollen bestimmen weiterhin, was sie dort tun dürfen.",
-            "adminsOnly": "Nur Admins ändern, welche Projekte eine Gruppe sieht."
+            "adminsOnly": "Nur Admins ändern, welche Projekte eine Gruppe sieht.",
+            "partial": "Diese Gruppe umfasst {{total}} Projektgruppen, mehr als die Schublade auflistet: Beim Speichern bleiben alle erhalten."
         },
         "form": {
             "editTitle": "Gruppe bearbeiten",
             "description": "Mitglieder erben die hier gewählten Rollen. Verwenden Sie für große Mitgliederzahlen Gruppen, statt Rollen Benutzer für Benutzer zuzuweisen.",
             "rolesHint": "Mitglieder erben die Berechtigungen dieser Rollen.",
             "rolesLocked": "Sie können die Rollen einer Gruppe, der Sie angehören, nicht ändern.",
-            "users": "Benutzer"
+            "users": "Benutzer",
+            "usersPartial": "Diese Gruppe hat {{total}} Mitglieder, mehr als die Schublade auflistet: Beim Speichern bleiben alle erhalten. Ändern Sie die Gruppen eines Mitglieds in der Schublade des Benutzers."
         },
         "actions": {
             "restore": "Wiederherstellen",
@@ -2921,7 +2923,8 @@
         "signIn": "Anmelden",
         "tryAgain": "Erneut versuchen",
         "dashboard": "Zurück zum Dashboard",
-        "requestId": "Anfrage-ID: {{id}}"
+        "requestId": "Anfrage-ID: {{id}}",
+        "unexpectedResponse": "Der Server hat eine unerwartete Antwort gesendet. Laden Sie die Seite neu, um es erneut zu versuchen."
     },
     "datePicker": {
         "timeFormat": "Verwenden Sie das 24-Stunden-Format, zum Beispiel {{example}}.",

@@ -58,7 +58,9 @@ class ProjectGroupRequest extends FormRequest
                 ->ignore($projectGroup instanceof ProjectGroup ? $projectGroup->id : null)],
             'description' => ['nullable', 'string', 'max:1000'],
             'projects' => ['array'],
-            'projects.*' => ['integer', 'distinct', Rule::in(Project::query()->visibleTo($this->user())->pluck('id')->all())],
+            // One scoped query for the submitted ids only, never the whole visible inventory.
+            'projects.*' => ['integer', 'distinct', Rule::in($this->projectIds() === [] ? [] : Project::query()->visibleTo($this->user())
+                ->whereIntegerInRaw('id', $this->projectIds())->pluck('id')->all())],
         ];
     }
 
