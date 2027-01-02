@@ -41,6 +41,9 @@ class ApiKeyErasureRepositoryService implements ApiKeyExportRepositoryContract, 
     /** Keep each expression below PCRE's size limit even for accounts with many keys. */
     private const int UUIDS_PER_PATTERN = 256;
 
+    /** The erasure requests or keys one ID page holds. */
+    private const int REQUEST_PAGE_SIZE = 200;
+
     public function connection(): Connection
     {
         return DB::connection((new ApiKey)->getConnectionName());
@@ -56,10 +59,11 @@ class ApiKeyErasureRepositoryService implements ApiKeyExportRepositoryContract, 
             return [];
         }
 
+        // ID pages of the open requests, stopping at the person's: a backlog never loads at once.
         $openRequests = ErasureRequest::query()
             ->whereIn('status', [ErasureRequest::STATUS_PENDING, ErasureRequest::STATUS_RUNNING, ErasureRequest::STATUS_FAILED])
             ->whereNotNull('subject')
-            ->get();
+            ->lazyById(self::REQUEST_PAGE_SIZE);
 
         foreach ($openRequests as $openRequest) {
             try {
@@ -96,6 +100,8 @@ class ApiKeyErasureRepositoryService implements ApiKeyExportRepositoryContract, 
             ->where('owner_id', $userId)
             ->orWhereIn('owner_principal_id', [$userPublicId, ...$publicIds])
             ->orWhereIn('public_id', $publicIds));
+        // The erase set, read once as IDs under lock (the eraser contract returns it); the
+        // rewrites below run in ID pages.
         /** @var array<string, int|string> $keyIdsByPublicId */
         $keyIdsByPublicId = $ownedKeys()->lockForUpdate()->pluck('id', 'public_id')->all();
         $ownedIds = array_values($keyIdsByPublicId);
@@ -153,7 +159,8 @@ class ApiKeyErasureRepositoryService implements ApiKeyExportRepositoryContract, 
         }
 
         // Row by row: each key gets its own new UUID and unusable hash (both are unique).
-        foreach ($notYetErased()->pluck('id') as $ownedId) {
+        foreach ($notYetErased()->select('id')->lazyById(self::REQUEST_PAGE_SIZE) as $ownedKey) {
+            $ownedId = $ownedKey->id;
             $connection->table('api_keys')->where('id', $ownedId)->update([
                 'public_id' => (string) Str::uuid7(),
                 'name' => self::ERASED_TEXT,

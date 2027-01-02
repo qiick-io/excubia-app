@@ -72,6 +72,9 @@ class ErasureOrchestratorService
 
     private const ERASED_TEXT = '[erased]';
 
+    /** The alert or notification rows one ID page of the alert scrub holds. */
+    private const SCRUB_PAGE_SIZE = 500;
+
     /** Attribute names whose values are personal wherever an activity payload holds them, old values included. */
     private const PERSONAL_ATTRIBUTES = ['first_name', 'last_name', 'name', 'email', 'username', 'last_login_ip'];
 
@@ -109,6 +112,7 @@ class ErasureOrchestratorService
         // Every column, whatever the caller loaded (the profile page loads a partial user).
         $user = User::query()->whereKey($user->getKey())->firstOrFail();
         $principal = $user->principal()->useWritePdo()->where('organisation_id', $user->organisation_id)->firstOrFail();
+        // The erase set is read once, as IDs, and stored with the request: the steps page the heavy work.
         /** @var array<string, int> $apiKeyIdsByPublicId */
         $apiKeyIdsByPublicId = $user->apiKeys()->pluck('id', 'public_id')->all();
 
@@ -470,49 +474,63 @@ class ErasureOrchestratorService
     private function scrubAlertTraces(string $userPublicId): int
     {
         $changed = 0;
-        $assigneeSuffixes = [];
 
-        foreach (DB::table('alert_logs')->where('subject_public_id', $userPublicId)->get(['id', 'uuid', 'summary']) as $alertLog) {
-            $summary = (string) $alertLog->summary;
+        // ID pages of the person's alerts; each alert's notifications are scrubbed before the
+        // alert lets go of the public id, so a resumed erasure still finds what is left.
+        DB::table('alert_logs')->where('subject_public_id', $userPublicId)->select(['id', 'uuid', 'summary'])
+            ->chunkById(self::SCRUB_PAGE_SIZE, function ($alertLogs) use (&$changed): void {
+                foreach ($alertLogs as $alertLog) {
+                    $summary = (string) $alertLog->summary;
 
-            // ReportAlertsService writes the whole name as the summary's last "(assigned to …)",
-            // cutting the summary, never the name. A text that does not end so is not trusted to
-            // be clean: it is replaced whole, and so are its notifications' bodies.
-            if (preg_match('/ \(assigned to .+\)$/u', $summary, $matches) === 1) {
-                $assigneeSuffixes[(string) $alertLog->uuid] = $matches[0];
-                $summary = mb_substr($summary, 0, -mb_strlen($matches[0])).' (assigned to '.self::ERASED_TEXT.')';
-            } else {
-                $assigneeSuffixes[(string) $alertLog->uuid] = null;
-                $summary = self::ERASED_TEXT;
-            }
+                    // ReportAlertsService writes the whole name as the summary's last "(assigned to …)",
+                    // cutting the summary, never the name. A text that does not end so is not trusted to
+                    // be clean: it is replaced whole, and so are its notifications' bodies.
+                    if (preg_match('/ \(assigned to .+\)$/u', $summary, $matches) === 1) {
+                        $suffix = $matches[0];
+                        $summary = mb_substr($summary, 0, -mb_strlen($suffix)).' (assigned to '.self::ERASED_TEXT.')';
+                    } else {
+                        $suffix = null;
+                        $summary = self::ERASED_TEXT;
+                    }
 
-            $changed += DB::table('alert_logs')->where('id', $alertLog->id)->update(['summary' => $summary, 'subject_public_id' => null]);
-        }
-
-        foreach ($assigneeSuffixes as $alertUuid => $suffix) {
-            foreach (DB::table('notifications')->where('data->type', 'alert')->where('data->alert_id', $alertUuid)->get(['id', 'data']) as $notification) {
-                $data = json_decode((string) $notification->data, true);
-
-                if (! is_array($data)) {
-                    continue;
+                    $changed += $this->scrubAlertNotifications((string) $alertLog->uuid, $suffix);
+                    $changed += DB::table('alert_logs')->where('id', $alertLog->id)->update(['summary' => $summary, 'subject_public_id' => null]);
                 }
-
-                $body = $data['body'] ?? null;
-                $scrubbedData = $data;
-
-                if ($suffix === null) {
-                    $scrubbedData['body'] = self::ERASED_TEXT;
-                } elseif (is_string($body) && str_ends_with($body, $suffix)) {
-                    $scrubbedData['body'] = substr($body, 0, -strlen($suffix)).' (assigned to '.self::ERASED_TEXT.')';
-                }
-
-                if ($scrubbedData !== $data) {
-                    $changed += DB::table('notifications')->where('id', $notification->id)->update(['data' => json_encode($scrubbedData, JSON_THROW_ON_ERROR)]);
-                }
-            }
-        }
+            });
 
         return $changed + DB::table('failed_jobs')->where('payload', 'like', '%'.$userPublicId.'%')->where('payload', 'like', '%DeliverAlertJob%')->delete();
+    }
+
+    /** The in-app notifications of one alert, in ID pages: the name in their body becomes `[erased]`. */
+    private function scrubAlertNotifications(string $alertUuid, ?string $suffix): int
+    {
+        $changed = 0;
+
+        DB::table('notifications')->where('data->type', 'alert')->where('data->alert_id', $alertUuid)->select(['id', 'data'])
+            ->chunkById(self::SCRUB_PAGE_SIZE, function ($notifications) use ($suffix, &$changed): void {
+                foreach ($notifications as $notification) {
+                    $data = json_decode((string) $notification->data, true);
+
+                    if (! is_array($data)) {
+                        continue;
+                    }
+
+                    $body = $data['body'] ?? null;
+                    $scrubbedData = $data;
+
+                    if ($suffix === null) {
+                        $scrubbedData['body'] = self::ERASED_TEXT;
+                    } elseif (is_string($body) && str_ends_with($body, $suffix)) {
+                        $scrubbedData['body'] = substr($body, 0, -strlen($suffix)).' (assigned to '.self::ERASED_TEXT.')';
+                    }
+
+                    if ($scrubbedData !== $data) {
+                        $changed += DB::table('notifications')->where('id', $notification->id)->update(['data' => json_encode($scrubbedData, JSON_THROW_ON_ERROR)]);
+                    }
+                }
+            });
+
+        return $changed;
     }
 
     /**

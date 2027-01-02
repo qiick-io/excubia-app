@@ -33,6 +33,9 @@ use Qiick\McpOAuth\Enums\RevocationReasonEnum;
  */
 class UpdateUserAction
 {
+    /** The keys one ID page of a retired-key revocation holds. */
+    private const int KEY_PAGE_SIZE = 100;
+
     public function __construct(
         private SuperAdminGuardService $superAdminGuard,
         private SyncUserRolesAction $syncRoles,
@@ -144,7 +147,7 @@ class UpdateUserAction
             ->whereNull('revoked_at')
             ->where('credential_kind', '!=', CredentialKindEnum::OauthGrant->value)
             ->whereIn('actor_principal_id', Principal::query()->whereNotNull('deactivated_at')->select('id'))
-            ->get()
-            ->each(fn (ApiKey $apiKey) => $this->revokeApiKey->execute($apiKey, $actor));
+            // ID pages: a revoked key leaves the filter, so the keyset never skips one.
+            ->chunkById(self::KEY_PAGE_SIZE, fn ($apiKeys) => $apiKeys->each(fn (ApiKey $apiKey) => $this->revokeApiKey->execute($apiKey, $actor)));
     }
 }
