@@ -22,6 +22,9 @@ use Qiick\Oidc\Contracts\BreakGlassPolicyContract;
  */
 class OidcBreakGlassPolicyService implements BreakGlassPolicyContract
 {
+    /** The super-admin role holders one ID page of the break-glass check reads. */
+    private const int HOLDER_PAGE_SIZE = 100;
+
     public function __construct(private EffectivePermissionResolver $resolver, private ActiveUsersService $activeUsers) {}
 
     public function isBreakGlassAccount(Authenticatable $user): bool
@@ -37,7 +40,8 @@ class OidcBreakGlassPolicyService implements BreakGlassPolicyContract
     /** Whether somebody, other than `$except`, could still sign in locally once SSO-only mode is on. */
     public function hasBreakGlassAccount(?User $except = null): bool
     {
-        return $this->activeUsers->query()->whereKeyNot($except?->getKey() ?? [])->get()
-            ->contains(fn ($user): bool => $user instanceof User && $this->isBreakGlassAccount($user));
+        // Only super-admin role holders can qualify: ID pages of those, stopping at the first one.
+        return $this->activeUsers->superAdminRoleHolders()->whereKeyNot($except?->getKey() ?? [])->lazyById(self::HOLDER_PAGE_SIZE)
+            ->contains(fn (User $user): bool => $this->isBreakGlassAccount($user));
     }
 }

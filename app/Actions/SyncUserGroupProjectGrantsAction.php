@@ -21,24 +21,34 @@ use RuntimeException;
  */
 class SyncUserGroupProjectGrantsAction
 {
+    /** The removed grants one ID page of a sync holds. */
+    private const int GRANT_PAGE_SIZE = 500;
+
     public function __construct(private readonly WriteResourceGrantAction $grants) {}
 
     /** @param list<int> $projectGroupIds */
     public function execute(UserGroup $group, array $projectGroupIds, bool $isProvisioning = false): bool
     {
         $boundary = $group->organisation_id;
-        $current = $group->projectGroups()->pluck('resource_grants.public_id', 'project_groups.id')->all();
         $requested = ProjectGroup::query()->where('organisation_id', $boundary)->whereKey($projectGroupIds)->get();
 
         if ($requested->count() !== count(array_unique($projectGroupIds))) {
             throw new RuntimeException('A project group is unavailable in this organisation.');
         }
 
-        foreach (array_diff_key($current, array_flip($projectGroupIds)) as $publicId) {
-            $this->grants->revoke($publicId, $boundary, 'scope-removed');
+        // Set differences in SQL: only the requested grants are looked up, removals are read in pages.
+        $kept = $projectGroupIds === [] ? [] : array_map(intval(...), $group->projectGroups()->whereIntegerInRaw('project_groups.id', $projectGroupIds)->pluck('project_groups.id')->all());
+        $revoked = 0;
+
+        foreach ($group->projectGroups()->when($projectGroupIds !== [], fn ($scope) => $scope->whereNotIn('project_groups.id', $projectGroupIds))
+            ->select(['project_groups.id', 'resource_grants.public_id as grant_public_id'])->lazyById(self::GRANT_PAGE_SIZE, 'project_groups.id', 'id') as $projectGroup) {
+            $this->grants->revoke((string) $projectGroup->getAttribute('grant_public_id'), $boundary, 'scope-removed');
+            $revoked++;
         }
 
-        foreach ($requested->whereNotIn('id', array_keys($current)) as $projectGroup) {
+        $added = $requested->whereNotIn('id', $kept);
+
+        foreach ($added as $projectGroup) {
             $revision = DB::table('resource_grant_source_slots')->where('source', 'excubia.project-group')
                 ->where('source_public_id', $group->public_id)
                 ->where('source_slot', $projectGroup->id)->value('highest_applied_revision');
@@ -59,6 +69,6 @@ class SyncUserGroupProjectGrantsAction
             ), $isProvisioning);
         }
 
-        return array_diff(array_keys($current), $projectGroupIds) !== [] || array_diff($projectGroupIds, array_keys($current)) !== [];
+        return $revoked > 0 || $added->isNotEmpty();
     }
 }

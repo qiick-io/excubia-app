@@ -63,6 +63,11 @@ export type AdminGroupRow = AdminGroupRef & {
     slug: string;
     description: string | null;
     users_count?: number;
+    /** False when the group has more members than its preview: saving keeps them. */
+    is_user_list_complete?: boolean;
+    /** False when the group covers more project groups than its preview: saving keeps them. */
+    is_project_group_list_complete?: boolean;
+    project_groups_count?: number;
     roles: AdminRoleRef[];
     users?: AdminUserRef[];
     can_update: boolean;

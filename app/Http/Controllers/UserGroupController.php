@@ -33,6 +33,9 @@ class UserGroupController extends Controller
      */
     private const SORTABLE_COLUMNS = ['name', 'created_at', 'updated_at'];
 
+    /** The members and project groups each listed group previews; larger lists are kept on save. */
+    public const MEMBER_PREVIEW = 100;
+
     /**
      * Lists groups with search, sort and pagination, plus the roles the actor may assign and the
      * project groups a group may be scoped to.
@@ -60,8 +63,16 @@ class UserGroupController extends Controller
         }
 
         $groups = $request->applySearch($query, ['name', 'description'])
-            ->with(['roles:id,name', 'users:id,public_id,first_name,last_name,email', 'projectGroups:id,name'])
-            ->withCount('users')
+            // Capped previews per group; the counts tell the drawer whether a list is complete.
+            ->with([
+                'roles:id,name',
+                'users' => fn ($users) => $users->select(['users.id', 'users.public_id', 'users.first_name', 'users.last_name', 'users.email'])
+                    ->orderBy('users.first_name')->orderBy('users.id')->limit(self::MEMBER_PREVIEW),
+                'projectGroups' => fn ($projectGroups) => $projectGroups->select(['project_groups.id', 'project_groups.name'])
+                    ->orderBy('project_groups.name')->orderBy('project_groups.id')->limit(self::MEMBER_PREVIEW),
+            ])
+            ->withCount(['users', 'projectGroups'])
+            ->withExists(['users as has_actor_member' => fn ($users) => $users->whereKey($actor instanceof User ? $actor->getKey() : 0)])
             ->orderBy($sort, $direction)
             ->orderBy('id')
             ->paginate($request->perPage())
@@ -75,9 +86,8 @@ class UserGroupController extends Controller
             ],
             'roles' => StoreUserRequest::assignableRoleOptionsFor($actor instanceof User ? $actor : null),
             // Only admins change a group's project scope (#253); others see it read-only.
-            'projectGroups' => ProjectGroup::query()->where('organisation_id', $boundary)->orderBy('name')->get(['id', 'name'])
-                ->map(fn (ProjectGroup $projectGroup): array => ['id' => $projectGroup->id, 'name' => $projectGroup->name])
-                ->all(),
+            // The drawer searches the project groups page by page (project-groups.index as JSON).
+            'hasProjectGroups' => ProjectGroup::query()->where('organisation_id', $boundary)->exists(),
             'canChangeProjectScope' => $actor instanceof User && app(EffectivePermissionResolverService::class)->isAdmin($actor),
         ]);
     }
@@ -122,7 +132,8 @@ class UserGroupController extends Controller
             $request->string('name')->toString(),
             $description === '' ? null : $description,
             $request->roles(),
-            $request->userIds(),
+            // A drawer that could not list every member leaves them as they are.
+            $request->has('users') ? $request->userIds() : null,
             $request->projectGroupIds(),
         );
     }

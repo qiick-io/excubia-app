@@ -11,6 +11,7 @@ use App\Http\Resources\ProjectGroupResource;
 use App\Models\ProjectGroup;
 use App\Models\User;
 use Illuminate\Container\Attributes\CurrentUser;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -28,9 +29,20 @@ class ProjectGroupController extends Controller
      */
     private const SORTABLE_COLUMNS = ['name', 'created_at', 'updated_at'];
 
-    public function index(ListQueryRequest $request): Response
+    /**
+     * The project group list, or as JSON (`expectsJson`) one page of `{id, name}` for the
+     * searchable picker of the group drawer.
+     */
+    public function index(ListQueryRequest $request): Response|JsonResponse
     {
         Gate::authorize('viewAny', ProjectGroup::class);
+
+        if ($request->expectsJson()) {
+            return response()->json($request->applySearch(ProjectGroup::query()->where('organisation_id', getPermissionsTeamId()), ['name'])
+                ->orderBy('name')->orderBy('id')
+                ->paginate($request->perPage(), ['id', 'name'])
+                ->through(fn (ProjectGroup $projectGroup): array => ['id' => $projectGroup->id, 'name' => $projectGroup->name]));
+        }
 
         $actor = $request->user();
         $sort = $request->sortColumn(self::SORTABLE_COLUMNS, 'name');

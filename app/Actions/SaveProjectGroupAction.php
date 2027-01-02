@@ -52,8 +52,9 @@ class SaveProjectGroupAction
             // Only admins may change the projects covered by an access grant. Hidden projects
             // are omitted from the edit form and do not count as removals.
             if ($actor !== null && ! $this->permissions->isAdmin($actor) && $projectGroup->hasAccessGrants()) {
-                $currentIds = $membership->pluck('project_id')->map(intval(...))->all();
-                if (array_diff($eligibleIds, $currentIds) !== [] || $removedMemberships->exists()) {
+                // Counted in SQL: only the submitted projects are looked up, never the whole group.
+                $isAddingProjects = $eligibleIds !== [] && (clone $membership)->whereIntegerInRaw('project_id', $eligibleIds)->count() !== count($eligibleIds);
+                if ($isAddingProjects || $removedMemberships->exists()) {
                     throw new AuthorizationException;
                 }
             }

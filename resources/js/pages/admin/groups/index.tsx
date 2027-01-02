@@ -200,14 +200,14 @@ export default function AdminGroupsIndex({
     groups: groupsProp,
     filters = {},
     roles,
-    projectGroups = [],
+    hasProjectGroups = false,
     canChangeProjectScope = false,
 }: {
     groups: LaravelPaginated<AdminGroupRow> | Paginated<AdminGroupRow>;
     filters?: Filters;
     roles: AdminRoleRef[];
     /** Project groups a group may be scoped to (#253). */
-    projectGroups?: { id: number; name: string }[];
+    hasProjectGroups?: boolean;
     canChangeProjectScope?: boolean;
 }) {
     const groups = normalizePaginated(groupsProp);
@@ -457,7 +457,7 @@ export default function AdminGroupsIndex({
                 <GroupFormDrawer
                     editing={editing}
                     roles={roles}
-                    projectGroups={projectGroups}
+                    hasProjectGroups={hasProjectGroups}
                     canChangeProjectScope={canChangeProjectScope}
                     open={drawerOpen}
                     readOnly={

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Enums\RoleEnum;
+use App\Http\Requests\UserGroupRequest;
 use App\Models\Organisation;
 use App\Models\ProjectGroup;
 use App\Models\User;
@@ -34,6 +35,9 @@ use Spatie\Permission\Models\Role;
  */
 class SaveUserGroupAction
 {
+    /** The removed members one ID page of a save holds. */
+    private const int MEMBER_PAGE_SIZE = 500;
+
     public function __construct(
         private SuperAdminGuardService $superAdminGuard,
         private WriteResourceGroupAction $groups,
@@ -44,13 +48,13 @@ class SaveUserGroupAction
     /**
      * @param  ?User  $actor  the acting user; null only for trusted system writes
      * @param  list<string>  $roles  role names
-     * @param  list<int>  $userIds
-     * @param  list<int>  $projectGroupIds
+     * @param  list<int>|null  $userIds  null keeps the group's members
+     * @param  list<int>|null  $projectGroupIds  null keeps the group's project scope
      *
      * @throws ValidationException when the change would leave no active super-admin
      * @throws ExclusiveSuperAdminException after rolling back a mixed or unauthorised super-admin
      */
-    public function execute(?User $actor, UserGroup $group, string $name, ?string $description, array $roles, array $userIds, array $projectGroupIds = []): UserGroup
+    public function execute(?User $actor, UserGroup $group, string $name, ?string $description, array $roles, ?array $userIds, ?array $projectGroupIds = []): UserGroup
     {
         if (! $group->exists && in_array(RoleEnum::SuperAdmin->value, $roles, true)) {
             $group->forceFill(['organisation_id' => null, 'is_instance' => true]);
@@ -77,7 +81,7 @@ class SaveUserGroupAction
 
             return $this->superAdminGuard->guardRoleWrite(
                 $actor,
-                fn (): array => [...$this->superAdminGuard->lockGroupMemberIds($group), ...$userIds],
+                fn (): array => [...$this->superAdminGuard->lockGroupMemberIds($group), ...($userIds ?? [])],
                 // Every attempt starts from what is stored: after a deadlock the saved model would write nothing.
                 fn (): UserGroup => $this->save($actor, $isNew ? $group->replicate() : $group->refresh(), $name, $description, $roles, $userIds, $projectGroupIds),
                 match (true) {
@@ -105,27 +109,26 @@ class SaveUserGroupAction
 
     /**
      * @param  list<string>  $roles
-     * @param  list<int>  $userIds
-     * @param  list<int>  $projectGroupIds
+     * @param  list<int>|null  $userIds  null keeps the group's members
+     * @param  list<int>|null  $projectGroupIds  null keeps the group's project scope
      */
-    private function save(?User $actor, UserGroup $group, string $name, ?string $description, array $roles, array $userIds, array $projectGroupIds): UserGroup
+    private function save(?User $actor, UserGroup $group, string $name, ?string $description, array $roles, ?array $userIds, ?array $projectGroupIds): UserGroup
     {
         $group->fill(['name' => $name, 'description' => $description])->save();
         $roleModels = Role::query()->whereIn('name', $roles)->orderBy('name')->get(['id', 'name']);
-        $currentMembers = $group->users()->get()->keyBy('id');
         $isProvisioning = $actor === null || app(EffectivePermissionResolver::class)->isActorSuperAdmin($actor);
-        $newMemberIds = array_diff($userIds, $currentMembers->keys()->all());
-        $removedMembers = $currentMembers->except($userIds);
+        // Set differences in SQL: only the submitted members are looked up, removals are read in pages.
+        $existingMemberIds = $userIds === null || $userIds === [] ? [] : array_map(intval(...), $group->users()->whereIntegerInRaw('users.id', $userIds)->pluck('users.id')->all());
+        $newMemberIds = $userIds === null ? [] : array_values(array_diff($userIds, $existingMemberIds));
+        $removedMembers = fn () => $group->users()->when($userIds !== null && $userIds !== [], fn ($members) => $members->whereNotIn('users.id', $userIds ?? []));
 
         if ($actor !== null && ! app(EffectivePermissionResolverService::class)->isAdmin($actor)) {
             // The grant may have changed since request validation, before we locked the group.
-            $currentScope = $group->projectGroups()->pluck('project_groups.id')->map(intval(...))->all();
-
-            if (array_diff($currentScope, $projectGroupIds) !== [] || array_diff($projectGroupIds, $currentScope) !== []) {
+            if ($projectGroupIds !== null && ! UserGroupRequest::hasExactProjectGroups($group, array_values(array_unique($projectGroupIds)))) {
                 throw ValidationException::withMessages(['project_groups' => __('Only admins change which projects a group sees.')]);
             }
 
-            if ($currentScope !== [] && ($newMemberIds !== [] || $removedMembers->isNotEmpty())) {
+            if ($userIds !== null && $group->projectGroups()->exists() && ($newMemberIds !== [] || $removedMembers()->exists())) {
                 throw ValidationException::withMessages(['users' => __('Only admins change membership in groups that grant project access.')]);
             }
         }
@@ -133,8 +136,12 @@ class SaveUserGroupAction
         $roleIds = array_values(array_map(intval(...), $roleModels->modelKeys()));
         $this->groups->syncRoles($group, $roleIds, $isProvisioning);
 
-        foreach ($removedMembers as $member) {
-            $this->groups->removeMember($group, $member, isProvisioning: $actor === null);
+        if ($userIds !== null) {
+            $removedMembers()->select('users.*')->chunkById(self::MEMBER_PAGE_SIZE, function ($members) use ($group, $actor): void {
+                foreach ($members as $member) {
+                    $this->groups->removeMember($group, $member, isProvisioning: $actor === null);
+                }
+            }, 'users.id', 'id');
         }
 
         foreach (User::query()->inOrganisation($group->organisation_id ?? $actor->organisation_id ?? Organisation::DEFAULT_ID)
@@ -144,14 +151,16 @@ class SaveUserGroupAction
 
         // Pivot syncs fire no Spatie event: drop the resolver's per-request cache.
         app(EffectivePermissionResolver::class)->flush();
-        $hasProjectGroupChanges = $this->projectGrants->execute($group, $projectGroupIds, $isProvisioning);
+        $hasProjectGroupChanges = $projectGroupIds !== null && $this->projectGrants->execute($group, $projectGroupIds, $isProvisioning);
 
         // Public ids and names only: the activity log never carries numeric row ids (C74).
-        activity()
-            ->performedOn($group)
-            ->event('members_synced')
-            ->withProperties(['user_public_ids' => User::query()->whereKey($userIds)->orderBy('id')->pluck('public_id')->all()])
-            ->log('Group members synced');
+        if ($userIds !== null) {
+            activity()
+                ->performedOn($group)
+                ->event('members_synced')
+                ->withProperties(['user_public_ids' => User::query()->whereKey($userIds)->orderBy('id')->pluck('public_id')->all()])
+                ->log('Group members synced');
+        }
 
         activity()
             ->performedOn($group)

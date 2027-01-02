@@ -8,7 +8,6 @@ use App\Enums\AlertEventEnum;
 use App\Enums\SeverityEnum;
 use App\Http\Requests\Settings\Concerns\ValidatesAlertFiltersTrait;
 use App\Jobs\DeliverAlertJob;
-use App\Models\Project;
 use App\Models\Setting;
 use App\Rules\OutboundWebhookUrlRule;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -38,7 +37,7 @@ class UpdateProjectIntegrationsSettingsRequest extends FormRequest
      */
     public function rules(): array
     {
-        $projectIds = Project::query()->visibleTo($this->user())->pluck('id')->all();
+        $projectIds = $this->visibleSubmittedProjectIds(array_map(fn (string $channel): string => "channels.{$channel}.project_ids", self::CHANNELS));
         $filterRules = array_merge(...array_map(
             fn (string $channel): array => $this->alertFilterRules("channels.{$channel}", $projectIds),
             self::CHANNELS,

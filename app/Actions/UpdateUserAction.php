@@ -107,10 +107,11 @@ class UpdateUserAction
             $this->syncRoles->execute($user, $roles);
 
             if ($groupIds !== null) {
-                $assignableGroupIds = $actor === null
-                    ? $groupIds
-                    : array_values(StoreUserRequest::assignableGroupsFor($actor)->modelKeys());
-                $this->syncGroups->execute($user, $groupIds, $assignableGroupIds);
+                // The policy runs on the groups each step looks at, never the whole inventory.
+                $this->syncGroups->execute($user, $groupIds, $actor === null
+                    // A trusted system write adds the requested groups and removes none.
+                    ? fn (array $ids): array => array_values(array_intersect($ids, $groupIds))
+                    : fn (array $ids): array => array_values(array_map(intval(...), StoreUserRequest::assignableGroupsFor($actor, onlyIds: $ids)->modelKeys())));
             }
 
             // Offboarded, not admin: reactivating the user brings their principal back.

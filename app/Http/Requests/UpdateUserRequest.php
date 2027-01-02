@@ -59,8 +59,9 @@ class UpdateUserRequest extends StoreUserRequest
     protected function groupRules(): array
     {
         $actor = $this->user() instanceof User ? $this->user() : null;
-        $assignableIds = self::assignableGroupsFor($actor)->pluck('public_id')->all();
-        $currentIds = $this->target()->groups()->pluck('user_groups.public_id')->all();
+        $submitted = $this->submittedGroupPublicIds();
+        $assignableIds = self::assignableGroupsFor($actor, onlyPublicIds: $submitted)->pluck('public_id')->all();
+        $currentIds = $submitted === [] ? [] : $this->target()->groups()->whereIn('user_groups.public_id', array_map(strtolower(...), $submitted))->pluck('user_groups.public_id')->all();
         $acceptedIds = array_values(array_unique([...$assignableIds, ...$currentIds]));
 
         return [
@@ -118,9 +119,11 @@ class UpdateUserRequest extends StoreUserRequest
      */
     private function hasChangedOwnGroups(User $target, ?User $actor): bool
     {
-        $assignable = self::assignableGroupsFor($actor)->pluck('public_id');
-        $current = $target->groups()->pluck('user_groups.public_id')->intersect($assignable)->sort()->values()->all();
+        // The policy runs on the user's own groups and the submitted ones, never the whole inventory.
+        $currentAll = $target->groups()->pluck('user_groups.public_id');
         $submittedIds = array_filter($this->array('group_ids'), is_string(...));
+        $assignable = self::assignableGroupsFor($actor, onlyPublicIds: array_values(array_filter([...$currentAll->all(), ...$submittedIds], is_string(...))))->pluck('public_id');
+        $current = $currentAll->intersect($assignable)->sort()->values()->all();
         $requested = collect($submittedIds)->intersect($assignable)->unique()->sort()->values()->all();
 
         return $current !== $requested;

@@ -80,8 +80,9 @@ class CreateUserAction
                     $user,
                     $groupIds,
                     $actor === null
-                        ? $groupIds
-                        : array_values(StoreUserRequest::assignableGroupsFor($actor)->modelKeys()),
+                        ? fn (array $ids): array => array_values(array_intersect($ids, $groupIds))
+                        // A new user has no groups yet: the policy runs on the requested ones only.
+                        : fn (array $ids): array => array_values(array_map(intval(...), StoreUserRequest::assignableGroupsFor($actor, onlyIds: $ids)->modelKeys())),
                 );
                 $user->getConnection()->afterCommit(fn () => rescue(fn () => $user->sendEmailVerificationNotification()));
 

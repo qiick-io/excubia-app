@@ -115,7 +115,7 @@ it('lets an admin set the project scope of a user group from the form', function
     $this->actingAs($admin)->get(route('groups.index'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('canChangeProjectScope', true)
-            ->where('projectGroups', [['id' => $projectGroup->id, 'name' => 'Client A']]));
+            ->where('hasProjectGroups', true));
 
     $this->actingAs($admin)->post(route('groups.store'), [
         'name' => 'Client A team',
