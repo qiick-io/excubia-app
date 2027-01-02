@@ -9,9 +9,11 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeAccessibilityPreferences } from '@/hooks/use-accessibility-preferences';
 import { initializeTheme } from '@/hooks/use-appearance';
 import { identityHttpClient } from '@/lib/identity-confirmation';
-import { initI18n } from '@/lib/i18n';
+import i18n, { initI18n } from '@/lib/i18n';
+import { installNonInertiaErrorToast } from '@/lib/non-inertia-error';
 import { installPrivateInertiaHistoryGuard } from '@/lib/private-inertia-history';
 import { routeProgress } from '@/lib/route-progress';
+import { toast } from '@/lib/toast';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -27,6 +29,19 @@ function IdentityLayout({ children }: { children: ReactNode }) {
 
 // Pages wrap themselves in AppLayout / AuthLayout, as in externa-core.
 installPrivateInertiaHistoryGuard(() => router.clearHistory());
+
+// A non-Inertia error response (a proxy error, a plain-text 503) gets a toast instead of Inertia's
+// modal. Development keeps the modal for the framework's debug page.
+if (!import.meta.env.DEV) {
+    installNonInertiaErrorToast(router, () =>
+        toast.error(i18n.t('errors.unexpectedResponse'), {
+            action: {
+                label: i18n.t('errors.tryAgain'),
+                onClick: () => window.location.reload(),
+            },
+        }),
+    );
+}
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
