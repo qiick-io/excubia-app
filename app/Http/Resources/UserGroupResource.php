@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Http\Controllers\UserGroupController;
 use App\Models\ProjectGroup;
 use App\Models\User;
 use App\Models\UserGroup;
@@ -39,6 +40,10 @@ class UserGroupResource extends JsonResource
             'slug' => Str::slug($group->name),
             'description' => $group->description,
             'users_count' => $group->users_count,
+            'project_groups_count' => $group->project_groups_count,
+            // A preview shorter than the count: the drawer leaves that list as it is on save.
+            'is_user_list_complete' => $group->users_count <= UserGroupController::MEMBER_PREVIEW,
+            'is_project_group_list_complete' => $group->project_groups_count <= UserGroupController::MEMBER_PREVIEW,
             'roles' => $this->whenLoaded('roles', fn (): array => $group->roles->pluck('name', 'id')
                 ->map(fn (string $name, int $id): array => ['id' => $id, 'name' => $name])
                 ->values()
@@ -60,7 +65,7 @@ class UserGroupResource extends JsonResource
             'can_force_delete' => $group->trashed() && Gate::allows('forceDelete', $group),
             // Members cannot change the roles of their own group, unless super-admin (#151).
             'can_change_roles' => $canUpdate && ! $group->trashed() && $actor instanceof User
-                && (! $group->users->contains($actor) || app(EffectivePermissionResolverService::class)->isActorSuperAdmin($actor)),
+                && (! ($group->has_actor_member ?? $group->users()->whereKey($actor->getKey())->exists()) || app(EffectivePermissionResolverService::class)->isActorSuperAdmin($actor)),
             'deleted_at' => $group->deleted_at?->toIso8601String(),
             'created_at' => $group->created_at?->toIso8601String(),
             'updated_at' => $group->updated_at?->toIso8601String(),

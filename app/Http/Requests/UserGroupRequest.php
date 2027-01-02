@@ -126,7 +126,7 @@ class UserGroupRequest extends FormRequest
             $currentRoles = $group instanceof UserGroup ? $group->roles()->orderBy('name')->pluck('name')->all() : [];
             $requestedRoles = collect($this->roles())->unique()->sort()->values()->all();
             $wasMember = $group instanceof UserGroup && $group->users()->whereKey($actor->getKey())->exists();
-            $willBeMember = in_array((int) $actor->getKey(), $this->userIds(), true);
+            $willBeMember = $this->has('users') ? in_array((int) $actor->getKey(), $this->userIds(), true) : $wasMember;
 
             $grantsAccess = $currentRoles !== [] || $requestedRoles !== [] || $hasCurrentScope || ($requestedProjectGroupIds ?? []) !== [];
 

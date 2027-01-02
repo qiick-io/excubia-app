@@ -6,12 +6,15 @@ use App\Actions\SaveUserGroupAction;
 use App\Actions\SyncUserRolesAction;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Http\Controllers\UserGroupController;
+use App\Models\ProjectGroup;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\ProjectPerimeterService;
 use App\Services\SuperAdminGuardService;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -209,13 +212,64 @@ it('removes the members beyond the first ID page of a save', function () {
     groupMember(RoleEnum::SuperAdmin);
     $remaining = groupMember();
     $group = groupWithRoles('viewers', [RoleEnum::Reader->value], [$remaining]);
-    $removedIds = User::factory()->count(500)->create()->modelKeys();
+    // 501 removals with ID pages of 500: the decisive one sits on the second page.
+    $removedIds = User::factory()->count(501)->create()->modelKeys();
     mutateTestGroupAssignment($group->users(), 'syncWithoutDetaching', $removedIds);
 
     app(SaveUserGroupAction::class)->execute(null, $group, 'viewers', null, [RoleEnum::Reader->value], [$remaining->id]);
 
     // The last removed member sorts on the second page of the removal scan.
     expect($group->users()->pluck('users.id')->all())->toBe([$remaining->id]);
+});
+
+it('previews at most 100 members per listed group and keeps the rest when the drawer saves', function () {
+    $superAdmin = groupMember(RoleEnum::SuperAdmin);
+    $group = groupWithRoles('viewers', [RoleEnum::Reader->value]);
+    $memberIds = User::factory()->count(UserGroupController::MEMBER_PREVIEW + 1)->create()->modelKeys();
+    mutateTestGroupAssignment($group->users(), 'syncWithoutDetaching', $memberIds);
+
+    $this->actingAs($superAdmin)->get(route('groups.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('groups.data.0.users', UserGroupController::MEMBER_PREVIEW)
+            ->where('groups.data.0.users_count', UserGroupController::MEMBER_PREVIEW + 1)
+            ->where('groups.data.0.is_user_list_complete', false)
+            ->missing('projectGroups'));
+
+    // A drawer that cannot list every member sends no `users`: every member stays.
+    $this->actingAs($superAdmin)->put(route('groups.update', $group->public_id), [
+        'name' => 'renamed', 'roles' => [RoleEnum::Reader->value],
+    ])->assertSessionHasNoErrors();
+
+    expect($group->fresh()->name)->toBe('renamed')
+        ->and($group->users()->count())->toBe(UserGroupController::MEMBER_PREVIEW + 1);
+});
+
+it('lists project groups page by page as JSON for the drawer picker', function () {
+    $superAdmin = groupMember(RoleEnum::SuperAdmin);
+    ProjectGroup::query()->create(['name' => 'Client A']);
+    ProjectGroup::query()->create(['name' => 'Client B']);
+
+    $this->actingAs($superAdmin)->getJson(route('project-groups.index', ['search' => 'Client B']))
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Client B')->assertJsonPath('last_page', 1);
+});
+
+it('removes a user from unrequested groups beyond the first membership page and keeps unmanageable ones', function () {
+    $superAdmin = groupMember(RoleEnum::SuperAdmin);
+    $user = groupMember(RoleEnum::Reader);
+    $now = now();
+    $groups = array_map(fn (int $index): array => ['public_id' => (string) Str::uuid7(), 'name' => sprintf('Team %03d', $index), 'organisation_id' => $user->organisation_id, 'created_at' => $now, 'updated_at' => $now], range(1, 201));
+    DB::table('user_groups')->insert($groups);
+    $groupIds = UserGroup::query()->where('name', 'like', 'Team %')->orderBy('id')->pluck('id')->all();
+    DB::table('user_group_user')->insert(array_map(fn (int $groupId): array => ['user_group_id' => $groupId, 'user_id' => $user->id, 'created_at' => $now, 'updated_at' => $now], $groupIds));
+    $kept = UserGroup::query()->findOrFail($groupIds[0]);
+
+    $this->actingAs($superAdmin)->put(route('users.update', $user), [
+        'first_name' => $user->first_name, 'last_name' => $user->last_name, 'email' => $user->email, 'timezone' => 'UTC',
+        'roles' => [RoleEnum::Reader->value], 'is_active' => true, 'group_ids' => [$kept->public_id],
+    ])->assertSessionHasNoErrors();
+
+    // 200 removals with pages of 200: the last one sits on the second page.
+    expect($user->groups()->pluck('user_groups.id')->all())->toBe([$kept->id]);
 });
 
 it('counts a super-admin through a group as another super-admin', function () {

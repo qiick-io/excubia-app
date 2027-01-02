@@ -1066,14 +1066,16 @@
         "projectScope": {
             "label": "Ambito progetti",
             "hint": "I membri vedono anche i progetti di questi gruppi di progetti, compresi quelli solo admin. I loro ruoli decidono comunque cosa possono farci.",
-            "adminsOnly": "Solo gli admin cambiano quali progetti vede un gruppo."
+            "adminsOnly": "Solo gli admin cambiano quali progetti vede un gruppo.",
+            "partial": "Questo gruppo copre {{total}} gruppi di progetti, più di quanti ne elenchi il pannello: salvando restano tutti."
         },
         "form": {
             "editTitle": "Modifica gruppo",
             "description": "I membri ereditano i ruoli scelti qui. Con molti membri usa i gruppi invece di assegnare i ruoli a ogni singolo utente.",
             "rolesHint": "I membri ereditano i permessi di questi ruoli.",
             "rolesLocked": "Non puoi cambiare i ruoli di un gruppo di cui fai parte.",
-            "users": "Utenti"
+            "users": "Utenti",
+            "usersPartial": "Questo gruppo ha {{total}} membri, più di quanti ne elenchi il pannello: salvando restano tutti. Cambia i gruppi di un membro dal pannello dell'utente."
         },
         "actions": {
             "restore": "Ripristina",
