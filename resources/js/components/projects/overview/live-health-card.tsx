@@ -22,6 +22,7 @@ import {
 import { useBackgroundIntervalReload } from '@/hooks/use-background-interval-reload';
 import type { LiveHealthCheck } from '@/types';
 import { relativeTime } from '@/lib/report-format';
+import { useDateFormat } from '@/lib/date-format';
 
 /**
  * Live health (#115): the minute-level samples of the core `health` runtime type, per check
@@ -31,14 +32,17 @@ import { relativeTime } from '@/lib/report-format';
 export function LiveHealthCard({ checks }: { checks: LiveHealthCheck[] }) {
     const { t, i18n } = useTranslation();
 
-    useBackgroundIntervalReload('liveHealth');
+    const dates = useDateFormat();
+    const updatedAt = useBackgroundIntervalReload('liveHealth');
 
     return (
         <Card data-test="live-health">
             <CardHeader className="pb-3">
                 <CardTitle>{t('report.liveHealth.title')}</CardTitle>
                 <CardDescription>
-                    {t('report.liveHealth.description')}
+                    {t('report.liveHealth.description', {
+                        time: dates.time(updatedAt),
+                    })}
                 </CardDescription>
             </CardHeader>
             <CardContent>

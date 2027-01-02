@@ -11,7 +11,13 @@ import {
     SeverityCounts,
 } from '@/components/reports/severity-badge';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import {
     Table,
     TableBody,
@@ -42,7 +48,7 @@ export function ProjectsCard({
     const { t, i18n } = useTranslation();
     const dates = useDateFormat();
 
-    useBackgroundIntervalReload('liveHealth');
+    const liveHealthUpdatedAt = useBackgroundIntervalReload('liveHealth');
 
     const isLargeFleet =
         projects.filter((project) => project.latest_report).length >
@@ -65,6 +71,11 @@ export function ProjectsCard({
         <Card className="min-w-0 xl:col-span-7">
             <CardHeader className="pb-3">
                 <CardTitle>{t('dashboard.projects.title')}</CardTitle>
+                <CardDescription>
+                    {t('report.liveHealth.updatedAt', {
+                        time: dates.time(liveHealthUpdatedAt),
+                    })}
+                </CardDescription>
             </CardHeader>
             <CardContent>
                 <CardTableScroll

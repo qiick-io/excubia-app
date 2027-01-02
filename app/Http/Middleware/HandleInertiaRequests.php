@@ -12,12 +12,22 @@ use App\Services\SystemHealthService;
 use App\Services\ThemePresetService;
 use App\Services\UserNotificationsService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Date;
 use Inertia\Inertia;
 use Inertia\Middleware;
 use Qiick\Access\Passwords\PasswordPolicyService;
 
 class HandleInertiaRequests extends Middleware
 {
+    /**
+     * An open page reloads its live data this long after each background interval starts: the
+     * scheduled tasks and the projects' pushes have run by then (about 30 seconds of work).
+     */
+    private const int RELOAD_OFFSET_SECONDS = 40;
+
+    /** A reload later than this after the offset could meet a database that fell asleep again. */
+    private const int RELOAD_WINDOW_SECONDS = 40;
+
     /**
      * The root template that's loaded on the first page visit.
      *
@@ -58,8 +68,14 @@ class HandleInertiaRequests extends Middleware
             'name' => $settings->appName(),
             'appVersion' => SystemHealthService::appVersion(),
             'appBuild' => SystemHealthService::appBuild(),
-            // Open pages reload their live data right after the scheduled tasks run (#849).
-            'backgroundIntervalMinutes' => config()->integer('excubia.background_interval_minutes', 15),
+            // Open pages reload their live data only while the scheduled tasks keep the database awake (#849).
+            'backgroundInterval' => [
+                'minutes' => config()->integer('excubia.background_interval_minutes', 15),
+                'reloadOffsetSeconds' => self::RELOAD_OFFSET_SECONDS,
+                'reloadWindowSeconds' => self::RELOAD_WINDOW_SECONDS,
+                // The browser's clock may be off: it counts the window from this server time.
+                'serverTime' => Date::now()->getTimestampMs(),
+            ],
             'auth' => [
                 'user' => $user,
                 // Only hides UI: the server still checks every request.

@@ -1447,7 +1447,8 @@
         "deploy": "Deploy",
         "liveHealth": {
             "title": "Salute in tempo reale",
-            "description": "Ultima ora, aggiornata ogni minuto",
+            "description": "Ultima ora, aggiornata alle {{time}}",
+            "updatedAt": "Stato live aggiornato alle {{time}}",
             "servers": "Server",
             "lastSample": "Ultimo campione",
             "serverStatus": "{{server}}: {{status}}",

@@ -1,32 +1,48 @@
 import { router, usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
-import { delayUntilNextReload } from '@/lib/background-interval';
+import { createIntervalReloader } from '@/lib/background-interval';
+
+const browserClock = {
+    now: () => Date.now(),
+    setTimeout: (callback: () => void, delayMs: number) =>
+        window.setTimeout(callback, delayMs),
+    clearTimeout: (timer: number) => window.clearTimeout(timer),
+    isHidden: () => document.hidden,
+};
 
 /**
- * Reloads the given prop right after each background interval starts, instead of on a timer of
- * its own: a poll at any other minute would wake a database that suspends when idle between the
- * scheduled tasks. A hidden tab skips the reload; the next interval catches up.
+ * Reloads the given prop only while the scheduled tasks keep a database that suspends when idle
+ * awake (createIntervalReloader), and returns the server time the data on the page is from. The
+ * reload also asks for `backgroundInterval`, so each response renews the clock skew and that time.
  */
-export function useBackgroundIntervalReload(prop: string): void {
-    const { backgroundIntervalMinutes } = usePage().props;
+export function useBackgroundIntervalReload(prop: string): number {
+    const { backgroundInterval } = usePage().props;
+    const { minutes, reloadOffsetSeconds, reloadWindowSeconds, serverTime } =
+        backgroundInterval;
 
     useEffect(() => {
-        let timer: number;
-        const schedule = () => {
-            timer = window.setTimeout(
-                () => {
-                    if (!document.hidden) {
-                        router.reload({ only: [prop] });
-                    }
-
-                    schedule();
-                },
-                delayUntilNextReload(Date.now(), backgroundIntervalMinutes),
-            );
+        const reloader = createIntervalReloader(
+            { minutes, reloadOffsetSeconds, reloadWindowSeconds, serverTime },
+            () => router.reload({ only: [prop, 'backgroundInterval'] }),
+            browserClock,
+        );
+        const onVisibilityChange = () => {
+            if (!document.hidden) {
+                reloader.onVisible();
+            }
         };
 
-        schedule();
+        reloader.start();
+        document.addEventListener('visibilitychange', onVisibilityChange);
 
-        return () => window.clearTimeout(timer);
-    }, [backgroundIntervalMinutes, prop]);
+        return () => {
+            reloader.stop();
+            document.removeEventListener(
+                'visibilitychange',
+                onVisibilityChange,
+            );
+        };
+    }, [minutes, reloadOffsetSeconds, reloadWindowSeconds, serverTime, prop]);
+
+    return serverTime;
 }
