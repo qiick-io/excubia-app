@@ -394,7 +394,7 @@ With the defaults and projects on excubia-core 1.0.0-rc.4 or later:
 
 For alerts within minutes set both intervals to `1`, and `schedule.pushRuntimeMinutes` to `1` in the projects.
 
-An open dashboard, an MCP client and every push also wake the database. Projects push at the same minutes as the tasks run, so they share one wake-up. The database stays awake if anything else uses the same server.
+A signed-in visitor, an MCP client and every push also wake the database. Projects push at the same minutes as the tasks run, and an open dashboard or project overview reloads its live health 40 seconds after they start, so they share one wake-up. The database stays awake if anything else uses the same server.
 
 ### Activity log retention
 

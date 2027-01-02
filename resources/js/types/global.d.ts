@@ -21,6 +21,8 @@ declare module '@inertiajs/core' {
             appVersion: string;
             /** Build ID (short commit, linked, or a build label); null without one (#425). */
             appBuild: { id: string; url: string | null } | null;
+            /** Minutes between runs of the frequent scheduled tasks; open pages reload after each. */
+            backgroundIntervalMinutes: number;
             isAssistantEnabled: boolean;
             /** The password policy hint shown under new-password fields. */
             passwordGuidance: string;

@@ -58,6 +58,8 @@ class HandleInertiaRequests extends Middleware
             'name' => $settings->appName(),
             'appVersion' => SystemHealthService::appVersion(),
             'appBuild' => SystemHealthService::appBuild(),
+            // Open pages reload their live data right after the scheduled tasks run (#849).
+            'backgroundIntervalMinutes' => config()->integer('excubia.background_interval_minutes', 15),
             'auth' => [
                 'user' => $user,
                 // Only hides UI: the server still checks every request.

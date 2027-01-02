@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 use App\Actions\StorePushedRuntimeAction;
 use App\Enums\AlertEventEnum;
+use App\Enums\RoleEnum;
 use App\Enums\ScheduledTaskStatusEnum;
 use App\Jobs\RunSystemReportJob;
 use App\Models\AlertLog;
 use App\Models\Project;
 use App\Models\ScheduledTask;
+use App\Models\User;
 use App\Services\HealthStatusService;
 use App\Services\QueueBurstService;
 use App\Services\SelfMonitoringService;
 use App\Services\SettingsRepositoryService;
+use Database\Seeders\PermissionSeeder;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
@@ -21,6 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
 
@@ -189,4 +193,14 @@ it('judges a silent server and a failing check by the push interval', function (
     config(['excubia.push_interval_minutes' => 1]);
     expect(HealthStatusService::staleMinutes())->toBe(5)
         ->and(HealthStatusService::failingReadings())->toBe(2);
+});
+
+it('tells open pages the background interval, so their live health reload shares its wake-up', function () {
+    $this->seed(PermissionSeeder::class);
+    config(['excubia.background_interval_minutes' => 10]);
+
+    $this->actingAs(assignTestRole(User::factory()->create(), RoleEnum::Reader->value))
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('backgroundIntervalMinutes', 10));
 });
