@@ -221,12 +221,14 @@ it('shows the latest sample of each server, gauges merged by max', function () {
     cardRow($this->project, 'server', ['server' => 'web-1'], ['count' => 1, 'bucket' => '2026-11-05 11:00:00', 'metrics' => [...$gauges, 'loadAverage1' => 7.5]]);
     cardRow($this->project, 'server', ['server' => 'web-1'], ['count' => 1, 'metrics' => $gauges]);
     cardRow($this->project, 'server', ['server' => 'web-1'], ['count' => 1, 'release' => 'v2', 'metrics' => [...$gauges, 'loadAverage1' => 1.25, 'cpuLimit' => 2, 'isContainer' => true]]);
-    cardRow($this->project, 'server', ['server' => '0a1b2c3d4e5f'], ['count' => 1, 'metrics' => [...$gauges, 'cpuCores' => null, 'memoryUsedMb' => null, 'memoryTotalMb' => null]]);
+    cardRow($this->project, 'server', ['server' => '0a1b2c3d4e5f'], ['count' => 1, 'metrics' => ['memoryTotalMb' => null, 'diskUsedGb' => 0, 'isContainer' => false]]);
 
     runtimePage($this->viewer, $this->project)->assertInertia(fn (Assert $page) => $page
         ->has('runtime.servers', 2)
         ->where('runtime.servers.0.server', '0a1b2c3d4e5f')
         ->where('runtime.servers.0.memoryTotalMb', null)
+        ->where('runtime.servers.0.diskUsedGb', 0)
+        ->where('runtime.servers.0.diskTotalGb', null)
         ->where('runtime.servers.0.isContainer', false)
         ->where('runtime.servers.1.server', 'web-1')
         ->where('runtime.servers.1.loadAverage1', 1.25)

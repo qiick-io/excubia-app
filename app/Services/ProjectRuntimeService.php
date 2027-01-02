@@ -430,13 +430,15 @@ class ProjectRuntimeService
 
         $ranked->selectRaw('count(*) over () as table_count');
 
+        // PostgreSQL only accepts numeric for round with a precision argument.
+        $roundDuration = $driver === 'pgsql' ? 'round(cast(%s as numeric), 1)' : 'round(%s, 1)';
         $sort = match ($type) {
             RuntimeTypeEnum::Octane => 'sum(1.0 * '.$this->jsonNumber($driver, 'metrics', 'requests').' / sample_rate)',
             RuntimeTypeEnum::Reverb => 'sum(1.0 * '.$this->jsonNumber($driver, 'metrics', 'messagesSent').' / sample_rate)',
             default => match ($filters?->sortColumn) {
                 'errors' => 'round(sum(1.0 * error_count / sample_rate), 0)',
-                'averageMs' => 'round(sum(total_ms) / nullif(sum(count), 0), 1)',
-                'maxMs' => 'round(max(max_ms), 1)',
+                'averageMs' => sprintf($roundDuration, 'sum(total_ms) / nullif(sum(count), 0)'),
+                'maxMs' => sprintf($roundDuration, 'max(max_ms)'),
                 default => 'round(sum(1.0 * count / sample_rate), 0)',
             },
         };
@@ -631,6 +633,11 @@ class ProjectRuntimeService
             'pgsql' => is_int($key) ? "({$column}->>{$key})" : "({$column}->>'{$key}')",
             default => is_int($key) ? "json_extract({$column}, '$[{$key}]')" : "json_extract({$column}, '$.\"{$key}\"')",
         };
+
+        // MySQL and MariaDB unquote a JSON null to the string 'null'.
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            $value = "nullif({$value}, 'null')";
+        }
 
         return "cast({$value} as decimal(20, 4))";
     }
