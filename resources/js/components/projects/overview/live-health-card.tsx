@@ -1,4 +1,3 @@
-import { usePoll } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import {
     CHECK_STATUS_VARIANTS,
@@ -20,28 +19,30 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useBackgroundIntervalReload } from '@/hooks/use-background-interval-reload';
 import type { LiveHealthCheck } from '@/types';
 import { relativeTime } from '@/lib/report-format';
-
-/** How often the overview reloads the live health (#115): samples arrive with each runtime push. */
-const LIVE_HEALTH_POLL_MS = 5 * 60_000;
+import { useDateFormat } from '@/lib/date-format';
 
 /**
  * Live health (#115): the minute-level samples of the core `health` runtime type, per check
  * (failing first) with each server's latest reading and when it last sent one. Reloads only
- * its own prop every five minutes while the overview is open.
+ * its own prop after each background interval while the overview is open.
  */
 export function LiveHealthCard({ checks }: { checks: LiveHealthCheck[] }) {
     const { t, i18n } = useTranslation();
 
-    usePoll(LIVE_HEALTH_POLL_MS, { only: ['liveHealth'] });
+    const dates = useDateFormat();
+    const updatedAt = useBackgroundIntervalReload('liveHealth');
 
     return (
         <Card data-test="live-health">
             <CardHeader className="pb-3">
                 <CardTitle>{t('report.liveHealth.title')}</CardTitle>
                 <CardDescription>
-                    {t('report.liveHealth.description')}
+                    {t('report.liveHealth.description', {
+                        time: dates.time(updatedAt),
+                    })}
                 </CardDescription>
             </CardHeader>
             <CardContent>

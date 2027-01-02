@@ -1424,7 +1424,8 @@
         "deploy": "Deploy",
         "liveHealth": {
             "title": "Live health",
-            "description": "Last hour, updated every few minutes",
+            "description": "Last hour, updated at {{time}}",
+            "updatedAt": "Live health updated at {{time}}",
             "servers": "Servers",
             "lastSample": "Last sample",
             "serverStatus": "{{server}}: {{status}}",

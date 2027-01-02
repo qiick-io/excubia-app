@@ -1,4 +1,4 @@
-import { Link, usePoll } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import { TruncatedText } from '@/components/admin/truncated-text';
 import { CardTableScroll } from '@/components/layout/card-table-scroll';
@@ -11,7 +11,13 @@ import {
     SeverityCounts,
 } from '@/components/reports/severity-badge';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import {
     Table,
     TableBody,
@@ -23,14 +29,14 @@ import {
 import { cn } from '@/lib/utils';
 import { findingsCount } from '@/lib/report-format';
 import projectsRoutes from '@/routes/projects';
+import { useBackgroundIntervalReload } from '@/hooks/use-background-interval-reload';
 import type { LiveHealthSummary, ProjectRow } from '@/types';
 import { useDateFormat } from '@/lib/date-format';
 import { formatNumber } from '@/lib/format';
 
-const LIVE_HEALTH_POLL_MS = 5 * 60_000;
 /**
  * Every project in one compact table, worst first, each linking to its page, with its live
- * health (#143) when it sends health samples. Reloads only `liveHealth` every five minutes.
+ * health (#143) when it sends health samples. Reloads only `liveHealth`, after each background interval.
  */
 export function ProjectsCard({
     projects,
@@ -42,7 +48,7 @@ export function ProjectsCard({
     const { t, i18n } = useTranslation();
     const dates = useDateFormat();
 
-    usePoll(LIVE_HEALTH_POLL_MS, { only: ['liveHealth'] });
+    const liveHealthUpdatedAt = useBackgroundIntervalReload('liveHealth');
 
     const isLargeFleet =
         projects.filter((project) => project.latest_report).length >
@@ -65,6 +71,11 @@ export function ProjectsCard({
         <Card className="min-w-0 xl:col-span-7">
             <CardHeader className="pb-3">
                 <CardTitle>{t('dashboard.projects.title')}</CardTitle>
+                <CardDescription>
+                    {t('report.liveHealth.updatedAt', {
+                        time: dates.time(liveHealthUpdatedAt),
+                    })}
+                </CardDescription>
             </CardHeader>
             <CardContent>
                 <CardTableScroll

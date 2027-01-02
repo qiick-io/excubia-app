@@ -1,3 +1,4 @@
+import type { BackgroundIntervalData } from '@/lib/background-interval';
 import type { ProjectAppearance } from '@/types/appearance';
 import type { Auth } from '@/types/auth';
 import type { SharedProjectSettings } from '@/types/project-settings';
@@ -21,6 +22,8 @@ declare module '@inertiajs/core' {
             appVersion: string;
             /** Build ID (short commit, linked, or a build label); null without one (#425). */
             appBuild: { id: string; url: string | null } | null;
+            /** When open pages may reload live data without waking a sleeping database. */
+            backgroundInterval: BackgroundIntervalData;
             isAssistantEnabled: boolean;
             /** The password policy hint shown under new-password fields. */
             passwordGuidance: string;
