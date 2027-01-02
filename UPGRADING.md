@@ -18,6 +18,15 @@ ORDER BY public_id;
 
 Every personal-data or activity-log export now asks for confirmation for that download. Changing the activity filters requires confirmation for the new request.
 
+## Qiick package release candidates of 2027-01-02
+
+The update includes Excubia Core rc.10, API Keys rc.13, Outbound rc.11, HTTP Basics rc.11 and MCP OAuth rc.15. Outbound rc.10 adds two columns, `webhook_endpoints.slow_strikes` and `webhook_endpoints.paused_until`, through the normal `excubia:upgrade` migrate step.
+
+1. Run `php artisan excubia:upgrade --force` before the new release takes traffic. The new delivery worker sends nothing until both columns exist; the previous release ignores them, so old and new workers can overlap during the deploy. The per-organisation worker time restarts from zero once. [Outbound upgrade guide](https://github.com/qiick-io/laravel-outbound/blob/v1.0.0-rc.11/UPGRADING.md#to-100-rc10)
+2. The packages now keep secrets out of diagnostics: their tokens, request objects, consent page, idempotency records and webhook models refuse PHP `serialize()`, encode to JSON without secrets and show redacted values in `dump()` and `var_dump()`. Excubia needs no change. Code added to a deployment that caches or queues these objects must pass identifiers instead.
+3. MCP OAuth failure reports now carry a stage summary, such as `MCP OAuth connected app revocation failed (RuntimeException).`, in place of the original message, and redact SQL. Update log alerts that matched the old messages. The `operation_id` of an `oauth_grant_revoked` audit entry is now an opaque UUID, not an `oauth_pending_revocations` row id. [MCP OAuth upgrade guide](https://github.com/qiick-io/laravel-mcp-oauth/blob/v1.0.0-rc.15/UPGRADING.md#100-rc15)
+4. Monitored projects on Excubia Core rc.10 reject `cache.ttlHours` above `720` in `excubia.json` (exit `2`). [Excubia Core upgrade guide](https://github.com/qiick-io/excubia-core/blob/v1.0.0-rc.10/UPGRADING.md#100-rc9-to-100-rc10)
+
 ## Qiick package release candidates of 2026-12-31
 
 The update includes Excubia Core rc.9, Laravel Access rc.15, OIDC rc.14, API Keys rc.12, Outbound rc.9, Audit rc.17, HTTP Basics rc.10, Settings rc.9 and MCP OAuth rc.12. Outbound adds one table, `webhook_worker_time`, through the normal `excubia:upgrade` migrate step. The update also moves `spomky-labs/cbor-php` to 3.5.2 ([GHSA-g5f9-xc77-6mhq](https://github.com/Spomky-Labs/cbor-php/security/advisories/GHSA-g5f9-xc77-6mhq)).
