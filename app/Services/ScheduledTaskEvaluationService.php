@@ -35,7 +35,7 @@ class ScheduledTaskEvaluationService
     private const MAX_DUE_TIMES = 93;
 
     /**
-     * @param  iterable<ScheduledTaskRun>  $runs  the task's runs since `earliestDueTime()` at least
+     * @param  iterable<ScheduledTaskRun>  $runs  the task's runs since the oldest of `dueTimes()` at least; the earliest run per due window and outcome is enough
      */
     public function evaluate(ScheduledTask $task, ScheduleContextData $context, iterable $runs): ScheduledTaskEvaluationData
     {
@@ -81,24 +81,13 @@ class ScheduledTaskEvaluationService
     }
 
     /**
-     * The oldest due time `evaluate()` may judge, so the caller loads only the runs it needs.
-     * Null when there is none.
-     */
-    public function earliestDueTime(ScheduledTask $task, ScheduleContextData $context): ?CarbonImmutable
-    {
-        $dueTimes = $this->dueTimes($task, $context);
-
-        return $dueTimes === [] ? null : end($dueTimes);
-    }
-
-    /**
      * The due times up to now, newest first: as many as it takes to reach one whose grace is
      * over (the push delay + `lateAfterMinutes` + 2 for an every-minute task, at most MAX_DUE_TIMES), never before the task appeared
      * or the app had run data.
      *
      * @return list<CarbonImmutable> UTC
      */
-    private function dueTimes(ScheduledTask $task, ScheduleContextData $context): array
+    public function dueTimes(ScheduledTask $task, ScheduleContextData $context): array
     {
         $cron = $this->cron($task->expression);
         $timezone = $this->timezone($task->timezone);

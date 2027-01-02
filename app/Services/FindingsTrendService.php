@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Enums\SeverityEnum;
 use App\Models\HealthReport;
 use App\Models\Project;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
@@ -71,65 +69,17 @@ class FindingsTrendService
     }
 
     /**
-     * One point per day from the start of the period, or from the first day with a report when
-     * that is later, up to today.
-     *
-     * @param  Collection<int, Project>  $projects  the projects the user may see
-     * @return list<array{date: string, critical: int, high: int, medium: int, low: int, info: int}>
-     */
-    public function daily(Collection $projects, int $days = 30): array
-    {
-        $today = CarbonImmutable::instance(Date::now())->startOfDay();
-        $from = $today->subDays($days - 1);
-
-        $reports = $this->snapshots(array_values($projects->pluck('id')->all()), $from, CarbonImmutable::instance(Date::now()));
-        $firstReport = $reports[0] ?? null;
-
-        if ($firstReport === null) {
-            return [];
-        }
-
-        $from = $from->max(CarbonImmutable::instance($firstReport->received_at)->startOfDay());
-
-        $latestByProject = [];
-        $trend = [];
-        $cursor = 0;
-
-        for ($day = $from; $day->lte($today); $day = $day->addDay()) {
-            $endOfDay = $day->endOfDay();
-
-            while ($cursor < count($reports) && $reports[$cursor]->received_at->lte($endOfDay)) {
-                $latestByProject[$reports[$cursor]->project_id] = $reports[$cursor];
-                $cursor++;
-            }
-
-            $counts = array_fill_keys(SeverityEnum::values(), 0);
-
-            foreach ($latestByProject as $report) {
-                foreach (SeverityEnum::values() as $severity) {
-                    $counts[$severity] += (int) $report->{$severity.'_count'};
-                }
-            }
-
-            $trend[] = ['date' => $day->toDateString(), ...$counts];
-        }
-
-        /** @var list<array{date: string, critical: int, high: int, medium: int, low: int, info: int}> $trend */
-        return $trend;
-    }
-
-    /**
      * The last report on each day of the window and each project's baseline before it.
      * The correlated baseline lookup uses the project/time index and fetches all projects
      * together. Only the project KPI counts passing checks, with a JSON projection so the
      * original payloads (including package inventories) stay on the database server.
+     * Bounded: one project yields at most one row per day of the window plus its baseline.
      *
-     * @param  list<int>  $projectIds
      * @return list<HealthReport>
      */
-    public function snapshots(array $projectIds, CarbonImmutable $from, CarbonImmutable $until, bool $shouldIncludeChecks = false): array
+    public function snapshots(int $projectId, CarbonImmutable $from, CarbonImmutable $until, bool $shouldIncludeChecks = false): array
     {
-        $snapshots = $this->snapshotQuery(Project::query()->whereKey($projectIds), $from, $until);
+        $snapshots = $this->snapshotQuery(Project::query()->whereKey($projectId), $from, $until);
 
         if ($shouldIncludeChecks) {
             $passCount = match ($snapshots->getModel()->getConnection()->getDriverName()) {

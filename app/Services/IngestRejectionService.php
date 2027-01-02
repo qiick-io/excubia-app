@@ -40,24 +40,28 @@ class IngestRejectionService
     }
 
     /**
-     * The projects the viewer may see that had rejections, most rejections first.
+     * The projects the viewer may see that had rejections, most rejections first: the first
+     * `$limit` and how many there are.
      *
-     * @return list<array{name: string, slug: string, count: int}>
+     * @return array{projects: list<array{name: string, slug: string, count: int}>, total: int}
      */
-    public function perProject(User $viewer): array
+    public function perProject(User $viewer, int $limit): array
     {
         $totals = ProjectIngestRejection::query()->toBase()
             ->where('bucket', '>=', Date::now()->subDay()->startOfHour())
             ->whereIn('project_id', Project::query()->visibleTo($viewer)->select('id'))
             ->select(['project_id', DB::raw('sum(count) as total')])
-            ->groupBy('project_id')
-            ->pluck('total', 'project_id');
-        $projects = Project::query()->whereIn('id', $totals->keys())->get(['id', 'name', 'slug']);
+            ->groupBy('project_id');
+        $top = (clone $totals)->orderByDesc('total')->orderBy('project_id')->limit($limit)->pluck('total', 'project_id');
+        $projects = Project::query()->whereIn('id', $top->keys())->get(['id', 'name', 'slug']);
 
-        return array_values($projects
-            ->map(fn (Project $project): array => ['name' => $project->name, 'slug' => $project->slug, 'count' => (int) $totals[$project->id]])
-            ->sortByDesc('count')
-            ->values()
-            ->all());
+        return [
+            'projects' => array_values($projects
+                ->map(fn (Project $project): array => ['name' => $project->name, 'slug' => $project->slug, 'count' => (int) $top[$project->id]])
+                ->sortByDesc('count')
+                ->values()
+                ->all()),
+            'total' => $top->count() < $limit ? $top->count() : DB::query()->fromSub($totals, 'project_totals')->count(),
+        ];
     }
 }

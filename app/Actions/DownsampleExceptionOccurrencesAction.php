@@ -43,16 +43,25 @@ class DownsampleExceptionOccurrencesAction
         $folded = 0;
 
         for ($hour = $from; $hour < $until; $hour = $hour->addHour()) {
-            $groupIds = ExceptionOccurrence::query()
-                ->where('bucket', '>=', $hour)
-                ->where('bucket', '<', $hour->addHour())
-                ->groupBy('exception_group_id')
-                ->havingRaw('count(*) > 1')
-                ->pluck('exception_group_id');
+            $afterGroupId = 0;
 
-            foreach ($groupIds as $groupId) {
-                $folded += $this->foldHour((int) $groupId, $hour);
-            }
+            do {
+                // Keyset pages of the hour's groups keep a noisy fleet's backlog out of memory.
+                $groupIds = ExceptionOccurrence::query()
+                    ->where('bucket', '>=', $hour)
+                    ->where('bucket', '<', $hour->addHour())
+                    ->where('exception_group_id', '>', $afterGroupId)
+                    ->groupBy('exception_group_id')
+                    ->havingRaw('count(*) > 1')
+                    ->orderBy('exception_group_id')
+                    ->limit(DownsampleRuntimeAction::ID_PAGE_SIZE)
+                    ->pluck('exception_group_id');
+
+                foreach ($groupIds as $groupId) {
+                    $afterGroupId = (int) $groupId;
+                    $folded += $this->foldHour($afterGroupId, $hour);
+                }
+            } while ($groupIds->count() === DownsampleRuntimeAction::ID_PAGE_SIZE);
         }
 
         Cache::forever(self::FOLDED_UNTIL_KEY, $until->getTimestamp());

@@ -20,13 +20,16 @@ class ProjectAlertsService
     /** History rows on the tab. */
     public const HISTORY_LIMIT = 100;
 
+    /** The mutes and the maintenance windows the tab lists, each with its total. */
+    public const LIST_LIMIT = 100;
+
     public function __construct(
         private AlertSuppressionService $suppression,
         private ReportFindingsService $findings,
     ) {}
 
     /**
-     * @return array{history: list<array<string, mixed>>, mutes: list<array<string, mixed>>, windows: list<array<string, mixed>>, isInMaintenanceMode: bool}
+     * @return array{history: list<array<string, mixed>>, mutes: list<array<string, mixed>>, mutesTotal: int, windows: list<array<string, mixed>>, windowsTotal: int, isInMaintenanceMode: bool}
      */
     public function forPage(Project $project): array
     {
@@ -50,10 +53,11 @@ class ProjectAlertsService
             ])
             ->all();
 
-        $mutes = AlertMute::query()
-            ->active()
-            ->where('project_id', $project->id)
+        $activeMutes = AlertMute::query()->active()->where('project_id', $project->id);
+        $mutes = (clone $activeMutes)
             ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(self::LIST_LIMIT)
             ->get()
             ->map(fn (AlertMute $mute): array => [
                 'id' => $mute->id,
@@ -64,9 +68,11 @@ class ProjectAlertsService
             ])
             ->all();
 
-        $windows = MaintenanceWindow::query()
-            ->where('project_id', $project->id)
+        $projectWindows = MaintenanceWindow::query()->where('project_id', $project->id);
+        $windows = (clone $projectWindows)
             ->orderBy('name')
+            ->orderBy('id')
+            ->limit(self::LIST_LIMIT)
             ->get()
             ->map(fn (MaintenanceWindow $window): array => [
                 'id' => $window->id,
@@ -85,7 +91,9 @@ class ProjectAlertsService
         return [
             'history' => array_values($history),
             'mutes' => array_values($mutes),
+            'mutesTotal' => count($mutes) < self::LIST_LIMIT ? count($mutes) : $activeMutes->count(),
             'windows' => array_values($windows),
+            'windowsTotal' => count($windows) < self::LIST_LIMIT ? count($windows) : $projectWindows->count(),
             'isInMaintenanceMode' => $this->findings->isInMaintenanceMode($project),
         ];
     }

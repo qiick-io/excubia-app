@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { CollectionCoverage } from '@/components/admin/collection-coverage';
 
 export type RejectionProject = {
     name: string;
@@ -14,9 +15,13 @@ export type RejectionProject = {
 export function RejectionProjects({
     projects,
     ambiguousSchedules,
+    projectsTotal,
+    ambiguousSchedulesTotal,
 }: {
     projects: RejectionProject[];
     ambiguousSchedules: RejectionProject[];
+    projectsTotal: number;
+    ambiguousSchedulesTotal: number;
 }) {
     const { t } = useTranslation();
 
@@ -25,23 +30,30 @@ export function RejectionProjects({
     }
 
     return (
-        <ul className="mt-3 space-y-1 text-sm">
-            {projects.map((project) => (
-                <li key={`rejected-${project.slug}`}>
-                    {t('system.rejections.project', {
-                        project: project.name,
-                        count: project.count,
-                    })}
-                </li>
-            ))}
-            {ambiguousSchedules.map((project) => (
-                <li key={`ambiguous-${project.slug}`}>
-                    {t('system.rejections.ambiguousSchedule', {
-                        project: project.name,
-                        count: project.count,
-                    })}
-                </li>
-            ))}
-        </ul>
+        <>
+            <ul className="mt-3 space-y-1 text-sm">
+                {projects.map((project) => (
+                    <li key={`rejected-${project.slug}`}>
+                        {t('system.rejections.project', {
+                            project: project.name,
+                            count: project.count,
+                        })}
+                    </li>
+                ))}
+                {ambiguousSchedules.map((project) => (
+                    <li key={`ambiguous-${project.slug}`}>
+                        {t('system.rejections.ambiguousSchedule', {
+                            project: project.name,
+                            count: project.count,
+                        })}
+                    </li>
+                ))}
+            </ul>
+            <CollectionCoverage shown={projects.length} total={projectsTotal} />
+            <CollectionCoverage
+                shown={ambiguousSchedules.length}
+                total={ambiguousSchedulesTotal}
+            />
+        </>
     );
 }

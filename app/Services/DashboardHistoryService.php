@@ -37,7 +37,7 @@ class DashboardHistoryService
     public function checks(Project $project, CarbonImmutable $now): array
     {
         $from = $now->utc()->startOfDay()->subDays(self::DAYS);
-        $reports = $this->trends->snapshots([$project->id], $from, $now, shouldIncludeChecks: true);
+        $reports = $this->trends->snapshots($project->id, $from, $now, shouldIncludeChecks: true);
         $checks = ['values' => [], 'previous' => null];
         $checkCount = null;
         $reportIndex = 0;

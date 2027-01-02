@@ -8,7 +8,12 @@ import { ExternalLink } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+    CursorPageControls,
+    type CursorPage,
+} from '@/components/admin/cursor-page-controls';
 import { DataTable } from '@/components/admin/data-table';
+import { SkippedRuntimeProjects } from '@/components/admin/skipped-runtime-projects';
 import { TruncatedText } from '@/components/admin/truncated-text';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
@@ -45,6 +50,7 @@ type SystemHealthProps = {
             isRuntimeStale: boolean;
             exceptionsAt: string | null;
         }[];
+        page: CursorPage;
     };
     rejections: HealthItem & {
         total: number;
@@ -55,10 +61,13 @@ type SystemHealthProps = {
             count: number;
         }[];
         projects: RejectionProject[];
+        projectsTotal: number;
         ambiguousSchedules: RejectionProject[];
+        ambiguousSchedulesTotal: number;
     };
     skippedRuntime: HealthItem & {
         projects: { name: string; slug: string; count: number }[];
+        total: number;
     };
     alertFailures: HealthItem & {
         total: number;
@@ -396,6 +405,10 @@ export default function SystemIndex(props: SystemHealthProps) {
                                     </span>
                                 }
                             />
+                            <CursorPageControls
+                                page={pushes.page}
+                                label={t('system.pushes.title')}
+                            />
                         </HealthSection>
 
                         <HealthSection
@@ -424,6 +437,10 @@ export default function SystemIndex(props: SystemHealthProps) {
                                 ambiguousSchedules={
                                     rejections.ambiguousSchedules
                                 }
+                                projectsTotal={rejections.projectsTotal}
+                                ambiguousSchedulesTotal={
+                                    rejections.ambiguousSchedulesTotal
+                                }
                             />
                         </HealthSection>
 
@@ -433,22 +450,10 @@ export default function SystemIndex(props: SystemHealthProps) {
                             item={skippedRuntime}
                             docsUrl={docsUrl}
                         >
-                            {skippedRuntime.projects.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">
-                                    {t('system.skippedRuntime.empty')}
-                                </p>
-                            ) : (
-                                <ul className="space-y-1 text-sm">
-                                    {skippedRuntime.projects.map((project) => (
-                                        <li key={project.slug}>
-                                            {t('system.skippedRuntime.row', {
-                                                project: project.name,
-                                                count: project.count,
-                                            })}
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
+                            <SkippedRuntimeProjects
+                                projects={skippedRuntime.projects}
+                                total={skippedRuntime.total}
+                            />
                         </HealthSection>
 
                         <HealthSection

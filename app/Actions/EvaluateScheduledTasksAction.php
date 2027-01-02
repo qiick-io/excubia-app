@@ -26,8 +26,9 @@ use Illuminate\Support\Facades\DB;
  * task. Alerts (#22): `schedule.missed` and `schedule.failed` once per problem until the task is
  * fine again; never for a low-confidence status (sampled runs, unknown environment).
  *
- * ponytail: two queries per task per run (its runs since the oldest due time judged, and its last
- * run); one query per project if schedules grow to hundreds of tasks.
+ * Bounded: a project holds at most StorePushedReportRequest::MAX_SCHEDULE_ENTRIES (500) tasks,
+ * because each report push replaces the inventory. Per task, SQL folds the runs to the earliest
+ * run per due window and outcome, so at most MAX_DUE_TIMES windows times the outcomes leave SQL.
  */
 class EvaluateScheduledTasksAction
 {
@@ -59,13 +60,7 @@ class EvaluateScheduledTasksAction
         $results = [];
 
         foreach ($tasks as $task) {
-            $since = $this->evaluation->earliestDueTime($task, $context);
-            $runs = $since === null ? collect() : ScheduledTaskRun::query()
-                ->where('project_id', $project->id)
-                ->where('task_id', $task->task_id)
-                ->where('bucket', '>=', $since)
-                ->get();
-            $results[$task->id] = $this->evaluation->evaluate($task, $context, $runs);
+            $results[$task->id] = $this->evaluation->evaluate($task, $context, $this->windowRuns($project, $task, $context));
         }
 
         $heartbeat = $tasks->firstWhere('task', ScheduledTask::HEARTBEAT_TASK);
@@ -80,6 +75,33 @@ class EvaluateScheduledTasksAction
 
             $this->store($project, $task, $result, $task->is($heartbeat));
         }
+    }
+
+    /**
+     * The earliest run per due window and outcome: all that judging a due time needs (a failure,
+     * the earliest finish, any run), however many minutes a noisy sender reports.
+     *
+     * @return iterable<ScheduledTaskRun>
+     */
+    private function windowRuns(Project $project, ScheduledTask $task, ScheduleContextData $context): iterable
+    {
+        $dueTimes = $this->evaluation->dueTimes($task, $context);
+
+        if ($dueTimes === []) {
+            return [];
+        }
+
+        // Due times are newest first, so the first one a bucket reaches is its window.
+        $window = 'case '.implode(' ', array_fill(0, count($dueTimes), 'when bucket >= ? then ?')).' end';
+        $bindings = array_merge(...array_map(fn (CarbonImmutable $dueAt, int $index): array => [$dueAt, $index], $dueTimes, array_keys($dueTimes)));
+
+        return ScheduledTaskRun::query()
+            ->where('project_id', $project->id)
+            ->where('task_id', $task->task_id)
+            ->where('bucket', '>=', end($dueTimes))
+            ->selectRaw('outcome, min(bucket) as bucket')
+            ->groupByRaw($window.', outcome', $bindings)
+            ->get();
     }
 
     private function context(Project $project): ScheduleContextData

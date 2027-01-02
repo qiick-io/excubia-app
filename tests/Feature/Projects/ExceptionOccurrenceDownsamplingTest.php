@@ -180,3 +180,27 @@ it('prunes occurrences after the chart window while the groups keep their totals
     expect(ExceptionOccurrence::query()->where('bucket', '<', '2026-11-01 00:00:00')->count())->toBe(0)
         ->and(ExceptionGroup::query()->count())->toBe(2);
 });
+
+it('folds the groups beyond the first keyset page of an hour', function () {
+    $hour = CarbonImmutable::parse('2026-11-08 09:00:00', 'UTC');
+    $groups = [];
+
+    foreach (range(1, DownsampleRuntimeAction::ID_PAGE_SIZE + 1) as $index) {
+        $groups[] = ['public_id' => (string) Str::uuid7(), 'project_id' => $this->project->id, 'fingerprint' => str_pad((string) $index, 64, '0', STR_PAD_LEFT), 'environment' => 'production',
+            'class' => 'RuntimeException', 'message' => 'Boom', 'frames' => '[]', 'previous' => '[]', 'context_kind' => 'request', 'context_name' => 'home', 'count' => 2,
+            'first_seen_at' => $hour, 'last_seen_at' => $hour->addMinutes(35), 'created_at' => $hour, 'updated_at' => $hour];
+    }
+
+    ExceptionGroup::query()->insert($groups);
+    $groupIds = ExceptionGroup::query()->orderBy('id')->pluck('id')->all();
+    ExceptionOccurrence::query()->insert(array_merge(...array_map(fn (int $groupId): array => [
+        ['project_id' => $this->project->id, 'exception_group_id' => $groupId, 'bucket' => $hour->addMinutes(5), 'count' => 1],
+        ['project_id' => $this->project->id, 'exception_group_id' => $groupId, 'bucket' => $hour->addMinutes(35), 'count' => 1],
+    ], $groupIds)));
+
+    $folded = app(DownsampleExceptionOccurrencesAction::class)->execute(CarbonImmutable::parse('2026-11-08 11:00:00', 'UTC'));
+
+    // The last group sorts on the second page; its hour is one row holding both minutes.
+    expect($folded)->toBe(count($groupIds))
+        ->and(ExceptionOccurrence::query()->where('exception_group_id', end($groupIds))->pluck('count')->all())->toBe([2]);
+});

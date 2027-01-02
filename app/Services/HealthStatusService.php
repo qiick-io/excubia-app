@@ -32,6 +32,9 @@ class HealthStatusService
 {
     public const WINDOW_MINUTES = 60;
 
+    /** The newest health readings of the window one project's status reads. */
+    public const SAMPLE_LIMIT = 5000;
+
     /** Consecutive failing readings of one server before `health.failed`. */
     public const FAILING_READINGS = 2;
 
@@ -67,8 +70,12 @@ class HealthStatusService
     public function checks(Project $project, ?CarbonImmutable $now = null): array
     {
         $now ??= CarbonImmutable::now();
+        // shortcut: the newest SAMPLE_LIMIT readings of the hour, so a sender inventing check or
+        // server names cannot grow the page or the alert run; page by check if real fleets reach it.
         $samples = $this->samples($now)
             ->where('project_id', $project->id)
+            ->orderByDesc('id')
+            ->limit(self::SAMPLE_LIMIT)
             ->get(['dimensions', 'bucket', 'metrics']);
 
         return $this->checksFromSamples($samples, $now);
@@ -167,9 +174,16 @@ class HealthStatusService
             return [];
         }
 
-        $samplesByProjectId = $this->samples($now)
+        // One query for the page, with checks()'s SAMPLE_LIMIT newest readings per project.
+        $ranked = $this->samples($now)->reorder()
             ->whereIntegerInRaw('project_id', array_keys($slugsByProjectId))
-            ->get(['project_id', 'dimensions', 'bucket', 'metrics'])
+            ->select(['id', 'project_id', 'dimensions', 'bucket', 'metrics'])
+            ->selectRaw('row_number() over (partition by project_id order by bucket desc, id desc) as sample_rank');
+        $samplesByProjectId = RuntimeAggregate::query()->fromSub($ranked, 'runtime_aggregates')
+            ->where('sample_rank', '<=', self::SAMPLE_LIMIT)
+            ->orderByDesc('bucket')
+            ->orderByDesc('id')
+            ->get()
             ->groupBy('project_id');
         $summaries = [];
 

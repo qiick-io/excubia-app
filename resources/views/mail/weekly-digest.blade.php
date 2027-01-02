@@ -3,7 +3,7 @@
 
 {{ __('What changed in the last 7 days in the projects you follow.') }}
 
-@foreach ($projects as $project)
+@foreach (array_slice($projects, 0, \App\Services\WeeklyDigestService::PROJECT_LIMIT) as $project)
 ## [{{ $project['name'] }}]({{ $project['url'] }})
 
 @if ($project['newFindingsCount'] > 0)
@@ -58,5 +58,9 @@
 @endif
 @endforeach
 
+@if (count($projects) > \App\Services\WeeklyDigestService::PROJECT_LIMIT)
+{{ __('More projects changed than this email lists. Open :app to see them all.', ['app' => app(\App\Services\SettingsRepositoryService::class)->appName()]) }}
+
+@endif
 {{ __('You get this email because the weekly digest is on in your profile settings.') }}
 </x-mail::message>

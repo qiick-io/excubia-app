@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Data\PortfolioPageData;
 use App\Http\Requests\StorePushedReportRequest;
 use App\Jobs\RecordQueueHeartbeatJob;
 use App\Models\AlertLog;
@@ -16,6 +17,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Composer\InstalledVersions;
 use Database\Seeders\CreateSuperAdminSeeder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
@@ -53,6 +55,15 @@ class SystemHealthService
 
     private const ALERT_FAILURES_SHOWN = 10;
 
+    /** The projects one page of the pushes table holds. */
+    private const PUSH_PAGE_SIZE = 25;
+
+    /** The query parameter of the pushes table's cursor. */
+    public const PUSHES_CURSOR = 'pushes_cursor';
+
+    /** The projects each project list under the rejections and skipped runtime shows. */
+    public const PROJECT_LIST_LIMIT = 25;
+
     /** The login of the development super-admin that `.env.example` used to seed with "password" (#225). */
     private const EXAMPLE_ADMIN_EMAIL = 'superadmin@example.com';
 
@@ -67,7 +78,7 @@ class SystemHealthService
     /**
      * @return array<string, mixed> one entry per item: `status`, `hint` and its values
      */
-    public function snapshot(User $viewer): array
+    public function snapshot(User $viewer, mixed $pushesCursor = null): array
     {
         $scheduler = $this->scheduler();
 
@@ -75,7 +86,7 @@ class SystemHealthService
             'docsUrl' => self::DOCS_URL,
             'scheduler' => $scheduler,
             'queue' => $this->queue($scheduler['status'] === 'ok'),
-            'pushes' => $this->pushes($viewer),
+            'pushes' => $this->pushes($viewer, $pushesCursor),
             'rejections' => $this->rejections($viewer),
             'skippedRuntime' => $this->skippedRuntime($viewer),
             'alertFailures' => $this->alertFailures($viewer),
@@ -210,22 +221,28 @@ class SystemHealthService
     }
 
     /**
-     * The last report, runtime and exceptions push of each enabled project. Reports are stale
-     * after the "Stale after" setting, runtime after two push intervals; exceptions are only
-     * pushed when there are some, so they are never stale.
+     * The last report, runtime and exceptions push of each enabled project, one cursor page at a
+     * time; the status covers every visible project. Reports are stale after the "Stale after"
+     * setting, runtime after two push intervals; exceptions are only pushed when there are some,
+     * so they are never stale.
      *
-     * @return array{status: Status, hint: string, staleAfterHours: int, projects: list<array{name: string, slug: string, reportAt: string|null, isReportStale: bool, runtimeAt: string|null, isRuntimeStale: bool, exceptionsAt: string|null}>}
+     * @return array{status: Status, hint: string, staleAfterHours: int, projects: list<array{name: string, slug: string, reportAt: string|null, isReportStale: bool, runtimeAt: string|null, isRuntimeStale: bool, exceptionsAt: string|null}>, page: array{shown: int, total: int, previous: string|null, next: string|null}}
      */
-    private function pushes(User $viewer): array
+    private function pushes(User $viewer, mixed $cursor): array
     {
+        $visible = Project::query()->visibleTo($viewer)->where('is_enabled', true);
+        $page = (clone $visible)->orderBy('name')->orderBy('public_id')
+            ->cursorPaginate(self::PUSH_PAGE_SIZE, ['*'], self::PUSHES_CURSOR, PortfolioPageData::cursor($cursor))
+            ->withQueryString();
         $batches = PushedBatch::query()->toBase()
+            ->whereIn('project_id', $page->getCollection()->modelKeys())
             ->select(['project_id', 'type', DB::raw('max(received_at) as received_at')])
             ->groupBy(['project_id', 'type'])
             ->get()
             ->mapWithKeys(fn (object $row): array => [$row->project_id.'|'.$row->type => CarbonImmutable::parse((string) $row->received_at)]);
         $runtimeCutoff = Date::now()->subMinutes(max(self::RUNTIME_STALE_MINUTES, 2 * config()->integer('excubia.push_interval_minutes', 15)));
 
-        $projects = array_values(Project::query()->visibleTo($viewer)->where('is_enabled', true)->orderBy('name')->get()
+        $projects = array_values($page->getCollection()
             ->map(function (Project $project) use ($batches, $runtimeCutoff): array {
                 $runtimeAt = $batches->get($project->id.'|runtime');
 
@@ -241,13 +258,23 @@ class SystemHealthService
             })
             ->all());
 
-        $isStale = collect($projects)->contains(fn (array $project): bool => $project['isReportStale'] || $project['isRuntimeStale']);
+        $isReportStale = (clone $visible)
+            ->where(fn (Builder $projects) => $projects->whereNull('last_report_at')->orWhere('last_report_at', '<', $this->staleness->cutoff()))
+            ->exists();
+        $isRuntimeStale = ! $isReportStale && PushedBatch::query()
+            ->whereIn('project_id', (clone $visible)->select('projects.id'))
+            ->where('type', 'runtime')
+            ->groupBy('project_id')
+            ->havingRaw('max(received_at) < ?', [$runtimeCutoff])
+            ->select('project_id')
+            ->exists();
 
         return [
-            'status' => $isStale ? 'warning' : 'ok',
+            'status' => $isReportStale || $isRuntimeStale ? 'warning' : 'ok',
             'hint' => 'pushes-per-project',
             'staleAfterHours' => $this->settings->staleAfterHours(),
             'projects' => $projects,
+            'page' => PortfolioPageData::links($page, $visible->count()),
         ];
     }
 
@@ -259,6 +286,7 @@ class SystemHealthService
      */
     private function rejections(User $viewer): array
     {
+        // Bounded: endpoints, statuses and reasons are fixed words of RecordIngestRejectionMiddleware.
         $rows = array_values(IngestRejection::query()->toBase()
             ->where('bucket', '>=', Date::now()->subDay()->startOfHour())
             ->select(['endpoint', 'status', 'reason', DB::raw('sum(count) as total')])
@@ -274,17 +302,21 @@ class SystemHealthService
             ->all());
         $total = array_sum(array_column($rows, 'count'));
         // Accepted reports whose applied schedule has ambiguous task ids: a warning, not a rejection.
-        $ambiguous = array_values(Project::query()->visibleTo($viewer)->where('ambiguous_schedule_task_ids', '>', 0)->orderBy('name')->get()
+        $ambiguousProjects = Project::query()->visibleTo($viewer)->where('ambiguous_schedule_task_ids', '>', 0);
+        $ambiguous = array_values((clone $ambiguousProjects)->orderByDesc('ambiguous_schedule_task_ids')->orderBy('name')->orderBy('id')->limit(self::PROJECT_LIST_LIMIT)->get()
             ->map(fn (Project $project): array => ['name' => $project->name, 'slug' => $project->slug, 'count' => $project->ambiguous_schedule_task_ids])
             ->all());
+        $rejectedProjects = app(IngestRejectionService::class)->perProject($viewer, self::PROJECT_LIST_LIMIT);
 
         return [
             'status' => $total > 0 || $ambiguous !== [] ? 'warning' : 'ok',
             'hint' => 'ingest-rejections',
             'total' => $total,
             'rows' => $rows,
-            'projects' => app(IngestRejectionService::class)->perProject($viewer),
+            'projects' => $rejectedProjects['projects'],
+            'projectsTotal' => $rejectedProjects['total'],
             'ambiguousSchedules' => $ambiguous,
+            'ambiguousSchedulesTotal' => count($ambiguous) < self::PROJECT_LIST_LIMIT ? count($ambiguous) : $ambiguousProjects->count(),
         ];
     }
 
@@ -295,11 +327,13 @@ class SystemHealthService
      */
     private function skippedRuntime(User $viewer): array
     {
-        $projects = array_values(Project::query()->visibleTo($viewer)->where('skipped_runtime_aggregates', '>', 0)->orderBy('name')->get()
+        $skipping = Project::query()->visibleTo($viewer)->where('skipped_runtime_aggregates', '>', 0);
+        $projects = array_values((clone $skipping)->orderByDesc('skipped_runtime_aggregates')->orderBy('name')->orderBy('id')->limit(self::PROJECT_LIST_LIMIT)->get()
             ->map(fn (Project $project): array => ['name' => $project->name, 'slug' => $project->slug, 'count' => $project->skipped_runtime_aggregates])
             ->all());
+        $total = count($projects) < self::PROJECT_LIST_LIMIT ? count($projects) : $skipping->count();
 
-        return ['status' => $projects === [] ? 'ok' : 'warning', 'hint' => 'unknown-runtime-types', 'projects' => $projects];
+        return ['status' => $projects === [] ? 'ok' : 'warning', 'hint' => 'unknown-runtime-types', 'projects' => $projects, 'total' => $total];
     }
 
     /**

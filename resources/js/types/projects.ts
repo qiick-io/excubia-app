@@ -731,7 +731,9 @@ export type MaintenanceWindowRow = {
 export type ProjectAlerts = {
     history: AlertHistoryRow[];
     mutes: AlertMuteRow[];
+    mutesTotal: number;
     windows: MaintenanceWindowRow[];
+    windowsTotal: number;
     isInMaintenanceMode: boolean;
 };
 

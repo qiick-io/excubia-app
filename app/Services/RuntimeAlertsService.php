@@ -9,7 +9,6 @@ use App\Enums\RuntimeTypeEnum;
 use App\Models\AlertLog;
 use App\Models\Project;
 use App\Models\RuntimeAggregate;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 
 /**
@@ -37,6 +36,20 @@ class RuntimeAlertsService
 
     private const ERROR_LOG_LEVELS = ['emergency', 'alert', 'critical', 'error'];
 
+    /** The dimension that names a series of each type the rules read. */
+    private const SERIES_DIMENSIONS = [
+        RuntimeTypeEnum::Cache->value => 'store',
+        RuntimeTypeEnum::Mail->value => 'mailable',
+        RuntimeTypeEnum::Notification->value => 'notification',
+        RuntimeTypeEnum::LogLevel->value => 'channel',
+        RuntimeTypeEnum::BillingWebhook->value => 'provider',
+        RuntimeTypeEnum::Auth->value => 'guard',
+        RuntimeTypeEnum::Scout->value => 'model',
+    ];
+
+    /** The runtime rows one ID page of the hour holds. */
+    private const ROW_PAGE_SIZE = 1000;
+
     public function __construct(
         private SettingsRepositoryService $settings,
         private AlertDispatcherService $alerts,
@@ -61,20 +74,15 @@ class RuntimeAlertsService
      */
     public function evaluate(Project $project): int
     {
-        $series = RuntimeAggregate::query()
-            ->where('project_id', $project->id)
-            ->whereIn('type', [RuntimeTypeEnum::Cache->value, RuntimeTypeEnum::Mail->value, RuntimeTypeEnum::Notification->value, RuntimeTypeEnum::LogLevel->value, RuntimeTypeEnum::BillingWebhook->value, RuntimeTypeEnum::Auth->value, RuntimeTypeEnum::Scout->value])
-            ->where('bucket', '>=', Date::now()->subHour())
-            ->get()
-            ->groupBy(fn (RuntimeAggregate $aggregate): string => $aggregate->type->value);
+        $totals = $this->totals($project);
         $sent = 0;
 
         $ratio = $this->settings->alertCacheHitRatioBelow();
 
         if ($ratio !== null) {
-            foreach ($series->get(RuntimeTypeEnum::Cache->value, collect())->groupBy(fn (RuntimeAggregate $aggregate): string => (string) ($aggregate->dimensions['store'] ?? '')) as $store => $rows) {
-                $hits = $this->estimate($rows, fn (RuntimeAggregate $aggregate): float => (float) ($aggregate->metrics['hits'] ?? 0));
-                $lookups = $hits + $this->estimate($rows, fn (RuntimeAggregate $aggregate): float => (float) ($aggregate->metrics['misses'] ?? 0));
+            foreach ($totals[RuntimeTypeEnum::Cache->value] ?? [] as $store => $total) {
+                $hits = (int) round($total['hits']);
+                $lookups = $hits + (int) round($total['misses']);
                 $percent = $lookups > 0 ? (int) floor($hits * 100 / $lookups) : 100;
 
                 if ($lookups >= self::MIN_CACHE_LOOKUPS && $percent < $ratio) {
@@ -84,9 +92,9 @@ class RuntimeAlertsService
         }
 
         if ($this->settings->shouldAlertDeliveryFailures()) {
-            foreach ([RuntimeTypeEnum::Mail->value => 'mailable', RuntimeTypeEnum::Notification->value => 'notification'] as $type => $dimension) {
-                foreach ($series->get($type, collect())->groupBy(fn (RuntimeAggregate $aggregate): string => (string) ($aggregate->dimensions[$dimension] ?? '')) as $name => $rows) {
-                    $failed = $this->estimate($rows, fn (RuntimeAggregate $aggregate): float => $aggregate->error_count);
+            foreach ([RuntimeTypeEnum::Mail->value, RuntimeTypeEnum::Notification->value] as $type) {
+                foreach ($totals[$type] ?? [] as $name => $total) {
+                    $failed = (int) round($total['errors']);
 
                     if ($failed > 0) {
                         $sent += $this->send($project, AlertEventEnum::DeliveryFailed, "{$type}:{$name}", "{$type} {$name}: {$failed} failed in the last hour", ['type' => $type, 'name' => $name, 'failed' => $failed]);
@@ -98,11 +106,8 @@ class RuntimeAlertsService
         $spike = $this->settings->alertLogSpikePerHour();
 
         if ($spike !== null) {
-            $errors = $series->get(RuntimeTypeEnum::LogLevel->value, collect())
-                ->filter(fn (RuntimeAggregate $aggregate): bool => in_array($aggregate->dimensions['level'] ?? null, self::ERROR_LOG_LEVELS, true));
-
-            foreach ($errors->groupBy(fn (RuntimeAggregate $aggregate): string => (string) ($aggregate->dimensions['channel'] ?? 'default')) as $channel => $rows) {
-                $count = $this->estimate($rows, fn (RuntimeAggregate $aggregate): float => $aggregate->count);
+            foreach ($totals[RuntimeTypeEnum::LogLevel->value] ?? [] as $channel => $total) {
+                $count = (int) round($total['count']);
 
                 if ($count >= $spike) {
                     $sent += $this->send($project, AlertEventEnum::LogSpike, "log:{$channel}", "log channel {$channel}: {$count} error entries in the last hour", ['channel' => $channel, 'count' => $count]);
@@ -110,33 +115,24 @@ class RuntimeAlertsService
             }
         }
 
-        return $sent
-            + $this->billing($project, $series->get(RuntimeTypeEnum::BillingWebhook->value, collect()))
-            + $this->failedLogins($project, $series->get(RuntimeTypeEnum::Auth->value, collect()))
-            + $this->scoutIndexFailures($project, $series->get(RuntimeTypeEnum::Scout->value, collect()));
-    }
+        $sent += $this->billing($project, $totals[RuntimeTypeEnum::BillingWebhook->value] ?? []);
 
-    /**
-     * The Scout index failure rule (#184), per searchable model over the last hour: failed
-     * `index` and `remove` jobs (a `search` row never has errors), across engines.
-     *
-     * @param  Collection<int, RuntimeAggregate>  $series
-     */
-    private function scoutIndexFailures(Project $project, Collection $series): int
-    {
-        $threshold = $this->settings->alertScoutIndexFailuresPerHour();
+        foreach ([
+            [RuntimeTypeEnum::Auth, $this->settings->alertAuthFailedLoginsPerHour(), AlertEventEnum::AuthFailedLoginSpike, 'auth', 'guard %s: %d failed logins in the last hour', 'guard', 'failedLogins'],
+            [RuntimeTypeEnum::Scout, $this->settings->alertScoutIndexFailuresPerHour(), AlertEventEnum::ScoutIndexFailures, 'scout', '%s: %d failed Scout index jobs in the last hour', 'model', 'failedJobs'],
+        ] as [$type, $threshold, $event, $prefix, $summary, $nameKey, $countKey]) {
+            if ($threshold === null) {
+                continue;
+            }
 
-        if ($threshold === null) {
-            return 0;
-        }
+            // Failed-login rule (#180): per auth guard, lockouts not counted (they show on the card).
+            // Scout rule (#184): failed `index` and `remove` jobs per searchable model, across engines.
+            foreach ($totals[$type->value] ?? [] as $name => $total) {
+                $failed = (int) round($total['errors']);
 
-        $sent = 0;
-
-        foreach ($series->groupBy(fn (RuntimeAggregate $aggregate): string => (string) ($aggregate->dimensions['model'] ?? '')) as $model => $rows) {
-            $failed = $this->estimate($rows, fn (RuntimeAggregate $aggregate): float => $aggregate->error_count);
-
-            if ($failed >= $threshold) {
-                $sent += $this->send($project, AlertEventEnum::ScoutIndexFailures, "scout:{$model}", "{$model}: {$failed} failed Scout index jobs in the last hour", ['model' => $model, 'failedJobs' => $failed]);
+                if ($failed >= $threshold) {
+                    $sent += $this->send($project, $event, "{$prefix}:{$name}", sprintf($summary, $name, $failed), [$nameKey => (string) $name, $countKey => $failed]);
+                }
             }
         }
 
@@ -144,46 +140,58 @@ class RuntimeAlertsService
     }
 
     /**
-     * The failed-login rule (#180), per auth guard over the last hour: a brute-force or
-     * credential-stuffing signal. Lockouts are not counted: they already show on the card.
+     * The last hour's estimated totals (`value / sample_rate`) per type and series name. Rows are
+     * read in ID pages and folded at once, so only one total per series stays in memory.
      *
-     * @param  Collection<int, RuntimeAggregate>  $series
+     * @return array<string, array<string, array{count: float, errors: float, hits: float, misses: float, payments: float}>>
      */
-    private function failedLogins(Project $project, Collection $series): int
+    private function totals(Project $project): array
     {
-        $threshold = $this->settings->alertAuthFailedLoginsPerHour();
+        $totals = [];
 
-        if ($threshold === null) {
-            return 0;
-        }
+        RuntimeAggregate::query()
+            ->where('project_id', $project->id)
+            ->whereIn('type', array_keys(self::SERIES_DIMENSIONS))
+            ->where('bucket', '>=', Date::now()->subHour())
+            ->select(['id', 'type', 'sample_rate', 'dimensions', 'count', 'error_count', 'metrics'])
+            ->lazyById(self::ROW_PAGE_SIZE)
+            ->each(function (RuntimeAggregate $aggregate) use (&$totals): void {
+                $type = $aggregate->type->value;
 
-        $sent = 0;
+                if ($type === RuntimeTypeEnum::LogLevel->value && ! in_array($aggregate->dimensions['level'] ?? null, self::ERROR_LOG_LEVELS, true)) {
+                    return;
+                }
 
-        foreach ($series->groupBy(fn (RuntimeAggregate $aggregate): string => (string) ($aggregate->dimensions['guard'] ?? '')) as $guard => $rows) {
-            $failed = $this->estimate($rows, fn (RuntimeAggregate $aggregate): float => $aggregate->error_count);
+                $dimension = self::SERIES_DIMENSIONS[$type] ?? '';
+                $name = (string) ($aggregate->dimensions[$dimension] ?? ($type === RuntimeTypeEnum::LogLevel->value ? 'default' : ''));
+                $rate = max($aggregate->sample_rate, 0.0001);
+                $total = $totals[$type][$name] ?? ['count' => 0.0, 'errors' => 0.0, 'hits' => 0.0, 'misses' => 0.0, 'payments' => 0.0];
+                $totals[$type][$name] = [
+                    'count' => $total['count'] + $aggregate->count / $rate,
+                    'errors' => $total['errors'] + $aggregate->error_count / $rate,
+                    'hits' => $total['hits'] + (float) ($aggregate->metrics['hits'] ?? 0) / $rate,
+                    'misses' => $total['misses'] + (float) ($aggregate->metrics['misses'] ?? 0) / $rate,
+                    'payments' => $total['payments'] + (float) ($aggregate->metrics['paymentFailedCount'] ?? 0) / $rate,
+                ];
+            });
 
-            if ($failed >= $threshold) {
-                $sent += $this->send($project, AlertEventEnum::AuthFailedLoginSpike, "auth:{$guard}", "guard {$guard}: {$failed} failed logins in the last hour", ['guard' => $guard, 'failedLogins' => $failed]);
-            }
-        }
-
-        return $sent;
+        return $totals;
     }
 
     /**
      * The billing webhook rules (#178), per provider over the last hour.
      *
-     * @param  Collection<int, RuntimeAggregate>  $series
+     * @param  array<string, array{count: float, errors: float, hits: float, misses: float, payments: float}>  $providers
      */
-    private function billing(Project $project, Collection $series): int
+    private function billing(Project $project, array $providers): int
     {
         $threshold = $this->settings->alertBillingWebhookFailuresPerHour();
         $shouldAlertPayments = $this->settings->shouldAlertBillingPaymentFailures();
         $sent = 0;
 
-        foreach ($series->groupBy(fn (RuntimeAggregate $aggregate): string => (string) ($aggregate->dimensions['provider'] ?? '')) as $provider => $rows) {
-            $failed = $this->estimate($rows, fn (RuntimeAggregate $aggregate): float => $aggregate->error_count);
-            $payments = $this->estimate($rows, fn (RuntimeAggregate $aggregate): float => (float) ($aggregate->metrics['paymentFailedCount'] ?? 0));
+        foreach ($providers as $provider => $total) {
+            $failed = (int) round($total['errors']);
+            $payments = (int) round($total['payments']);
 
             if ($threshold !== null && $failed >= $threshold) {
                 $sent += $this->send($project, AlertEventEnum::BillingWebhookFailures, "billing-webhooks:{$provider}", "{$provider} webhooks: {$failed} failed in the last hour", ['provider' => $provider, 'failed' => $failed]);
@@ -195,15 +203,6 @@ class RuntimeAlertsService
         }
 
         return $sent;
-    }
-
-    /**
-     * @param  Collection<int, RuntimeAggregate>  $rows
-     * @param  callable(RuntimeAggregate): float  $value
-     */
-    private function estimate(Collection $rows, callable $value): int
-    {
-        return (int) round($rows->sum(fn (RuntimeAggregate $aggregate): float => $value($aggregate) / max($aggregate->sample_rate, 0.0001)));
     }
 
     /**

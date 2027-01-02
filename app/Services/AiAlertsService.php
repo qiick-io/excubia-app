@@ -130,13 +130,17 @@ class AiAlertsService
             return 0;
         }
 
-        $rows = RuntimeAggregate::query()
+        // One summed row leaves SQL, however many AI series the hour holds.
+        $totals = RuntimeAggregate::query()
             ->where('project_id', $project->id)
             ->where('type', RuntimeTypeEnum::Ai->value)
             ->where('bucket', '>=', $now->subHour())
-            ->get(['count', 'error_count', 'sample_rate']);
-        $calls = $rows->sum(fn (RuntimeAggregate $row): float => $row->count / max($row->sample_rate, 0.0001));
-        $errors = $rows->sum(fn (RuntimeAggregate $row): float => $row->error_count / max($row->sample_rate, 0.0001));
+            ->toBase()
+            ->selectRaw('sum(1.0 * count / case when sample_rate < 0.0001 then 0.0001 else sample_rate end) as calls')
+            ->selectRaw('sum(1.0 * error_count / case when sample_rate < 0.0001 then 0.0001 else sample_rate end) as errors')
+            ->first();
+        $calls = (float) ($totals->calls ?? 0);
+        $errors = (float) ($totals->errors ?? 0);
         $rate = $calls > 0 ? $errors * 100 / $calls : 0.0;
 
         if ($calls < self::MIN_CALLS || $rate <= $threshold || $this->hasAlerted($project, ['ai-errors'], $now->subHour())) {

@@ -24,8 +24,11 @@ use App\Models\Role;
 use App\Models\RuntimeAggregate;
 use App\Models\User;
 use App\Services\AlertDispatcherService;
+use App\Services\AlertSuppressionService;
 use App\Services\AlertWebhookService;
+use App\Services\ProjectAlertsService;
 use App\Services\SettingsRepositoryService;
+use App\Services\WeeklyDigestService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -263,6 +266,56 @@ it('skips an alert no channel takes', function () {
     app(AlertDispatcherService::class)->dispatch(AlertEventEnum::ProjectStale, $project, 'no report');
 
     expect(alertHistory($project))->toBe(['project.stale:skipped:-']);
+});
+
+it('suppresses through a one-off window in force among ended ones and a weekly window', function () {
+    $project = Project::factory()->create();
+    $ended = array_map(fn (int $day): array => ['project_id' => $project->id, 'public_id' => (string) Str::uuid7(), 'name' => "Ended {$day}", 'recurrence' => 'once', 'timezone' => 'UTC',
+        'starts_at' => Date::now()->subDays($day + 1), 'ends_at' => Date::now()->subDays($day), 'created_at' => Date::now(), 'updated_at' => Date::now()], range(1, 250));
+    MaintenanceWindow::query()->insert($ended);
+    $suppression = app(AlertSuppressionService::class);
+
+    expect($suppression->isInMaintenanceWindow($project))->toBeFalse();
+
+    MaintenanceWindow::query()->create(['project_id' => $project->id, 'name' => 'Now', 'recurrence' => 'once', 'timezone' => 'UTC', 'starts_at' => Date::now()->subMinute(), 'ends_at' => Date::now()->addHour()]);
+    expect($suppression->isInMaintenanceWindow($project))->toBeTrue()
+        ->and($suppression->isInMaintenanceWindow($project, Date::now()->addHours(2)))->toBeFalse();
+
+    // A weekly window keeps its PHP check: every weekday from the window's start on.
+    MaintenanceWindow::query()->create(['project_id' => $project->id, 'name' => 'Weekly', 'recurrence' => 'weekly', 'weekdays' => range(1, 7), 'start_time' => '00:00', 'duration_minutes' => 1439, 'timezone' => 'UTC']);
+    expect($suppression->isInMaintenanceWindow($project, Date::now()->addHours(2)))->toBeTrue();
+});
+
+it('lists the first mutes and windows of the Alerts tab with their totals', function () {
+    $project = Project::factory()->create();
+    $now = Date::now();
+    AlertMute::query()->insert(array_map(fn (int $index): array => ['project_id' => $project->id, 'public_id' => (string) Str::uuid7(), 'event' => 'project.stale', 'subject' => "subject-{$index}", 'label' => "Issue {$index}", 'created_at' => $now->copy()->subMinutes($index), 'updated_at' => $now], range(1, ProjectAlertsService::LIST_LIMIT + 1)));
+    MaintenanceWindow::query()->insert(array_map(fn (int $index): array => ['project_id' => $project->id, 'public_id' => (string) Str::uuid7(), 'name' => sprintf('Window %03d', $index), 'recurrence' => 'once', 'timezone' => 'UTC', 'starts_at' => $now, 'ends_at' => $now->copy()->addHour(), 'created_at' => $now, 'updated_at' => $now], range(1, ProjectAlertsService::LIST_LIMIT + 1)));
+
+    $this->actingAs(controlsAdmin())->get(route('projects.view', [$project->slug, 'alerts']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('alerts.mutes', ProjectAlertsService::LIST_LIMIT)
+            ->where('alerts.mutes.0.label', 'Issue 1')
+            ->where('alerts.mutesTotal', ProjectAlertsService::LIST_LIMIT + 1)
+            ->has('alerts.windows', ProjectAlertsService::LIST_LIMIT)
+            ->where('alerts.windows.0.name', 'Window 001')
+            ->where('alerts.windowsTotal', ProjectAlertsService::LIST_LIMIT + 1));
+});
+
+it('lists the first projects of a digest and says when more changed', function () {
+    foreach (range(1, WeeklyDigestService::PROJECT_LIMIT + 2) as $index) {
+        $project = Project::factory()->create(['name' => sprintf('Project %02d', $index)]);
+        $project->scheduledTasks()->create(['task_id' => str_repeat('b', 64), 'task' => 'artisan reports:send', 'expression' => '0 3 * * *', 'timezone' => 'UTC', 'environments' => []])
+            ->forceFill(['status' => 'missed'])->save();
+    }
+
+    $projects = app(WeeklyDigestService::class)->forUser(controlsAdmin());
+    $html = (new WeeklyDigestMail($projects ?? []))->render();
+
+    // One project past the limit tells the mail to say so; the rest is never built.
+    expect($projects)->toHaveCount(WeeklyDigestService::PROJECT_LIMIT + 1)
+        ->and($html)->toContain('Project 25')->not->toContain('Project 26')
+        ->and($html)->toContain('More projects changed than this email lists.');
 });
 
 it('shows the history, mutes and windows on the Alerts tab', function () {
