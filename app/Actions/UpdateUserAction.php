@@ -104,9 +104,12 @@ class UpdateUserAction
             $this->syncRoles->execute($user, $roles);
 
             if ($groupIds !== null) {
+                // The policy runs on the requested and current groups only, never the whole inventory.
                 $assignableGroupIds = $actor === null
                     ? $groupIds
-                    : array_values(StoreUserRequest::assignableGroupsFor($actor)->modelKeys());
+                    : array_values(array_map(intval(...), StoreUserRequest::assignableGroupsFor($actor, onlyIds: array_values(array_unique([
+                        ...$groupIds, ...array_map(intval(...), $user->groups()->pluck('user_groups.id')->all()),
+                    ])))->modelKeys()));
                 $this->syncGroups->execute($user, $groupIds, $assignableGroupIds);
             }
 

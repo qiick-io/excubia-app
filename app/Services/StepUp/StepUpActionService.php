@@ -13,6 +13,7 @@ use App\Models\UserGroup;
 use App\Services\RecordIdParserService;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
@@ -58,6 +59,9 @@ final class StepUpActionService
     private const string CONTEXTS = 'identity_confirmation.contexts';
 
     private const string ENROLLMENT = 'identity_confirmation.totp_enrollment';
+
+    /** The pivot rows one locked page of a bound membership or project scope holds. */
+    private const int LOCKED_PAGE_SIZE = 1000;
 
     public function __construct(private readonly StepUpAuthorizationService $authorization) {}
 
@@ -274,7 +278,7 @@ final class StepUpActionService
      * is consumed they are held until the assignment commits, so the write resolves the bound
      * definitions. Malformed identifiers are refused before the database lookup.
      *
-     * @return array{list<array{int, string, int|string|null, list<int>}>, array<int, array{list<int>, array<int, list<int>>}>, array<int, list<int>>}
+     * @return array{list<array{int, string, int|string|null, list<int>}>, array<int, array{list<int>, string}>, array<int, string>|string}
      */
     public function assignedRoles(Request $request): array
     {
@@ -295,11 +299,15 @@ final class StepUpActionService
         // A group write grants the projects of the project groups it names, as they are when it runs.
         // A request without the field keeps the scope the group already has (UserGroupRequest).
         $group = $request->route('group');
-        $scope = ! $request->has('project_groups') && $group instanceof UserGroup ? $this->projectGrantsOf($group) : [];
-        foreach (RecordIdParserService::parseList((array) $request->input('project_groups', []), 'project_groups') as $projectGroupId) {
-            $scope[$projectGroupId] = $this->projectIdsOf($projectGroupId);
+        if (! $request->has('project_groups') && $group instanceof UserGroup) {
+            $scope = $this->projectGrantsOf($group);
+        } else {
+            $scope = [];
+            foreach (RecordIdParserService::parseList((array) $request->input('project_groups', []), 'project_groups') as $projectGroupId) {
+                $scope[$projectGroupId] = $this->projectIdsOf($projectGroupId);
+            }
+            ksort($scope);
         }
-        ksort($scope);
         $ids = [...RecordIdParserService::parseList((array) $request->input('role_ids', []), 'role_ids'), ...array_merge(...array_column($groups, 0))];
         if ($names === [] && $ids === []) {
             return [[], $groups, $scope];
@@ -334,28 +342,59 @@ final class StepUpActionService
         UserGroup::query()->withTrashed()->whereKey($group->id)->lockForUpdate()->first();
         $roles = Role::query()->whereIntegerInRaw('id', $this->roleIdsOf($group))->orderBy('id')->lockForUpdate()->get()
             ->map(fn (Role $role): array => [(int) $role->id, $role->name, $this->permissionIds($role)])->all();
-        $members = DB::table('user_group_user')->where('user_group_id', $group->id)->orderBy('user_id')->lockForUpdate()->pluck('user_id')
-            ->map(static fn (mixed $id): int => (int) $id)->all();
+        $members = $this->lockedIdsDigest(DB::table('user_group_user')->where('user_group_id', $group->id), 'user_id');
 
         return [$group->getRawOriginal(), $roles, $members, $this->projectGrantsOf($group)];
     }
 
     /**
-     * The projects a group's members reach through its project groups.
-     *
-     * @return array<int, list<int>>
+     * The projects a group's members reach through its project groups, as one digest of each
+     * project group and the digest of its projects, in ID order.
      */
-    private function projectGrantsOf(UserGroup $group): array
+    private function projectGrantsOf(UserGroup $group): string
     {
-        return $group->projectGroups()->orderBy('project_groups.id')->pluck('project_groups.id')
-            ->mapWithKeys(fn (mixed $id): array => [(int) $id => $this->projectIdsOf((int) $id)])->all();
+        $context = hash_init('sha256');
+        $count = 0;
+
+        // The grant pivot is read in ID pages too; each project group's projects are locked in turn.
+        foreach ($group->projectGroups()->getQuery()->select('project_groups.id')->lazyById(self::LOCKED_PAGE_SIZE, 'project_groups.id', 'id') as $projectGroup) {
+            hash_update($context, $projectGroup->id.'='.$this->projectIdsOf((int) $projectGroup->id).';');
+            $count++;
+        }
+
+        return $count.':'.hash_final($context);
     }
 
-    /** @return list<int> */
-    private function projectIdsOf(int $projectGroupId): array
+    private function projectIdsOf(int $projectGroupId): string
     {
-        return array_values(DB::table('project_group_project')->where('project_group_id', $projectGroupId)
-            ->orderBy('project_id')->lockForUpdate()->pluck('project_id')->map(static fn (mixed $id): int => (int) $id)->all());
+        return $this->lockedIdsDigest(DB::table('project_group_project')->where('project_group_id', $projectGroupId), 'project_id');
+    }
+
+    /**
+     * Locks the rows in ascending key pages, the order the save paths lock them in, and hashes
+     * their keys as it goes: a large membership never sits in memory, and any added, removed or
+     * replaced key changes the digest.
+     *
+     * @param  QueryBuilder  $query  rows whose `$column` is unique within the query
+     */
+    private function lockedIdsDigest(QueryBuilder $query, string $column): string
+    {
+        $context = hash_init('sha256');
+        $count = 0;
+        $after = null;
+
+        do {
+            $ids = (clone $query)->when($after !== null, fn (QueryBuilder $page) => $page->where($column, '>', $after))
+                ->orderBy($column)->limit(self::LOCKED_PAGE_SIZE)->lockForUpdate()->pluck($column);
+
+            foreach ($ids as $id) {
+                $after = (int) $id;
+                hash_update($context, $after.',');
+                $count++;
+            }
+        } while ($ids->count() === self::LOCKED_PAGE_SIZE);
+
+        return $count.':'.hash_final($context);
     }
 
     /** @return list<int> */

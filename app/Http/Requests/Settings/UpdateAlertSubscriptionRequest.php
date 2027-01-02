@@ -32,7 +32,7 @@ class UpdateAlertSubscriptionRequest extends FormRequest
         return [
             'has_alert_emails' => ['sometimes', 'boolean'],
             'has_alert_in_app' => ['sometimes', 'boolean'],
-            ...$this->alertFilterRules('alerts', Project::query()->visibleTo($this->user())->pluck('id')->all()),
+            ...$this->alertFilterRules('alerts', $this->visibleSubmittedProjectIds(['alerts.project_ids'])),
         ];
     }
 

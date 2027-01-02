@@ -14,6 +14,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -141,11 +142,15 @@ class StoreUserRequest extends FormRequest
     }
 
     /**
-     * Use the same assignment perimeter for the picker, form validation and guarded writes.
+     * Use the same assignment perimeter for the picker, form validation and guarded writes. A
+     * write passes the groups it touches (`$onlyIds` or `$onlyPublicIds`), so the policy runs on
+     * those instead of the whole group inventory.
      *
+     * @param  list<int>|null  $onlyIds
+     * @param  list<string>|null  $onlyPublicIds
      * @return Collection<int, UserGroup>
      */
-    public static function assignableGroupsFor(?User $actor): Collection
+    public static function assignableGroupsFor(?User $actor, ?array $onlyIds = null, ?array $onlyPublicIds = null): Collection
     {
         if ($actor === null || ! Gate::forUser($actor)->allows('viewAny', UserGroup::class)) {
             return new Collection;
@@ -164,6 +169,8 @@ class StoreUserRequest extends FormRequest
                 }
             })
             ->when(! $permissions->isAdmin($actor), fn ($groups) => $groups->whereDoesntHave('projectGroups'))
+            ->when($onlyIds !== null, fn ($groups) => $groups->whereIntegerInRaw('id', $onlyIds ?? []))
+            ->when($onlyPublicIds !== null, fn ($groups) => $groups->whereIn('public_id', array_map(strtolower(...), $onlyPublicIds ?? [])))
             ->orderBy('name')
             ->get()
             ->filter(fn (UserGroup $group): bool => Gate::forUser($actor)->allows('update', $group));
@@ -236,11 +243,21 @@ class StoreUserRequest extends FormRequest
      */
     protected function groupRules(): array
     {
-        $assignableIds = self::assignableGroupsFor($this->user() instanceof User ? $this->user() : null)->pluck('public_id')->all();
+        $assignableIds = self::assignableGroupsFor($this->user() instanceof User ? $this->user() : null, onlyPublicIds: $this->submittedGroupPublicIds())->pluck('public_id')->all();
 
         return [
             'group_ids' => ['sometimes', 'array'],
             'group_ids.*' => ['bail', 'required', 'uuid', 'distinct', Rule::in($assignableIds)],
         ];
+    }
+
+    /**
+     * The well-formed group UUIDs of the request, the only groups its validation looks up.
+     *
+     * @return list<string>
+     */
+    protected function submittedGroupPublicIds(): array
+    {
+        return array_values(array_filter((array) $this->input('group_ids', []), static fn (mixed $id): bool => is_string($id) && Str::isUuid($id)));
     }
 }

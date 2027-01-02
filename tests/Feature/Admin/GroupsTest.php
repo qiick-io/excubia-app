@@ -15,6 +15,7 @@ use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
+use Qiick\Access\EffectivePermissionResolver;
 
 beforeEach(function () {
     $this->confirmOrdinarySensitiveRequests();
@@ -202,6 +203,45 @@ it('counts only usable group super-admins when guarding the last one', function 
     ))->toThrow(ValidationException::class);
 
     expect($owner->fresh()->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue();
+});
+
+it('removes the members beyond the first ID page of a save', function () {
+    groupMember(RoleEnum::SuperAdmin);
+    $remaining = groupMember();
+    $group = groupWithRoles('viewers', [RoleEnum::Reader->value], [$remaining]);
+    $removedIds = User::factory()->count(500)->create()->modelKeys();
+    mutateTestGroupAssignment($group->users(), 'syncWithoutDetaching', $removedIds);
+
+    app(SaveUserGroupAction::class)->execute(null, $group, 'viewers', null, [RoleEnum::Reader->value], [$remaining->id]);
+
+    // The last removed member sorts on the second page of the removal scan.
+    expect($group->users()->pluck('users.id')->all())->toBe([$remaining->id]);
+});
+
+it('counts a super-admin through a group as another super-admin', function () {
+    $owner = groupMember(RoleEnum::SuperAdmin);
+    User::factory()->count(3)->create();
+    $guard = app(SuperAdminGuardService::class);
+
+    expect($guard->isLastSuperAdmin($owner))->toBeTrue();
+
+    // Only role holders are read: the group holder is found without hydrating every active user.
+    groupWithRoles('admins', [RoleEnum::SuperAdmin->value], [groupMember()]);
+    app(EffectivePermissionResolver::class)->flush();
+
+    expect($guard->isLastSuperAdmin($owner))->toBeFalse();
+});
+
+it('flags only the member who would mix super-admin with other roles', function () {
+    $superAdmin = groupMember(RoleEnum::SuperAdmin);
+    $member = groupMember();
+    groupWithRoles('admins', [RoleEnum::SuperAdmin->value], [$member]);
+    $clean = [groupMember()->id, groupMember()->id];
+
+    // SQL narrows the check to super-admin holders; the error keeps the member's own index.
+    $this->actingAs($superAdmin)->post(route('groups.store'), [
+        'name' => 'readers', 'roles' => [RoleEnum::Reader->value], 'users' => [...$clean, $member->id],
+    ])->assertSessionHasErrors('users.2')->assertSessionDoesntHaveErrors(['users.0', 'users.1']);
 });
 
 it('keeps super-admin alone through group roles too', function () {
