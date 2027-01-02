@@ -9,6 +9,7 @@ use App\Enums\RuntimeTypeEnum;
 use App\Models\AlertLog;
 use App\Models\Project;
 use App\Models\RuntimeAggregate;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Facades\Date;
 
 /**
@@ -47,8 +48,11 @@ class RuntimeAlertsService
         RuntimeTypeEnum::Scout->value => 'model',
     ];
 
-    /** The runtime rows one ID page of the hour holds. */
-    private const ROW_PAGE_SIZE = 1000;
+    /** The sample rate as SQL, floored as the estimate in PHP was. */
+    private const SAMPLE_RATE = 'case when sample_rate < 0.0001 then 0.0001 else sample_rate end';
+
+    /** The series per type one alert run reads, the most failing first. */
+    private const SERIES_LIMIT = 1000;
 
     public function __construct(
         private SettingsRepositoryService $settings,
@@ -140,42 +144,85 @@ class RuntimeAlertsService
     }
 
     /**
-     * The last hour's estimated totals (`value / sample_rate`) per type and series name. Rows are
-     * read in ID pages and folded at once, so only one total per series stays in memory.
+     * The last hour's estimated totals (`value / sample_rate`) per type and series name, summed
+     * in SQL: one grouped row per series leaves the database.
+     *
+     * shortcut: at most SERIES_LIMIT series per type, the most failing first (then misses, failed
+     * payments, count), since ingest does not cap sender-defined names; raise the limit or cap
+     * names at ingest if a real app sends more.
      *
      * @return array<string, array<string, array{count: float, errors: float, hits: float, misses: float, payments: float}>>
      */
     private function totals(Project $project): array
     {
+        $driver = (new RuntimeAggregate)->getConnection()->getDriverName();
+        $rate = self::SAMPLE_RATE;
         $totals = [];
 
-        RuntimeAggregate::query()
-            ->where('project_id', $project->id)
-            ->whereIn('type', array_keys(self::SERIES_DIMENSIONS))
-            ->where('bucket', '>=', Date::now()->subHour())
-            ->select(['id', 'type', 'sample_rate', 'dimensions', 'count', 'error_count', 'metrics'])
-            ->lazyById(self::ROW_PAGE_SIZE)
-            ->each(function (RuntimeAggregate $aggregate) use (&$totals): void {
-                $type = $aggregate->type->value;
+        foreach (self::SERIES_DIMENSIONS as $type => $dimension) {
+            $default = $type === RuntimeTypeEnum::LogLevel->value ? 'default' : '';
+            $name = 'coalesce('.$this->jsonText($driver, 'dimensions', $dimension).", '{$default}')";
+            $rows = RuntimeAggregate::query()->toBase()
+                ->where('project_id', $project->id)
+                ->where('type', $type)
+                ->where('bucket', '>=', Date::now()->subHour())
+                ->when($type === RuntimeTypeEnum::LogLevel->value, fn ($levels) => $levels
+                    ->whereIn(new Expression($this->jsonText($driver, 'dimensions', 'level')), self::ERROR_LOG_LEVELS))
+                ->select([
+                    new Expression("{$name} as series_name"),
+                    new Expression("sum(1.0 * count / {$rate}) as count_total"),
+                    new Expression("sum(1.0 * error_count / {$rate}) as error_total"),
+                    new Expression("{$this->metricSum($driver, 'hits')} as hit_total"),
+                    new Expression("{$this->metricSum($driver, 'misses')} as miss_total"),
+                    new Expression("{$this->metricSum($driver, 'paymentFailedCount')} as payment_total"),
+                ])
+                ->groupBy(new Expression($name))
+                ->orderByDesc('error_total')
+                ->orderByDesc('miss_total')
+                ->orderByDesc('payment_total')
+                ->orderByDesc('count_total')
+                ->limit(self::SERIES_LIMIT)
+                ->get();
 
-                if ($type === RuntimeTypeEnum::LogLevel->value && ! in_array($aggregate->dimensions['level'] ?? null, self::ERROR_LOG_LEVELS, true)) {
-                    return;
-                }
-
-                $dimension = self::SERIES_DIMENSIONS[$type] ?? '';
-                $name = (string) ($aggregate->dimensions[$dimension] ?? ($type === RuntimeTypeEnum::LogLevel->value ? 'default' : ''));
-                $rate = max($aggregate->sample_rate, 0.0001);
-                $total = $totals[$type][$name] ?? ['count' => 0.0, 'errors' => 0.0, 'hits' => 0.0, 'misses' => 0.0, 'payments' => 0.0];
-                $totals[$type][$name] = [
-                    'count' => $total['count'] + $aggregate->count / $rate,
-                    'errors' => $total['errors'] + $aggregate->error_count / $rate,
-                    'hits' => $total['hits'] + (float) ($aggregate->metrics['hits'] ?? 0) / $rate,
-                    'misses' => $total['misses'] + (float) ($aggregate->metrics['misses'] ?? 0) / $rate,
-                    'payments' => $total['payments'] + (float) ($aggregate->metrics['paymentFailedCount'] ?? 0) / $rate,
+            foreach ($rows as $row) {
+                $totals[$type][(string) $row->series_name] = [
+                    'count' => (float) $row->count_total,
+                    'errors' => (float) $row->error_total,
+                    'hits' => (float) $row->hit_total,
+                    'misses' => (float) $row->miss_total,
+                    'payments' => (float) $row->payment_total,
                 ];
-            });
+            }
+        }
 
         return $totals;
+    }
+
+    /**
+     * The estimated sum of a numeric metric over the grouped rows.
+     *
+     * @param  literal-string  $key
+     * @return literal-string
+     */
+    private function metricSum(string $driver, string $key): string
+    {
+        return 'sum(cast(coalesce('.$this->jsonText($driver, 'metrics', $key).", '0') as decimal(20, 4)) / ".self::SAMPLE_RATE.')';
+    }
+
+    /**
+     * Text inside a JSON column as SQL, as ProjectRuntimeService reads it; missing is NULL.
+     *
+     * @param  'dimensions'|'metrics'  $column
+     * @param  literal-string  $key
+     * @return literal-string
+     */
+    private function jsonText(string $driver, string $column, string $key): string
+    {
+        return match ($driver) {
+            'mysql', 'mariadb' => "json_unquote(json_extract({$column}, '$.\"{$key}\"'))",
+            'pgsql' => "({$column}->>'{$key}')",
+            default => "json_extract({$column}, '$.\"{$key}\"')",
+        };
     }
 
     /**

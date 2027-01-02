@@ -112,9 +112,9 @@ it('shows the heartbeats, pushes, skipped runtime, alert failures and backfill s
     $this->get(route('system.index'))->assertInertia(fn (Assert $page) => $page->where('rollups.isBackfillPending', false));
 });
 
-it('pages the pushes table and warns about a stale project beyond the first page', function () {
-    $limit = SystemHealthService::PROJECT_LIST_LIMIT;
-    $projects = collect(range(1, $limit + 1))->map(fn (int $index): Project => tap(Project::factory()->create(['name' => sprintf('Project %02d', $index)]), fn (Project $project) => $project->forceFill([
+it('pages the project lists and warns about a stale project beyond the first page', function () {
+    $size = SystemHealthService::LIST_PAGE_SIZE;
+    $projects = collect(range(1, $size + 1))->map(fn (int $index): Project => tap(Project::factory()->create(['name' => sprintf('Project %02d', $index)]), fn (Project $project) => $project->forceFill([
         'last_report_at' => Date::now()->subMinute(),
         'skipped_runtime_aggregates' => $index,
         'ambiguous_schedule_task_ids' => $index,
@@ -127,26 +127,30 @@ it('pages the pushes table and warns about a stale project beyond the first page
         ProjectIngestRejection::query()->create(['project_id' => $project->id, 'endpoint' => 'reports', 'status' => 422, 'reason' => 'validation', 'bucket' => Date::now()->startOfHour(), 'count' => $project->skipped_runtime_aggregates]);
     }
 
-    $admin = systemPageUser(RoleEnum::SuperAdmin);
-    $next = null;
-    $this->actingAs($admin)->get(route('system.index'))
-        ->assertInertia(function (Assert $page) use ($limit, &$next) {
+    $cursors = [];
+    $this->actingAs(systemPageUser(RoleEnum::SuperAdmin))->get(route('system.index'))
+        ->assertInertia(function (Assert $page) use ($size, &$cursors) {
             $page->where('pushes.status', 'warning')
-                ->has('pushes.projects', 25)
-                ->where('pushes.page.total', $limit + 1)
-                ->where('skippedRuntime.projects.0.count', $limit + 1)
-                ->has('skippedRuntime.projects', $limit)
-                ->where('skippedRuntime.total', $limit + 1)
-                ->where('rejections.projects.0.count', $limit + 1)
-                ->has('rejections.projects', $limit)
-                ->where('rejections.projectsTotal', $limit + 1)
-                ->has('rejections.ambiguousSchedules', $limit)
-                ->where('rejections.ambiguousSchedulesTotal', $limit + 1);
-            $next = $page->toArray()['props']['pushes']['page']['next'];
+                ->has('pushes.projects', $size)
+                ->where('pushes.projectsTotal', $size + 1)
+                ->has('skippedRuntime.projects', $size)
+                ->where('skippedRuntime.projectsTotal', $size + 1)
+                ->has('rejections.projects', $size)
+                ->where('rejections.projects.0.count', 1)
+                ->where('rejections.projectsTotal', $size + 1)
+                ->has('rejections.ambiguousSchedules', $size)
+                ->where('rejections.ambiguousSchedulesTotal', $size + 1);
+            $props = $page->toArray()['props'];
+            $cursors = ['pushes' => $props['pushes']['projectsNext'], 'rejectedProjects' => $props['rejections']['projectsNext'], 'skippedRuntime' => $props['skippedRuntime']['projectsNext']];
         });
 
-    $this->get($next)->assertInertia(fn (Assert $page) => $page
-        ->where('pushes.projects', fn ($rows) => count($rows) === 1 && $rows[0]['slug'] === $last->slug && $rows[0]['isRuntimeStale'] === true));
+    $this->getJson(route('system.lists.show', ['pushes', 'cursor' => $cursors['pushes']]))
+        ->assertOk()->assertJsonPath('data.0.slug', $last->slug)->assertJsonPath('data.0.isRuntimeStale', true)->assertJsonPath('next', null);
+    $this->getJson(route('system.lists.show', ['rejectedProjects', 'cursor' => $cursors['rejectedProjects']]))
+        ->assertOk()->assertJsonPath('data.0.count', $size + 1);
+    $this->getJson(route('system.lists.show', ['skippedRuntime', 'cursor' => $cursors['skippedRuntime']]))
+        ->assertOk()->assertJsonPath('data.0.slug', $last->slug);
+    $this->actingAs(systemPageUser(RoleEnum::Reader))->getJson(route('system.lists.show', ['pushes']))->assertForbidden();
 });
 
 it('runs the queue heartbeat job and marks the worker alive', function () {

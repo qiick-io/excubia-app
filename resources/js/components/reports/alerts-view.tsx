@@ -3,7 +3,6 @@ import { router, useForm } from '@inertiajs/react';
 import { BellOff, MoreHorizontal, Plus, Trash2, Wrench } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CollectionCoverage } from '@/components/admin/collection-coverage';
 import { Combobox } from '@/components/admin/combobox';
 import { TimePicker } from '@/components/admin/time-picker';
 import { InfoHint } from '@/components/info-hint';
@@ -219,10 +218,6 @@ export function AlertsView({
                                         ))}
                                     </ul>
                                 )}
-                                <CollectionCoverage
-                                    shown={alerts.windows.length}
-                                    total={alerts.windowsTotal}
-                                />
                             </CardContent>
                         </Card>
 
@@ -299,10 +294,6 @@ export function AlertsView({
                                         ))}
                                     </ul>
                                 )}
-                                <CollectionCoverage
-                                    shown={alerts.mutes.length}
-                                    total={alerts.mutesTotal}
-                                />
                             </CardContent>
                         </Card>
                     </div>

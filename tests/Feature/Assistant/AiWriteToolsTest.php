@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\CreateApiKeyAction;
 use App\Ai\Agents\ExcubiaAssistantAgent;
+use App\Ai\Tools\ListAlertMutesTool;
 use App\Data\ApiKeyData;
 use App\Enums\ActivityEventEnum;
 use App\Enums\AiToolKindEnum;
@@ -292,6 +293,21 @@ it('lists the mutes and maintenance windows someone else opened, and ends them w
         ->and($issue->fresh())->toBeNull()
         ->and(runWriteTool('unmute-alert', $admin, ['project' => 'shop', 'target' => 'maintenance_window', 'maintenance_window_id' => $open->public_id]))->toHaveKey('closedMaintenanceWindowId')
         ->and(Activity::query()->whereIn('event', [ActivityEventEnum::AlertUnmuted->value, ActivityEventEnum::MaintenanceWindowDeleted->value])->pluck('causer_id')->all())->toEqual([$admin->id, $admin->id]);
+});
+
+it('pages the alert mutes by cursor, so the 101st is reachable', function () {
+    $admin = writerUser();
+    $shop = Project::factory()->create(['slug' => 'shop']);
+    AlertMute::query()->insert(array_map(fn (int $index): array => ['project_id' => $shop->id, 'public_id' => (string) Str::uuid7(), 'event' => 'finding.new', 'subject' => "finding-{$index}", 'created_at' => now(), 'updated_at' => now()], range(1, ListAlertMutesTool::LIMIT + 1)));
+    $oldest = AlertMute::query()->orderBy('public_id')->firstOrFail();
+
+    $first = runWriteTool('list-alert-mutes', $admin, ['project' => 'shop', 'target' => 'rule']);
+    $second = runWriteTool('list-alert-mutes', $admin, ['project' => 'shop', 'target' => 'rule', 'cursor' => $first['nextCursor']]);
+
+    expect($first['mutes'])->toHaveCount(ListAlertMutesTool::LIMIT)
+        ->and($first['isTruncated'])->toBeTrue()
+        ->and(array_column($second['mutes'], 'id'))->toBe([$oldest->public_id])
+        ->and($second['nextCursor'])->toBeNull();
 });
 
 it('ends every mute of an event in ID pages', function () {

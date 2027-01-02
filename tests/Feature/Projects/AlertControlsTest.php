@@ -286,20 +286,35 @@ it('suppresses through a one-off window in force among ended ones and a weekly w
     expect($suppression->isInMaintenanceWindow($project, Date::now()->addHours(2)))->toBeTrue();
 });
 
-it('lists the first mutes and windows of the Alerts tab with their totals', function () {
+it('pages the mutes and windows of the Alerts tab by cursor, so the 101st is reachable', function () {
     $project = Project::factory()->create();
     $now = Date::now();
-    AlertMute::query()->insert(array_map(fn (int $index): array => ['project_id' => $project->id, 'public_id' => (string) Str::uuid7(), 'event' => 'project.stale', 'subject' => "subject-{$index}", 'label' => "Issue {$index}", 'created_at' => $now->copy()->subMinutes($index), 'updated_at' => $now], range(1, ProjectAlertsService::LIST_LIMIT + 1)));
-    MaintenanceWindow::query()->insert(array_map(fn (int $index): array => ['project_id' => $project->id, 'public_id' => (string) Str::uuid7(), 'name' => sprintf('Window %03d', $index), 'recurrence' => 'once', 'timezone' => 'UTC', 'starts_at' => $now, 'ends_at' => $now->copy()->addHour(), 'created_at' => $now, 'updated_at' => $now], range(1, ProjectAlertsService::LIST_LIMIT + 1)));
+    $size = ProjectAlertsService::LIST_PAGE_SIZE;
+    AlertMute::query()->insert(array_map(fn (int $index): array => ['project_id' => $project->id, 'public_id' => (string) Str::uuid7(), 'event' => 'project.stale', 'subject' => "subject-{$index}", 'label' => sprintf('Issue %03d', $index), 'created_at' => $now, 'updated_at' => $now], range(1, $size + 1)));
+    MaintenanceWindow::query()->insert(array_map(fn (int $index): array => ['project_id' => $project->id, 'public_id' => (string) Str::uuid7(), 'name' => sprintf('Window %03d', $index), 'recurrence' => 'once', 'timezone' => 'UTC', 'starts_at' => $now, 'ends_at' => $now->copy()->addHour(), 'created_at' => $now, 'updated_at' => $now], range(1, $size + 1)));
+    $admin = controlsAdmin();
+    $cursors = [];
 
-    $this->actingAs(controlsAdmin())->get(route('projects.view', [$project->slug, 'alerts']))
-        ->assertInertia(fn (Assert $page) => $page
-            ->has('alerts.mutes', ProjectAlertsService::LIST_LIMIT)
-            ->where('alerts.mutes.0.label', 'Issue 1')
-            ->where('alerts.mutesTotal', ProjectAlertsService::LIST_LIMIT + 1)
-            ->has('alerts.windows', ProjectAlertsService::LIST_LIMIT)
-            ->where('alerts.windows.0.name', 'Window 001')
-            ->where('alerts.windowsTotal', ProjectAlertsService::LIST_LIMIT + 1));
+    $this->actingAs($admin)->get(route('projects.view', [$project->slug, 'alerts']))
+        ->assertInertia(function (Assert $page) use ($size, &$cursors) {
+            $page->has('alerts.mutes', $size)
+                ->where('alerts.mutes.0.label', sprintf('Issue %03d', $size + 1))
+                ->where('alerts.mutesTotal', $size + 1)
+                ->has('alerts.windows', $size)
+                ->where('alerts.windows.0.name', 'Window 001')
+                ->where('alerts.windowsTotal', $size + 1);
+            $cursors = ['mutes' => $page->toArray()['props']['alerts']['mutesNext'], 'windows' => $page->toArray()['props']['alerts']['windowsNext']];
+        });
+
+    // The next page holds the last one of each list and ends the list.
+    $this->getJson(route('projects.alert-lists.show', [$project, 'mutes', 'cursor' => $cursors['mutes']]))
+        ->assertOk()->assertJsonPath('data.0.label', 'Issue 001')->assertJsonPath('next', null)->assertJsonPath('total', $size + 1);
+    $this->getJson(route('projects.alert-lists.show', [$project, 'windows', 'cursor' => $cursors['windows']]))
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', sprintf('Window %03d', $size + 1))->assertJsonPath('next', null);
+    // A forged cursor starts over instead of reaching the query.
+    $this->getJson(route('projects.alert-lists.show', [$project, 'mutes', 'cursor' => base64_encode('{"id":1,"_pointsToNextItems":true}')]))
+        ->assertOk()->assertJsonCount($size, 'data');
+    $this->actingAs(User::factory()->create())->getJson(route('projects.alert-lists.show', [$project, 'mutes']))->assertForbidden();
 });
 
 it('lists the first projects of a digest and says when more changed', function () {

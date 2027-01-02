@@ -3250,5 +3250,14 @@
         "versionDetail": "{{version}} · {{build}}",
         "detailsInExcubia": "Dettagli in Excubia",
         "readFailed": "Impossibile leggere la salute. Il resto della dashboard non cambia."
+    },
+    "progressiveLoad": {
+        "load": "Carica",
+        "loading": "Caricamento {{loaded}}",
+        "loadingOfTotal": "Caricamento {{loaded}} di {{total}}",
+        "loaded": "Caricati {{loaded}}",
+        "loadedOfTotal": "Caricati {{loaded}} di {{total}}",
+        "stop": "Interrompi caricamento",
+        "refresh": "Aggiorna"
     }
 }

@@ -6,7 +6,7 @@ namespace App\Services;
 
 use App\Models\Project;
 use App\Models\ProjectIngestRejection;
-use App\Models\User;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
@@ -39,29 +39,28 @@ class IngestRejectionService
             ->all());
     }
 
-    /**
-     * The projects the viewer may see that had rejections, most rejections first: the first
-     * `$limit` and how many there are.
-     *
-     * @return array{projects: list<array{name: string, slug: string, count: int}>, total: int}
-     */
-    public function perProject(User $viewer, int $limit): array
+    /** The projects with rejected pushes in the last 24 hours, as a subquery. */
+    public function rejectedProjectIds(): QueryBuilder
     {
-        $totals = ProjectIngestRejection::query()->toBase()
+        return ProjectIngestRejection::query()->toBase()
             ->where('bucket', '>=', Date::now()->subDay()->startOfHour())
-            ->whereIn('project_id', Project::query()->visibleTo($viewer)->select('id'))
-            ->select(['project_id', DB::raw('sum(count) as total')])
-            ->groupBy('project_id');
-        $top = (clone $totals)->orderByDesc('total')->orderBy('project_id')->limit($limit)->pluck('total', 'project_id');
-        $projects = Project::query()->whereIn('id', $top->keys())->get(['id', 'name', 'slug']);
+            ->select('project_id');
+    }
 
-        return [
-            'projects' => array_values($projects
-                ->map(fn (Project $project): array => ['name' => $project->name, 'slug' => $project->slug, 'count' => (int) $top[$project->id]])
-                ->sortByDesc('count')
-                ->values()
-                ->all()),
-            'total' => $top->count() < $limit ? $top->count() : DB::query()->fromSub($totals, 'project_totals')->count(),
-        ];
+    /**
+     * The rejected pushes of the last 24 hours of the given projects (one page of a list).
+     *
+     * @param  list<int>  $projectIds
+     * @return array<int, int>
+     */
+    public function totalsFor(array $projectIds): array
+    {
+        return array_map(intval(...), ProjectIngestRejection::query()->toBase()
+            ->where('bucket', '>=', Date::now()->subDay()->startOfHour())
+            ->whereIntegerInRaw('project_id', $projectIds)
+            ->select(['project_id', DB::raw('sum(count) as total')])
+            ->groupBy('project_id')
+            ->pluck('total', 'project_id')
+            ->all());
     }
 }

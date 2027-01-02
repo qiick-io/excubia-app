@@ -32,8 +32,8 @@ class HealthStatusService
 {
     public const WINDOW_MINUTES = 60;
 
-    /** The newest health readings of the window one project's status reads. */
-    public const SAMPLE_LIMIT = 5000;
+    /** The series (project and dimension key) one keyset page of the window holds. */
+    public const KEY_PAGE_SIZE = 500;
 
     /** Consecutive failing readings of one server before `health.failed`. */
     public const FAILING_READINGS = 2;
@@ -70,15 +70,55 @@ class HealthStatusService
     public function checks(Project $project, ?CarbonImmutable $now = null): array
     {
         $now ??= CarbonImmutable::now();
-        // shortcut: the newest SAMPLE_LIMIT readings of the hour, so a sender inventing check or
-        // server names cannot grow the page or the alert run; page by check if real fleets reach it.
-        $samples = $this->samples($now)
-            ->where('project_id', $project->id)
-            ->orderByDesc('id')
-            ->limit(self::SAMPLE_LIMIT)
-            ->get(['dimensions', 'bucket', 'metrics']);
 
-        return $this->checksFromSamples($samples, $now);
+        return $this->checksFromMinutes($this->minutesByProject([$project->id], $now)[$project->id] ?? [], $now);
+    }
+
+    /**
+     * Every reading of the window, folded per project, check, server and minute. The series are
+     * read in keyset pages of (project, series key), so a page holds at most KEY_PAGE_SIZE series
+     * and nothing in the window is left out.
+     *
+     * @param  list<int>  $projectIds
+     * @return array<int, array<string, array<string, array<string, array<string, mixed>>>>> project → check id → server → bucket → merged metrics
+     */
+    private function minutesByProject(array $projectIds, CarbonImmutable $now): array
+    {
+        $minutes = [];
+        $afterProjectId = 0;
+        $afterKey = '';
+
+        do {
+            // One query a page: the readings joined to the page's series keys.
+            $keys = $this->samples($now)->reorder()->toBase()
+                ->whereIntegerInRaw('project_id', $projectIds)
+                ->where(fn ($after) => $after->where('project_id', '>', $afterProjectId)
+                    ->orWhere(fn ($same) => $same->where('project_id', $afterProjectId)->where('dimension_key', '>', $afterKey)))
+                ->select(['project_id', 'dimension_key'])
+                ->distinct()
+                ->orderBy('project_id')
+                ->orderBy('dimension_key')
+                ->limit(self::KEY_PAGE_SIZE);
+            $samples = $this->samples($now)
+                ->joinSub($keys, 'series_page', fn ($join) => $join->on('series_page.project_id', '=', 'runtime_aggregates.project_id')
+                    ->on('series_page.dimension_key', '=', 'runtime_aggregates.dimension_key'))
+                ->orderBy('runtime_aggregates.project_id')
+                ->orderBy('runtime_aggregates.dimension_key')
+                ->get(['runtime_aggregates.project_id', 'runtime_aggregates.dimension_key', 'runtime_aggregates.dimensions', 'runtime_aggregates.bucket', 'runtime_aggregates.metrics']);
+            $series = [];
+
+            foreach ($samples as $sample) {
+                $series[$sample->project_id.'|'.$sample->dimension_key] = true;
+                $afterProjectId = (int) $sample->project_id;
+                $afterKey = (string) $sample->dimension_key;
+                $checkId = (string) ($sample->dimensions['checkId'] ?? '');
+                $server = (string) ($sample->dimensions['server'] ?? '');
+                $bucket = $sample->bucket->toIso8601ZuluString();
+                $minutes[$sample->project_id][$checkId][$server][$bucket] = RuntimeTypeEnum::Health->mergeMetrics($minutes[$sample->project_id][$checkId][$server][$bucket] ?? [], $sample->metrics ?? []);
+            }
+        } while (count($series) === self::KEY_PAGE_SIZE);
+
+        return $minutes;
     }
 
     /** @return Builder<RuntimeAggregate> */
@@ -91,21 +131,11 @@ class HealthStatusService
     }
 
     /**
-     * @param  iterable<RuntimeAggregate>  $samples  A single project's readings, newest first.
+     * @param  array<string, array<string, array<string, array<string, mixed>>>>  $minutes  check id → server → bucket → merged metrics
      * @return list<HealthCheck>
      */
-    private function checksFromSamples(iterable $samples, CarbonImmutable $now): array
+    private function checksFromMinutes(array $minutes, CarbonImmutable $now): array
     {
-        /** @var array<string, array<string, array<string, array<string, mixed>>>> $minutes check id → server → bucket → merged metrics */
-        $minutes = [];
-
-        foreach ($samples as $sample) {
-            $checkId = (string) ($sample->dimensions['checkId'] ?? '');
-            $server = (string) ($sample->dimensions['server'] ?? '');
-            $bucket = $sample->bucket->toIso8601ZuluString();
-            $minutes[$checkId][$server][$bucket] = RuntimeTypeEnum::Health->mergeMetrics($minutes[$checkId][$server][$bucket] ?? [], $sample->metrics ?? []);
-        }
-
         $checks = [];
 
         foreach ($minutes as $checkId => $servers) {
@@ -113,8 +143,10 @@ class HealthStatusService
             $rows = [];
 
             foreach ($servers as $server => $buckets) {
+                // Newest first: ISO 8601 UTC strings sort like the times they hold.
+                krsort($buckets);
                 $readings = array_values(array_filter($buckets, fn (array $metrics): bool => ($metrics['status'] ?? 'skipped') !== 'skipped'));
-                // Buckets are newest first, from the query order; a server row always has one.
+                // A server row always has one bucket.
                 $newestBucket = (string) array_key_first($buckets);
                 $rows[] = [
                     'server' => (string) $server,
@@ -174,21 +206,11 @@ class HealthStatusService
             return [];
         }
 
-        // One query for the page, with checks()'s SAMPLE_LIMIT newest readings per project.
-        $ranked = $this->samples($now)->reorder()
-            ->whereIntegerInRaw('project_id', array_keys($slugsByProjectId))
-            ->select(['id', 'project_id', 'dimensions', 'bucket', 'metrics'])
-            ->selectRaw('row_number() over (partition by project_id order by bucket desc, id desc) as sample_rank');
-        $samplesByProjectId = RuntimeAggregate::query()->fromSub($ranked, 'runtime_aggregates')
-            ->where('sample_rank', '<=', self::SAMPLE_LIMIT)
-            ->orderByDesc('bucket')
-            ->orderByDesc('id')
-            ->get()
-            ->groupBy('project_id');
         $summaries = [];
 
-        foreach ($samplesByProjectId as $projectId => $samples) {
-            $checks = $this->checksFromSamples($samples, $now);
+        // The whole page of projects shares the keyset pages: a few queries, whatever its size.
+        foreach ($this->minutesByProject(array_keys($slugsByProjectId), $now) as $projectId => $minutes) {
+            $checks = $this->checksFromMinutes($minutes, $now);
             $summaries[$slugsByProjectId[$projectId]] = [
                 // The checks are sorted with the worst status first.
                 'status' => $checks[0]['status'],

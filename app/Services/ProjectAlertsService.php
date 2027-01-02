@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Data\PortfolioPageData;
 use App\Jobs\DeliverAlertJob;
 use App\Models\AlertLog;
 use App\Models\AlertMute;
@@ -20,8 +21,11 @@ class ProjectAlertsService
     /** History rows on the tab. */
     public const HISTORY_LIMIT = 100;
 
-    /** The mutes and the maintenance windows the tab lists, each with its total. */
-    public const LIST_LIMIT = 100;
+    /** The mutes or maintenance windows one cursor page of the tab holds. */
+    public const LIST_PAGE_SIZE = 100;
+
+    /** The lists the tab loads page by page. */
+    public const LISTS = ['mutes', 'windows'];
 
     public function __construct(
         private AlertSuppressionService $suppression,
@@ -29,7 +33,7 @@ class ProjectAlertsService
     ) {}
 
     /**
-     * @return array{history: list<array<string, mixed>>, mutes: list<array<string, mixed>>, mutesTotal: int, windows: list<array<string, mixed>>, windowsTotal: int, isInMaintenanceMode: bool}
+     * @return array{history: list<array<string, mixed>>, mutes: list<array<string, mixed>>, mutesNext: string|null, mutesTotal: int, windows: list<array<string, mixed>>, windowsNext: string|null, windowsTotal: int, isInMaintenanceMode: bool}
      */
     public function forPage(Project $project): array
     {
@@ -53,28 +57,54 @@ class ProjectAlertsService
             ])
             ->all();
 
-        $activeMutes = AlertMute::query()->active()->where('project_id', $project->id);
-        $mutes = (clone $activeMutes)
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->limit(self::LIST_LIMIT)
-            ->get()
-            ->map(fn (AlertMute $mute): array => [
-                'id' => $mute->id,
-                'event' => $mute->event,
-                'is_issue' => $mute->subject !== null,
-                'label' => $mute->label,
-                'until' => $mute->until?->toIso8601String(),
-            ])
-            ->all();
+        $mutes = $this->listPage($project, 'mutes');
+        $windows = $this->listPage($project, 'windows');
 
-        $projectWindows = MaintenanceWindow::query()->where('project_id', $project->id);
-        $windows = (clone $projectWindows)
-            ->orderBy('name')
-            ->orderBy('id')
-            ->limit(self::LIST_LIMIT)
-            ->get()
-            ->map(fn (MaintenanceWindow $window): array => [
+        return [
+            'history' => array_values($history),
+            'mutes' => $mutes['data'],
+            'mutesNext' => $mutes['next'],
+            'mutesTotal' => $mutes['total'],
+            'windows' => $windows['data'],
+            'windowsNext' => $windows['next'],
+            'windowsTotal' => $windows['total'],
+            'isInMaintenanceMode' => $this->findings->isInMaintenanceMode($project),
+        ];
+    }
+
+    /**
+     * One cursor page of the mutes in force (newest first) or of the maintenance windows (by
+     * name), with the cursor of the next page and the list's total. The cursor holds names and
+     * public UUIDs only.
+     *
+     * @return array{data: list<array<string, mixed>>, next: string|null, total: int}
+     */
+    public function listPage(Project $project, string $list, mixed $cursor = null): array
+    {
+        if ($list === 'mutes') {
+            $mutes = AlertMute::query()->active()->where('project_id', $project->id);
+            $page = (clone $mutes)->orderByDesc('public_id')
+                ->cursorPaginate(self::LIST_PAGE_SIZE, ['*'], 'cursor', PortfolioPageData::keysetCursor($cursor));
+
+            return [
+                'data' => array_values($page->getCollection()->map(fn (AlertMute $mute): array => [
+                    'id' => $mute->id,
+                    'event' => $mute->event,
+                    'is_issue' => $mute->subject !== null,
+                    'label' => $mute->label,
+                    'until' => $mute->until?->toIso8601String(),
+                ])->all()),
+                'next' => $page->nextCursor()?->encode(),
+                'total' => $mutes->count(),
+            ];
+        }
+
+        $windows = MaintenanceWindow::query()->where('project_id', $project->id);
+        $page = (clone $windows)->orderBy('name')->orderBy('public_id')
+            ->cursorPaginate(self::LIST_PAGE_SIZE, ['*'], 'cursor', PortfolioPageData::keysetCursor($cursor, ['name']));
+
+        return [
+            'data' => array_values($page->getCollection()->map(fn (MaintenanceWindow $window): array => [
                 'id' => $window->id,
                 'name' => $window->name,
                 'recurrence' => $window->recurrence,
@@ -85,16 +115,9 @@ class ProjectAlertsService
                 'start_time' => $window->start_time,
                 'duration_minutes' => $window->duration_minutes,
                 'is_active' => $this->suppression->isWindowActive($window),
-            ])
-            ->all();
-
-        return [
-            'history' => array_values($history),
-            'mutes' => array_values($mutes),
-            'mutesTotal' => count($mutes) < self::LIST_LIMIT ? count($mutes) : $activeMutes->count(),
-            'windows' => array_values($windows),
-            'windowsTotal' => count($windows) < self::LIST_LIMIT ? count($windows) : $projectWindows->count(),
-            'isInMaintenanceMode' => $this->findings->isInMaintenanceMode($project),
+            ])->all()),
+            'next' => $page->nextCursor()?->encode(),
+            'total' => $windows->count(),
         ];
     }
 

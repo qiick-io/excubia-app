@@ -3166,5 +3166,14 @@
         "versionDetail": "{{version}} · {{build}}",
         "detailsInExcubia": "Details in Excubia",
         "readFailed": "Health could not be read. The rest of the dashboard is unchanged."
+    },
+    "progressiveLoad": {
+        "load": "Load",
+        "loading": "Loading {{loaded}}",
+        "loadingOfTotal": "Loading {{loaded}} of {{total}}",
+        "loaded": "Loaded {{loaded}}",
+        "loadedOfTotal": "Loaded {{loaded}} of {{total}}",
+        "stop": "Stop loading",
+        "refresh": "Refresh"
     }
 }
