@@ -327,6 +327,22 @@ it('alerts once for a failed run', function () {
         ->and(scheduleAlerts())->toBe(['schedule.failed']);
 });
 
+it('judges a due window from its earliest finish however many minutes report the task', function () {
+    // A noisy sender reports the hourly task in every minute of its 09:00 window; SQL folds the
+    // minutes per window and outcome, and the earliest finish (09:02) keeps it on time.
+    $runs = [];
+
+    for ($minute = 2; $minute <= 9; $minute++) {
+        $runs[] = ['artisan reports:send', '0 * * * *', sprintf('2026-11-05 09:%02d:00', $minute), 'finished'];
+    }
+
+    $runs[] = ['artisan reports:send', '0 * * * *', '2026-11-05 08:59:00', 'failed'];
+    [$project] = scheduledProject('2026-11-05 09:10:00', $runs);
+
+    expect(taskStatus($project, 'artisan reports:send'))->toBe('on_time')
+        ->and(ScheduledTask::query()->where('task', 'artisan reports:send')->sole()->last_run_at?->toDateTimeString())->toBe('2026-11-05 09:09:00');
+});
+
 it('reports skipped runs without alerting', function () {
     [$project] = scheduledProject('2026-11-05 09:10:00', [['artisan reports:send', '0 * * * *', '2026-11-05 09:00:00', 'skipped']]);
 

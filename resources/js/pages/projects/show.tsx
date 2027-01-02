@@ -5,7 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { PageLayout } from '@/components/layout/page-layout';
 import { AiUsageView } from '@/components/reports/ai-usage-view';
+import { ProgressiveLoadButton } from '@/components/admin/progressive-load-button';
 import { AlertsView } from '@/components/reports/alerts-view';
+import { useAlertLists } from '@/components/reports/use-alert-lists';
 import type { AssigneeOption } from '@/components/reports/assignee-select';
 import {
     ExceptionsView,
@@ -163,6 +165,10 @@ export default function ProjectShow({
     overviewDeploys?: OverviewDeploys;
 }) {
     const { t } = useTranslation();
+    const alertLists = useAlertLists(
+        project.id,
+        view === 'alerts' ? alerts : null,
+    );
 
     const breadcrumbs: BreadcrumbItem[] = useMemo(
         () => [
@@ -201,6 +207,9 @@ export default function ProjectShow({
                 <>
                     <ProjectPinButton project={project} />
                     {project.is_system ? <SystemProjectBadge /> : null}
+                    {alertLists.button !== null ? (
+                        <ProgressiveLoadButton {...alertLists.button} />
+                    ) : null}
                     {refreshReport !== null ? (
                         <Button type="button" onClick={refreshReport}>
                             <RefreshCw className="size-4" />
@@ -235,7 +244,11 @@ export default function ProjectShow({
             ) : view === 'alerts' && alerts !== null ? (
                 <AlertsView
                     projectId={project.id}
-                    alerts={alerts}
+                    alerts={
+                        alertLists.rows === null
+                            ? alerts
+                            : { ...alerts, ...alertLists.rows }
+                    }
                     canManage={canManageAlerts}
                 />
             ) : view === 'exceptions' && exceptionInbox !== undefined ? (

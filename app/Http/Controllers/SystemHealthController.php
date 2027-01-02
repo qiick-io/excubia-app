@@ -7,6 +7,8 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Services\SystemHealthService;
 use Illuminate\Container\Attributes\CurrentUser;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -22,5 +24,13 @@ class SystemHealthController extends Controller
         Gate::authorize('viewAny', SystemHealthService::class);
 
         return Inertia::render('settings/system', $systemHealth->snapshot($viewer));
+    }
+
+    /** The next cursor page of one of the page's project lists, as JSON. */
+    public function listPage(Request $request, string $list, SystemHealthService $systemHealth, #[CurrentUser] User $viewer): JsonResponse
+    {
+        Gate::authorize('viewAny', SystemHealthService::class);
+
+        return response()->json($systemHealth->listPage($viewer, $list, $request->query('cursor')));
     }
 }

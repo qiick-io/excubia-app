@@ -45,6 +45,9 @@ class AlertSuppressionService
     /** How far back a report failure and a health failure of one check count as one alert. */
     public const DUPLICATE_MINUTES = 15;
 
+    /** The alert or window rows one ID page of a suppression check holds. */
+    private const SCAN_PAGE_SIZE = 200;
+
     public function __construct(private ReportFindingsService $findings) {}
 
     /**
@@ -108,7 +111,9 @@ class AlertSuppressionService
             ->where('status', '!=', AlertLog::SUPPRESSED)
             ->where('created_at', '>=', Date::now()->subMinutes(self::DUPLICATE_MINUTES))
             ->whereNotNull('fingerprints')
-            ->get(['subject', 'fingerprints'])
+            ->select(['id', 'subject', 'fingerprints'])
+            // ID pages stop at the first match: an incident's burst never loads at once.
+            ->lazyById(self::SCAN_PAGE_SIZE)
             ->contains(fn (AlertLog $alert): bool => Str::before((string) $alert->subject, '|') === $checkId
                 && array_intersect($alert->fingerprints ?? [], $fingerprints) !== []);
     }
@@ -142,16 +147,29 @@ class AlertSuppressionService
         return $sentAlerts
             ->whereIn('status', [AlertLog::QUEUED, AlertLog::SENT, AlertLog::FAILED])
             ->where('created_at', '>=', Date::now()->subMinutes($minutes))
-            ->get(['severity', 'fingerprints'])
+            ->select(['id', 'severity', 'fingerprints'])
+            ->lazyById(self::SCAN_PAGE_SIZE)
             ->contains(fn (AlertLog $sent): bool => (SeverityEnum::tryFrom($sent->severity)?->rank() ?? PHP_INT_MAX) <= $severity->rank()
                 && array_diff($fingerprints, $sent->fingerprints ?? []) === []);
     }
 
     public function isInMaintenanceWindow(Project $project, ?CarbonInterface $at = null): bool
     {
-        return MaintenanceWindow::query()
-            ->where('project_id', $project->id)
-            ->get()
+        $at = CarbonImmutable::instance($at ?? Date::now());
+        $windows = MaintenanceWindow::query()->where('project_id', $project->id);
+        // Bindings carry no zone: compare in the zone the timestamps are stored in.
+        $storedAt = $at->setTimezone(config()->string('app.timezone'));
+
+        // One-off windows are decided in SQL, so the ended ones a project collects are never read.
+        $isInOneOffWindow = (clone $windows)
+            ->where('recurrence', MaintenanceWindow::ONCE)
+            ->where('starts_at', '<=', $storedAt)
+            ->where('ends_at', '>', $storedAt)
+            ->exists();
+
+        return $isInOneOffWindow || $windows
+            ->where('recurrence', '!=', MaintenanceWindow::ONCE)
+            ->lazyById(self::SCAN_PAGE_SIZE)
             ->contains(fn (MaintenanceWindow $window): bool => $this->isWindowActive($window, $at));
     }
 

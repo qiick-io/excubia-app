@@ -16,6 +16,7 @@ use App\Models\ScheduledTask;
 use App\Models\ScheduledTaskRun;
 use App\Models\User;
 use App\Services\ProjectRuntimeService;
+use App\Services\ProjectTelemetryService;
 use App\Services\SettingsRepositoryService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\PermissionSeeder;
@@ -412,6 +413,23 @@ it('filters before paginating the exception inbox and loads a linked group outsi
     $ignored->forceFill(['project_id' => $other->id])->save();
     $this->get(route('projects.view', ['shop', 'exceptions', 'exception' => $ignored->public_id]))
         ->assertInertia(fn (Assert $page) => $page->where('linkedException', null));
+});
+
+it('caps the environment options of the exception inbox and keeps the chosen ones', function () {
+    $groups = array_map(fn (int $index): array => ['public_id' => (string) Str::uuid7(), 'project_id' => $this->project->id, 'fingerprint' => hash('sha256', (string) $index),
+        'environment' => sprintf('env-%03d', $index), 'class' => 'RuntimeException', 'message' => 'Boom', 'frames' => '[]', 'previous' => '[]', 'context_kind' => 'request',
+        'context_name' => 'checkout', 'count' => 1, 'status' => 'open', 'first_seen_at' => '2026-11-05 12:00:00', 'last_seen_at' => '2026-11-05 12:00:00'], range(1, ProjectTelemetryService::ENVIRONMENT_OPTION_LIMIT + 1));
+    ExceptionGroup::query()->insert($groups);
+    $last = sprintf('env-%03d', ProjectTelemetryService::ENVIRONMENT_OPTION_LIMIT + 1);
+
+    // The environment past the cap stays offered while it is chosen.
+    $this->get(route('projects.view', ['shop', 'exceptions', 'environment' => $last]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('exceptionInbox.environments', ProjectTelemetryService::ENVIRONMENT_OPTION_LIMIT + 1)
+            ->where('exceptionInbox.environments.'.ProjectTelemetryService::ENVIRONMENT_OPTION_LIMIT, $last)
+            ->where('exceptionInbox.groups.total', 1));
+    $this->get(route('projects.view', ['shop', 'exceptions']))
+        ->assertInertia(fn (Assert $page) => $page->has('exceptionInbox.environments', ProjectTelemetryService::ENVIRONMENT_OPTION_LIMIT));
 });
 
 it('filters the exception inbox by environment and where it was thrown, and lists the environments', function () {

@@ -24,8 +24,12 @@ use App\Models\Role;
 use App\Models\RuntimeAggregate;
 use App\Models\User;
 use App\Services\AlertDispatcherService;
+use App\Services\AlertSuppressionService;
 use App\Services\AlertWebhookService;
+use App\Services\ProjectAlertsService;
+use App\Services\RuntimeAlertsService;
 use App\Services\SettingsRepositoryService;
+use App\Services\WeeklyDigestService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -265,6 +269,71 @@ it('skips an alert no channel takes', function () {
     expect(alertHistory($project))->toBe(['project.stale:skipped:-']);
 });
 
+it('suppresses through a one-off window in force among ended ones and a weekly window', function () {
+    $project = Project::factory()->create();
+    $ended = array_map(fn (int $day): array => ['project_id' => $project->id, 'public_id' => (string) Str::uuid7(), 'name' => "Ended {$day}", 'recurrence' => 'once', 'timezone' => 'UTC',
+        'starts_at' => Date::now()->subDays($day + 1), 'ends_at' => Date::now()->subDays($day), 'created_at' => Date::now(), 'updated_at' => Date::now()], range(1, 250));
+    MaintenanceWindow::query()->insert($ended);
+    $suppression = app(AlertSuppressionService::class);
+
+    expect($suppression->isInMaintenanceWindow($project))->toBeFalse();
+
+    MaintenanceWindow::query()->create(['project_id' => $project->id, 'name' => 'Now', 'recurrence' => 'once', 'timezone' => 'UTC', 'starts_at' => Date::now()->subMinute(), 'ends_at' => Date::now()->addHour()]);
+    expect($suppression->isInMaintenanceWindow($project))->toBeTrue()
+        ->and($suppression->isInMaintenanceWindow($project, Date::now()->addHours(2)))->toBeFalse();
+
+    // A weekly window keeps its PHP check: every weekday from the window's start on.
+    MaintenanceWindow::query()->create(['project_id' => $project->id, 'name' => 'Weekly', 'recurrence' => 'weekly', 'weekdays' => range(1, 7), 'start_time' => '00:00', 'duration_minutes' => 1439, 'timezone' => 'UTC']);
+    expect($suppression->isInMaintenanceWindow($project, Date::now()->addHours(2)))->toBeTrue();
+});
+
+it('pages the mutes and windows of the Alerts tab by cursor, so the 101st is reachable', function () {
+    $project = Project::factory()->create();
+    $now = Date::now();
+    $size = ProjectAlertsService::LIST_PAGE_SIZE;
+    AlertMute::query()->insert(array_map(fn (int $index): array => ['project_id' => $project->id, 'public_id' => (string) Str::uuid7(), 'event' => 'project.stale', 'subject' => "subject-{$index}", 'label' => sprintf('Issue %03d', $index), 'created_at' => $now, 'updated_at' => $now], range(1, $size + 1)));
+    MaintenanceWindow::query()->insert(array_map(fn (int $index): array => ['project_id' => $project->id, 'public_id' => (string) Str::uuid7(), 'name' => sprintf('Window %03d', $index), 'recurrence' => 'once', 'timezone' => 'UTC', 'starts_at' => $now, 'ends_at' => $now->copy()->addHour(), 'created_at' => $now, 'updated_at' => $now], range(1, $size + 1)));
+    $admin = controlsAdmin();
+    $cursors = [];
+
+    $this->actingAs($admin)->get(route('projects.view', [$project->slug, 'alerts']))
+        ->assertInertia(function (Assert $page) use ($size, &$cursors) {
+            $page->has('alerts.mutes', $size)
+                ->where('alerts.mutes.0.label', sprintf('Issue %03d', $size + 1))
+                ->where('alerts.mutesTotal', $size + 1)
+                ->has('alerts.windows', $size)
+                ->where('alerts.windows.0.name', 'Window 001')
+                ->where('alerts.windowsTotal', $size + 1);
+            $cursors = ['mutes' => $page->toArray()['props']['alerts']['mutesNext'], 'windows' => $page->toArray()['props']['alerts']['windowsNext']];
+        });
+
+    // The next page holds the last one of each list and ends the list.
+    $this->getJson(route('projects.alert-lists.show', [$project, 'mutes', 'cursor' => $cursors['mutes']]))
+        ->assertOk()->assertJsonPath('data.0.label', 'Issue 001')->assertJsonPath('next', null)->assertJsonPath('total', $size + 1);
+    $this->getJson(route('projects.alert-lists.show', [$project, 'windows', 'cursor' => $cursors['windows']]))
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', sprintf('Window %03d', $size + 1))->assertJsonPath('next', null);
+    // A forged cursor starts over instead of reaching the query.
+    $this->getJson(route('projects.alert-lists.show', [$project, 'mutes', 'cursor' => base64_encode('{"id":1,"_pointsToNextItems":true}')]))
+        ->assertOk()->assertJsonCount($size, 'data');
+    $this->actingAs(User::factory()->create())->getJson(route('projects.alert-lists.show', [$project, 'mutes']))->assertForbidden();
+});
+
+it('lists the first projects of a digest and says when more changed', function () {
+    foreach (range(1, WeeklyDigestService::PROJECT_LIMIT + 2) as $index) {
+        $project = Project::factory()->create(['name' => sprintf('Project %02d', $index)]);
+        $project->scheduledTasks()->create(['task_id' => str_repeat('b', 64), 'task' => 'artisan reports:send', 'expression' => '0 3 * * *', 'timezone' => 'UTC', 'environments' => []])
+            ->forceFill(['status' => 'missed'])->save();
+    }
+
+    $projects = app(WeeklyDigestService::class)->forUser(controlsAdmin());
+    $html = (new WeeklyDigestMail($projects ?? []))->render();
+
+    // One project past the limit tells the mail to say so; the rest is never built.
+    expect($projects)->toHaveCount(WeeklyDigestService::PROJECT_LIMIT + 1)
+        ->and($html)->toContain('Project 25')->not->toContain('Project 26')
+        ->and($html)->toContain('More projects changed than this email lists.');
+});
+
 it('shows the history, mutes and windows on the Alerts tab', function () {
     $project = Project::factory()->create();
     app(AlertDispatcherService::class)->dispatch(AlertEventEnum::ScheduleFailed, $project, 'artisan reports:send: failed', subject: 'task-1');
@@ -365,6 +434,30 @@ it('raises the runtime alert rules once per hour and subject, only when they are
     $this->artisan('excubia:evaluate-runtime-alerts')->assertSuccessful();
 
     expect(AlertLog::query()->where('event', 'runtime.log_spike')->count())->toBe(2);
+});
+
+it('alerts series number 1001 that crosses its threshold, whatever the series before it', function () {
+    $project = Project::factory()->create();
+    $bucket = Date::now()->subMinutes(10)->startOfMinute();
+    $rows = array_map(function (int $index) use ($project, $bucket): array {
+        $dimensions = ['mailable' => sprintf('App\\Mail\\M%04d', $index), 'mailer' => 'smtp'];
+
+        // The first thousand fail more often: a cap by failures would drop the last one.
+        return ['project_id' => $project->id, 'type' => 'mail', 'bucket' => $bucket, 'sample_rate' => 1, 'dimension_key' => hash('sha256', (string) json_encode($dimensions)),
+            'dimensions' => json_encode($dimensions), 'count' => 5, 'error_count' => $index === 1001 ? 1 : 5];
+    }, range(1, 1001));
+
+    foreach (array_chunk($rows, 200) as $chunk) {
+        RuntimeAggregate::query()->insert($chunk);
+    }
+
+    app(SettingsRepositoryService::class)->save(['alert_delivery_failures_enabled' => true]);
+    $this->artisan('excubia:evaluate-runtime-alerts')->assertSuccessful();
+
+    // 1001 series span three keyset pages of 500; every failing one alerts.
+    expect(RuntimeAlertsService::SERIES_PAGE_SIZE)->toBeLessThan(1001)
+        ->and(AlertLog::query()->where('event', 'runtime.delivery_failed')->count())->toBe(1001)
+        ->and(AlertLog::query()->where('subject', 'mail:App\\Mail\\M1001')->exists())->toBeTrue();
 });
 
 it('cools down a runtime alert whose subject is longer than the column (#193)', function () {

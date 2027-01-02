@@ -12,6 +12,7 @@ use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\JobMonitorController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PermissionController;
+use App\Http\Controllers\ProjectAlertListController;
 use App\Http\Controllers\ProjectAlertsController;
 use App\Http\Controllers\ProjectAssigneeController;
 use App\Http\Controllers\ProjectController;
@@ -34,7 +35,9 @@ use App\Http\Middleware\BindUserGroupWriteTeamMiddleware;
 use App\Http\Responses\SsoLogoutResponse;
 use App\Models\Activity;
 use App\Models\Project;
+use App\Services\ProjectAlertsService;
 use App\Services\SettingsRepositoryService;
+use App\Services\SystemHealthService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -116,6 +119,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('projects/{project}/exceptions/{exceptionGroup}/assignee', [ProjectAssigneeController::class, 'exception'])->whereUuid('project')->whereUuid('exceptionGroup')->name('projects.exceptions.assignee');
     Route::put('projects/{project}/findings/{finding}/assignee', [ProjectAssigneeController::class, 'finding'])->whereUuid('project')->whereUuid('finding')->name('projects.findings.assignee');
     // Alert controls on the project's Alerts tab (#114).
+    Route::get('projects/{project}/alert-lists/{list}', ProjectAlertListController::class)->whereUuid('project')->whereIn('list', ProjectAlertsService::LISTS)->name('projects.alert-lists.show');
     Route::post('projects/{project}/alert-mutes', [ProjectAlertsController::class, 'storeMute'])->whereUuid('project')->name('projects.alert-mutes.store');
     Route::delete('projects/{project}/alert-mutes/{alertMute}', [ProjectAlertsController::class, 'destroyMute'])->whereUuid('project')->whereNumber('alertMute')->name('projects.alert-mutes.destroy');
     Route::post('projects/{project}/maintenance-windows', [ProjectAlertsController::class, 'storeWindow'])->whereUuid('project')->name('projects.maintenance-windows.store');
@@ -186,6 +190,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         // Health of this install (#117).
         Route::get('system', [SystemHealthController::class, 'index'])->name('system.index');
+        Route::get('system/lists/{list}', [SystemHealthController::class, 'listPage'])->whereIn('list', SystemHealthService::LISTS)->name('system.lists.show');
     });
 });
 

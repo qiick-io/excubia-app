@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Ai\Tools;
 
+use App\Data\PortfolioPageData;
 use App\Models\AlertMute;
 use App\Models\MaintenanceWindow;
 use App\Models\Project;
 use App\Services\AlertSuppressionService;
 use App\Services\AssistantQueryService;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Pagination\Cursor;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Validation\Rule;
 use Laravel\Ai\Tools\Request;
@@ -29,7 +31,7 @@ class ListAlertMutesTool extends AssistantTool
 
     public function description(): Stringable|string
     {
-        return 'List what silences the alerts of one project now, whoever set it up: the mutes in force (target "rule") with their alert event, whether they cover the whole event or one issue of it, start and end (null is forever), and whether the user set them; or the maintenance windows that are open or still to come (target "maintenance_window"). Returns the ids that UnmuteAlert takes. At most '.self::LIMIT.' rows, newest first.';
+        return 'List what silences the alerts of one project now, whoever set it up: the mutes in force (target "rule") with their alert event, whether they cover the whole event or one issue of it, start and end (null is forever), and whether the user set them; or the maintenance windows that are open or still to come (target "maintenance_window"). Returns the ids that UnmuteAlert takes. At most '.self::LIMIT.' rows a call, newest first; pass nextCursor back as cursor for the next page until it is null.';
     }
 
     public function schema(JsonSchema $schema): array
@@ -37,6 +39,7 @@ class ListAlertMutesTool extends AssistantTool
         return [
             'project' => $schema->string()->description('Project slug, from ListProjects.')->required(),
             'target' => $schema->string()->enum(['rule', 'maintenance_window'])->description('List the alert mutes, or the maintenance windows.')->required(),
+            'cursor' => $schema->string()->description('nextCursor of the previous call, for the next page.'),
         ];
     }
 
@@ -45,6 +48,7 @@ class ListAlertMutesTool extends AssistantTool
         return [
             'project' => ['required', 'string'],
             'target' => ['required', Rule::in(['rule', 'maintenance_window'])],
+            'cursor' => ['sometimes', 'nullable', 'string', 'max:1024'],
         ];
     }
 
@@ -60,18 +64,22 @@ class ListAlertMutesTool extends AssistantTool
             return ['error' => 'The user lacks the permission for this action on this project.'];
         }
 
-        return ['project' => $project->slug, ...($request['target'] === 'rule' ? $this->mutes($project) : $this->windows($project))];
+        $cursor = PortfolioPageData::keysetCursor($request['cursor'] ?? null);
+
+        return ['project' => $project->slug, ...($request['target'] === 'rule' ? $this->mutes($project, $cursor) : $this->windows($project, $cursor))];
     }
 
     /**
-     * @return array{mutes: list<array<string, mixed>>, isTruncated: bool}
+     * @return array{mutes: list<array<string, mixed>>, nextCursor: string|null, isTruncated: bool}
      */
-    private function mutes(Project $project): array
+    private function mutes(Project $project, Cursor|string $cursor): array
     {
-        $mutes = AlertMute::query()->active()->where('project_id', $project->id)->latest('id')->limit(self::LIMIT + 1)->get();
+        $page = AlertMute::query()->active()->where('project_id', $project->id)->orderByDesc('public_id')
+            ->cursorPaginate(self::LIMIT, ['*'], 'cursor', $cursor);
+        $next = $page->nextCursor()?->encode();
 
         return [
-            'mutes' => array_values($mutes->take(self::LIMIT)->map(fn (AlertMute $mute): array => [
+            'mutes' => array_values($page->getCollection()->map(fn (AlertMute $mute): array => [
                 'id' => $mute->public_id,
                 'event' => $mute->event,
                 'isIssue' => $mute->subject !== null,
@@ -79,23 +87,26 @@ class ListAlertMutesTool extends AssistantTool
                 'since' => $mute->created_at?->toIso8601String(),
                 'until' => $mute->until?->toIso8601String(),
             ])->all()),
-            'isTruncated' => $mutes->count() > self::LIMIT,
+            'nextCursor' => $next,
+            'isTruncated' => $next !== null,
         ];
     }
 
     /**
-     * @return array{maintenanceWindows: list<array<string, mixed>>, isTruncated: bool}
+     * @return array{maintenanceWindows: list<array<string, mixed>>, nextCursor: string|null, isTruncated: bool}
      */
-    private function windows(Project $project): array
+    private function windows(Project $project, Cursor|string $cursor): array
     {
         $suppression = app(AlertSuppressionService::class);
-        $windows = MaintenanceWindow::query()
+        $page = MaintenanceWindow::query()
             ->where('project_id', $project->id)
             ->where(fn ($current) => $current->where('recurrence', MaintenanceWindow::WEEKLY)->orWhere('ends_at', '>', Date::now()))
-            ->latest('id')->limit(self::LIMIT + 1)->get();
+            ->orderByDesc('public_id')
+            ->cursorPaginate(self::LIMIT, ['*'], 'cursor', $cursor);
+        $next = $page->nextCursor()?->encode();
 
         return [
-            'maintenanceWindows' => array_values($windows->take(self::LIMIT)->map(fn (MaintenanceWindow $window): array => [
+            'maintenanceWindows' => array_values($page->getCollection()->map(fn (MaintenanceWindow $window): array => [
                 'id' => $window->public_id,
                 'name' => $window->name,
                 'isActive' => $suppression->isWindowActive($window),
@@ -107,7 +118,8 @@ class ListAlertMutesTool extends AssistantTool
                 'startTime' => $window->start_time,
                 'durationMinutes' => $window->duration_minutes,
             ])->all()),
-            'isTruncated' => $windows->count() > self::LIMIT,
+            'nextCursor' => $next,
+            'isTruncated' => $next !== null,
         ];
     }
 }

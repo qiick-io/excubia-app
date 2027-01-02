@@ -6,7 +6,7 @@ namespace App\Services;
 
 use App\Models\Project;
 use App\Models\ProjectIngestRejection;
-use App\Models\User;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
@@ -39,25 +39,28 @@ class IngestRejectionService
             ->all());
     }
 
-    /**
-     * The projects the viewer may see that had rejections, most rejections first.
-     *
-     * @return list<array{name: string, slug: string, count: int}>
-     */
-    public function perProject(User $viewer): array
+    /** The projects with rejected pushes in the last 24 hours, as a subquery. */
+    public function rejectedProjectIds(): QueryBuilder
     {
-        $totals = ProjectIngestRejection::query()->toBase()
+        return ProjectIngestRejection::query()->toBase()
             ->where('bucket', '>=', Date::now()->subDay()->startOfHour())
-            ->whereIn('project_id', Project::query()->visibleTo($viewer)->select('id'))
+            ->select('project_id');
+    }
+
+    /**
+     * The rejected pushes of the last 24 hours of the given projects (one page of a list).
+     *
+     * @param  list<int>  $projectIds
+     * @return array<int, int>
+     */
+    public function totalsFor(array $projectIds): array
+    {
+        return array_map(intval(...), ProjectIngestRejection::query()->toBase()
+            ->where('bucket', '>=', Date::now()->subDay()->startOfHour())
+            ->whereIntegerInRaw('project_id', $projectIds)
             ->select(['project_id', DB::raw('sum(count) as total')])
             ->groupBy('project_id')
-            ->pluck('total', 'project_id');
-        $projects = Project::query()->whereIn('id', $totals->keys())->get(['id', 'name', 'slug']);
-
-        return array_values($projects
-            ->map(fn (Project $project): array => ['name' => $project->name, 'slug' => $project->slug, 'count' => (int) $totals[$project->id]])
-            ->sortByDesc('count')
-            ->values()
+            ->pluck('total', 'project_id')
             ->all());
     }
 }

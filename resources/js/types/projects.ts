@@ -704,7 +704,7 @@ export type AlertHistoryRow = {
 };
 
 /** A mute in force (#114); `until` null mutes forever. */
-type AlertMuteRow = {
+export type AlertMuteRow = {
     id: number;
     event: string;
     is_issue: boolean;
@@ -731,7 +731,11 @@ export type MaintenanceWindowRow = {
 export type ProjectAlerts = {
     history: AlertHistoryRow[];
     mutes: AlertMuteRow[];
+    mutesNext: string | null;
+    mutesTotal: number;
     windows: MaintenanceWindowRow[];
+    windowsNext: string | null;
+    windowsTotal: number;
     isInMaintenanceMode: boolean;
 };
 

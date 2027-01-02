@@ -29,6 +29,9 @@ class LegacyAuditChainCheckpointService
 
     public const string CHECKPOINT_LOG_NAME = 'audit';
 
+    /** The audit rows one page of the head scan holds. */
+    private const int HEAD_SCAN_PAGE_SIZE = 1000;
+
     /**
      * Head of each chain still carrying a pre-rc.1 seal (hash set, position missing).
      *
@@ -62,7 +65,9 @@ class LegacyAuditChainCheckpointService
 
         $heads = [];
 
-        foreach ($query->orderByDesc('id')->get($columns) as $row) {
+        // Descending ID pages keep the chain order (newest row first is each chain's head) without
+        // loading an old install's whole audit log at once.
+        foreach ($query->select($columns)->lazyByIdDesc(self::HEAD_SCAN_PAGE_SIZE, 'id') as $row) {
             $chainKey = $hasChainKey && is_string($row->chain_key ?? null) ? $row->chain_key : null;
             $mapKey = $chainKey ?? '';
 

@@ -29,6 +29,9 @@ class ProjectTelemetryService
 {
     public const int EXCEPTION_GROUP_LIMIT = 100;
 
+    /** The environment filter options one exception inbox sends. */
+    public const int ENVIRONMENT_OPTION_LIMIT = 100;
+
     public function __construct(private readonly TimeSeriesService $timeSeries) {}
 
     /**
@@ -139,8 +142,9 @@ class ProjectTelemetryService
             'groups' => [...$groups->toArray(), 'data' => $this->exceptionRows(new Collection($groups->items()), $range)],
             'filters' => $filters->filters(),
             'counts' => ['all' => (int) $counts?->all_groups, 'open' => (int) $counts?->open_groups, 'mine' => (int) $counts?->mine, 'new' => (int) $counts?->new_groups],
-            // The environment filter's options: every environment the project has reported.
-            'environments' => array_values($project->exceptionGroups()->getQuery()->distinct()->orderBy('environment')->pluck('environment')->map(strval(...))->all()),
+            // The environment filter's options: the first reported environments and the chosen ones.
+            'environments' => array_values(array_unique([...$project->exceptionGroups()->getQuery()->distinct()->orderBy('environment')
+                ->limit(self::ENVIRONMENT_OPTION_LIMIT)->pluck('environment')->map(strval(...))->all(), ...$filters->environments])),
         ];
     }
 
@@ -247,8 +251,10 @@ class ProjectTelemetryService
             $outcomeColumns[] = "sum({$sum}) as runs_{$outcome}";
         }
 
-        // The project/task/bucket index can stream groups when they match its task order.
-        foreach ($runs()->select('task_id')->selectRaw(implode(', ', $outcomeColumns))->groupBy('task_id')->get() as $row) {
+        // The project/task/bucket index can stream groups when they match its task order. Only the
+        // inventory's tasks (at most StorePushedReportRequest::MAX_SCHEDULE_ENTRIES) are grouped:
+        // runs of sender-named tasks outside it cannot grow this result.
+        foreach ($runs()->whereIn('task_id', $project->scheduledTasks()->select('task_id'))->select('task_id')->selectRaw(implode(', ', $outcomeColumns))->groupBy('task_id')->get() as $row) {
             foreach (ScheduledTaskRun::OUTCOMES as $outcome) {
                 $byTask[(string) $row->task_id][$outcome] = (int) round((float) $row->{'runs_'.$outcome});
             }
@@ -256,6 +262,7 @@ class ProjectTelemetryService
 
         $tasks = [];
 
+        // Bounded: the inventory holds at most StorePushedReportRequest::MAX_SCHEDULE_ENTRIES tasks.
         foreach ($project->scheduledTasks()->get() as $task) {
             $tasks[] = [
                 ...(new ScheduledTaskResource($task))->resolve(),

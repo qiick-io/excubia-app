@@ -372,7 +372,7 @@ The app runs scheduled tasks:
 - `excubia:evaluate-runtime-alerts` runs the optional runtime alert rules of **Settings → Integrations** (every 15 minutes);
 - `excubia:prune-oauth-tokens` deletes the OAuth tokens and codes of AI clients more than 30 days after they expire, in small batches (daily; `--dry-run` counts them; see [docs/privacy.md](./privacy.md#personal-data));
 - `excubia:alert-stale` alerts on projects that stopped reporting (hourly);
-- `excubia:send-digests` mails the weekly digest to the users who turned it on in **Settings → Profile** (Mondays at 08:00; needs a mailer);
+- `excubia:send-digests` mails the weekly digest to the users who turned it on in **Settings → Profile** (Mondays at 08:00; needs a mailer). A digest lists up to 25 changed projects and says when more changed;
 - the activity log purge (`audit:prune`) trims the activity log with the policy of **Settings → General** (daily at 03:00 UTC; see [Activity log retention](#activity-log-retention));
 - `excubia:heartbeat` (scheduled by excubia-core) and a small queued heartbeat job tell the **System** page that the scheduler and the queue worker run (every 15 minutes).
 
@@ -801,7 +801,7 @@ The scheduler queues a heartbeat job every `EXCUBIA_BACKGROUND_INTERVAL_MINUTES`
 
 ### Pushes per project
 
-The last report, runtime and exceptions push of each enabled project. A report older than **Stale after** (**Settings → Project**) or runtime older than two push intervals (`EXCUBIA_PUSH_INTERVAL_MINUTES`, so 30 minutes) is highlighted. In the project, check that its scheduler runs `excubia:push` (daily) and, for runtime, `excubia:push-runtime` (scheduled by excubia-core), and that `EXCUBIA_APP_URL` and `EXCUBIA_APP_TOKEN` are set. Exceptions are only pushed when there are some.
+The last report, runtime and exceptions push of each enabled project; the item's status covers every project you may see. The project lists of this page load 25 at a time: the load button in the header shows how many are loaded and loads the rest. A report older than **Stale after** (**Settings → Project**) or runtime older than two push intervals (`EXCUBIA_PUSH_INTERVAL_MINUTES`, so 30 minutes) is highlighted. In the project, check that its scheduler runs `excubia:push` (daily) and, for runtime, `excubia:push-runtime` (scheduled by excubia-core), and that `EXCUBIA_APP_URL` and `EXCUBIA_APP_TOKEN` are set. Exceptions are only pushed when there are some.
 
 If the push exits with status `2` and `EXCUBIA_APP_TOKEN` is set, check that `EXCUBIA_APP_URL` is non-blank in the same environment as the token. Check the CI job or scheduler environment if that is where the push runs.
 

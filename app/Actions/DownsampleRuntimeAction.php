@@ -42,6 +42,9 @@ class DownsampleRuntimeAction
     /** Hours before the last run's end that a run folds again, for late pushes and missed runs. */
     public const LOOKBACK_HOURS = 24;
 
+    /** The project or group IDs one keyset page of an hour holds. */
+    public const ID_PAGE_SIZE = 500;
+
     /**
      * @param  CarbonImmutable  $before  minutes before this moment are folded (whole hours only)
      * @return int the minute rows folded away (deleted)
@@ -53,15 +56,24 @@ class DownsampleRuntimeAction
         $folded = 0;
 
         for ($hour = $from; $hour < $until; $hour = $hour->addHour()) {
-            $projectIds = RuntimeAggregate::query()
-                ->where('bucket', '>=', $hour)
-                ->where('bucket', '<', $hour->addHour())
-                ->distinct()
-                ->pluck('project_id');
+            $afterProjectId = 0;
 
-            foreach ($projectIds as $projectId) {
-                $folded += $this->foldHour((int) $projectId, $hour);
-            }
+            do {
+                // Keyset pages of the hour's projects keep a large fleet's backlog out of memory.
+                $projectIds = RuntimeAggregate::query()
+                    ->where('bucket', '>=', $hour)
+                    ->where('bucket', '<', $hour->addHour())
+                    ->where('project_id', '>', $afterProjectId)
+                    ->distinct()
+                    ->orderBy('project_id')
+                    ->limit(self::ID_PAGE_SIZE)
+                    ->pluck('project_id');
+
+                foreach ($projectIds as $projectId) {
+                    $afterProjectId = (int) $projectId;
+                    $folded += $this->foldHour($afterProjectId, $hour);
+                }
+            } while ($projectIds->count() === self::ID_PAGE_SIZE);
         }
 
         Cache::forever(self::FOLDED_UNTIL_KEY, $until->getTimestamp());

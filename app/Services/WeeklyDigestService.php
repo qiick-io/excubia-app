@@ -33,6 +33,11 @@ class WeeklyDigestService
     /** Rows per section and project, so the mail stays short. */
     public const ROWS = 5;
 
+    /** The projects one digest lists; forUser() returns one more when others changed too. */
+    public const PROJECT_LIMIT = 25;
+
+    private const PROJECT_PAGE_SIZE = 100;
+
     private const EOL_CHECKS = ['php-eol', 'laravel-eol', 'node-eol'];
 
     private const SCHEDULE_PROBLEMS = [ScheduledTaskStatusEnum::Late, ScheduledTaskStatusEnum::Missed, ScheduledTaskStatusEnum::Failed, ScheduledTaskStatusEnum::SchedulerDown];
@@ -64,11 +69,16 @@ class WeeklyDigestService
         $since = $now->copy()->subDays(7);
         $projects = [];
 
-        foreach (Project::query()->visibleTo($user)->where('is_enabled', true)->orderBy('name')->get() as $project) {
+        // Projects stream in pages; the mail lists PROJECT_LIMIT of them, one more tells it to say so.
+        foreach (Project::query()->visibleTo($user)->where('is_enabled', true)->orderBy('name')->orderBy('id')->lazy(self::PROJECT_PAGE_SIZE) as $project) {
             $digest = $this->forProject($project, $since, $now);
 
             if ($digest !== null) {
                 $projects[] = $digest;
+            }
+
+            if (count($projects) > self::PROJECT_LIMIT) {
+                break;
             }
         }
 

@@ -23,6 +23,25 @@ final readonly class PortfolioPageData
     }
 
     /**
+     * The same check for any keyset ordered by text columns and the public UUID last.
+     *
+     * @param  list<string>  $textColumns
+     */
+    public static function keysetCursor(mixed $value, array $textColumns = []): Cursor|string
+    {
+        $cursor = is_string($value) && strlen($value) <= 1024 ? Cursor::fromEncoded($value) : null;
+        $parameters = $cursor?->toArray() ?? [];
+        $isValid = $cursor !== null && Str::isUuid($parameters['public_id'] ?? '') && is_bool($parameters['_pointsToNextItems'] ?? null)
+            && array_keys($parameters) === [...$textColumns, 'public_id', '_pointsToNextItems'];
+
+        foreach ($textColumns as $column) {
+            $isValid = $isValid && is_string($parameters[$column] ?? null);
+        }
+
+        return $isValid && $cursor !== null ? $cursor : '';
+    }
+
+    /**
      * @param  CursorPaginator<int, mixed>|LengthAwarePaginator<int, mixed>  $page
      * @return array{shown: int, total: int, previous: string|null, next: string|null}
      */

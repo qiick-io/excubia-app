@@ -1,0 +1,4 @@
+### Fixed
+
+- **Large fleets in background work.** Hourly downsampling pages the projects and exception groups of each hour, the schedule evaluation folds each task's runs per due window in SQL, runtime and AI alert rules sum the hour in SQL, live health reads every series of the window in keyset pages, alert suppression stops at the first matching alert and decides one-off maintenance windows in SQL, and the legacy audit checkpoint scans the audit log in pages.
+- **Large lists in the interface.** The Alerts tab and the System page load their mutes, maintenance windows and project lists in cursor pages; the header's load button shows how many are loaded of how many and loads the rest. The `list-alert-mutes` MCP tool returns a `nextCursor`. The exception inbox offers at most 100 environments plus the chosen ones, and the weekly digest lists up to 25 projects and says when more changed.

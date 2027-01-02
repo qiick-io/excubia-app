@@ -11,6 +11,7 @@ use App\Models\AlertMute;
 use App\Models\MaintenanceWindow;
 use App\Models\Project;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\Rule;
 use Laravel\Ai\Tools\Request;
 use Stringable;
@@ -23,6 +24,9 @@ use Stringable;
  */
 class UnmuteAlertTool extends AssistantWriteTool
 {
+    /** The mutes one ID page of an event-wide unmute holds. */
+    private const MUTE_PAGE_SIZE = 100;
+
     public function description(): Stringable|string
     {
         return 'End what silences the alerts of one project, whoever set it up: one mute by its id or every mute of an alert event (target "rule"), or a maintenance window by its id (target "maintenance_window"). The ids come from ListAlertMutes. Needs the user\'s approval.';
@@ -81,12 +85,17 @@ class UnmuteAlertTool extends AssistantWriteTool
             return ['project' => $project->slug, 'event' => $mute->event, 'endedMutes' => 1];
         }
 
-        $mutes = AlertMute::query()->where('project_id', $project->id)->where('event', (string) $request['event'])->get();
+        $endedMutes = 0;
 
-        foreach ($mutes as $mute) {
-            app(UnmuteAlertAction::class)->execute($mute, $this->user);
-        }
+        // ID pages keep a long-lived project's mutes of one rule out of memory.
+        AlertMute::query()->where('project_id', $project->id)->where('event', (string) $request['event'])
+            ->chunkById(self::MUTE_PAGE_SIZE, function (Collection $mutes) use (&$endedMutes): void {
+                foreach ($mutes as $mute) {
+                    app(UnmuteAlertAction::class)->execute($mute, $this->user);
+                    $endedMutes++;
+                }
+            });
 
-        return ['project' => $project->slug, 'event' => (string) $request['event'], 'endedMutes' => $mutes->count()];
+        return ['project' => $project->slug, 'event' => (string) $request['event'], 'endedMutes' => $endedMutes];
     }
 }

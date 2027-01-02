@@ -186,3 +186,25 @@ it('keeps the pushed batch ids for two weeks, whatever the exceptions retention'
     expect(PushedBatch::query()->count())->toBe(1)
         ->and(PruneTelemetryAction::BATCH_ID_DAYS)->toBe(14);
 });
+
+it('folds the projects beyond the first keyset page of an hour', function () {
+    $hour = CarbonImmutable::parse('2026-11-08 09:00:00', 'UTC');
+    $projectIds = [$this->project->id, ...Project::factory()->count(DownsampleRuntimeAction::ID_PAGE_SIZE)->create()->modelKeys()];
+    $rows = [];
+
+    foreach ($projectIds as $projectId) {
+        foreach ([5, 35] as $minute) {
+            $rows[] = ['project_id' => $projectId, 'type' => 'request', 'bucket' => $hour->addMinutes($minute), 'sample_rate' => 1, 'dimension_key' => 'home', 'dimensions' => '{"route":"home"}', 'count' => 1, 'error_count' => 0, 'total_ms' => 10, 'max_ms' => 10];
+        }
+    }
+
+    foreach (array_chunk($rows, 200) as $chunk) {
+        RuntimeAggregate::query()->insert($chunk);
+    }
+
+    $folded = app(DownsampleRuntimeAction::class)->execute(CarbonImmutable::parse('2026-11-08 11:00:00', 'UTC'));
+
+    // The last project sorts on the second page; its hour is one row holding both minutes.
+    expect($folded)->toBe(count($projectIds))
+        ->and(RuntimeAggregate::query()->where('project_id', max($projectIds))->pluck('count')->all())->toBe([2]);
+});

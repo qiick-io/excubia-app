@@ -8,7 +8,14 @@ import { ExternalLink } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ProgressiveLoadButton } from '@/components/admin/progressive-load-button';
+import {
+    useSystemLists,
+    type PushRow,
+    type SystemListPage,
+} from '@/components/admin/use-system-lists';
 import { DataTable } from '@/components/admin/data-table';
+import { SkippedRuntimeProjects } from '@/components/admin/skipped-runtime-projects';
 import { TruncatedText } from '@/components/admin/truncated-text';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
@@ -34,18 +41,10 @@ type SystemHealthProps = {
         pending: number | null;
         failed: number;
     };
-    pushes: HealthItem & {
-        staleAfterHours: number;
-        projects: {
-            name: string;
-            slug: string;
-            reportAt: string | null;
-            isReportStale: boolean;
-            runtimeAt: string | null;
-            isRuntimeStale: boolean;
-            exceptionsAt: string | null;
-        }[];
-    };
+    pushes: HealthItem &
+        SystemListPage<PushRow> & {
+            staleAfterHours: number;
+        };
     rejections: HealthItem & {
         total: number;
         rows: {
@@ -55,11 +54,13 @@ type SystemHealthProps = {
             count: number;
         }[];
         projects: RejectionProject[];
+        projectsNext: string | null;
+        projectsTotal: number;
         ambiguousSchedules: RejectionProject[];
+        ambiguousSchedulesNext: string | null;
+        ambiguousSchedulesTotal: number;
     };
-    skippedRuntime: HealthItem & {
-        projects: { name: string; slug: string; count: number }[];
-    };
+    skippedRuntime: HealthItem & SystemListPage<RejectionProject>;
     alertFailures: HealthItem & {
         total: number;
         latest: {
@@ -155,6 +156,7 @@ export default function SystemIndex(props: SystemHealthProps) {
         version,
     } = props;
     const { t } = useTranslation();
+    const lists = useSystemLists(pushes, rejections, skippedRuntime);
     const dates = useDateFormat();
     const formatTime = (value: string | null, never: string): string =>
         value === null ? never : dates.dateTime(value);
@@ -182,7 +184,7 @@ export default function SystemIndex(props: SystemHealthProps) {
         </>
     );
 
-    const pushColumns: ColumnDef<(typeof pushes.projects)[number]>[] = [
+    const pushColumns: ColumnDef<PushRow>[] = [
         {
             id: 'project',
             header: t('system.columns.project'),
@@ -311,7 +313,14 @@ export default function SystemIndex(props: SystemHealthProps) {
     ];
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
+        <AppLayout
+            breadcrumbs={breadcrumbs}
+            headerActions={
+                lists.button !== null ? (
+                    <ProgressiveLoadButton {...lists.button} />
+                ) : null
+            }
+        >
             <Head title={t('settingsNavigation.items.system')} />
             <SettingsLayout wide>
                 <PageLayout>
@@ -387,7 +396,7 @@ export default function SystemIndex(props: SystemHealthProps) {
                             </p>
                             <DataTable
                                 columns={pushColumns}
-                                data={pushes.projects}
+                                data={lists.rows?.pushes ?? pushes.projects}
                                 getRowId={(project) => project.slug}
                                 columnPinning={{ left: ['project'] }}
                                 emptyState={
@@ -420,8 +429,12 @@ export default function SystemIndex(props: SystemHealthProps) {
                                 }
                             />
                             <RejectionProjects
-                                projects={rejections.projects}
+                                projects={
+                                    lists.rows?.rejectedProjects ??
+                                    rejections.projects
+                                }
                                 ambiguousSchedules={
+                                    lists.rows?.ambiguousSchedules ??
                                     rejections.ambiguousSchedules
                                 }
                             />
@@ -433,22 +446,12 @@ export default function SystemIndex(props: SystemHealthProps) {
                             item={skippedRuntime}
                             docsUrl={docsUrl}
                         >
-                            {skippedRuntime.projects.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">
-                                    {t('system.skippedRuntime.empty')}
-                                </p>
-                            ) : (
-                                <ul className="space-y-1 text-sm">
-                                    {skippedRuntime.projects.map((project) => (
-                                        <li key={project.slug}>
-                                            {t('system.skippedRuntime.row', {
-                                                project: project.name,
-                                                count: project.count,
-                                            })}
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
+                            <SkippedRuntimeProjects
+                                projects={
+                                    lists.rows?.skippedRuntime ??
+                                    skippedRuntime.projects
+                                }
+                            />
                         </HealthSection>
 
                         <HealthSection

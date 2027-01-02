@@ -3169,5 +3169,14 @@
         "versionDetail": "{{version}} · {{build}}",
         "detailsInExcubia": "Details in Excubia",
         "readFailed": "Der Zustand konnte nicht gelesen werden. Der Rest des Dashboards bleibt unverändert."
+    },
+    "progressiveLoad": {
+        "load": "Laden",
+        "loading": "Lädt {{loaded}}",
+        "loadingOfTotal": "Lädt {{loaded}} von {{total}}",
+        "loaded": "{{loaded}} geladen",
+        "loadedOfTotal": "{{loaded}} von {{total}} geladen",
+        "stop": "Laden stoppen",
+        "refresh": "Aktualisieren"
     }
 }

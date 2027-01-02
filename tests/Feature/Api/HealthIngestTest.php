@@ -14,6 +14,7 @@ use App\Models\RuntimeAggregate;
 use App\Models\RuntimeHourlyRollup;
 use App\Models\User;
 use App\Services\AlertSuppressionService;
+use App\Services\HealthStatusService;
 use App\Services\ReportAlertsService;
 use App\Services\SettingsRepositoryService;
 use Database\Seeders\PermissionSeeder;
@@ -476,4 +477,29 @@ it('computes only the live health when the overview polls it', function () {
 
     expect(array_filter($queries, fn (string $sql): bool => preg_match('/health_reports|exception_groups|alert_logs/', $sql) === 1))->toBe([])
         ->and(array_filter($queries, fn (string $sql): bool => str_contains($sql, 'runtime_aggregates')))->toHaveCount(1);
+});
+
+it('keeps every check of the window when the series span several keyset pages', function () {
+    $project = Project::factory()->create();
+    $rows = [];
+
+    foreach (range(1, HealthStatusService::KEY_PAGE_SIZE + 1) as $index) {
+        $dimensions = ['server' => 'web-1', 'checkId' => sprintf('check-%03d', $index)];
+        $status = $index === HealthStatusService::KEY_PAGE_SIZE + 1 ? 'fail' : 'pass';
+        $rows[] = ['project_id' => $project->id, 'type' => 'health', 'bucket' => Date::now()->subMinutes(5), 'sample_rate' => 1, 'dimension_key' => hash('sha256', (string) json_encode($dimensions)),
+            'dimensions' => json_encode($dimensions), 'count' => 1, 'error_count' => 0, 'metrics' => json_encode(['status' => $status, 'severity' => 'info', 'findingCount' => 0, 'fingerprints' => []])];
+    }
+
+    foreach (array_chunk($rows, 200) as $chunk) {
+        RuntimeAggregate::query()->insert($chunk);
+    }
+
+    $checks = app(HealthStatusService::class)->checks($project);
+    $summary = app(HealthStatusService::class)->summaries([$project])[$project->slug];
+
+    // No reading is dropped: the failing check is there whichever page its key sorts on.
+    expect($checks)->toHaveCount(HealthStatusService::KEY_PAGE_SIZE + 1)
+        ->and($checks[0]['checkId'])->toBe(sprintf('check-%03d', HealthStatusService::KEY_PAGE_SIZE + 1))
+        ->and($summary['checks'])->toBe(HealthStatusService::KEY_PAGE_SIZE + 1)
+        ->and($summary['failingChecks'])->toBe(1);
 });

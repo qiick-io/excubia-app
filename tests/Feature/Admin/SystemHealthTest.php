@@ -15,6 +15,7 @@ use App\Models\Role;
 use App\Models\RuntimeAggregate;
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
+use App\Services\SystemHealthService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
@@ -109,6 +110,47 @@ it('shows the heartbeats, pushes, skipped runtime, alert failures and backfill s
     $this->artisan('excubia:backfill-runtime-rollups')->assertSuccessful();
 
     $this->get(route('system.index'))->assertInertia(fn (Assert $page) => $page->where('rollups.isBackfillPending', false));
+});
+
+it('pages the project lists and warns about a stale project beyond the first page', function () {
+    $size = SystemHealthService::LIST_PAGE_SIZE;
+    $projects = collect(range(1, $size + 1))->map(fn (int $index): Project => tap(Project::factory()->create(['name' => sprintf('Project %02d', $index)]), fn (Project $project) => $project->forceFill([
+        'last_report_at' => Date::now()->subMinute(),
+        'skipped_runtime_aggregates' => $index,
+        'ambiguous_schedule_task_ids' => $index,
+    ])->save()));
+    $last = $projects->last();
+
+    foreach ($projects as $project) {
+        // Only the last project's runtime stopped: its row sorts on the second page.
+        PushedBatch::query()->create(['project_id' => $project->id, 'type' => 'runtime', 'batch_id' => (string) Str::uuid(), 'received_at' => $project->is($last) ? Date::now()->subHour() : Date::now()->subMinute()]);
+        ProjectIngestRejection::query()->create(['project_id' => $project->id, 'endpoint' => 'reports', 'status' => 422, 'reason' => 'validation', 'bucket' => Date::now()->startOfHour(), 'count' => $project->skipped_runtime_aggregates]);
+    }
+
+    $cursors = [];
+    $this->actingAs(systemPageUser(RoleEnum::SuperAdmin))->get(route('system.index'))
+        ->assertInertia(function (Assert $page) use ($size, &$cursors) {
+            $page->where('pushes.status', 'warning')
+                ->has('pushes.projects', $size)
+                ->where('pushes.projectsTotal', $size + 1)
+                ->has('skippedRuntime.projects', $size)
+                ->where('skippedRuntime.projectsTotal', $size + 1)
+                ->has('rejections.projects', $size)
+                ->where('rejections.projects.0.count', 1)
+                ->where('rejections.projectsTotal', $size + 1)
+                ->has('rejections.ambiguousSchedules', $size)
+                ->where('rejections.ambiguousSchedulesTotal', $size + 1);
+            $props = $page->toArray()['props'];
+            $cursors = ['pushes' => $props['pushes']['projectsNext'], 'rejectedProjects' => $props['rejections']['projectsNext'], 'skippedRuntime' => $props['skippedRuntime']['projectsNext']];
+        });
+
+    $this->getJson(route('system.lists.show', ['pushes', 'cursor' => $cursors['pushes']]))
+        ->assertOk()->assertJsonPath('data.0.slug', $last->slug)->assertJsonPath('data.0.isRuntimeStale', true)->assertJsonPath('next', null);
+    $this->getJson(route('system.lists.show', ['rejectedProjects', 'cursor' => $cursors['rejectedProjects']]))
+        ->assertOk()->assertJsonPath('data.0.count', $size + 1);
+    $this->getJson(route('system.lists.show', ['skippedRuntime', 'cursor' => $cursors['skippedRuntime']]))
+        ->assertOk()->assertJsonPath('data.0.slug', $last->slug);
+    $this->actingAs(systemPageUser(RoleEnum::Reader))->getJson(route('system.lists.show', ['pushes']))->assertForbidden();
 });
 
 it('runs the queue heartbeat job and marks the worker alive', function () {
