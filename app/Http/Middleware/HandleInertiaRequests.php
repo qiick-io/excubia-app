@@ -21,12 +21,16 @@ class HandleInertiaRequests extends Middleware
 {
     /**
      * An open page reloads its live data this long after each background interval starts: the
-     * scheduled tasks and the projects' pushes have run by then (about 30 seconds of work).
+     * projects' pushes take a few seconds, and the scheduled tasks are still running.
      */
-    private const int RELOAD_OFFSET_SECONDS = 40;
+    private const int RELOAD_OFFSET_SECONDS = 20;
 
-    /** A reload later than this after the offset could meet a database that fell asleep again. */
-    private const int RELOAD_WINDOW_SECONDS = 40;
+    /**
+     * No automatic reload later than offset + window (40 seconds): the scheduled tasks query the
+     * database for at least the first 20 seconds, so with the shortest idle timeout of one minute
+     * it is still awake.
+     */
+    private const int RELOAD_WINDOW_SECONDS = 20;
 
     /**
      * The root template that's loaded on the first page visit.

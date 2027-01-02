@@ -394,7 +394,7 @@ With the defaults and projects on excubia-core 1.0.0-rc.4 or later:
 
 For alerts within minutes set both intervals to `1`, and `schedule.pushRuntimeMinutes` to `1` in the projects.
 
-A signed-in visitor, an MCP client and every push also wake the database. Projects push at the same minutes as the tasks run, and an open dashboard or project overview reloads its live health between 40 and 80 seconds after they start, in server time, so they share one wake-up. A tab that comes back with live health older than the interval reloads it at once; the cards show the time of their data. The database stays awake if anything else uses the same server.
+A signed-in visitor, an MCP client and every push also wake the database. Projects push at the same minutes as the tasks run, and an open dashboard or project overview reloads its live health between 20 and 40 seconds after they start, in server time, so they share one wake-up. A reload whose timer fires later (a throttled or sleeping tab) waits for the next interval. One exception: a tab that comes back (switching tabs, Back) with live health older than the interval reloads it at once, which wakes the database like any visit. The cards show the time of their data. The database stays awake if anything else uses the same server.
 
 ### Activity log retention
 

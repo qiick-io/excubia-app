@@ -206,8 +206,8 @@ it('tells open pages the background interval in server time, so their live healt
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('backgroundInterval', [
             'minutes' => 10,
-            'reloadOffsetSeconds' => 40,
-            'reloadWindowSeconds' => 40,
+            'reloadOffsetSeconds' => 20,
+            'reloadWindowSeconds' => 20,
             'serverTime' => Date::now()->getTimestampMs(),
         ]));
 });

@@ -40,21 +40,43 @@ export function delayUntilNextReload(
 }
 
 /**
+ * The clock skew of the newest response. A page restored from history (Back, Forward) carries the
+ * server time of its snapshot, so measuring against it would shift every reload; it keeps the
+ * skew measured before.
+ */
+export function createSkewTracker(): (
+    serverTime: number,
+    now: number,
+) => number {
+    let newest: { serverTime: number; skewMs: number } | null = null;
+
+    return (serverTime, now) => {
+        if (newest === null || serverTime > newest.serverTime) {
+            newest = { serverTime, skewMs: serverTime - now };
+        }
+
+        return newest.skewMs;
+    };
+}
+
+/**
  * Reloads live data only inside the window after each interval starts, when the scheduled tasks
- * keep a database that suspends when idle awake. Time is server time: the browser clock plus the
- * skew measured from the response. A timer that fires late (a throttled or suspended tab) outside
- * the window sends nothing and waits for the next one. A tab that comes back with data older than
- * an interval reloads at once; inside the window, with data from before it, too.
+ * keep a database that suspends when idle awake. Time is server time: the browser clock plus
+ * `skewMs`. A timer that fires late (a throttled or suspended tab) after the window closed sends
+ * nothing and waits for the next one. A tab that comes back with data older than an interval
+ * reloads at once, even outside the window: the one wake-up a person returning to the page costs.
+ * Inside the window it also reloads data from before it. One reload at a time: `reload` calls
+ * `onSettled` when its request ends, and the response replaces this reloader.
  */
 export function createIntervalReloader(
     interval: BackgroundIntervalData,
-    reload: () => void,
+    reload: (onSettled: () => void) => void,
     clock: ReloadClockContract,
+    skewMs: number = interval.serverTime - clock.now(),
 ): IntervalReloader {
     const intervalMs = Math.max(1, interval.minutes) * 60_000;
     const offsetMs = interval.reloadOffsetSeconds * 1000;
     const windowMs = interval.reloadWindowSeconds * 1000;
-    const skewMs = interval.serverTime - clock.now();
     const serverNow = () => clock.now() + skewMs;
     /** Milliseconds since the current window opened, or null outside the window. */
     const sinceWindowOpened = (time: number): number | null => {
@@ -63,6 +85,17 @@ export function createIntervalReloader(
         return since < windowMs ? since : null;
     };
     let timer: number | null = null;
+    let isPending = false;
+    const request = () => {
+        if (isPending) {
+            return;
+        }
+
+        isPending = true;
+        reload(() => {
+            isPending = false;
+        });
+    };
 
     const arm = () => {
         timer = clock.setTimeout(
@@ -76,7 +109,7 @@ export function createIntervalReloader(
     };
     const fire = () => {
         if (!clock.isHidden() && sinceWindowOpened(serverNow()) !== null) {
-            reload();
+            request();
         }
 
         arm();
@@ -97,7 +130,7 @@ export function createIntervalReloader(
                 since !== null && interval.serverTime < now - since;
 
             if (isOlderThanInterval || isFromBeforeWindow) {
-                reload();
+                request();
             }
         },
     };
