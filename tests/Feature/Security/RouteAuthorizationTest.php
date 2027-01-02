@@ -168,6 +168,7 @@ function hiddenTargetUrl(array $entry, Project $routeProject): string
         'publicId' => (string) Str::uuid(),
         'asset' => 'logo',
         'channel' => 'webhook',
+        'list' => str_starts_with($entry['name'], 'system.') ? 'pushes' : 'mutes',
     ];
     $parameters = [];
 

@@ -12,6 +12,7 @@ use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\JobMonitorController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PermissionController;
+use App\Http\Controllers\ProjectAlertListController;
 use App\Http\Controllers\ProjectAlertsController;
 use App\Http\Controllers\ProjectAssigneeController;
 use App\Http\Controllers\ProjectController;
@@ -118,7 +119,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('projects/{project}/exceptions/{exceptionGroup}/assignee', [ProjectAssigneeController::class, 'exception'])->whereUuid('project')->whereUuid('exceptionGroup')->name('projects.exceptions.assignee');
     Route::put('projects/{project}/findings/{finding}/assignee', [ProjectAssigneeController::class, 'finding'])->whereUuid('project')->whereUuid('finding')->name('projects.findings.assignee');
     // Alert controls on the project's Alerts tab (#114).
-    Route::get('projects/{project}/alert-lists/{list}', [ProjectAlertsController::class, 'listPage'])->whereUuid('project')->whereIn('list', ProjectAlertsService::LISTS)->name('projects.alert-lists.show');
+    Route::get('projects/{project}/alert-lists/{list}', ProjectAlertListController::class)->whereUuid('project')->whereIn('list', ProjectAlertsService::LISTS)->name('projects.alert-lists.show');
     Route::post('projects/{project}/alert-mutes', [ProjectAlertsController::class, 'storeMute'])->whereUuid('project')->name('projects.alert-mutes.store');
     Route::delete('projects/{project}/alert-mutes/{alertMute}', [ProjectAlertsController::class, 'destroyMute'])->whereUuid('project')->whereNumber('alertMute')->name('projects.alert-mutes.destroy');
     Route::post('projects/{project}/maintenance-windows', [ProjectAlertsController::class, 'storeWindow'])->whereUuid('project')->name('projects.maintenance-windows.store');

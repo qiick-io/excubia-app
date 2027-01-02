@@ -16,11 +16,8 @@ use App\Models\AlertMute;
 use App\Models\MaintenanceWindow;
 use App\Models\Project;
 use App\Models\User;
-use App\Services\ProjectAlertsService;
 use Illuminate\Container\Attributes\CurrentUser;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 
@@ -31,14 +28,6 @@ use Inertia\Inertia;
  */
 class ProjectAlertsController extends Controller
 {
-    /** The next cursor page of the Alerts tab's mutes or maintenance windows, as JSON. */
-    public function listPage(Request $request, Project $project, string $list, ProjectAlertsService $alerts): JsonResponse
-    {
-        Gate::authorize('view', $project);
-
-        return response()->json($alerts->listPage($project, $list, $request->query('cursor')));
-    }
-
     public function storeMute(StoreAlertMuteRequest $request, Project $project, MuteAlertAction $mute, #[CurrentUser] User $user): RedirectResponse
     {
         $mute->execute($request->alert(), $request->input('scope') === 'issue', $request->string('duration')->toString(), $user);
